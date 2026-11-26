@@ -442,6 +442,20 @@ vpiHandle vpip_make_binary_const(unsigned wid, const char*bits)
       return obj;
 }
 
+/*
+ * Make an unsigned VPI constant that has every bit set to the same
+ * 4-value bit. Callers that only want a fill value don't need to spell
+ * it out as a vector string.
+ */
+vpiHandle vpip_make_binary_const(unsigned wid, vvp_bit4_t val)
+{
+      struct __vpiBinaryConst*obj = new __vpiBinaryConst;
+
+      obj->bits = vvp_vector4_t(wid, val);
+
+      return obj;
+}
+
 vvp_vector4_t vector4_from_text(const char*bits, unsigned wid)
 {
       vvp_vector4_t res (wid);
