@@ -2779,7 +2779,9 @@ class NetBUFZ  : public NetNode {
  *
  *     0   -- Output (always returns 0 or 1)
  *     1   -- Input
- *     2   -- Input (wildcard input for EQX and EQZ variants)
+ *     2   -- Input
+ *
+ * XEQ and ZEQ match wildcards in either input.
  */
 class NetCaseCmp  : public NetNode {
 

@@ -655,12 +655,7 @@ vvp_cmp_eqx::vvp_cmp_eqx(unsigned wid)
 {
 }
 
-/*
- * Compare Vector a and Vector b. If in any bit position the a and b
- * bits are known and different, then the result is 0. Otherwise, if
- * there are X/Z bits anywhere in A or B, the result is X. Finally,
- * the result is 1.
- */
+// For casex, X and Z bits in either operand are wildcards.
 void vvp_cmp_eqx::recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
                            vvp_context_t)
 {
@@ -679,11 +674,7 @@ void vvp_cmp_eqx::recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
 	    vvp_bit4_t a = op_a_.value(idx);
 	    vvp_bit4_t b = op_b_.value(idx);
 
-	    if (b == BIT4_X)
-		  continue;
-	    if (b == BIT4_Z)
-		  continue;
-	    if (a != b) {
+	    if (a != b && !bit4_is_xz(a) && !bit4_is_xz(b)) {
 		  res.set_bit(0, BIT4_0);
 		  break;
 	    }
@@ -698,6 +689,7 @@ vvp_cmp_eqz::vvp_cmp_eqz(unsigned wid)
 {
 }
 
+// For casez, Z bits in either operand are wildcards.
 void vvp_cmp_eqz::recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
                            vvp_context_t)
 {
@@ -716,9 +708,7 @@ void vvp_cmp_eqz::recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
 	    vvp_bit4_t a = op_a_.value(idx);
 	    vvp_bit4_t b = op_b_.value(idx);
 
-	    if (b == BIT4_Z)
-		  continue;
-	    if (a != b) {
+	    if (a != b && a != BIT4_Z && b != BIT4_Z) {
 		  res.set_bit(0, BIT4_0);
 		  break;
 	    }
