@@ -160,57 +160,58 @@ class vvp_cmp_nee  : public vvp_arith_ {
 
 };
 
-class vvp_cmp_eq  : public vvp_arith_ {
+template <vvp_vector4_t::compare_t compare, bool invert = false>
+class vvp_cmp_ : public vvp_arith_ {
+
+    public:
+      explicit vvp_cmp_(unsigned wid)
+      : vvp_arith_(wid)
+      {
+      }
+
+      void recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
+                     vvp_context_t) override;
+};
+
+class vvp_cmp_eq : public vvp_cmp_<&vvp_vector4_t::logical_eq> {
 
     public:
       explicit vvp_cmp_eq(unsigned wid);
-      void recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
-                     vvp_context_t) override;
 
 };
 
-class vvp_cmp_eqx  : public vvp_arith_ {
+class vvp_cmp_eqx : public vvp_cmp_<&vvp_vector4_t::casex_eq> {
 
     public:
       explicit vvp_cmp_eqx(unsigned wid);
-      void recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
-                     vvp_context_t) override;
 
 };
 
-class vvp_cmp_eqz  : public vvp_arith_ {
+class vvp_cmp_eqz : public vvp_cmp_<&vvp_vector4_t::casez_eq> {
 
     public:
       explicit vvp_cmp_eqz(unsigned wid);
-      void recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
-                     vvp_context_t) override;
 
 };
 
-class vvp_cmp_ne  : public vvp_arith_ {
+class vvp_cmp_ne : public vvp_cmp_<&vvp_vector4_t::logical_eq, true> {
 
     public:
       explicit vvp_cmp_ne(unsigned wid);
-      void recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
-                     vvp_context_t) override;
 
 };
 
-class vvp_cmp_weq  : public vvp_arith_ {
+class vvp_cmp_weq : public vvp_cmp_<&vvp_vector4_t::wildcard_eq> {
 
     public:
       explicit vvp_cmp_weq(unsigned wid);
-      void recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
-                     vvp_context_t) override;
 
 };
 
-class vvp_cmp_wne  : public vvp_arith_ {
+class vvp_cmp_wne : public vvp_cmp_<&vvp_vector4_t::wildcard_eq, true> {
 
     public:
       explicit vvp_cmp_wne(unsigned wid);
-      void recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
-                     vvp_context_t) override;
 
 };
 
