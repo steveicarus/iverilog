@@ -194,6 +194,7 @@ case3				vvp_tests/case3.json
 case_duplicate_default_fail	vvp_tests/case_duplicate_default_fail.json
 case_mux_array_word		vvp_tests/case_mux_array_word.json
 casex_synth			vvp_tests/casex_synth.json
+casez_synth			vvp_tests/casez_synth.json
 cast_int_ams			vvp_tests/cast_int_ams.json
 cast_real_invalid1		vvp_tests/cast_real_invalid1.json
 cast_real_invalid2		vvp_tests/cast_real_invalid2.json
