@@ -8313,8 +8313,7 @@ static void check_extern_types(Design*des, NetScope*class_scope,
 			       const perm_string&cname, perm_string name,
 			       const PClass::extern_method_t&proto)
 {
-      if (!proto.defined || name == "new")
-	    return;
+      if (!proto.defined) return;
 
       NetScope*method = class_scope->child(hname_t(name));
       if (method == 0)
@@ -8345,8 +8344,7 @@ static void check_extern_types(Design*des, NetScope*class_scope,
 	    }
       }
 
-      if (proto.is_task)
-	    return;
+      if (proto.is_task || name == "new") return;
 
       ivl_type_t rtype;
       if (proto.ret_type == 0)
