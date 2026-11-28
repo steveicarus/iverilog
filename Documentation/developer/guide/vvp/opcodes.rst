@@ -166,6 +166,25 @@ the width of the value on the stack.
 The actual assignment is suppressed if flags-4 is 1. This is so that
 calculations of offset can set the flag on errors.
 
+* %assign/obj <var-label>, <delay>
+* %assign/obj/d <var-label>, <delayx>
+* %assign/obj/e <var-label>
+
+This instruction provides a non-blocking assign of an object (a class
+handle) to the object variable addressed by the <var-label> after the
+given <delay>. The object is popped from the object stack, and the
+scheduled assignment holds a reference to it until it is done.
+
+The %assign/obj/d variation gets the delay from integer register
+<delayx>.
+
+The %assign/obj/e variation uses the information in the thread
+event control registers to determine when to perform the assign.
+%evctl is used to set the event control information. The registers
+are cleared by this instruction. If the repetition count is zero, the
+assign is scheduled in the NBA region of the current time step with
+no delay and no wait for the event.
+
 * %assign/wr <vpi-label>, <delay>
 * %assign/wr/d <vpi-label>, <delayx>
 * %assign/wr/e <vpi-label>

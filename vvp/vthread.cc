@@ -1255,6 +1255,59 @@ bool of_ASSIGN_ARE(vthread_t thr, vvp_code_t cp)
 }
 
 /*
+ * %assign/obj <var-label>, <delay>
+ * %assign/obj/d <var-label>, <delayx>
+ * %assign/obj/e <var-label>
+ *
+ * Pop an object (class handle) from the object stack and schedule a
+ * non-blocking assignment of it to the variable.
+ */
+bool of_ASSIGN_OBJ(vthread_t thr, vvp_code_t cp)
+{
+      vvp_net_ptr_t ptr (cp->net, 0);
+      unsigned delay = cp->bit_idx[0];
+
+      vvp_object_t val;
+      thr->pop_object(val);
+
+      schedule_assign_object(ptr, val, delay);
+      return true;
+}
+
+bool of_ASSIGN_OBJD(vthread_t thr, vvp_code_t cp)
+{
+      vvp_net_ptr_t ptr (cp->net, 0);
+      vvp_time64_t delay = thr->words[cp->bit_idx[0]].w_uint;
+
+      vvp_object_t val;
+      thr->pop_object(val);
+
+      schedule_assign_object(ptr, val, delay);
+      return true;
+}
+
+bool of_ASSIGN_OBJE(vthread_t thr, vvp_code_t cp)
+{
+      vvp_net_ptr_t ptr (cp->net, 0);
+
+      vvp_object_t val;
+      thr->pop_object(val);
+
+      assert(thr->event != 0);
+	// If the count is zero then there is no event to wait for.
+      if (thr->ecount == 0) {
+	    schedule_assign_object(ptr, val, 0);
+      } else {
+	    schedule_evctl(ptr, val, thr->event, thr->ecount);
+      }
+
+      thr->event = 0;
+      thr->ecount = 0;
+
+      return true;
+}
+
+/*
  * %assign/vec4 <var>, <delay>
  */
 bool of_ASSIGN_VEC4(vthread_t thr, vvp_code_t cp)

@@ -1,7 +1,7 @@
 #ifndef IVL_event_H
 #define IVL_event_H
 /*
- * Copyright (c) 2004-2025 Stephen Williams (steve@icarus.com)
+ * Copyright (c) 2004-2026 Stephen Williams (steve@icarus.com)
  *
  *    This source code is free software; you can redistribute it
  *    and/or modify it in source code form under the terms of the GNU
@@ -95,6 +95,19 @@ class evctl_array_r : public evctl {
       double value_;
 };
 
+class evctl_object : public evctl {
+
+    public:
+      explicit evctl_object(vvp_net_ptr_t ptr, const vvp_object_t&value,
+                            uint64_t ecount);
+      virtual ~evctl_object() override {}
+      void run_run() override;
+
+    private:
+      vvp_net_ptr_t ptr_;
+      vvp_object_t value_;
+};
+
 extern void schedule_evctl(class __vpiHandle*handle, double value,
                            vvp_net_t*event, uint64_t ecount);
 
@@ -108,6 +121,9 @@ extern void schedule_evctl(vvp_array_t memory, unsigned index,
 
 extern void schedule_evctl(vvp_array_t memory, unsigned index,
                            double value,
+                           vvp_net_t*event, uint64_t ecount);
+
+extern void schedule_evctl(vvp_net_ptr_t ptr, const vvp_object_t&value,
                            vvp_net_t*event, uint64_t ecount);
 
 /*
