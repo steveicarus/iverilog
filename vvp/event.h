@@ -1,7 +1,7 @@
 #ifndef IVL_event_H
 #define IVL_event_H
 /*
- * Copyright (c) 2004-2025 Stephen Williams (steve@icarus.com)
+ * Copyright (c) 2004-2026 Stephen Williams (steve@icarus.com)
  *
  *    This source code is free software; you can redistribute it
  *    and/or modify it in source code form under the terms of the GNU
@@ -20,6 +20,7 @@
  */
 
 # include  "vvp_net.h"
+# include  "vvp_object.h"
 # include  "array.h"
 # include  "vthread.h"
 # include  "config.h"
@@ -415,6 +416,31 @@ class vvp_named_event_aa : public vvp_named_event, public automatic_hooks_s {
 
     private:
       unsigned context_idx_;
+};
+
+/*
+ * An event that is a property of a class is an object, so that each
+ * class object has events of its own. The event is not a functor: a
+ * thread reaches it through the object that holds it, waits for it
+ * with %wait/obj and triggers it with %event/obj.
+ */
+class vvp_event_object : public vvp_object {
+
+    public:
+      vvp_event_object();
+      ~vvp_event_object() override;
+
+	// Put the thread at the head of the list of waiting threads,
+	// and return the threads that were already waiting.
+      vthread_t add_waiting_thread(vthread_t thread);
+	// The list of waiting threads, for the thread code to edit.
+      vthread_t& waiting_threads() { return threads_; }
+
+	// Schedule all the threads that wait for the event.
+      void trigger();
+
+    private:
+      vthread_t threads_;
 };
 
 #endif /* IVL_event_H */

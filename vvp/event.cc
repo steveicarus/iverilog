@@ -968,6 +968,39 @@ void vvp_named_event_aa::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
       net->send_vec4(bit, context);
 }
 
+vvp_event_object::vvp_event_object()
+: threads_(0)
+{
+}
+
+/*
+ * A thread that waits for the event holds a reference to it (see
+ * %wait/obj), so there are no live waiting threads by the time the
+ * event is deleted. The exception is the cleanup at the end of the
+ * simulation, which deletes the threads itself, so leave the list
+ * alone here.
+ */
+vvp_event_object::~vvp_event_object()
+{
+}
+
+vthread_t vvp_event_object::add_waiting_thread(vthread_t thread)
+{
+      vthread_t tmp = threads_;
+      threads_ = thread;
+
+      return tmp;
+}
+
+void vvp_event_object::trigger()
+{
+      vthread_t tmp = threads_;
+      if (tmp == 0) return;
+      threads_ = 0;
+
+      vthread_schedule_list(tmp);
+}
+
 /*
 **  Create an event functor
 **  edge:  compile_event(label, type, argc, argv, debug_flag)
