@@ -33,6 +33,9 @@ bool NetProc::is_synchronous()
 
 bool NetEvWait::is_synchronous()
 {
+        // An empty sensitivity list has no clock edges.
+      if (events_.empty()) return false;
+
       for (unsigned idx = 0 ;  idx < events_.size() ;  idx += 1) {
 	    NetEvent*ev = events_[idx];
 
