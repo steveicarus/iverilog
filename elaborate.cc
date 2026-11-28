@@ -8313,12 +8313,10 @@ static void check_extern_types(Design*des, NetScope*class_scope,
 			       const perm_string&cname, perm_string name,
 			       const PClass::extern_method_t&proto)
 {
-      if (!proto.defined || name == "new")
-	    return;
+      if (!proto.defined) return;
 
       NetScope*method = class_scope->child(hname_t(name));
-      if (method == 0)
-	    return;
+      if (method == nullptr || method->is_constructor()) return;
 
       const string where = proto.get_fileline();
       const char*what = proto.is_task? "task" : "function";
