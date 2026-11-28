@@ -6867,10 +6867,12 @@ NetProc* PReturn::elaborate(Design*des, NetScope*scope) const
 
       ivl_assert(*this, target->type() == NetScope::FUNC);
 
-      if (target->func_def()->is_void()) {
+      if (target->func_def()->is_void() || target->is_constructor()) {
 	    if (expr_) {
 		  cerr << get_fileline() << ": error: "
-		       << "A value can't be returned from a void function." << endl;
+		       << "A value can't be returned from a "
+		       << (target->is_constructor() ? "constructor." : "void function.")
+		       << endl;
 		  des->errors += 1;
 		  return 0;
 	    }
