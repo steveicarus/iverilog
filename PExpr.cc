@@ -366,6 +366,21 @@ bool PEConcat::has_aa_term(Design*des, NetScope*scope) const
       return flag;
 }
 
+PEStreamingConcat::PEStreamingConcat(bool reverse, PExpr*slice,
+				     const list<PExpr*>&p)
+: reverse_(reverse), slice_(slice), parms_(p.begin(), p.end())
+{
+}
+
+bool PEStreamingConcat::has_aa_term(Design*des, NetScope*scope) const
+{
+      bool flag = false;
+      for (const PExpr*parm : parms_)
+	    flag = parm->has_aa_term(des, scope) || flag;
+
+      return flag;
+}
+
 PEEvent::PEEvent(PEEvent::edge_t t, PExpr*e)
 : type_(t), expr_(e)
 {

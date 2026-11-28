@@ -6140,6 +6140,44 @@ NetExpr* PEConcat::elaborate_expr(Design*des, NetScope*scope,
 }
 
 /*
+ * A streaming concatenation is as wide as its operands together and is
+ * unsigned.
+ */
+unsigned PEStreamingConcat::test_width(Design*des, NetScope*scope,
+				       width_mode_t&)
+{
+      expr_width_ = 0;
+      for (PExpr*parm : parms_) {
+	    width_mode_t mode = SIZED;
+	    expr_width_ += parm->test_width(des, scope, mode);
+      }
+
+      expr_type_   = IVL_VT_LOGIC;
+      min_width_   = expr_width_;
+      signed_flag_ = false;
+
+      return expr_width_;
+}
+
+NetExpr* PEStreamingConcat::elaborate_expr(Design*des, NetScope*,
+					   ivl_type_t, unsigned) const
+{
+      cerr << get_fileline() << ": sorry: Streaming concatenation not "
+	   << "supported." << endl;
+      des->errors += 1;
+      return nullptr;
+}
+
+NetExpr* PEStreamingConcat::elaborate_expr(Design*des, NetScope*,
+					   unsigned, unsigned) const
+{
+      cerr << get_fileline() << ": sorry: Streaming concatenation not "
+	   << "supported." << endl;
+      des->errors += 1;
+      return nullptr;
+}
+
+/*
  * Floating point literals are not vectorable. It's not particularly
  * clear what to do about an actual width to return, but whatever the
  * width, it is unsigned.

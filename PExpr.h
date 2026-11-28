@@ -350,6 +350,38 @@ class PEConcat : public PExpr {
 };
 
 /*
+ * A SystemVerilog streaming concatenation, `{>>{a, b}}` or
+ * `{<<slice{a, b}}` (IEEE1800-2017: 11.4.14). The operands are packed
+ * left to right into a stream of bits. The << operator then cuts the
+ * stream into slices, starting with the right-most bit, and reverses the
+ * order of the slices. The slice size is a constant expression or a type
+ * and defaults to 1.
+ */
+class PEStreamingConcat : public PExpr {
+
+    public:
+      PEStreamingConcat(bool reverse, PExpr*slice, const std::list<PExpr*>&p);
+      ~PEStreamingConcat() override = default;
+
+      void dump(std::ostream&) const override;
+
+      bool has_aa_term(Design*des, NetScope*scope) const override;
+
+      unsigned test_width(Design*des, NetScope*scope,
+			  width_mode_t&mode) override;
+
+      NetExpr*elaborate_expr(Design*des, NetScope*scope,
+			     ivl_type_t type, unsigned flags) const override;
+      NetExpr*elaborate_expr(Design*des, NetScope*scope,
+			     unsigned expr_wid, unsigned flags) const override;
+
+    private:
+      bool reverse_;
+      std::unique_ptr<PExpr> slice_;
+      std::vector<PExpr*>parms_;
+};
+
+/*
  * Event expressions are expressions that can be combined with the
  * event "or" operator. These include "posedge foo" and similar, and
  * also include named events. "edge" events are associated with an
