@@ -1,0 +1,2 @@
+ivltests/sv_streaming_concat_cast_fail.v:10: error: The streaming concatenation has 8 bits and can not be cast to a type that has 32 bits.
+1 error(s) during elaboration.
