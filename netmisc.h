@@ -420,12 +420,19 @@ class dollar_queue_scope {
 
 class PExpr;
 
+/*
+ * The stream_rval flag says that the expression is the source of an
+ * assignment (or of an assignment-like context) to a target that is
+ * context_width bits wide. A streaming concatenation is only allowed
+ * there.
+ */
 extern NetExpr* elab_and_eval(Design*des, NetScope*scope,
 			      PExpr*pe, int context_width,
                               bool need_const =false,
                               bool annotatable =false,
 			      ivl_variable_type_t cast_type =IVL_VT_NO_TYPE,
-			      bool force_unsigned =false);
+			      bool force_unsigned =false,
+			      bool stream_rval =false);
 
 /*
  * This form of elab_and_eval uses the ivl_type_t to carry type

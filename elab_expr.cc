@@ -512,7 +512,7 @@ NetExpr* elaborate_rval_expr(Design*des, NetScope*scope, ivl_type_t lv_net_type,
 	    rval = elab_and_eval(des, scope, expr, lv_net_type, need_const);
       } else {
 	    rval = elab_and_eval(des, scope, expr, context_wid, need_const,
-				 false, lv_type, force_unsigned);
+				 false, lv_type, force_unsigned, true);
       }
 
       if (rval == nullptr) return nullptr;
@@ -5821,7 +5821,11 @@ NetExpr *PECast::elaborate_type_cast_(Design *des, NetScope *scope,
 	  cast_width < target_width)
 	    cast_width = target_width;
 
-      auto sub = base_->elaborate_expr(des, scope, cast_width, flags);
+	// A streaming concatenation is not elaborated like other expressions.
+      auto stream = dynamic_cast<const PEStreamingConcat *>(base_.get());
+      auto sub = stream
+	    ? stream->elaborate_cast(des, scope, target_type, flags)
+	    : base_->elaborate_expr(des, scope, cast_width, flags);
       if (!sub)
 	    return nullptr;
 
@@ -6159,20 +6163,437 @@ unsigned PEStreamingConcat::test_width(Design*des, NetScope*scope,
       return expr_width_;
 }
 
-NetExpr* PEStreamingConcat::elaborate_expr(Design*des, NetScope*,
-					   ivl_type_t, unsigned) const
+/*
+ * Elaborate the slice size. It is the width of a type, or a constant
+ * expression that is greater than zero.
+ */
+bool PEStreamingConcat::elaborate_slice_size_(Design*des, NetScope*scope,
+					      unsigned long&size) const
 {
-      cerr << get_fileline() << ": sorry: Streaming concatenation not "
-	   << "supported." << endl;
+      if (slice_->test_type(des, scope)) {
+	    ivl_type_t type = slice_->elaborate_type(des, scope);
+	    if (!type)
+		  return false;
+
+	    if (!type->packed() || type->packed_width() <= 0) {
+		  cerr << get_fileline() << ": sorry: The slice size of a "
+		       << "streaming concatenation can only be given by a "
+		       << "packed type." << endl;
+		  des->errors += 1;
+		  return false;
+	    }
+
+	    size = type->packed_width();
+	    return true;
+      }
+
+      NetExpr*tmp = elab_and_eval(des, scope, slice_.get(), -1, true);
+      const NetEConst*value = dynamic_cast<NetEConst*>(tmp);
+      bool flag = value && value->value().is_defined() &&
+		  !value->value().is_negative() && !value->value().is_zero();
+      if (flag)
+	    size = value->value().as_ulong();
+      delete tmp;
+
+      if (!flag) {
+	    cerr << get_fileline() << ": error: The slice size of a "
+		 << "streaming concatenation must be a constant that is "
+		 << "greater than zero." << endl;
+	    des->errors += 1;
+      }
+
+      return flag;
+}
+
+/*
+ * Check for an operand that is a whole unpacked array. These have the
+ * base type of their elements, so the expression type does not tell.
+ */
+static bool stream_operand_is_uarray(Design*des, NetScope*scope,
+				     const PExpr*parm)
+{
+      const PEIdent*ident = dynamic_cast<const PEIdent*>(parm);
+      if (!ident)
+	    return false;
+
+      symbol_search_results sr;
+      if (!symbol_search(ident, des, scope, ident->path(),
+			 ident->lexical_pos(), &sr))
+	    return false;
+
+      return sr.net && sr.path_tail.empty() &&
+	     sr.net->unpacked_dimensions() > sr.path_head.back().index.size();
+}
+
+/*
+ * Only data with a fixed number of bits can be streamed so far. Give the
+ * name of the other kinds of data for the messages.
+ */
+static const char* stream_unsupported_kind(ivl_variable_type_t type)
+{
+      switch (type) {
+	  case IVL_VT_STRING:
+	    return "strings";
+	  case IVL_VT_DARRAY:
+	    return "dynamic arrays";
+	  case IVL_VT_QUEUE:
+	    return "queues";
+	  case IVL_VT_CLASS:
+	    return "class objects";
+	  default:
+	    return nullptr;
+      }
+}
+
+NetExpr* PEStreamingConcat::elaborate_operand_(Design*des, NetScope*scope,
+					       PExpr*parm,
+					       unsigned flags) const
+{
+      if (auto stream = dynamic_cast<const PEStreamingConcat*>(parm))
+	    return stream->elaborate_stream_(des, scope, flags);
+
+      width_mode_t mode = SIZED;
+      unsigned wid = parm->test_width(des, scope, mode);
+
+      if (parm->expr_type() == IVL_VT_REAL) {
+	    cerr << parm->get_fileline() << ": error: Streaming "
+		 << "concatenation operand can not be real: " << *parm
+		 << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
+
+      const char*kind = stream_unsupported_kind(parm->expr_type());
+      if (!kind && stream_operand_is_uarray(des, scope, parm))
+	    kind = "unpacked arrays";
+      if (kind) {
+	    cerr << parm->get_fileline() << ": sorry: Streaming "
+		 << "concatenation of " << kind << " is not supported: "
+		 << *parm << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
+
+      NetExpr*expr = parm->elaborate_expr(des, scope, wid, flags);
+      if (!expr)
+	    return nullptr;
+
+      eval_expr(expr, -1);
+
+      if (mode != SIZED) {
+	    cerr << parm->get_fileline() << ": error: Streaming "
+		 << "concatenation operand \"" << *parm
+		 << "\" has indefinite width." << endl;
+	    des->errors += 1;
+	    delete expr;
+	    return nullptr;
+      }
+
+      return expr;
+}
+
+/*
+ * An item of a stream that is split between slices is copied for each of
+ * its parts, so evaluating it again must give the same value and must
+ * not do anything else.
+ */
+static bool stream_item_is_plain(const NetExpr*item)
+{
+      if (dynamic_cast<const NetEConst*>(item))
+	    return true;
+      if (auto sig = dynamic_cast<const NetESignal*>(item)) {
+	    const NetExpr*word = sig->word_index();
+	    return !word || stream_item_is_plain(word);
+      }
+      if (auto prop = dynamic_cast<const NetEProperty*>(item))
+	    return !prop->get_index();
+
+      return false;
+}
+
+/*
+ * Add an operand to the list of items that make up a stream. A
+ * concatenation gives its operands one by one, so that slicing the stream
+ * gets down to the operands that it has to select from. A replication
+ * copies its operands for each repeat, so it only does that if they are
+ * plain. Otherwise it stays one item.
+ */
+static void stream_add_item(vector<NetExpr*>&items, NetExpr*expr)
+{
+      NetEConcat*cat = dynamic_cast<NetEConcat*>(expr);
+      if (!cat) {
+	    items.push_back(expr);
+	    return;
+      }
+
+      bool split = cat->repeat() > 0;
+      if (cat->repeat() > 1) {
+	    for (unsigned idx = 0 ; idx < cat->nparms() ; idx += 1) {
+		  if (!stream_item_is_plain(cat->parm(idx)))
+			split = false;
+	    }
+      }
+
+      if (!split) {
+	    items.push_back(cat);
+	    return;
+      }
+
+	// The copies all look the same, so the originals can go last.
+      for (unsigned rep = 1 ; rep < cat->repeat() ; rep += 1) {
+	    for (unsigned idx = 0 ; idx < cat->nparms() ; idx += 1)
+		  items.push_back(cat->parm(idx)->dup_expr());
+      }
+      for (unsigned idx = 0 ; idx < cat->nparms() ; idx += 1)
+	    stream_add_item(items, cat->take_parm(idx));
+      delete cat;
+}
+
+/*
+ * Make the part select [base +: wid] of an item of a stream. This is only
+ * done for variables, nets, class properties and constants, and for
+ * constant part selects of these. Return nullptr for anything else.
+ */
+static NetExpr* stream_select_item(const NetExpr*item, long base,
+				   unsigned long wid)
+{
+      const NetExpr*sub = item;
+      if (auto sel = dynamic_cast<const NetESelect*>(item)) {
+	    auto sel_base = dynamic_cast<const NetEConst*>(sel->select());
+	    if (!sel_base || !sel_base->value().is_defined() ||
+		sel->select_type() != IVL_SEL_OTHER)
+		  return nullptr;
+
+	    base += sel_base->value().as_long();
+	    sub = sel->sub_expr();
+      }
+
+      if (!type_is_vectorable(sub->expr_type()) || !stream_item_is_plain(sub))
+	    return nullptr;
+
+      NetExpr*res = new NetESelect(sub->dup_expr(),
+				   new NetEConst(verinum(base)), wid);
+      res->set_line(*item);
+      eval_expr(res, -1);
+      return res;
+}
+
+/*
+ * Reverse the order of the slices of a stream. The items are the operands
+ * of the stream, most significant first. The slices are cut starting at
+ * the least significant bit of the stream, so if the slice size does not
+ * divide the width of the stream then the last, most significant slice
+ * is the short one. An item that crosses the border of a slice is split
+ * into part selects, one for each slice that it is in. That makes as
+ * many selects as there are bits when the bits of a vector are reversed.
+ */
+bool PEStreamingConcat::reverse_slices_(Design*des, vector<NetExpr*>&items,
+					unsigned long width,
+					unsigned long size) const
+{
+      enum state_t { UNUSED, MOVED, FAILED };
+      vector<state_t> state (items.size(), UNUSED);
+      vector<NetExpr*> res;
+      bool flag = true;
+
+      for (unsigned long lsb = 0 ; lsb < width ; lsb += size) {
+	    unsigned long msb = min(lsb + size, width);
+
+	      // Collect the bits [lsb, msb) of the stream.
+	    unsigned long item_lsb = width;
+	    for (size_t idx = 0 ; idx < items.size() ; idx += 1) {
+		  unsigned long item_wid = items[idx]->expr_width();
+		  item_lsb -= item_wid;
+
+		  unsigned long part_lsb = max(lsb, item_lsb);
+		  unsigned long part_msb = min(msb, item_lsb + item_wid);
+		  if (part_lsb >= part_msb || state[idx] == FAILED)
+			continue;
+
+		  if (part_msb - part_lsb == item_wid) {
+			res.push_back(items[idx]);
+			state[idx] = MOVED;
+			continue;
+		  }
+
+		  NetExpr*part = stream_select_item(items[idx],
+						    part_lsb - item_lsb,
+						    part_msb - part_lsb);
+		  if (part) {
+			res.push_back(part);
+			continue;
+		  }
+
+		  cerr << get_fileline() << ": sorry: The operand "
+		       << *items[idx] << " of this streaming concatenation "
+		       << "is split between slices. That is only supported "
+		       << "for variables, nets, class properties, constants "
+		       << "and constant part selects of them." << endl;
+		  des->errors += 1;
+		  state[idx] = FAILED;
+		  flag = false;
+	    }
+      }
+
+      for (size_t idx = 0 ; idx < items.size() ; idx += 1) {
+	    if (state[idx] != MOVED)
+		  delete items[idx];
+      }
+      items.swap(res);
+
+      return flag;
+}
+
+NetExpr* PEStreamingConcat::elaborate_stream_(Design*des, NetScope*scope,
+					      unsigned flags) const
+{
+      flags &= ~SYS_TASK_ARG; // don't propagate the SYS_TASK_ARG flag
+
+      bool flag = true;
+
+	// The slice size is checked even if >> does not use it.
+      unsigned long size = 1;
+      if (slice_ && !elaborate_slice_size_(des, scope, size))
+	    flag = false;
+
+	// Pack the operands left to right into the stream.
+      vector<NetExpr*> items;
+      unsigned long width = 0;
+      for (PExpr*parm : parms_) {
+	    NetExpr*expr = elaborate_operand_(des, scope, parm, flags);
+	    if (!expr) {
+		  flag = false;
+		  continue;
+	    }
+
+	    width += expr->expr_width();
+	    if (reverse_)
+		  stream_add_item(items, expr);
+	    else
+		  items.push_back(expr);
+      }
+
+      if (flag) {
+	    unsigned long sum = 0;
+	    for (const NetExpr*item : items)
+		  sum += item->expr_width();
+	    ivl_assert(*this, sum == width);
+      }
+
+      if (flag && reverse_ && size < width)
+	    flag = reverse_slices_(des, items, width, size);
+
+      if (!flag) {
+	    for (NetExpr*item : items)
+		  delete item;
+	    return nullptr;
+      }
+
+      NetEConcat*res = new NetEConcat(items.size(), 1, IVL_VT_LOGIC);
+      for (size_t idx = 0 ; idx < items.size() ; idx += 1)
+	    res->set(idx, items[idx]);
+      res->set_line(*this);
+      ivl_assert(*this, res->expr_width() == width);
+
+      return res;
+}
+
+/*
+ * The target of an assignment can not be narrower than the stream. If it
+ * is wider, then the stream is left aligned and zero filled on the right,
+ * which is not what other expressions do.
+ */
+NetExpr* PEStreamingConcat::elaborate_rval(Design*des, NetScope*scope,
+					   unsigned lv_width,
+					   unsigned flags) const
+{
+      NetExpr*res = elaborate_stream_(des, scope, flags);
+      if (!res)
+	    return nullptr;
+
+      unsigned width = res->expr_width();
+      if (width > lv_width) {
+	    cerr << get_fileline() << ": error: The streaming concatenation "
+		 << "has " << width << " bits, which is more than the "
+		 << lv_width << " bits of the target." << endl;
+	    des->errors += 1;
+	    delete res;
+	    return nullptr;
+      }
+
+      if (width < lv_width) {
+	    NetEConcat*pad = new NetEConcat(2, 1, IVL_VT_LOGIC);
+	    pad->set(0, res);
+	    pad->set(1, make_const_0(lv_width - width));
+	    pad->set_line(*this);
+	    res = pad;
+      }
+
+      return res;
+}
+
+/*
+ * A cast keeps all the bits of the stream and adds none, so the type has
+ * to be as wide as the stream.
+ */
+NetExpr* PEStreamingConcat::elaborate_cast(Design*des, NetScope*scope,
+					   ivl_type_t type,
+					   unsigned flags) const
+{
+      if (!type->packed())
+	    return elaborate_expr(des, scope, type, flags);
+
+      NetExpr*res = elaborate_stream_(des, scope, flags);
+      if (!res)
+	    return nullptr;
+
+      if (res->expr_width() != (unsigned long)type->packed_width()) {
+	    cerr << get_fileline() << ": error: The streaming concatenation "
+		 << "has " << res->expr_width() << " bits and can not be "
+		 << "cast to a type that has " << type->packed_width()
+		 << " bits." << endl;
+	    des->errors += 1;
+	    delete res;
+	    return nullptr;
+      }
+
+      return res;
+}
+
+/*
+ * The stream is the source of an assignment to a target of the given type.
+ */
+NetExpr* PEStreamingConcat::elaborate_expr(Design*des, NetScope*scope,
+					   ivl_type_t type,
+					   unsigned flags) const
+{
+      if (type->packed() && type->packed_width() > 0)
+	    return elaborate_rval(des, scope, type->packed_width(), flags);
+
+      const char*kind = stream_unsupported_kind(type->base_type());
+      if (dynamic_cast<const netuarray_t*>(type))
+	    kind = "unpacked arrays";
+      if (!kind)
+	    return elaborate_expr(des, scope, 0U, flags);
+
+      cerr << get_fileline() << ": sorry: Streaming concatenation to "
+	   << kind << " is not supported." << endl;
       des->errors += 1;
       return nullptr;
 }
 
+/*
+ * This is how other expressions elaborate their operands, and a streaming
+ * concatenation can not be one of those. It also gets here if it is used
+ * as a self-determined expression.
+ */
 NetExpr* PEStreamingConcat::elaborate_expr(Design*des, NetScope*,
 					   unsigned, unsigned) const
 {
-      cerr << get_fileline() << ": sorry: Streaming concatenation not "
-	   << "supported." << endl;
+      cerr << get_fileline() << ": sorry: A streaming concatenation is "
+	   << "only supported as the source of an assignment to a packed "
+	   << "type, as the operand of a cast to a packed type and inside "
+	   << "another streaming concatenation." << endl;
       des->errors += 1;
       return nullptr;
 }

@@ -375,7 +375,38 @@ class PEStreamingConcat : public PExpr {
       NetExpr*elaborate_expr(Design*des, NetScope*scope,
 			     unsigned expr_wid, unsigned flags) const override;
 
+	// A streaming concatenation is not an operand like any other. It
+	// can only be the source of an assignment, the operand of a cast
+	// or an operand of another streaming concatenation, and these
+	// methods elaborate it for those places.
+
+	// The stream as the source of an assignment to a packed target that
+	// is lv_width bits wide.
+      NetExpr*elaborate_rval(Design*des, NetScope*scope,
+			     unsigned lv_width, unsigned flags) const;
+	// The stream as the operand of a cast to the given type.
+      NetExpr*elaborate_cast(Design*des, NetScope*scope,
+			     ivl_type_t type, unsigned flags) const;
+
+	// Unpacking a stream into the target of an assignment is not
+	// supported yet. These report that.
+      NetNet*elaborate_lnet(Design*des, NetScope*scope,
+			    bool var_allowed_in_sv) const override;
+      NetAssign_*elaborate_lval(Design*des, NetScope*scope,
+				bool is_cassign, bool is_force,
+				bool is_init = false) const override;
+
     private:
+	// The stream itself, as wide as its operands together.
+      NetExpr*elaborate_stream_(Design*des, NetScope*scope,
+				unsigned flags) const;
+      NetExpr*elaborate_operand_(Design*des, NetScope*scope,
+				 PExpr*parm, unsigned flags) const;
+      bool elaborate_slice_size_(Design*des, NetScope*scope,
+				 unsigned long&size) const;
+      bool reverse_slices_(Design*des, std::vector<NetExpr*>&items,
+			   unsigned long width, unsigned long size) const;
+
       bool reverse_;
       std::unique_ptr<PExpr> slice_;
       std::vector<PExpr*>parms_;
