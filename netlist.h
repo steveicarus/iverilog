@@ -4261,6 +4261,7 @@ class NetSTask  : public NetProc {
       virtual void nex_output(NexusSet&) override;
       virtual bool emit_proc(struct target_t*) const override;
       virtual void dump(std::ostream&, unsigned ind) const override;
+      virtual DelayType delay_type(bool print_delay=false) const override;
       virtual bool check_synth(ivl_process_type_t pr_type, const NetScope*scope) const override;
       virtual bool evaluate_function(const LineInfo&loc,
                                      std::map<perm_string,LocalVar>&ctx) const override;

@@ -494,6 +494,7 @@ NetExpr* elaborate_rval_expr(Design*des, NetScope*scope, ivl_type_t lv_net_type,
 	    break;
 	  case IVL_VT_VOID:
 	  case IVL_VT_NO_TYPE:
+	  case IVL_VT_EVENT:
 	    ivl_assert(*expr, 0);
 	    break;
       }
@@ -3938,6 +3939,17 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 		 << " of net " << sr.net->name()
 		 << ", context scope=" << scope_path(scope)
 		 << endl;
+      }
+
+	// An event is elaborated by the event trigger or the event
+	// control that names it. It has no value for an expression.
+      if (dynamic_cast<const netevent_t*>(class_type->get_prop_type(pidx))) {
+	    cerr << get_fileline() << ": sorry: "
+		 << "The event " << comp.name << " of class "
+		 << class_type->get_name() << " can only be used in an "
+		 << "event trigger or an event control." << endl;
+	    des->errors += 1;
+	    return nullptr;
       }
 
       property_qualifier_t qual = class_type->get_prop_qual(pidx);

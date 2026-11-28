@@ -500,6 +500,7 @@ typedef enum ivl_variable_type_e ENUM_UNSIGNED_INT {
       IVL_VT_DARRAY  = 6,  /* Array (esp. dynamic array) */
       IVL_VT_CLASS   = 7,  /* SystemVerilog class instances */
       IVL_VT_QUEUE   = 8,  /* SystemVerilog queue instances */
+      IVL_VT_EVENT   = 9,  /* SystemVerilog events as class properties */
       IVL_VT_VECTOR  = IVL_VT_LOGIC /* For compatibility */
 } ivl_variable_type_t;
 

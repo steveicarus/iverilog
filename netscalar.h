@@ -1,7 +1,7 @@
 #ifndef IVL_netscalar_H
 #define IVL_netscalar_H
 /*
- * Copyright (c) 2013-2025 Stephen Williams (steve@icarus.com)
+ * Copyright (c) 2013-2026 Stephen Williams (steve@icarus.com)
  *
  *    This source code is free software; you can redistribute it
  *    and/or modify it in source code form under the terms of the GNU
@@ -64,6 +64,25 @@ class netchandle_t : public ivl_type_s {
 
     public:
       static netchandle_t type_chandle;
+};
+
+/*
+ * This is the type of an event that is a property of a class. Events
+ * that are declared in other scopes are NetEvent objects, and do not
+ * have a type.
+ */
+class netevent_t : public ivl_type_s {
+
+    public:
+      inline explicit netevent_t() { }
+      ~netevent_t() override;
+
+      ivl_variable_type_t base_type() const override;
+
+      std::ostream& debug_dump(std::ostream&) const override;
+
+    public:
+      static netevent_t type_event;
 };
 
 #endif /* IVL_netscalar_H */

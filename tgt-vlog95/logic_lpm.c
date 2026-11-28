@@ -2496,6 +2496,7 @@ void dump_nexus_information(ivl_scope_t scope, ivl_nexus_t nex)
 		      case IVL_VT_DARRAY:  fprintf(stderr, " dynamic array"); break;
 		      case IVL_VT_CLASS:   fprintf(stderr, " class"); break;
 		      case IVL_VT_QUEUE:   fprintf(stderr, " queue"); break;
+		      case IVL_VT_EVENT:   fprintf(stderr, " event"); break;
 		  }
 		  if (ivl_signal_signed(sig)) fprintf(stderr, " <signed>");
 	    } else fprintf(stderr, "Error: No/missing information!");

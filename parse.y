@@ -1775,6 +1775,12 @@ class_item /* IEEE1800-2005: A.1.8 */
   | K_const class_item_qualifier_opt list_of_variable_decl_assignments_with_type ';'
       { pform_class_property(@1, $2 | property_qualifier_t::make_const(), $3.type, $3.decl_assignments); }
 
+    /* An event is a class property too, but "event" is not parsed
+       as a data type. */
+
+  | property_qualifier_opt K_event event_variable_list ';'
+      { pform_class_events(@2, $1, $3); }
+
     /* IEEEE1800-2017: A.1.9 Class items: class_item ::= { property_qualifier} data_declaration */
 
     /* TODO: Restrict the access based on the property qualifier. */
@@ -8225,6 +8231,12 @@ non_block_statement_item
 	$$ = tmp;
       }
   | K_TRIGGER hierarchy_identifier ';'
+      { PTrigger*tmp = pform_new_trigger(@2, nullptr, *$2);
+	delete $2;
+	$$ = tmp;
+      }
+    /* An event of a class can be named with "this" or "super". */
+  | K_TRIGGER class_hierarchy_identifier ';'
       { PTrigger*tmp = pform_new_trigger(@2, nullptr, *$2);
 	delete $2;
 	$$ = tmp;

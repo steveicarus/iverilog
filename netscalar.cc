@@ -25,6 +25,7 @@ netreal_t netreal_t::type_real;
 netreal_t netreal_t::type_shortreal;
 netstring_t netstring_t::type_string;
 netchandle_t netchandle_t::type_chandle;
+netevent_t netevent_t::type_event;
 
 netreal_t::~netreal_t()
 {
@@ -51,4 +52,13 @@ netchandle_t::~netchandle_t()
 ivl_variable_type_t netchandle_t::base_type() const
 {
       return IVL_VT_VOID;
+}
+
+netevent_t::~netevent_t()
+{
+}
+
+ivl_variable_type_t netevent_t::base_type() const
+{
+      return IVL_VT_EVENT;
 }

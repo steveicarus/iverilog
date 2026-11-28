@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2012  Stephen Williams (steve@icarus.com)
+ * Copyright (c) 2012-2026 Stephen Williams (steve@icarus.com)
  *
  *    This source code is free software; you can redistribute it
  *    and/or modify it in source code form under the terms of the GNU
@@ -72,6 +72,9 @@ void show_net_type(ivl_type_t net_type)
 	  case IVL_VT_VOID:
 	    fprintf(out, "void");
 	    break;
+	  case IVL_VT_EVENT:
+	    fprintf(out, "event");
+	    break;
       }
 
       unsigned packed_dimensions = ivl_type_packed_dimensions(net_type);
@@ -135,6 +138,11 @@ void show_type_of_signal(ivl_signal_t net)
 	    break;
 	  case IVL_VT_CLASS:
 	    fprintf(out, "class");
+	    break;
+	  case IVL_VT_EVENT:
+	      /* An event is only the type of a class property. */
+	    fprintf(out, "ERROR-EVENT");
+	    stub_errors += 1;
 	    break;
       }
 
