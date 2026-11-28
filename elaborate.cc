@@ -3305,6 +3305,19 @@ NetProc* PAssignNB::elaborate(Design*des, NetScope*scope) const
       }
 
       const auto lval_info = get_lval_info(lv);
+
+	// A class handle can be scheduled into a variable, but not yet
+	// into a class property or an element of an array.
+      if (lval_info.type == IVL_VT_CLASS &&
+	  (lv->word() || lv->nest() || lv->get_property_idx() >= 0)) {
+	    cerr << get_fileline() << ": sorry: Non-blocking assignment of "
+		    "a class handle to a class property or an array element "
+		    "is not supported." << endl;
+	    des->errors += 1;
+	    delete lv;
+	    return 0;
+      }
+
       NetExpr*rv = elaborate_rval_(des, scope, lv->net_type(),
 				   lval_info.type, lval_info.width);
       if (rv == 0) return 0;
