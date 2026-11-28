@@ -8345,8 +8345,7 @@ static void check_extern_types(Design*des, NetScope*class_scope,
 	    }
       }
 
-      if (proto.is_task)
-	    return;
+      if (proto.is_task || name == "new") return;
 
       ivl_type_t rtype;
       if (proto.ret_type == 0)
