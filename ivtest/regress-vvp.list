@@ -186,6 +186,7 @@ br_gh1840			vvp_tests/br_gh1840.json
 br_gh1853			vvp_tests/br_gh1853.json
 br_gh1855			vvp_tests/br_gh1855.json
 br_gh1863			vvp_tests/br_gh1863.json
+br_gh1872			vvp_tests/br_gh1872.json
 ca_func2			vvp_tests/ca_func2.json
 ca_time_real			vvp_tests/ca_time_real.json
 case1				vvp_tests/case1.json
@@ -934,6 +935,7 @@ sv_class_const_nested_block	vvp_tests/sv_class_const_nested_block.json
 sv_class_const_static_assign_fail	vvp_tests/sv_class_const_static_assign_fail.json
 sv_class_const_static_init	vvp_tests/sv_class_const_static_init.json
 sv_class_const_static_local_fail	vvp_tests/sv_class_const_static_local_fail.json
+sv_class_constructor_return_value_fail	vvp_tests/sv_class_constructor_return_value_fail.json
 sv_class_constructor_static_fail	vvp_tests/sv_class_constructor_static_fail.json
 sv_class_constructor_virtual_fail	vvp_tests/sv_class_constructor_virtual_fail.json
 sv_class_darray_delete		vvp_tests/sv_class_darray_delete.json
