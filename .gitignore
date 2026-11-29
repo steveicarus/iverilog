@@ -111,6 +111,7 @@ dep
 /driver-vpi/iverilog-vpi
 /ivl
 /ivlpp/ivlpp
+/ivtest/fst_async_api
 /ivtest/fst_enum_reader
 /vhdlpp/vhdlpp
 /vvp/vvp
@@ -121,6 +122,3 @@ dep
 # Check output
 /check.vvp
 /driver/top.vvp
-
-/ivtest/fst_async_api
-/ivtest/fst_async_api.exe
