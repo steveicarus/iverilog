@@ -121,3 +121,6 @@ dep
 # Check output
 /check.vvp
 /driver/top.vvp
+
+/ivtest/fst_async_api
+/ivtest/fst_async_api.exe

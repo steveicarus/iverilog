@@ -107,6 +107,23 @@ behavior.
   Generate FST format outputs instead of VCD format waveform dumps. This is
   the preferred output format if using GTKWave or Surfer for viewing waveforms.
 
+* -fst-parallel
+
+  Select FST output with an experimental Icarus background writer. Signal
+  values normally use the synchronous writer. At a pending block flush, one
+  worker processes the block while simulation buffers subsequent changes in
+  two bounded 32 MiB batches. Once the worker catches up, writing returns to
+  the simulation thread. The existing FST library remains synchronous; its
+  internal parallel mode is not enabled. This option can be combined with
+  ``-fst-speed`` or ``-fst-space``. Additional buffering and copying can make
+  short traces slower; performance depends on the workload.
+
+  Metadata changes wait for queued data. Queued ``$dumpflush`` requests are
+  submitted with the next time change. Closing the dump drains and joins the
+  worker. Setting a positive ``$dumplimit`` drains the queue and keeps that
+  file synchronous thereafter. Without pthread support, or if the worker
+  cannot be created, a warning is issued and serial output is used.
+
 * -lxt/-lxt2
 
   Generate LXT or LXT2format instead of VCD format waveform dumps. The LXT2
