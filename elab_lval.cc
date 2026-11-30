@@ -1196,9 +1196,7 @@ NetAssign_* PEIdent::elaborate_lval_net_class_member_(Design*des, NetScope*scope
 			    << " is constant in this method."
 			    << " (scope=" << scope_path(scope) << ")" << endl;
 		       des->errors++;
-		 } else if (!method_scope ||
-			    (method_scope->basename() != "new" &&
-			     method_scope->basename() != "new@")) {
+		 } else if (!method_scope || !method_scope->is_constructor()) {
 		       cerr << get_fileline() << ": error: "
 			    << "Property " << class_type->get_prop_name(pidx)
 			    << " is constant in this method."

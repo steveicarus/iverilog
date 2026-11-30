@@ -23,6 +23,7 @@
 # include  "tchk.h"
 # include  "arith.h"
 # include  "compile.h"
+# include  "event.h"
 # include  "logic.h"
 # include  "resolv.h"
 # include  "udp.h"
@@ -76,6 +77,8 @@ enum operand_e {
       OA_FUNC_PTR,
 	/* The operand is a second functor pointer */
       OA_FUNC_PTR2,
+	/* The operand is a waitable event functor. */
+      OA_WAIT_PTR,
 	/* The operand is a VPI handle */
       OA_VPI_PTR,
 	/* String */
@@ -177,10 +180,10 @@ static const struct opcode_table_s opcode_table[] = {
       { "%dup/str",  of_DUP_STR, 0, {OA_NONE,   OA_NONE,     OA_NONE} },
       { "%dup/vec4", of_DUP_VEC4,0, {OA_NONE,   OA_NONE,     OA_NONE} },
       { "%end",    of_END,    0,  {OA_NONE,     OA_NONE,     OA_NONE} },
-      { "%evctl",  of_EVCTL,  2,  {OA_FUNC_PTR, OA_BIT1,     OA_NONE} },
+      { "%evctl",  of_EVCTL,  2,  {OA_WAIT_PTR, OA_BIT1,     OA_NONE} },
       { "%evctl/c",of_EVCTLC, 0,  {OA_NONE,     OA_NONE,     OA_NONE} },
-      { "%evctl/i",of_EVCTLI, 2,  {OA_FUNC_PTR, OA_BIT1,     OA_NONE} },
-      { "%evctl/s",of_EVCTLS, 2,  {OA_FUNC_PTR, OA_BIT1,     OA_NONE} },
+      { "%evctl/i",of_EVCTLI, 2,  {OA_WAIT_PTR, OA_BIT1,     OA_NONE} },
+      { "%evctl/s",of_EVCTLS, 2,  {OA_WAIT_PTR, OA_BIT1,     OA_NONE} },
       { "%event",    of_EVENT,    1, {OA_FUNC_PTR, OA_NONE, OA_NONE} },
       { "%event/nb", of_EVENT_NB, 2, {OA_FUNC_PTR, OA_BIT1, OA_NONE} },
       { "%event/obj",of_EVENT_OBJ,1, {OA_NUMBER,   OA_NONE, OA_NONE} },
@@ -413,7 +416,7 @@ static const struct opcode_table_s opcode_table[] = {
       { "%uparr/sum/v",          of_UPARR_SUM_V,          2, {OA_FUNC_PTR, OA_BIT1, OA_NONE} },
       { "%uparr/xor/prop/v",     of_UPARR_XOR_PROP_V,     2, {OA_NUMBER,   OA_BIT1, OA_NONE} },
       { "%uparr/xor/v",          of_UPARR_XOR_V,          2, {OA_FUNC_PTR, OA_BIT1, OA_NONE} },
-      { "%wait",   of_WAIT,   1,  {OA_FUNC_PTR, OA_NONE,     OA_NONE} },
+      { "%wait",   of_WAIT,   1,  {OA_WAIT_PTR, OA_NONE,     OA_NONE} },
       { "%wait/fork",of_WAIT_FORK,0,{OA_NONE,   OA_NONE,     OA_NONE} },
       { "%wait/obj", of_WAIT_OBJ, 1,{OA_NUMBER, OA_NONE,     OA_NONE} },
       { "%xnor",   of_XNOR,   0,  {OA_NONE,     OA_NONE,     OA_NONE} },
@@ -674,6 +677,37 @@ void functor_ref_lookup(vvp_net_t**ref, char*lab)
       res->ref    = ref;
 
       resolv_submit(res);
+}
+
+struct wait_gen_resolv_list_s: public resolv_list_s {
+      wait_gen_resolv_list_s(waitable_hooks_s**ref, char*txt)
+      : resolv_list_s(txt), ref_(ref)
+      {
+      }
+
+      bool resolve(bool mes) override;
+
+    private:
+      waitable_hooks_s**ref_;
+};
+
+bool wait_gen_resolv_list_s::resolve(bool mes)
+{
+      vvp_net_t*net = vvp_net_lookup(label());
+      if (net) {
+	    *ref_ = dynamic_cast<waitable_hooks_s*>(net->fun);
+	    if (*ref_) return true;
+      }
+
+      if (mes) {
+	    fprintf(stderr, "unresolved wait reference: %s\n", label());
+      }
+      return false;
+}
+
+static void wait_ref_lookup(waitable_hooks_s**ref, char*lab)
+{
+      resolv_submit(new wait_gen_resolv_list_s(ref, lab));
 }
 
 /*
@@ -2049,6 +2083,17 @@ void compile_code(char*label, char*mnem, comp_operands_t opa)
 		  }
 
 		  functor_ref_lookup(&code->net2, opa->argv[idx].symb.text);
+		  break;
+
+		case OA_WAIT_PTR:
+		    /* Resolve the label to its waitable interface, postponing
+		       the lookup if the event has not been defined yet. */
+		  if (opa->argv[idx].ltype != L_SYMB) {
+			yyerror("operand format");
+			break;
+		  }
+
+		  wait_ref_lookup(&code->wait, opa->argv[idx].symb.text);
 		  break;
 
 		case OA_NUMBER:
