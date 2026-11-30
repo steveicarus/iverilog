@@ -292,7 +292,7 @@ struct vthread_s {
       vvp_context_t wt_context, rd_context;
       vector<pair<__vpiScope*, vvp_context_t> > owned_contexts;
 	/* These are used to pass non-blocking event control information. */
-      vvp_net_t*event;
+      waitable_hooks_s*event;
       uint64_t ecount;
 	/* Save the file/line information when available. */
     private:
@@ -3676,7 +3676,7 @@ bool of_EVENT_NB(vthread_t thr, vvp_code_t cp)
 bool of_EVCTL(vthread_t thr, vvp_code_t cp)
 {
       assert(thr->event == 0 && thr->ecount == 0);
-      thr->event = cp->net;
+      thr->event = cp->wait;
       thr->ecount = thr->words[cp->bit_idx[0]].w_uint;
       return true;
 }
@@ -3690,7 +3690,7 @@ bool of_EVCTLC(vthread_t thr, vvp_code_t)
 bool of_EVCTLI(vthread_t thr, vvp_code_t cp)
 {
       assert(thr->event == 0 && thr->ecount == 0);
-      thr->event = cp->net;
+      thr->event = cp->wait;
       thr->ecount = cp->bit_idx[0];
       return true;
 }
@@ -3698,7 +3698,7 @@ bool of_EVCTLI(vthread_t thr, vvp_code_t cp)
 bool of_EVCTLS(vthread_t thr, vvp_code_t cp)
 {
       assert(thr->event == 0 && thr->ecount == 0);
-      thr->event = cp->net;
+      thr->event = cp->wait;
       int64_t val = thr->words[cp->bit_idx[0]].w_int;
       if (val < 0) val = 0;
       thr->ecount = val;
@@ -8744,8 +8744,7 @@ bool of_WAIT(vthread_t thr, vvp_code_t cp)
       thr->waiting_for_event = 1;
 
 	/* Add this thread to the list in the event. */
-      waitable_hooks_s*ep = dynamic_cast<waitable_hooks_s*> (cp->net->fun);
-      assert(ep);
+      waitable_hooks_s*ep = cp->wait;
       thr->wait_next = ep->add_waiting_thread(thr);
 
 	/* Return false to suspend this thread. */

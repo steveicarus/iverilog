@@ -1386,6 +1386,9 @@ class NetScope : public Definitions, public Attrib {
       inline TYPE type() const { return type_; }
       void print_type(std::ostream&) const;
 
+	// True for explicit constructors and generated class initializers.
+      bool is_constructor() const;
+
 	// This provides a link to the variable initialization process
 	// for use when evaluating a constant function. Note this is
 	// only used for static functions - the variable initialization
@@ -2779,7 +2782,9 @@ class NetBUFZ  : public NetNode {
  *
  *     0   -- Output (always returns 0 or 1)
  *     1   -- Input
- *     2   -- Input (wildcard input for EQX and EQZ variants)
+ *     2   -- Input
+ *
+ * XEQ and ZEQ match wildcards in either input.
  */
 class NetCaseCmp  : public NetNode {
 

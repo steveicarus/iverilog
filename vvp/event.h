@@ -108,23 +108,25 @@ class evctl_object : public evctl {
       vvp_object_t value_;
 };
 
+struct waitable_hooks_s;
+
 extern void schedule_evctl(class __vpiHandle*handle, double value,
-                           vvp_net_t*event, uint64_t ecount);
+                           waitable_hooks_s*event, uint64_t ecount);
 
 extern void schedule_evctl(vvp_net_ptr_t ptr, const vvp_vector4_t&value,
                            unsigned offset, unsigned wid,
-                           vvp_net_t*event, uint64_t ecount);
+                           waitable_hooks_s*event, uint64_t ecount);
 
 extern void schedule_evctl(vvp_array_t memory, unsigned index,
                            const vvp_vector4_t&value, unsigned offset,
-                           vvp_net_t*event, uint64_t ecount);
+                           waitable_hooks_s*event, uint64_t ecount);
 
 extern void schedule_evctl(vvp_array_t memory, unsigned index,
                            double value,
-                           vvp_net_t*event, uint64_t ecount);
+                           waitable_hooks_s*event, uint64_t ecount);
 
 extern void schedule_evctl(vvp_net_ptr_t ptr, const vvp_object_t&value,
-                           vvp_net_t*event, uint64_t ecount);
+                           waitable_hooks_s*event, uint64_t ecount);
 
 /*
  *  Event / edge detection functors

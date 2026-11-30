@@ -763,6 +763,14 @@ perm_string NetScope::basename() const
       return name_.peek_name();
 }
 
+bool NetScope::is_constructor() const
+{
+      if (type_ != FUNC || up_ == nullptr || up_->type() != CLASS) return false;
+
+      perm_string name = basename();
+      return name == "new" || name == "new@";
+}
+
 void NetScope::add_event(NetEvent*ev)
 {
       ivl_assert(*this, ev->scope_ == nullptr);

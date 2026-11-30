@@ -6880,10 +6880,12 @@ NetProc* PReturn::elaborate(Design*des, NetScope*scope) const
 
       ivl_assert(*this, target->type() == NetScope::FUNC);
 
-      if (target->func_def()->is_void()) {
+      if (target->func_def()->is_void() || target->is_constructor()) {
 	    if (expr_) {
 		  cerr << get_fileline() << ": error: "
-		       << "A value can't be returned from a void function." << endl;
+		       << "A value can't be returned from a "
+		       << (target->is_constructor() ? "constructor." : "void function.")
+		       << endl;
 		  des->errors += 1;
 		  return 0;
 	    }
@@ -8326,12 +8328,10 @@ static void check_extern_types(Design*des, NetScope*class_scope,
 			       const perm_string&cname, perm_string name,
 			       const PClass::extern_method_t&proto)
 {
-      if (!proto.defined || name == "new")
-	    return;
+      if (!proto.defined) return;
 
       NetScope*method = class_scope->child(hname_t(name));
-      if (method == 0)
-	    return;
+      if (method == nullptr) return;
 
       const string where = proto.get_fileline();
       const char*what = proto.is_task? "task" : "function";
@@ -8358,8 +8358,7 @@ static void check_extern_types(Design*des, NetScope*class_scope,
 	    }
       }
 
-      if (proto.is_task)
-	    return;
+      if (proto.is_task || method->is_constructor()) return;
 
       ivl_type_t rtype;
       if (proto.ret_type == 0)
