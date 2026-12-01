@@ -149,7 +149,9 @@ These flags affect the general behavior of the compiler.
     ``signal === 1'b1``.
 
     In scalar ``$setuphold`` and ``$recrem`` declarations, optional delayed
-    reference and data terminals receive zero-delay copies. Supplying the
+    reference and data terminals receive zero-delay copies. A destination can
+    be a local scalar net or a constant bit of a one-dimensional packed net.
+    Declarations sharing that bit must use the same source. Supplying the
     optional timestamp condition or timecheck condition produces a warning
     and skips that check. The delayed terminals still drive the cell.
     Other supported checks remain active and can be annotated.
