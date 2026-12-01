@@ -31,7 +31,7 @@ static void yyerror(const char*msg);
 
 /* Each delay block selects its INTERCONNECT update mode before its entries
    are reduced. A following ABSOLUTE block restores replacement semantics. */
-static bool interconnect_increment;
+static bool increment_delays;
 
 /* Decode a local name in place. Hierarchical names retain their escapes
    until sys_sdf.c splits them into individual components. */
@@ -443,8 +443,8 @@ deltype_list
 deltype
   : '(' K_PATHPULSE input_output_path_opt rvalue rvalue_opt ')'
   | '(' K_PATHPULSEPERCENT input_output_path_opt rvalue rvalue_opt ')'
-  | '(' K_ABSOLUTE { interconnect_increment = false; } del_def_list ')'
-  | '(' K_INCREMENT { interconnect_increment = true; } del_def_list ')'
+  | '(' K_ABSOLUTE { increment_delays = false; } del_def_list ')'
+  | '(' K_INCREMENT { increment_delays = true; } del_def_list ')'
   | '(' error ')'
     { vpi_printf("SDF ERROR: %s:%d: Invalid/malformed delay type\n",
 	         sdf_parse_path, @1.first_line); }
@@ -467,7 +467,7 @@ del_def
   | '(' K_COND conditional_port_expr
     '(' K_IOPATH port_spec port_instance delval_list ')' ')'
       { if ($3.key)
-            sdf_cond_iopath_delays($3.key, $6.vpi_edge, $6.string_val, $7, &$8, @2.first_line);
+            sdf_cond_iopath_delays($3.key, false, $6.vpi_edge, $6.string_val, $7, &$8, @2.first_line);
         else if (sdf_flag_warning) vpi_printf("SDF WARNING: %s:%d: "
                                              "COND not supported.\n",
                                              sdf_parse_path, @2.first_line);
@@ -476,7 +476,7 @@ del_def
   | '(' K_COND QSTRING conditional_port_expr
     '(' K_IOPATH port_spec port_instance delval_list ')' ')'
       { if ($4.key)
-            sdf_cond_iopath_delays($4.key, $7.vpi_edge, $7.string_val, $8, &$9, @2.first_line);
+            sdf_cond_iopath_delays($4.key, false, $7.vpi_edge, $7.string_val, $8, &$9, @2.first_line);
         else if (sdf_flag_warning) vpi_printf("SDF WARNING: %s:%d: "
                                              "COND not supported.\n",
                                              sdf_parse_path, @2.first_line);
@@ -486,9 +486,11 @@ del_def
       { vpi_printf("SDF ERROR: %s:%d: Invalid/malformed COND\n",
 	           sdf_parse_path, @2.first_line); }
   | '(' K_CONDELSE '(' K_IOPATH port_spec port_instance delval_list ')' ')'
-      { if (sdf_flag_warning) vpi_printf("SDF WARNING: %s:%d: "
-	                                 "CONDELSE not supported.\n",
-	                                 sdf_parse_path, @2.first_line);
+      { if (increment_delays)
+              vpi_printf("SDF WARNING: %s:%d: INCREMENT CONDELSE is not supported.\n",
+                         sdf_parse_path, @2.first_line);
+        else
+              sdf_cond_iopath_delays(0, true, $5.vpi_edge, $5.string_val, $6, &$7, @2.first_line);
 	free($5.string_val);
 	free($6);
       }
@@ -502,7 +504,7 @@ del_def
 	                 "port1 = %s index = %d, port2 = %s index = %d\n",
 	                 sdf_parse_path, @2.first_line, $3.name, $3.index, $4.name, $4.index);
 	}
-	sdf_interconnect_delays($3, $4, &$5, interconnect_increment, @2.first_line);
+	sdf_interconnect_delays($3, $4, &$5, increment_delays, @2.first_line);
 	free($3.name);
 	free($4.name);
       }
