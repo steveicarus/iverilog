@@ -871,6 +871,8 @@ static void emit_specify_paths(ivl_scope_t scope, ivl_signal_t sig)
             if (port) {
                   emit_id(ivl_signal_basename(port));
                   fprintf(vlog_out, "[%d]", bit);
+            } else if ((port = ivl_path_scalar_source(dpath))) {
+                  emit_id(ivl_signal_basename(port));
             } else emit_nexus_as_ca(scope, source, 0, 0);
 	    if (ivl_path_is_parallel(dpath)) {
 		  fprintf(vlog_out, " =>");

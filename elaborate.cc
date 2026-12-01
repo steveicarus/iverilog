@@ -7951,16 +7951,26 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
 		  }
 
 		  if (!cur_src->index.empty() || path->dst_selected) {
+                        const auto*expr = dynamic_cast<const PENumber*>(data_source_expression);
+                        const bool scalar_edge = cur_src->index.empty() &&
+                              src_sig->vector_width() == 1 && edge && !polarity_ &&
+                              expr && expr->value().len() == 1 &&
+                              expr->value().get(0) == verinum::Vx;
+                        const bool bit_pair = !cur_src->index.empty() &&
+                              !edge && !data_source_expression;
                         if (full_flag_ || src.size() != 1 || dst.size() != 1 ||
-                            edge || data_source_expression ||
-                            cur_src->index.empty() || !path->dst_selected) {
-                              cerr << get_fileline() << ": sorry: selected module path requires a simple parallel pair of bit selects." << endl;
+                            !path->dst_selected || !(scalar_edge || bit_pair)) {
+                              cerr << get_fileline() << ": sorry: unsupported selected module path." << endl;
                               des->errors += 1;
                               continue;
                         }
-                        if (!module_path_bit(des, scope, *cur_src, src_sig, path->src_index))
-                              continue;
-                        path->selected_source = src_sig;
+                        if (scalar_edge) {
+                              path->scalar_bitpath_source = src_sig;
+                        } else {
+                              if (!module_path_bit(des, scope, *cur_src, src_sig, path->src_index))
+                                    continue;
+                              path->selected_source = src_sig;
+                        }
                   }
 
                   if ( (src_sig->port_type() != NetNet::PINPUT)

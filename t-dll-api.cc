@@ -2004,6 +2004,11 @@ extern ivl_scope_t ivl_path_scope(ivl_delaypath_t obj)
       return obj->scope;
 }
 
+extern ivl_signal_t ivl_path_scalar_source(ivl_delaypath_t path)
+{
+      return path->scalar_bitpath_source;
+}
+
 extern ivl_signal_t ivl_path_source_bit(ivl_delaypath_t path, int*index)
 {
       if (path->selected_source) *index = path->src_index;
