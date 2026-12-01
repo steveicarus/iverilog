@@ -655,7 +655,7 @@ static void sdf_single_limit(int check_type, const char* check_name,
       int edge = event.port.vpi_edge;
       const char* reference = event.port.string_val;
       if (!reference || event.condition.kind == SDF_TCHK_COND_UNSUPPORTED) {
-            vpi_printf("SDF WARNING: %s:%d: conditional or hierarchical %s event not supported.\n",
+            vpi_printf("SDF WARNING: %s:%d: Unsupported event form for %s. Skipping this entry.\n",
                        sdf_fname, lineno, check_name);
             return;
       }
