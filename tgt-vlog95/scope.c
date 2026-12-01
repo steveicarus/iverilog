@@ -874,12 +874,9 @@ static void emit_specify_paths(ivl_scope_t scope, ivl_signal_t sig)
 	    }
 	      /* The compiler does not keep the source expression for an edge
 	       * sensitive path so add a constant to get the syntax right. */
-	    if (posedge || negedge) {
-		  fprintf(vlog_out, "(%s : 1'bx /* Missing */)",
-		                    ivl_signal_basename(sig));
-	    } else {
-		  fprintf(vlog_out, "%s", ivl_signal_basename(sig));
-	    }
+	    if (posedge || negedge) fprintf(vlog_out, "(");
+	    emit_id(ivl_signal_basename(sig));
+	    if (posedge || negedge) fprintf(vlog_out, " : 1'bx /* Missing */)");
 	    fprintf(vlog_out, ") = (");
 	    emit_path_delay(scope, dpath);
 	    fprintf(vlog_out, ");\n");
