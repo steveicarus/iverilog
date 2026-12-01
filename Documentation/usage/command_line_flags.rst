@@ -156,10 +156,12 @@ These flags affect the general behavior of the compiler.
     Signed combined timing checks are
     approximate: a negative HDL limit, or a negative SDF component applied
     to a combined check, is diagnosed and treated as zero. Standalone checks
-    require nonnegative HDL limits. A negative SDF limit on a matching
-    standalone check reports an SDF error and sets its limit to zero. An
-    unmatched SDF timing check reports an SDF error and annotation continues
-    with the next record.
+    require nonnegative HDL limits. If a negative SDF limit matches a
+    ``$setup``, ``$hold``, ``$recovery`` or ``$removal`` check, the annotator
+    reports an SDF error and sets the limit to zero. For WIDTH and PERIOD,
+    it reports an SDF error and retains the previous limit. An unmatched SDF
+    timing check reports an SDF error and annotation continues with the next
+    record.
 
   * std-include/no-std-include
 
