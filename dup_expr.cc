@@ -303,9 +303,9 @@ NetEUFunc* NetEUFunc::dup_expr() const
 
       tmp = new NetEUFunc(scope_, func_, result_sig_->dup_expr(), tmp_parms,
                           need_const_);
-      tmp->nonvirtual_ = nonvirtual_;
-
       ivl_assert(*this, tmp);
+
+      tmp->nonvirtual_ = nonvirtual_;
       tmp->expr_width(expr_width());
       tmp->cast_signed(has_sign());
       tmp->set_line(*this);
