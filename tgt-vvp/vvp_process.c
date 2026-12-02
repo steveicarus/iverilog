@@ -2042,9 +2042,45 @@ static int show_ref_bind(ivl_statement_t net)
       return rc;
 }
 
+/*
+ * The event of a class object is a property of the object. Put the
+ * object on the object stack and either trigger its event, or wait for
+ * it. The thread that waits keeps the event on its stack until it wakes
+ * up.
+ */
+static int show_class_event(ivl_statement_t net, bool is_wait)
+{
+      show_stmt_file_line(net, is_wait ? "Wait for the event of an object."
+				       : "Trigger the event of an object.");
+
+      if (ivl_stmt_parm_count(net) != 1)
+	    return 1;
+
+      ivl_expr_t parm = ivl_stmt_parm(net, 0);
+      assert(ivl_expr_type(parm) == IVL_EX_PROPERTY);
+      assert(ivl_expr_value(parm) == IVL_VT_EVENT);
+
+      fprintf(vvp_out, "    %%load/obj v%p_0;\n", ivl_expr_signal(parm));
+
+      if (is_wait) {
+	    fprintf(vvp_out, "    %%wait/obj %u;\n", ivl_expr_property_idx(parm));
+	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
+      } else {
+	    fprintf(vvp_out, "    %%event/obj %u;\n", ivl_expr_property_idx(parm));
+      }
+
+      return 0;
+}
+
 static int show_system_task_call(ivl_statement_t net)
 {
       const char*stmt_name = ivl_stmt_name(net);
+
+      if (strcmp(stmt_name,"$ivl_class_event$trigger") == 0)
+	    return show_class_event(net, false);
+
+      if (strcmp(stmt_name,"$ivl_class_event$wait") == 0)
+	    return show_class_event(net, true);
 
       if (strcmp(stmt_name,"$ivl_ref_bind") == 0)
 	    return show_ref_bind(net);

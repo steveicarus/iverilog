@@ -534,6 +534,15 @@ This instruction is used to send a pulse to an event object. The
 <functor-label> is an event variable. This instruction simply writes
 an arbitrary value to the event to trigger the event.
 
+* %event/obj <pid>
+
+Pop a class object from the object stack and trigger its event
+property <pid>, which schedules all the threads that wait for it. An
+event property has the type "e", and each class object has its own
+event object for it, so there is no functor to name and the event is
+found through the class object instead. If the popped object is nil,
+this reports an error and triggers nothing.
+
 * %file_line <file> <line> <description>
 
 This command emits the provided file and line information along with
@@ -1381,6 +1390,15 @@ This instruction puts the current thread to sleep until all the detached
 children have finished executing. The last detached child is responsible
 for restarting the parent when it finishes.
 
+* %wait/obj <pid>
+
+Pop a class object from the object stack and place the thread in the
+list of threads that wait for its event property <pid>, see
+%event/obj. The event object is pushed in place of the class object,
+so that the thread holds on to it while it waits, and the code that
+follows must pop it. If the popped object is nil, this reports an
+error, pushes nil, and the thread does not wake up again.
+
 * %xnor
 
 This instruction pops two vectors from the vec4 stack, does a bitwise
@@ -1409,7 +1427,7 @@ table for the xor is:
 ::
 
     /*
-     * Copyright (c) 2001-2024 Stephen Williams (steve@icarus.com)
+     * Copyright (c) 2001-2026 Stephen Williams (steve@icarus.com)
      *
      *    This source code is free software; you can redistribute it
      *    and/or modify it in source code form under the terms of the GNU

@@ -205,6 +205,11 @@ ivl_type_t chandle_type_t::elaborate_type_raw(Design*des, NetScope*) const
       return &netchandle_t::type_chandle;
 }
 
+ivl_type_t event_type_t::elaborate_type_raw(Design*, NetScope*) const
+{
+      return &netevent_t::type_event;
+}
+
 ivl_type_t parray_type_t::elaborate_type_raw(Design*des, NetScope*scope) const
 {
       netranges_t packed;

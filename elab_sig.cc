@@ -454,10 +454,28 @@ void netclass_t::elaborate_sig(Design*des, PClass*p_class)
 		       << " type=" << *use_type << endl;
 	    }
 
+	    if (dynamic_cast<const netevent_t*> (use_type) &&
+	        (cur->second.qual.test_rand() || cur->second.qual.test_randc())) {
+		  cerr << cur->second.get_fileline() << ": error: "
+		       << "The event " << cur->first
+		       << " can not be declared rand or randc." << endl;
+		  des->errors += 1;
+	    }
+
 	    set_property(cur->first, cur->second.qual, use_type);
 
 	    if (! cur->second.qual.test_static())
 		  continue;
+
+	      // A static event belongs to the class and not to an
+	      // object, so it is an ordinary named event in the scope
+	      // of the class.
+	    if (dynamic_cast<const netevent_t*> (use_type)) {
+		  NetEvent*eve = new NetEvent(cur->first);
+		  eve->set_line(cur->second);
+		  class_scope_->add_event(eve);
+		  continue;
+	    }
 
 	    if (debug_elaborate) {
 		  cerr << p_class->get_fileline() << ": netclass_t::elaborate_sig: "

@@ -267,6 +267,10 @@ struct vthread_s {
 	    stack_obj_[stack_obj_size_] = obj;
 	    stack_obj_size_ += 1;
       }
+      inline bool object_stack_empty(void) const
+      {
+	    return stack_obj_size_ == 0;
+      }
 
 	/* My parent sets this when it wants me to wake it up. */
       unsigned i_am_joining      :1;
@@ -3035,6 +3039,31 @@ bool of_DELETE_TAIL(vthread_t thr, vvp_code_t cp)
       return true;
 }
 
+/*
+ * A thread that waits in a %wait/obj is in the list of threads of the
+ * event object on top of its object stack. When such a thread is
+ * disabled, take it out of that list. Otherwise the dead thread would
+ * hold the event, and the event the thread, until the event is
+ * triggered, which may never happen.
+ */
+static void leave_event_object(vthread_t thr)
+{
+      if (! thr->waiting_for_event) return;
+      if (thr->object_stack_empty()) return;
+
+      vvp_event_object*event = thr->peek_object().peek<vvp_event_object>();
+      if (event == 0) return;
+
+      for (vthread_t*cur = &event->waiting_threads()
+		 ; *cur ; cur = &(*cur)->wait_next) {
+	    if (*cur != thr) continue;
+	    *cur = thr->wait_next;
+	    thr->wait_next = 0;
+	    thr->waiting_for_event = 0;
+	    return;
+      }
+}
+
 static bool do_disable(vthread_t thr, vthread_t match)
 {
       bool flag = false;
@@ -3047,6 +3076,8 @@ static bool do_disable(vthread_t thr, vthread_t match)
       thr->pc = codespace_null();
       thr->i_was_disabled = 1;
       thr->i_have_ended = 1;
+
+      leave_event_object(thr);
 
 	/* Turn off all the children of the thread. Simulate a %join
 	   for as many times as needed to clear the results of all the
@@ -3634,6 +3665,32 @@ bool of_EVENT_NB(vthread_t thr, vvp_code_t cp)
 
       delay = thr->words[cp->bit_idx[0]].w_uint;
       schedule_propagate_event(cp->net, delay);
+      return true;
+}
+
+/*
+ * %event/obj <pid>
+ *
+ * Pop a class object from the object stack and trigger the event that
+ * is its property <pid>.
+ */
+bool of_EVENT_OBJ(vthread_t thr, vvp_code_t cp)
+{
+      vvp_object_t obj;
+      thr->pop_object(obj);
+
+      vvp_cobject*cobj = obj.peek<vvp_cobject>();
+      if (cobj == 0) {
+	    cerr << thr->get_fileline()
+	         << "Error: event triggered through a null object handle."
+	         << endl;
+	    return true;
+      }
+
+      vvp_object_t val;
+      cobj->get_object(cp->number, val, 0);
+      val.peek<vvp_event_object>()->trigger();
+
       return true;
 }
 
@@ -8575,6 +8632,46 @@ bool of_WAIT(vthread_t thr, vvp_code_t cp)
 	/* Add this thread to the list in the event. */
       waitable_hooks_s*ep = cp->wait;
       thr->wait_next = ep->add_waiting_thread(thr);
+
+	/* Return false to suspend this thread. */
+      return false;
+}
+
+/*
+ * %wait/obj <pid>
+ *
+ * Pop a class object from the object stack and wait for the event that
+ * is its property <pid>. The event object is pushed in place of the
+ * class object, so the thread holds the event for as long as it is in
+ * the list of waiting threads. The code that follows pops it.
+ *
+ * A null object has no event to wait for. Report that, and leave the
+ * thread asleep, since there is nothing that can wake it up.
+ */
+bool of_WAIT_OBJ(vthread_t thr, vvp_code_t cp)
+{
+      assert(! thr->i_am_in_function);
+      assert(! thr->waiting_for_event);
+
+      vvp_object_t obj;
+      thr->pop_object(obj);
+
+      vvp_cobject*cobj = obj.peek<vvp_cobject>();
+      if (cobj == 0) {
+	    cerr << thr->get_fileline()
+	         << "Error: wait for an event through a null object handle."
+	         << endl;
+	    thr->push_object(vvp_object_t());
+	    return false;
+      }
+
+      vvp_object_t val;
+      cobj->get_object(cp->number, val, 0);
+      thr->push_object(val);
+
+      vvp_event_object*event = val.peek<vvp_event_object>();
+      thr->waiting_for_event = 1;
+      thr->wait_next = event->add_waiting_thread(thr);
 
 	/* Return false to suspend this thread. */
       return false;

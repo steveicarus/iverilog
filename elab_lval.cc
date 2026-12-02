@@ -29,6 +29,7 @@
 # include  "netdarray.h"
 # include  "netqueue.h"
 # include  "netparray.h"
+# include  "netscalar.h"
 # include  "netvector.h"
 # include  "netenum.h"
 # include  "compiler.h"
@@ -1147,6 +1148,17 @@ NetAssign_* PEIdent::elaborate_lval_net_class_member_(Design*des, NetScope*scope
 	    if (pidx < 0) {
 		  cerr << get_fileline() << ": error: Class " << class_type->get_name()
 		       << " does not have a property " << method_name << "." << endl;
+		  des->errors += 1;
+		  return 0;
+	    }
+
+	      // An event can be triggered and waited for, but there is
+	      // no support for assigning to it.
+	    if (dynamic_cast<const netevent_t*>(class_type->get_prop_type(pidx))) {
+		  cerr << get_fileline() << ": sorry: "
+		       << "Assignment to the event " << method_name
+		       << " of class " << class_type->get_name()
+		       << " is not supported." << endl;
 		  des->errors += 1;
 		  return 0;
 	    }

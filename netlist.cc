@@ -2908,6 +2908,25 @@ DelayType NetRepeat::delay_type(bool print_delay) const
       return get_loop_delay_type(expr_.get(), statement_.get(), print_delay);
 }
 
+/*
+ * The wait for the event of a class object is a system task in the
+ * netlist (see PEventStatement::elaborate_st), but it is an event
+ * control, and the process waits in it.
+ */
+DelayType NetSTask::delay_type(bool print_delay) const
+{
+      if (strcmp(name(), "$ivl_class_event$wait") != 0)
+	    return NO_DELAY;
+
+      if (print_delay) {
+	    cerr << get_fileline() << ": error: an event control is not allowed "
+	            "in an always_comb, always_ff or always_latch process."
+	         << endl;
+      }
+
+      return DEFINITE_DELAY;
+}
+
 DelayType NetTaskDef::delay_type(bool print_delay) const
 {
       if (proc_) {
@@ -3431,6 +3450,15 @@ bool NetScope::check_synth(ivl_process_type_t pr_type,
 bool NetSTask::check_synth(ivl_process_type_t pr_type,
                            const NetScope* /* scope */) const
 {
+	// The event of a class object is waited for and triggered with
+	// system tasks. Report them as NetEvWait and NetEvTrig do.
+      if (strcmp(name(), "$ivl_class_event$wait") == 0)
+	    return false;
+      if (strcmp(name(), "$ivl_class_event$trigger") == 0) {
+	    print_synth_warning(this, "An event trigger", pr_type);
+	    return false;
+      }
+
       if (strcmp(name(), "$ivl_darray_method$delete") == 0 ||
           strcmp(name(), "$ivl_darray_method$reverse") == 0 ||
           strcmp(name(), "$ivl_darray_method$sort") == 0 ||
