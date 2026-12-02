@@ -23,6 +23,7 @@
 # include  <stdlib.h>
 # include  <string.h>
 # include  <assert.h>
+# include  "ivl_alloc.h"
 
 /*
  * These are static context
@@ -37,9 +38,42 @@ static vpiHandle sdf_scope;
 static vpiHandle sdf_callh = 0;
   /* The cell in process. */
 static vpiHandle sdf_cur_cell;
+static vpiHandle*wildcard_cells;
+static size_t wildcard_count, wildcard_capacity;
+static bool wildcard_instance;
 /* New timing checks require the selected instance to match the SDF CELLTYPE. Keep
    existing annotation kinds' historical mismatch behavior unchanged. */
 static int sdf_cur_cell_type_matches;
+
+static void collect_wildcard_cells(vpiHandle scope, const char*celltype)
+{
+      int type = vpi_get(vpiType, scope);
+      if (type == vpiModule && !strcmp(celltype, vpi_get_str(vpiDefName, scope))) {
+            if (wildcard_count == wildcard_capacity) {
+                  wildcard_capacity = wildcard_capacity ? 2 * wildcard_capacity : 8;
+                  wildcard_cells = realloc(wildcard_cells, wildcard_capacity * sizeof *wildcard_cells);
+            }
+            wildcard_cells[wildcard_count++] = scope;
+      }
+      vpiHandle scopes = vpi_iterate(vpiInternalScope, scope);
+      if (!scopes) return;
+      vpiHandle child;
+      while ((child = vpi_scan(scopes))) {
+            int child_type = vpi_get(vpiType, child);
+            if (child_type == vpiModule || child_type == vpiGenScope)
+                  collect_wildcard_cells(child, celltype);
+      }
+}
+
+/* Named and empty INSTANCE entries retain their existing single-cell
+   diagnostics. A wildcard selects zero or more exact module definitions. */
+static bool select_record_target(size_t index)
+{
+      if (!wildcard_instance) return index == 0;
+      if (index >= wildcard_count) return false;
+      sdf_cur_cell = wildcard_cells[index];
+      return true;
+}
 
 /* Timescale from the SDF file header, in seconds. IEEE 1497 makes 1ns the
    default when the header carries no (TIMESCALE ...) entry. */
@@ -133,15 +167,16 @@ void sdf_warn_file_line(const int sdf_lineno)
 void sdf_select_instance(const char*celltype, const char*cellinst, const int sdf_lineno)
 {
       sdf_cur_cell_type_matches = 0;
-	/* Test for wildcard character */
-      if (cellinst == NULL) {
-	    if (sdf_flag_warning) {
-		  vpi_printf("SDF WARNING: %s:%d: sorry: "
-		             "Wildcard cell instance specification (*) currently not supported.\n",
-		             sdf_fname, sdf_lineno);
-	    }
-	    sdf_cur_cell = 0;
-	    return;
+      wildcard_instance = cellinst == NULL;
+      wildcard_count = 0;
+      if (wildcard_instance) {
+            sdf_cur_cell = NULL;
+            collect_wildcard_cells(sdf_scope, celltype);
+            sdf_cur_cell_type_matches = wildcard_count != 0;
+            if (!wildcard_count && sdf_flag_warning)
+                  vpi_printf("SDF WARNING: %s:%d: No instance of %s in %s.\n",
+                             sdf_fname, sdf_lineno, celltype, vpi_get_str(vpiFullName, sdf_scope));
+            return;
       }
 
 	/* First follow the hierarchical parts of the cellinst name to
@@ -280,7 +315,7 @@ static void expand_interconnect_increment(const struct sdf_delval_list_s*in,
       }
 }
 
-void sdf_interconnect_delays(struct interconnect_port_s port1, struct interconnect_port_s port2,
+static void sdf_interconnect_delays_cell(struct interconnect_port_s port1, struct interconnect_port_s port2,
                              const struct sdf_delval_list_s*delval_list,
                              bool increment,
                              const int sdf_lineno)
@@ -297,9 +332,12 @@ void sdf_interconnect_delays(struct interconnect_port_s port1, struct interconne
 
 
 	// Get handles for both ports
-	// After calling get_port_handle, the name is invalid
-      vpiHandle port1_handle = get_port_handle(port1.name, sdf_lineno);
-      vpiHandle port2_handle = get_port_handle(port2.name, sdf_lineno);
+      char*name1 = strdup(port1.name);
+      char*name2 = strdup(port2.name);
+      vpiHandle port1_handle = get_port_handle(name1, sdf_lineno);
+      vpiHandle port2_handle = get_port_handle(name2, sdf_lineno);
+      free(name1);
+      free(name2);
       if (!port1_handle || !port2_handle) {
 	    vpi_printf("SDF ERROR: %s:%d: Could not find handles for both ports!\n", sdf_fname, sdf_lineno);
 	    return;
@@ -411,7 +449,16 @@ void sdf_interconnect_delays(struct interconnect_port_s port1, struct interconne
       }
 }
 
-void sdf_cond_iopath_delays(const char*key, bool ifnone, int vpi_edge, const char*src, const char*dst,
+void sdf_interconnect_delays(struct interconnect_port_s port1, struct interconnect_port_s port2,
+                             const struct sdf_delval_list_s*delval_list,
+                             bool increment,
+                             const int sdf_lineno)
+{
+      for (size_t idx = 0; select_record_target(idx); idx += 1)
+            sdf_interconnect_delays_cell(port1, port2, delval_list, increment, sdf_lineno);
+}
+
+static void sdf_cond_iopath_delays_cell(const char*key, bool ifnone, int vpi_edge, const char*src, const char*dst,
                        const struct sdf_delval_list_s*delval_list,
                        const int sdf_lineno)
 {
@@ -492,6 +539,19 @@ void sdf_cond_iopath_delays(const char*key, bool ifnone, int vpi_edge, const cha
 	               ifnone ? "CONDELSE " : "", edge_str(vpi_edge), src, dst,
 	               vpi_get_str(vpiFullName, sdf_cur_cell));
       }
+}
+
+void sdf_cond_iopath_delays(const char*key, bool ifnone, int vpi_edge, const char*src, const char*dst,
+                       const struct sdf_delval_list_s*delval_list,
+                       const int sdf_lineno)
+{
+      if (wildcard_instance && sdf_increment) {
+            vpi_printf("SDF WARNING: %s:%d: INCREMENT IOPATH is not supported for a wildcard instance.\n",
+                       sdf_fname, sdf_lineno);
+            return;
+      }
+      for (size_t idx = 0; select_record_target(idx); idx += 1)
+            sdf_cond_iopath_delays_cell(key, ifnone, vpi_edge, src, dst, delval_list, sdf_lineno);
 }
 
 void sdf_iopath_delays(int vpi_edge, const char*src, const char*dst,
@@ -649,7 +709,7 @@ static int sdf_tchk_terminal_matches(vpiHandle check, int role,
 /* Single-limit matching follows the timing-check object/terminal scheme
  * introduced by Leo Moser's timingcheck-width work. Values use the SDF header
  * timescale; object type prevents WIDTH/PERIOD cross-binding. */
-static void sdf_single_limit(int check_type, const char* check_name,
+static void sdf_single_limit_cell(int check_type, const char* check_name,
                              struct sdf_tchk_port_s event,
                              struct sdf_delay_s limit, int lineno)
 {
@@ -699,6 +759,14 @@ static void sdf_single_limit(int check_type, const char* check_name,
             vpi_printf("SDF ERROR: %s:%d: Unable to match %s %s%s in %s\n",
                        sdf_fname, lineno, check_name, edge_str(edge), reference,
                        vpi_get_str(vpiFullName, sdf_cur_cell));
+}
+
+static void sdf_single_limit(int check_type, const char* check_name,
+                             struct sdf_tchk_port_s event,
+                             struct sdf_delay_s limit, int lineno)
+{
+      for (size_t idx = 0; select_record_target(idx); idx += 1)
+            sdf_single_limit_cell(check_type, check_name, event, limit, lineno);
 }
 
 void sdf_width_limits(struct sdf_tchk_port_s reference,
@@ -765,7 +833,7 @@ static void sdf_report_negative_limits(int target, vpiHandle scope, int lineno,
  * and RECREM.
  * Standard cross-mapping updates standalone checks and the corresponding
  * combined limit slots. An omitted slot retains the existing object value. */
-static void sdf_recovery_removal_values(int check_type, struct sdf_tchk_port_s reference,
+static void sdf_recovery_removal_values_cell(int check_type, struct sdf_tchk_port_s reference,
                                   struct sdf_tchk_port_s data,
                                   struct sdf_delay_s recovery,
                                   struct sdf_delay_s removal, int lineno)
@@ -855,6 +923,15 @@ static void sdf_recovery_removal_values(int check_type, struct sdf_tchk_port_s r
                        data.port.string_val, vpi_get_str(vpiFullName, sdf_cur_cell));
 }
 
+static void sdf_recovery_removal_values(int check_type, struct sdf_tchk_port_s reference,
+                                  struct sdf_tchk_port_s data,
+                                  struct sdf_delay_s recovery,
+                                  struct sdf_delay_s removal, int lineno)
+{
+      for (size_t idx = 0; select_record_target(idx); idx += 1)
+            sdf_recovery_removal_values_cell(check_type, reference, data, recovery, removal, lineno);
+}
+
 static void sdf_recovery_removal_limits(int check_type, struct sdf_tchk_port_s reference,
                            struct sdf_tchk_port_s data,
                            struct sdf_delay_s limit, int lineno)
@@ -877,7 +954,7 @@ void sdf_recrem_limits(struct sdf_tchk_port_s reference,
 /* SDF lists data before reference for SETUP, HOLD and SETUPHOLD.
  * Standard cross-mapping updates standalone checks and the corresponding
  * combined limit slots. An omitted slot retains the existing object value. */
-static void sdf_setup_hold_values(int check_type, struct sdf_tchk_port_s data,
+static void sdf_setup_hold_values_cell(int check_type, struct sdf_tchk_port_s data,
                                   struct sdf_tchk_port_s reference,
                                   struct sdf_delay_s setup,
                                   struct sdf_delay_s hold, int lineno)
@@ -967,6 +1044,15 @@ static void sdf_setup_hold_values(int check_type, struct sdf_tchk_port_s data,
                        reference.port.string_val, vpi_get_str(vpiFullName, sdf_cur_cell));
 }
 
+static void sdf_setup_hold_values(int check_type, struct sdf_tchk_port_s data,
+                                  struct sdf_tchk_port_s reference,
+                                  struct sdf_delay_s setup,
+                                  struct sdf_delay_s hold, int lineno)
+{
+      for (size_t idx = 0; select_record_target(idx); idx += 1)
+            sdf_setup_hold_values_cell(check_type, data, reference, setup, hold, lineno);
+}
+
 static void sdf_setup_hold_limits(int check_type, struct sdf_tchk_port_s data,
                            struct sdf_tchk_port_s reference,
                            struct sdf_delay_s limit, int lineno)
@@ -1047,6 +1133,10 @@ static PLI_INT32 sys_sdf_annotate_calltf(ICARUS_VPI_CONST PLI_BYTE8*name)
       sdf_callh = callh;
       sdf_process_file(sdf_fd, fname);
       sdf_callh = 0;
+      free(wildcard_cells);
+      wildcard_cells = NULL;
+      wildcard_capacity = wildcard_count = 0;
+      wildcard_instance = false;
 
       fclose(sdf_fd);
       sdf_fname = NULL;

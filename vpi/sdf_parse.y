@@ -31,7 +31,7 @@ static void yyerror(const char*msg);
 
 /* Each delay block selects its INTERCONNECT update mode before its entries
    are reduced. A following ABSOLUTE block restores replacement semantics. */
-static bool increment_delays;
+bool sdf_increment;
 
 /* Decode a local name in place. Hierarchical names retain their escapes
    until sys_sdf.c splits them into individual components. */
@@ -443,8 +443,8 @@ deltype_list
 deltype
   : '(' K_PATHPULSE input_output_path_opt rvalue rvalue_opt ')'
   | '(' K_PATHPULSEPERCENT input_output_path_opt rvalue rvalue_opt ')'
-  | '(' K_ABSOLUTE { increment_delays = false; } del_def_list ')'
-  | '(' K_INCREMENT { increment_delays = true; } del_def_list ')'
+  | '(' K_ABSOLUTE { sdf_increment = false; } del_def_list ')'
+  | '(' K_INCREMENT { sdf_increment = true; } del_def_list ')'
   | '(' error ')'
     { vpi_printf("SDF ERROR: %s:%d: Invalid/malformed delay type\n",
 	         sdf_parse_path, @1.first_line); }
@@ -486,7 +486,7 @@ del_def
       { vpi_printf("SDF ERROR: %s:%d: Invalid/malformed COND\n",
 	           sdf_parse_path, @2.first_line); }
   | '(' K_CONDELSE '(' K_IOPATH port_spec port_instance delval_list ')' ')'
-      { if (increment_delays)
+      { if (sdf_increment)
               vpi_printf("SDF WARNING: %s:%d: INCREMENT CONDELSE is not supported.\n",
                          sdf_parse_path, @2.first_line);
         else
@@ -504,7 +504,7 @@ del_def
 	                 "port1 = %s index = %d, port2 = %s index = %d\n",
 	                 sdf_parse_path, @2.first_line, $3.name, $3.index, $4.name, $4.index);
 	}
-	sdf_interconnect_delays($3, $4, &$5, increment_delays, @2.first_line);
+	sdf_interconnect_delays($3, $4, &$5, sdf_increment, @2.first_line);
 	free($3.name);
 	free($4.name);
       }
