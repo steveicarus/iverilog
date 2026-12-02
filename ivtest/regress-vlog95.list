@@ -289,6 +289,7 @@ br_ml20180309b		CE,-g2009		ivltests
 ivlh_textio		CE,-g2005-sv		ivltests
 plus_arg_string		CE,-g2009		ivltests
 sformatf		CE,-g2009		ivltests
+sscanf_string_fmt	CE,-g2009		ivltests
 string_compare		CE,-g2005-sv		ivltests
 string_events		CE,-g2009		ivltests
 string_index		CE,-g2005-sv		ivltests
