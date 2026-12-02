@@ -17,35 +17,58 @@ module tb;
   wire [2:4] ctrl;
   wire q;
   integer arrivals, forced, active;
+  reg failed;
   cell_ff dut(k,d,r,neighbor,q,dd,ctrl);
   always @(dd[8]) if ($time>10) begin
-    if ($time != 30 || dd[8] !== 1) $fatal(1, "FAILED data delivery");
+    if ($time != 30 || dd[8] !== 1) begin
+      $display("FAILED data delivery");
+      failed = 1;
+    end
     arrivals=arrivals+1;
   end
   always @(ctrl[2]) if ($time>10) begin
-    if ($time != 40 || ctrl[2] !== 1) $fatal(1, "FAILED clock delivery");
+    if ($time != 40 || ctrl[2] !== 1) begin
+      $display("FAILED clock delivery");
+      failed = 1;
+    end
     arrivals=arrivals+1;
   end
   always @(ctrl[4]) if ($time>10) begin
-    if (($time!=20 || ctrl[4]!==1) && ($time!=50 || ctrl[4]!==0)) $fatal(1, "FAILED reset delivery");
+    if (($time!=20 || ctrl[4]!==1) && ($time!=50 || ctrl[4]!==0)) begin
+      $display("FAILED reset delivery");
+      failed = 1;
+    end
     arrivals=arrivals+1;
   end
   initial begin
-    arrivals=0; k=0; d=0; r=0; neighbor=0;
+    failed=0; arrivals=0; k=0; d=0; r=0; neighbor=0;
     #15 neighbor=1;
-    #1 if (dd!==4'b0010 || ctrl!==3'b010) $fatal(1, "FAILED neighbor or untouched bits");
+    #1 if (dd!==4'b0010 || ctrl!==3'b010) begin
+      $display("FAILED neighbor or untouched bits");
+      failed = 1;
+    end
     #4 r=1;
     #10 d=1;
-    #1 if (dd!==4'b1110) $fatal(1, "FAILED shared or independent destination");
-    if ($countdrivers(dut.dd[8],forced,active) || active != 1)
-      $fatal(1, "FAILED shared data driver count %0d",active);
-    if ($countdrivers(dut.ctrl[2],forced,active) || active != 1)
-      $fatal(1, "FAILED shared clock driver count %0d",active);
+    #1 if (dd!==4'b1110) begin
+      $display("FAILED shared or independent destination");
+      failed = 1;
+    end
+    if ($countdrivers(dut.dd[8],forced,active) || active != 1) begin
+      $display("FAILED shared data driver count %0d",active);
+      failed = 1;
+    end
+    if ($countdrivers(dut.ctrl[2],forced,active) || active != 1) begin
+      $display("FAILED shared clock driver count %0d",active);
+      failed = 1;
+    end
     #9 k=1;
-    #1 if (q!==1 || ctrl!==3'b111) $fatal(1, "FAILED sampled bit");
+    #1 if (q!==1 || ctrl!==3'b111) begin
+      $display("FAILED sampled bit");
+      failed = 1;
+    end
     #9 r=0;
-    #1 if (q!==0 || arrivals!=4) $fatal(1, "FAILED reset or delivery count");
-    else $display("PASSED");
+    #1 if (q!==0 || arrivals!=4) $display("FAILED reset or delivery count");
+    else if (!failed) $display("PASSED");
     $finish(0);
   end
 endmodule
