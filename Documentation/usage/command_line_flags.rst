@@ -180,9 +180,11 @@ These flags affect the general behavior of the compiler.
     raw data source can preclude a shift. Combined checks retain a diagnosed
     zero approximation for negative SETUP, negative RECOVERY/REMOVAL, and
     certain out-of-domain HOLD limits. Standalone checks require nonnegative
-    HDL limits. A negative SDF limit on a matching standalone check reports
-    an SDF error and sets its limit to zero. An unmatched SDF timing check
-    reports an SDF error and annotation continues with the next record.
+    HDL limits. If a negative SDF limit matches a ``$setup``, ``$hold``,
+    ``$recovery`` or ``$removal`` check, the annotator reports an SDF error and
+    sets the limit to zero. For WIDTH and PERIOD, it reports an SDF error
+    and retains the previous limit. An unmatched SDF timing check reports
+    an SDF error and annotation continues with the next record.
 
   * std-include/no-std-include
 
