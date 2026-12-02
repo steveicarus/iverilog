@@ -326,7 +326,7 @@ int __vpiStringParam::vpi_get(int code)
 char*__vpiStringParam::vpi_get_str(int code)
 {
       if (code == vpiFile) {
-	    return simple_set_rbuf_str(file_names[file_idx_]);
+	    return simple_set_rbuf_str(file_name_by_idx(file_idx_));
       }
 
       return generic_get_str(code, scope_, basename_, NULL);
@@ -541,7 +541,7 @@ int __vpiBinaryParam::vpi_get(int code)
 char*__vpiBinaryParam::vpi_get_str(int code)
 {
       if (code == vpiFile)
-	    return simple_set_rbuf_str(file_names[file_idx_]);
+	    return simple_set_rbuf_str(file_name_by_idx(file_idx_));
 
       return generic_get_str(code, scope_, basename_, NULL);
 }
@@ -773,7 +773,7 @@ int __vpiRealParam::vpi_get(int code)
 char* __vpiRealParam::vpi_get_str(int code)
 {
       if (code == vpiFile)
-            return simple_set_rbuf_str(file_names[file_idx_]);
+            return simple_set_rbuf_str(file_name_by_idx(file_idx_));
 
       return generic_get_str(code, scope_, basename_, NULL);
 }

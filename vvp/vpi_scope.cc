@@ -213,11 +213,11 @@ static char* scope_get_str(int code, vpiHandle obj)
       const char *p=0;
       switch (code) {
 	  case vpiDefFile:
-	    p = file_names[ref->def_file_idx];
+	    p = file_name_by_idx(ref->def_file_idx);
 	    break;
 
 	  case vpiFile:
-	    p = file_names[ref->file_idx];
+	    p = file_name_by_idx(ref->file_idx);
 	    break;
 
 	  case vpiFullName:
