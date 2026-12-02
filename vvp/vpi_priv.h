@@ -1193,6 +1193,7 @@ struct __vpiBinaryConst : public __vpiHandle {
 };
 
 vpiHandle vpip_make_binary_const(unsigned wid, const char*bits);
+vpiHandle vpip_make_binary_const(unsigned wid, vvp_bit4_t val);
 vpiHandle vpip_make_binary_param(const char*name, const vvp_vector4_t&bits,
 				 bool signed_flag, bool local_flag,
 				 long file_idx, long lineno);
