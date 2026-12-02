@@ -680,6 +680,8 @@ sdf_cond_reject			vvp_tests/sdf_cond_reject.json
 sdf_cond_scalar			vvp_tests/sdf_cond_scalar.json
 sdf_cond_scalar_2state		vvp_tests/sdf_cond_scalar_2state.json
 sdf_cond_vlog95			vvp_tests/sdf_cond_vlog95.json
+sdf_condelse	vvp_tests/sdf_condelse.json
+sdf_condelse_no_default	vvp_tests/sdf_condelse_no_default.json
 sdf_escaped_generate		vvp_tests/sdf_escaped_generate.json
 sdf_escaped_instance		vvp_tests/sdf_escaped_instance.json
 sdf_escaped_instance_slash	vvp_tests/sdf_escaped_instance_slash.json

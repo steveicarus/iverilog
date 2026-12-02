@@ -529,6 +529,7 @@ struct __vpiModPathTerm : public __vpiHandle {
 
 struct __vpiModPathSrc : public __vpiHandle {
       __vpiModPathSrc();
+      bool ifnone = false;
       std::string sdf_condition;
       int get_type_code(void) const override;
       int vpi_get(int code) override;
