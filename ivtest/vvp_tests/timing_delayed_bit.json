@@ -5,6 +5,5 @@
         "-gspecify",
         "-s",
         "tb"
-    ],
-    "gold": "timing_delayed_bit"
+    ]
 }
