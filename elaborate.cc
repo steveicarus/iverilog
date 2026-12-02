@@ -3426,6 +3426,19 @@ NetProc* PAssignNB::elaborate(Design*des, NetScope*scope) const
       }
 
       const auto lval_info = get_lval_info(lv);
+
+	// A class handle can be scheduled into a variable, but not yet
+	// into a class property or an element of an array.
+      if (lval_info.type == IVL_VT_CLASS &&
+	  (lv->word() || lv->nest() || lv->get_property_idx() >= 0)) {
+	    cerr << get_fileline() << ": sorry: Non-blocking assignment of "
+		    "a class handle to a class property or an array element "
+		    "is not supported." << endl;
+	    des->errors += 1;
+	    delete lv;
+	    return 0;
+      }
+
       NetExpr*rv = elaborate_rval_(des, scope, lv->net_type(),
 				   lval_info.type, lval_info.width);
       if (rv == 0) return 0;
@@ -3467,7 +3480,13 @@ NetProc* PAssignNB::elaborate(Design*des, NetScope*scope) const
 		  return 0;
 	    }
 	    event = dynamic_cast<NetEvWait*>(st) ;
-	    ivl_assert(*this, event);
+	    if (event == 0) {
+		  cerr << get_fileline() << ": sorry: The event of a class "
+			"object is not supported in the event control of a "
+			"non-blocking assignment." << endl;
+		  des->errors += 1;
+		  return 0;
+	    }
 
 	      // Some constant values are special.
 	    if (const NetEConst*ce = dynamic_cast<NetEConst*>(count)) {
@@ -5835,6 +5854,104 @@ static bool check_event_select(Design*des, const name_component_t&name)
 }
 
 /*
+ * An event that is a property of a class is not a NetEvent, because
+ * each object has an event of its own. It is an object that the class
+ * object holds, and a trigger or an event control gets at it with an
+ * expression: the class object, which may be the implied "this",
+ * followed by the property.
+ *
+ * Test if the search turned up an event of a class, and return false
+ * if not. Otherwise set either eve, for a static event, which is a
+ * NetEvent in the scope of the class, or expr, the expression that
+ * reads the event from its object. If the reference can not be
+ * elaborated, then the error is reported and both are left nil.
+ */
+static bool test_class_event(Design*des, const NetScope*scope,
+			     const LineInfo&loc,
+			     const symbol_search_results&sr,
+			     NetEvent*&eve, NetExpr*&expr)
+{
+      eve = nullptr;
+      expr = nullptr;
+
+      if (sr.net == nullptr || sr.path_tail.empty())
+	    return false;
+
+	// Follow the names through the class objects to the last one.
+      const netclass_t*class_type = dynamic_cast<const netclass_t*>(sr.type);
+      int pidx = -1;
+      for (auto cur = sr.path_tail.begin() ; cur != sr.path_tail.end() ; ++ cur) {
+	    if (pidx >= 0)
+		  class_type = dynamic_cast<const netclass_t*>
+			(class_type->get_prop_type(pidx));
+	    if (class_type == nullptr)
+		  return false;
+
+	    pidx = class_type->property_idx_from_name(cur->name);
+	    if (pidx < 0)
+		  return false;
+      }
+
+      if (! dynamic_cast<const netevent_t*>(class_type->get_prop_type(pidx)))
+	    return false;
+
+      const name_component_t&name = sr.path_tail.back();
+      if (!check_event_select(des, name))
+	    return true;
+
+      property_qualifier_t qual = class_type->get_prop_qual(pidx);
+      if (qual.test_local() && ! class_type->test_scope_is_method(scope)) {
+	    cerr << loc.get_fileline() << ": error: "
+		 << "Local property " << name.name
+		 << " is not accessible in this context."
+		 << " (scope=" << scope_path(scope) << ")" << endl;
+	    des->errors += 1;
+	    return true;
+      }
+
+      if (qual.test_static()) {
+	    eve = class_type->find_static_event(name.name);
+	    ivl_assert(loc, eve);
+	    return true;
+      }
+
+      if (sr.path_tail.size() > 1) {
+	    cerr << loc.get_fileline() << ": sorry: "
+		 << "Nested member path not yet supported for class properties."
+		 << endl;
+	    des->errors += 1;
+	    return true;
+      }
+
+      if (sr.net->unpacked_dimensions() > 0) {
+	    cerr << loc.get_fileline() << ": sorry: "
+		 << "The event " << name.name << " of an object in the array "
+		 << sr.net->name() << " is not supported." << endl;
+	    des->errors += 1;
+	    return true;
+      }
+
+      NetEProperty*tmp = new NetEProperty(sr.net, pidx, nullptr);
+      tmp->set_line(loc);
+      expr = tmp;
+      return true;
+}
+
+/*
+ * The trigger and the wait for the event of a class object are system
+ * tasks, as the methods of queues are. The code generator replaces
+ * them with the instructions that do the work.
+ */
+static NetSTask* make_class_event_task(const LineInfo&loc, const char*name,
+				       NetExpr*expr)
+{
+      vector<NetExpr*> argv (1, expr);
+      NetSTask*tmp = new NetSTask(name, IVL_SFUNC_AS_TASK_IGNORE, argv);
+      tmp->set_line(loc);
+      return tmp;
+}
+
+/*
  * An event statement is an event delay of some sort, attached to a
  * statement. Some Verilog examples are:
  *
@@ -5976,6 +6093,57 @@ NetProc* PEventStatement::elaborate_st(Design*des, NetScope*scope,
 	    return 0;
       }
 
+	/* The event of a class object is not a NetEvent. The wait for
+	   it is a statement of its own, that goes in front of the
+	   statement that the event control guards. */
+
+      for (unsigned idx = 0 ;  idx < expr_.size() ;  idx += 1) {
+	    const PEIdent*id = dynamic_cast<PEIdent*>(expr_[idx]->expr());
+	    if (id == 0)
+		  continue;
+
+	    symbol_search_results sr;
+	    symbol_search(this, des, scope, id->path(), id->lexical_pos(), &sr);
+
+	    NetEvent*eve;
+	    NetExpr*obj_event;
+	    if (!test_class_event(des, scope, *this, sr, eve, obj_event))
+		  continue;
+
+	      // A static event is a named event, and is handled below.
+	    if (eve)
+		  continue;
+
+	    if (obj_event == 0)
+		  return 0;
+
+	    if (expr_[idx]->type() != PEEvent::ANYEDGE) {
+		  cerr << get_fileline() << ": error: An edge can not be "
+			"used with a named event ("
+		       << id->path().back().name << ")." << endl;
+		  des->errors += 1;
+		  delete obj_event;
+		  return 0;
+	    }
+
+	    if (expr_.size() > 1) {
+		  cerr << get_fileline() << ": sorry: The event of a class "
+			"object (" << id->path() << ") is not supported in "
+			"a list of events." << endl;
+		  des->errors += 1;
+		  delete obj_event;
+		  return 0;
+	    }
+
+	    NetBlock*blk = new NetBlock(NetBlock::SEQU, 0);
+	    blk->set_line(*this);
+	    blk->append(make_class_event_task(*this, "$ivl_class_event$wait",
+					      obj_event));
+	    if (enet)
+		  blk->append(enet);
+	    return blk;
+      }
+
 	/* Create a single NetEvent and NetEvWait. Then, create a
 	   NetEvProbe for each conjunctive event in the event
 	   list. The NetEvProbe objects all refer back to the NetEvent
@@ -6093,9 +6261,17 @@ cerr << endl;
 		  symbol_search_results sr;
 		  symbol_search(this, des, scope, id->path(), id->lexical_pos(), &sr);
 
-		  if (sr.scope && sr.eve) {
+		    /* The named event may be a static event of a
+		       class, that is found through an object. */
+		  NetEvent*eve = sr.scope ? sr.eve : 0;
+		  NetExpr*obj_event = 0;
+		  if (eve == 0)
+			test_class_event(des, scope, *this, sr, eve, obj_event);
+		  ivl_assert(*this, obj_event == 0);
+
+		  if (eve) {
 			if (!check_event_select(des, id->path().back())) continue;
-			wa->add_event(sr.eve);
+			wa->add_event(eve);
 			  /* You can not look for the posedge or negedge of
 			   * an event. */
 			if (expr_[idx]->type() != PEEvent::ANYEDGE) {
@@ -6115,7 +6291,7 @@ cerr << endl;
 				    ivl_assert(*this, 0);
 			      }
 			      cerr << " can not be used with a named event ("
-			           << sr.eve->name() << ")." << endl;
+			           << eve->name() << ")." << endl;
                               des->errors += 1;
 			}
 			continue;
@@ -7070,10 +7246,12 @@ NetProc* PReturn::elaborate(Design*des, NetScope*scope) const
 
       ivl_assert(*this, target->type() == NetScope::FUNC);
 
-      if (target->func_def()->is_void()) {
+      if (target->func_def()->is_void() || target->is_constructor()) {
 	    if (expr_) {
 		  cerr << get_fileline() << ": error: "
-		       << "A value can't be returned from a void function." << endl;
+		       << "A value can't be returned from a "
+		       << (target->is_constructor() ? "constructor." : "void function.")
+		       << endl;
 		  des->errors += 1;
 		  return 0;
 	    }
@@ -7215,7 +7393,20 @@ NetProc* PTrigger::elaborate(Design*des, NetScope*scope) const
 	    return 0;
       }
 
-      if (!sr.eve) {
+	// The event may be a property of a class. Then it is either
+	// the event of an object, or a static event, which is a named
+	// event in the scope of the class.
+      NetEvent*eve = sr.eve;
+      NetExpr*obj_event = nullptr;
+      if (!eve && test_class_event(des, scope, *this, sr, eve, obj_event)) {
+	    if (obj_event)
+		  return make_class_event_task(*this, "$ivl_class_event$trigger",
+					       obj_event);
+	    if (!eve)
+		  return nullptr;
+      }
+
+      if (!eve) {
 	    cerr << get_fileline() << ": error:  <" << event_ << ">"
 		 << " is not a named event." << endl;
 	    des->errors += 1;
@@ -7224,7 +7415,7 @@ NetProc* PTrigger::elaborate(Design*des, NetScope*scope) const
 
       if (!check_event_select(des, event_.back())) return nullptr;
 
-      NetEvTrig*trig = new NetEvTrig(sr.eve);
+      NetEvTrig*trig = new NetEvTrig(eve);
       trig->set_line(*this);
       return trig;
 }
@@ -7248,7 +7439,23 @@ NetProc* PNBTrigger::elaborate(Design*des, NetScope*scope) const
       if (!sr.require_non_type(this, des, "as a named event"))
 	    return nullptr;
 
-      if (sr.eve == 0) {
+	// See PTrigger::elaborate() about the events of classes.
+      NetEvent*eve = sr.eve;
+      NetExpr*obj_event = nullptr;
+      if (!eve && test_class_event(des, scope, *this, sr, eve, obj_event)) {
+	    if (obj_event) {
+		  cerr << get_fileline() << ": sorry: ->> is not supported "
+			"for the event of a class object (" << event_
+		       << ")." << endl;
+		  des->errors += 1;
+		  delete obj_event;
+		  return nullptr;
+	    }
+	    if (!eve)
+		  return nullptr;
+      }
+
+      if (eve == 0) {
 	    cerr << get_fileline() << ": error:  <" << event_ << ">"
 		 << " is not a named event." << endl;
 	    des->errors += 1;
@@ -7259,7 +7466,7 @@ NetProc* PNBTrigger::elaborate(Design*des, NetScope*scope) const
 
       NetExpr*dly = 0;
       if (dly_) dly = elab_and_eval(des, scope, dly_, -1);
-      NetEvNBTrig*trig = new NetEvNBTrig(sr.eve, dly);
+      NetEvNBTrig*trig = new NetEvNBTrig(eve, dly);
       trig->set_line(*this);
       return trig;
 }
@@ -7652,7 +7859,8 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
  * Keep them real until the runtime applies the module precision. */
 static bool timing_check_constant(Design*des, NetScope*scope, PExpr*expr,
                                   const LineInfo&loc, const char*kind,
-                                  const char*which, double&value, bool combined = false)
+                                  const char*which, double&value, bool combined = false,
+                                  bool retain_negative = false)
 {
       // Timing-check limits may use specparams. Require a constant without
       // treating this timing context as a non-annotatable parameter use.
@@ -7674,7 +7882,7 @@ static bool timing_check_constant(Design*des, NetScope*scope, PExpr*expr,
 	    des->errors += 1;
 	    return false;
       }
-      if (value < 0.0) {
+      if (value < 0.0 && !retain_negative) {
             cerr << loc.get_fileline() << ": sorry: negative " << kind << " "
                  << which << " in " << scope_path(scope) << " is not currently supported; using zero." << endl;
             value = 0.0;
@@ -8038,11 +8246,13 @@ public:
             connect(pin(1), source->pin(0));
             connect(pin(0), dest->pin(0));
       }
+      NetNet* timing_source() const override { return setuphold_source; }
+      NetNet*setuphold_source = nullptr;
 };
 
 static bool timing_check_copy(Design*des, NetScope*scope, NetNet*source,
                               const pform_name_t*name, const LineInfo&loc,
-                              const char*kind)
+                              const char*kind, NetNet**setuphold_terminal = nullptr)
 {
       if (!name) return true;
       NetNet*dest = timing_check_signal(des, scope, *name, loc, kind,
@@ -8054,17 +8264,27 @@ static bool timing_check_copy(Design*des, NetScope*scope, NetNet*source,
             des->errors += 1;
             return false;
       }
-      for (const Link*pin = dest->pin(0).nexus()->first_nlink(); pin;
+      for (Link*pin = dest->pin(0).nexus()->first_nlink(); pin;
            pin = pin->next_nlink()) {
-            const auto*copy = dynamic_cast<const NetTimingCheckCopy*>(pin->get_obj());
+            auto*copy = dynamic_cast<NetTimingCheckCopy*>(pin->get_obj());
             if (!copy || pin != &copy->pin(0)) continue;
-            if (copy->pin(1).is_linked(source->pin(0))) return true;
+            if (copy->pin(1).is_linked(source->pin(0))) {
+                  if (setuphold_terminal) {
+                        copy->setuphold_source = source;
+                        *setuphold_terminal = dest;
+                  }
+                  return true;
+            }
             cerr << loc.get_fileline() << ": error: " << kind << " delayed terminal "
                  << *name << " used for different source signals." << endl;
             des->errors += 1;
             return false;
       }
       auto*copy = new NetTimingCheckCopy(scope, source, dest);
+      if (setuphold_terminal) {
+            copy->setuphold_source = source;
+            *setuphold_terminal = dest;
+      }
       copy->set_line(loc);
       des->add_node(copy);
       return true;
@@ -8229,15 +8449,24 @@ void PSetupHold::elaborate(Design*des, NetScope*scope) const
             if (!timing_check_constant(des, scope, setup_limit_.get(), *this,
                                        "$setuphold", "setup limit", setup_limit, true) ||
                 !timing_check_constant(des, scope, hold_limit_.get(), *this,
-                                       "$setuphold", "hold limit", hold_limit, true)) return;
-            if (!timing_check_copy(des, scope, reference, delayed_reference_.get(),
-                                   *this, "$setuphold") ||
-                !timing_check_copy(des, scope, data, delayed_data_.get(),
-                                   *this, "$setuphold")) return;
+                                       "$setuphold", "hold limit", hold_limit, true,
+                                       !reference_condition && !data_condition)) return;
+            // Keep the zero approximation for a negative limit outside the
+            // single-check interior-delay domain. VVP checks feasibility across
+            // the shared stream and enforces the startup restriction on updates.
+            if (hold_limit < 0.0 && setup_limit <= -hold_limit) {
+                  cerr << get_fileline() << ": sorry: negative $setuphold hold limit in "
+                       << scope_path(scope) << " is not currently supported; using zero." << endl;
+                  hold_limit = 0.0;
+            }
             std::unique_ptr<NetSetupHold> check(new NetSetupHold(scope, reference,
                   data, notifier, reference_edge, data_edge, setup_limit, hold_limit,
                   reference_condition, reference_condition_kind,
                   data_condition, data_condition_kind));
+            if (!timing_check_copy(des, scope, reference, delayed_reference_.get(),
+                                   *this, "$setuphold", &check->delayed_reference) ||
+                !timing_check_copy(des, scope, data, delayed_data_.get(),
+                                   *this, "$setuphold", &check->delayed_data)) return;
             check->set_line(*this);
             scope->add_setuphold(std::move(check));
             return;
@@ -8524,12 +8753,10 @@ static void check_extern_types(Design*des, NetScope*class_scope,
 			       const perm_string&cname, perm_string name,
 			       const PClass::extern_method_t&proto)
 {
-      if (!proto.defined || name == "new")
-	    return;
+      if (!proto.defined) return;
 
       NetScope*method = class_scope->child(hname_t(name));
-      if (method == 0)
-	    return;
+      if (method == nullptr) return;
 
       const string where = proto.get_fileline();
       const char*what = proto.is_task? "task" : "function";
@@ -8556,8 +8783,7 @@ static void check_extern_types(Design*des, NetScope*class_scope,
 	    }
       }
 
-      if (proto.is_task)
-	    return;
+      if (proto.is_task || method->is_constructor()) return;
 
       ivl_type_t rtype;
       if (proto.ret_type == 0)

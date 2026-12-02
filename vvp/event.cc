@@ -86,14 +86,11 @@ void evctl_real::run_run()
 }
 
 void schedule_evctl(__vpiHandle*handle, double value,
-                    vvp_net_t*event, uint64_t ecount)
+                    waitable_hooks_s*event, uint64_t ecount)
 {
-	// Get the functor we are going to wait on.
-      waitable_hooks_s*ep = dynamic_cast<waitable_hooks_s*> (event->fun);
-      assert(ep);
 	// Now add this call to the end of the event list.
-      *(ep->last) = new evctl_real(handle, value, ecount);
-      ep->last = &((*(ep->last))->next);
+      *(event->last) = new evctl_real(handle, value, ecount);
+      event->last = &((*(event->last))->next);
 }
 
 evctl_vector::evctl_vector(vvp_net_ptr_t ptr, const vvp_vector4_t&value,
@@ -115,14 +112,11 @@ void evctl_vector::run_run()
 
 void schedule_evctl(vvp_net_ptr_t ptr, const vvp_vector4_t&value,
                     unsigned offset, unsigned wid,
-                    vvp_net_t*event, uint64_t ecount)
+                    waitable_hooks_s*event, uint64_t ecount)
 {
-	// Get the functor we are going to wait on.
-      waitable_hooks_s*ep = dynamic_cast<waitable_hooks_s*> (event->fun);
-      assert(ep);
 	// Now add this call to the end of the event list.
-      *(ep->last) = new evctl_vector(ptr, value, offset, wid, ecount);
-      ep->last = &((*(ep->last))->next);
+      *(event->last) = new evctl_vector(ptr, value, offset, wid, ecount);
+      event->last = &((*(event->last))->next);
 }
 
 evctl_array::evctl_array(vvp_array_t memory, unsigned index,
@@ -142,14 +136,11 @@ void evctl_array::run_run()
 
 void schedule_evctl(vvp_array_t memory, unsigned index,
                     const vvp_vector4_t&value, unsigned offset,
-                    vvp_net_t*event, uint64_t ecount)
+                    waitable_hooks_s*event, uint64_t ecount)
 {
-	// Get the functor we are going to wait on.
-      waitable_hooks_s*ep = dynamic_cast<waitable_hooks_s*> (event->fun);
-      assert(ep);
 	// Now add this call to the end of the event list.
-      *(ep->last) = new evctl_array(memory, index, value, offset, ecount);
-      ep->last = &((*(ep->last))->next);
+      *(event->last) = new evctl_array(memory, index, value, offset, ecount);
+      event->last = &((*(event->last))->next);
 }
 
 evctl_array_r::evctl_array_r(vvp_array_t memory, unsigned index,
@@ -168,14 +159,30 @@ void evctl_array_r::run_run()
 
 void schedule_evctl(vvp_array_t memory, unsigned index,
                     double value,
-                    vvp_net_t*event, uint64_t ecount)
+                    waitable_hooks_s*event, uint64_t ecount)
 {
-	// Get the functor we are going to wait on.
-      waitable_hooks_s*ep = dynamic_cast<waitable_hooks_s*> (event->fun);
-      assert(ep);
 	// Now add this call to the end of the event list.
-      *(ep->last) = new evctl_array_r(memory, index, value, ecount);
-      ep->last = &((*(ep->last))->next);
+      *(event->last) = new evctl_array_r(memory, index, value, ecount);
+      event->last = &((*(event->last))->next);
+}
+
+evctl_object::evctl_object(vvp_net_ptr_t ptr, const vvp_object_t&value,
+                           uint64_t ecount)
+:evctl(ecount), ptr_(ptr), value_(value)
+{
+}
+
+void evctl_object::run_run()
+{
+      vvp_send_object(ptr_, value_, 0);
+}
+
+void schedule_evctl(vvp_net_ptr_t ptr, const vvp_object_t&value,
+                    waitable_hooks_s*event, uint64_t ecount)
+{
+	// Now add this call to the end of the event list.
+      *(event->last) = new evctl_object(ptr, value, ecount);
+      event->last = &((*(event->last))->next);
 }
 
 inline vvp_fun_edge::edge_t VVP_EDGE(vvp_bit4_t from, vvp_bit4_t to)
@@ -495,38 +502,14 @@ void anyedge_vec4_value::duplicate(anyedge_value*&dup)
 
 bool anyedge_vec4_value::recv_vec4(const vvp_vector4_t&bit)
 {
-      bool flag = false;
-
-      if (old_bits.size() != bit.size()) {
-	    if (old_bits.size() == 0) {
-		    // Special case: If we've not seen any input yet
-		    // (old_bits.size()==0) then replace it will a reference
-		    // vector that is 'bx. Then compare that with the input
-		    // to see if we are processing a change from 'bx.
-		  old_bits = vvp_vector4_t(bit.size(), BIT4_X);
-		  if (old_bits.eeq(bit))
-			flag = false;
-		  else
-			flag = true;
-
-	    } else {
-		  flag = true;
-	    }
-
-      } else {
-	    for (unsigned idx = 0 ;  idx < bit.size() ;  idx += 1) {
-		  if (old_bits.value(idx) != bit.value(idx)) {
-			flag = true;
-			break;
-		  }
-	    }
+        // Treat the first input as a transition from an all-X vector.
+      if (old_bits.size() == 0) {
+	    old_bits = vvp_vector4_t(bit.size(), BIT4_X);
       }
 
-      if (flag) {
-	    old_bits = bit;
-      }
-
-      return flag;
+      if (old_bits.eeq(bit)) return false;
+      old_bits = bit;
+      return true;
 }
 
 bool anyedge_vec4_value::recv_vec4_pv(const vvp_vector4_t&bit, unsigned base,
@@ -966,6 +949,39 @@ void vvp_named_event_aa::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
       run_waiting_threads_(state->threads);
       vvp_net_t*net = port.ptr();
       net->send_vec4(bit, context);
+}
+
+vvp_event_object::vvp_event_object()
+: threads_(0)
+{
+}
+
+/*
+ * A thread that waits for the event holds a reference to it (see
+ * %wait/obj), so there are no live waiting threads by the time the
+ * event is deleted. The exception is the cleanup at the end of the
+ * simulation, which deletes the threads itself, so leave the list
+ * alone here.
+ */
+vvp_event_object::~vvp_event_object()
+{
+}
+
+vthread_t vvp_event_object::add_waiting_thread(vthread_t thread)
+{
+      vthread_t tmp = threads_;
+      threads_ = thread;
+
+      return tmp;
+}
+
+void vvp_event_object::trigger()
+{
+      vthread_t tmp = threads_;
+      if (tmp == 0) return;
+      threads_ = 0;
+
+      vthread_schedule_list(tmp);
 }
 
 /*

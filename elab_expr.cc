@@ -494,6 +494,7 @@ NetExpr* elaborate_rval_expr(Design*des, NetScope*scope, ivl_type_t lv_net_type,
 	    break;
 	  case IVL_VT_VOID:
 	  case IVL_VT_NO_TYPE:
+	  case IVL_VT_EVENT:
 	    ivl_assert(*expr, 0);
 	    break;
       }
@@ -2497,6 +2498,36 @@ unsigned PECallFunction::test_width_method_(Design*, NetScope*,
 		       << "search_results.par_val->expr_type: " << search_results.par_val->expr_type() << endl;
       }
 
+      // A class-typed property method call gets its type from the
+      // property class, not from the class that owns the property.
+      if (search_results.path_tail.size() == 2) {
+	    const netclass_t*owner = dynamic_cast<const netclass_t*>(
+		  search_results.net ? search_results.net->net_type()
+				     : search_results.type);
+	    if (owner) {
+		  perm_string prop_name = search_results.path_tail.front().name;
+		  int pidx = owner->property_idx_from_name(prop_name);
+		  if (pidx >= 0) {
+			const netclass_t*prop_cls =
+			      dynamic_cast<const netclass_t*>(owner->get_prop_type(pidx));
+			if (prop_cls) {
+			      NetScope*meth = prop_cls->method_from_name(
+				    search_results.path_tail.back().name);
+			      if (meth) {
+				    const NetNet*res = meth->find_signal(meth->basename());
+				    if (res) {
+					  expr_type_   = res->data_type();
+					  expr_width_  = res->vector_width();
+					  min_width_   = expr_width_;
+					  signed_flag_ = res->get_signed();
+					  return expr_width_;
+				    }
+			      }
+			}
+		  }
+	    }
+      }
+
       // Chained class methods: obj.m1().m2() — width is that of the last call.
       if (search_results.path_tail.size() > 1) {
 	    if (search_results.net && search_results.net->data_type()==IVL_VT_CLASS) {
@@ -4034,6 +4065,17 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 		 << endl;
       }
 
+	// An event is elaborated by the event trigger or the event
+	// control that names it. It has no value for an expression.
+      if (dynamic_cast<const netevent_t*>(class_type->get_prop_type(pidx))) {
+	    cerr << get_fileline() << ": sorry: "
+		 << "The event " << comp.name << " of class "
+		 << class_type->get_name() << " can only be used in an "
+		 << "event trigger or an event control." << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
+
       property_qualifier_t qual = class_type->get_prop_qual(pidx);
       if (qual.test_local() && ! class_type->test_scope_is_method(scope)) {
 	    cerr << get_fileline() << ": error: "
@@ -4544,9 +4586,9 @@ NetExpr* PECallFunction::elaborate_expr_(Design*des, NetScope*scope,
 		 use_search_results.path_tail.push_back(search_results.path_head.back());
 		 use_search_results.path_head.push_back(name_component_t(perm_string::literal(THIS_TOKEN)));
 		 NetScope *method_scope = find_method_containing_scope(*this, scope);
-		 ivl_assert(*this, method_scope);
 		   // A static method has no object to call a method of.
-		 if (method_scope->is_static_method()) {
+		   // A static property initializer is not inside a method at all.
+		 if (!method_scope || method_scope->is_static_method()) {
 		       NetExpr*this_expr = class_scope_method_this(*this, des,
 								   dscope, path_);
 		       if (!this_expr)

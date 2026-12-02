@@ -98,4 +98,23 @@ class netvirtual_interface_t : public ivl_type_s {
       NetScope*instance_;
 };
 
+/*
+ * This is the type of an event that is a property of a class. Events
+ * that are declared in other scopes are NetEvent objects, and do not
+ * have a type.
+ */
+class netevent_t : public ivl_type_s {
+
+    public:
+      inline explicit netevent_t() { }
+      ~netevent_t() override;
+
+      ivl_variable_type_t base_type() const override;
+
+      std::ostream& debug_dump(std::ostream&) const override;
+
+    public:
+      static netevent_t type_event;
+};
+
 #endif /* IVL_netscalar_H */

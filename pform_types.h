@@ -425,6 +425,17 @@ struct virtual_interface_type_t : public data_type_t {
       perm_string name;
 };
 
+/*
+ * This is the type of an event that is declared as a class property.
+ * Events in other scopes are PEvent objects and have no type.
+ */
+struct event_type_t : public data_type_t {
+      inline explicit event_type_t() { }
+      ~event_type_t() override;
+
+      ivl_type_t elaborate_type_raw(Design*des, NetScope*scope) const override;
+};
+
 struct class_type_t : public data_type_t {
 
       inline explicit class_type_t(perm_string n) : name(n) { virtual_class = false; }

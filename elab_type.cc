@@ -225,6 +225,11 @@ ivl_type_t virtual_interface_type_t::elaborate_type_raw(Design*des, NetScope*) c
       return new netvirtual_interface_t(name, inst);
 }
 
+ivl_type_t event_type_t::elaborate_type_raw(Design*, NetScope*) const
+{
+      return &netevent_t::type_event;
+}
+
 ivl_type_t parray_type_t::elaborate_type_raw(Design*des, NetScope*scope) const
 {
       netranges_t packed;

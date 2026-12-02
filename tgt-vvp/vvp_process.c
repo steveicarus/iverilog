@@ -466,6 +466,54 @@ static int show_stmt_assign_nb_real(ivl_statement_t net)
       return 0;
 }
 
+/*
+ * A non-blocking assignment to a class handle variable. The handle is
+ * evaluated now and stored into the variable when the assignment
+ * matures.
+ */
+static int show_stmt_assign_nb_object(ivl_statement_t net)
+{
+      ivl_lval_t lval = ivl_stmt_lval(net, 0);
+      ivl_signal_t sig = ivl_lval_sig(lval);
+      ivl_expr_t del = ivl_stmt_delay_expr(net);
+      uint64_t delay = 0;
+      int errors;
+
+      assert(ivl_stmt_lvals(net) == 1);
+      assert(sig && ivl_signal_dimensions(sig) == 0);
+      assert(ivl_lval_property_idx(lval) < 0);
+
+      if (del && (ivl_expr_type(del) == IVL_EX_DELAY)) {
+	    assert(number_is_immediate(del, 64, 0));
+	    delay = ivl_expr_delay_val(del);
+	    del = 0;
+      }
+
+      errors = draw_eval_object(ivl_stmt_rval(net));
+
+      if (ivl_stmt_nevent(net)) {
+	    fprintf(vvp_out, "    %%assign/obj/e v%p_0;\n", sig);
+      } else if (del || delay > UINT64_C(0xffffffff)) {
+	      /* The %assign/obj can only take a 32 bit constant delay.
+	         Anything else goes through an index register. */
+	    int delay_index = allocate_word();
+	    if (del) {
+		  draw_eval_expr_into_integer(del, delay_index);
+	    } else {
+		  fprintf(vvp_out, "    %%ix/load %d, %lu, %lu;\n", delay_index,
+		          (unsigned long)(delay % UINT64_C(0x100000000)),
+		          (unsigned long)(delay / UINT64_C(0x100000000)));
+	    }
+	    fprintf(vvp_out, "    %%assign/obj/d v%p_0, %d;\n", sig, delay_index);
+	    clr_word(delay_index);
+      } else {
+	    fprintf(vvp_out, "    %%assign/obj v%p_0, %lu;\n", sig,
+	            (unsigned long)delay);
+      }
+
+      return errors;
+}
+
 static int show_stmt_assign_nb(ivl_statement_t net)
 {
       ivl_lval_t lval;
@@ -527,6 +575,9 @@ static int show_stmt_assign_nb(ivl_statement_t net)
 
 	/* Detect special cases that are handled elsewhere. */
       lval = ivl_stmt_lval(net,0);
+      if (ivl_lval_data_type(lval) == IVL_VT_CLASS)
+	    return show_stmt_assign_nb_object(net);
+
       if ((sig = ivl_lval_sig(lval))) {
 	    switch (ivl_signal_data_type(sig)) {
 		case IVL_VT_REAL:
@@ -2109,12 +2160,48 @@ static int show_vif_access(ivl_statement_t net)
       return 0;
 }
 
+/*
+ * The event of a class object is a property of the object. Put the
+ * object on the object stack and either trigger its event, or wait for
+ * it. The thread that waits keeps the event on its stack until it wakes
+ * up.
+ */
+static int show_class_event(ivl_statement_t net, bool is_wait)
+{
+      show_stmt_file_line(net, is_wait ? "Wait for the event of an object."
+				       : "Trigger the event of an object.");
+
+      if (ivl_stmt_parm_count(net) != 1)
+	    return 1;
+
+      ivl_expr_t parm = ivl_stmt_parm(net, 0);
+      assert(ivl_expr_type(parm) == IVL_EX_PROPERTY);
+      assert(ivl_expr_value(parm) == IVL_VT_EVENT);
+
+      fprintf(vvp_out, "    %%load/obj v%p_0;\n", ivl_expr_signal(parm));
+
+      if (is_wait) {
+	    fprintf(vvp_out, "    %%wait/obj %u;\n", ivl_expr_property_idx(parm));
+	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
+      } else {
+	    fprintf(vvp_out, "    %%event/obj %u;\n", ivl_expr_property_idx(parm));
+      }
+
+      return 0;
+}
+
 static int show_system_task_call(ivl_statement_t net)
 {
       const char*stmt_name = ivl_stmt_name(net);
 
       if (strncmp(stmt_name,"$ivl_vif$",9) == 0)
 	    return show_vif_access(net);
+
+      if (strcmp(stmt_name,"$ivl_class_event$trigger") == 0)
+	    return show_class_event(net, false);
+
+      if (strcmp(stmt_name,"$ivl_class_event$wait") == 0)
+	    return show_class_event(net, true);
 
       if (strcmp(stmt_name,"$ivl_ref_bind") == 0)
 	    return show_ref_bind(net);

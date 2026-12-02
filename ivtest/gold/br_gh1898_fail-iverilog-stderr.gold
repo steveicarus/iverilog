@@ -1,0 +1,17 @@
+ivltests/br_gh1898_fail.v:11: error: The event rce can not be declared rand or randc.
+ivltests/br_gh1898_fail.v:10: error: The event re can not be declared rand or randc.
+ivltests/br_gh1898_fail.v:23: sorry: The event e of class C can only be used in an event trigger or an event control.
+ivltests/br_gh1898_fail.v:25: sorry: Assignment to the event e of class C is not supported.
+ivltests/br_gh1898_fail.v:27: error: An edge can not be used with a named event (e).
+ivltests/br_gh1898_fail.v:29: sorry: The event of a class object (o.e) is not supported in a list of events.
+ivltests/br_gh1898_fail.v:31: sorry: ->> is not supported for the event of a class object (o.e).
+ivltests/br_gh1898_fail.v:33: sorry: The event of a class object is not supported in the event control of a non-blocking assignment.
+ivltests/br_gh1898_fail.v:35: sorry: Nested member path not yet supported for class properties.
+ivltests/br_gh1898_fail.v:36: sorry: Nested member path not yet supported for class properties.
+ivltests/br_gh1898_fail.v:38: sorry: The event e of an object in the array arr is not supported.
+ivltests/br_gh1898_fail.v:39: sorry: The event e of an object in the array arr is not supported.
+ivltests/br_gh1898_fail.v:41: error: Local property le is not accessible in this context. (scope=test)
+ivltests/br_gh1898_fail.v:42: error: Local property le is not accessible in this context. (scope=test)
+ivltests/br_gh1898_fail.v:44: error: Cannot select from scalar event 'e'.
+ivltests/br_gh1898_fail.v:45: error: Cannot select from scalar event 'e'.
+16 error(s) during elaboration.

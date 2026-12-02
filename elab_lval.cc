@@ -29,6 +29,7 @@
 # include  "netdarray.h"
 # include  "netqueue.h"
 # include  "netparray.h"
+# include  "netscalar.h"
 # include  "netvector.h"
 # include  "netenum.h"
 # include  "netscalar.h"
@@ -1163,6 +1164,17 @@ NetAssign_* PEIdent::elaborate_lval_net_class_member_(Design*des, NetScope*scope
 		  return 0;
 	    }
 
+	      // An event can be triggered and waited for, but there is
+	      // no support for assigning to it.
+	    if (dynamic_cast<const netevent_t*>(class_type->get_prop_type(pidx))) {
+		  cerr << get_fileline() << ": sorry: "
+		       << "Assignment to the event " << method_name
+		       << " of class " << class_type->get_name()
+		       << " is not supported." << endl;
+		  des->errors += 1;
+		  return 0;
+	    }
+
 	    property_qualifier_t qual = class_type->get_prop_qual(pidx);
 	    if (qual.test_local() && ! class_type->test_scope_is_method(scope)) {
 		  cerr << get_fileline() << ": error: "
@@ -1196,9 +1208,7 @@ NetAssign_* PEIdent::elaborate_lval_net_class_member_(Design*des, NetScope*scope
 			    << " is constant in this method."
 			    << " (scope=" << scope_path(scope) << ")" << endl;
 		       des->errors++;
-		 } else if (!method_scope ||
-			    (method_scope->basename() != "new" &&
-			     method_scope->basename() != "new@")) {
+		 } else if (!method_scope || !method_scope->is_constructor()) {
 		       cerr << get_fileline() << ": error: "
 			    << "Property " << class_type->get_prop_name(pidx)
 			    << " is constant in this method."

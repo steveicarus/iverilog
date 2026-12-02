@@ -1,0 +1,11 @@
+{
+    "type"          : "normal",
+    "source"        : "br_gh1898g.v",
+    "iverilog-args" : [ "-g2012", "-pfileline=1" ],
+    "gold"          : "br_gh1898g",
+    "vlog95" : {
+        "__comment" : "Classes are not supported",
+        "type"      : "CE",
+        "gold"      : ""
+    }
+}

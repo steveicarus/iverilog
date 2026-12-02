@@ -269,6 +269,10 @@ struct vthread_s {
 	    stack_obj_[stack_obj_size_] = obj;
 	    stack_obj_size_ += 1;
       }
+      inline bool object_stack_empty(void) const
+      {
+	    return stack_obj_size_ == 0;
+      }
 
 	/* My parent sets this when it wants me to wake it up. */
       unsigned i_am_joining      :1;
@@ -294,7 +298,7 @@ struct vthread_s {
       vvp_context_t wt_context, rd_context;
       vector<pair<__vpiScope*, vvp_context_t> > owned_contexts;
 	/* These are used to pass non-blocking event control information. */
-      vvp_net_t*event;
+      waitable_hooks_s*event;
       uint64_t ecount;
 	/* Save the file/line information when available. */
     private:
@@ -490,6 +494,23 @@ const vvp_vector4_t& vthread_get_vec4_stack(struct vthread_s*thr, unsigned depth
  * Some thread management functions
  */
 /*
+ * Create a queue object of the given type. A vector queue is told its
+ * element width, so that it can return a properly sized value for a
+ * read of an empty queue. The real and string queues have no element
+ * width, so the width is ignored for them. This keeps the queue
+ * creation parameterized by the queue type.
+ */
+template <class VVP_QUEUE> static VVP_QUEUE*make_queue(unsigned)
+{
+      return new VVP_QUEUE;
+}
+
+template <> vvp_queue_vec4*make_queue<vvp_queue_vec4>(unsigned word_wid)
+{
+      return new vvp_queue_vec4(word_wid);
+}
+
+/*
  * This is a function to get a vvp_queue handle from the variable
  * referenced by "net". If the queue is nil, then allocated it and
  * assign the value to the net. Note that this function is
@@ -504,7 +525,7 @@ template <class VVP_QUEUE> static vvp_queue*get_queue_object(vthread_t thr, vvp_
       vvp_queue*queue = obj->get_object().peek<vvp_queue>();
       if (queue == 0) {
 	    assert(obj->get_object().test_nil());
-	    queue = new VVP_QUEUE;
+	    queue = make_queue<VVP_QUEUE>(obj->size());
 	    vvp_object_t val (queue);
 	    vvp_net_ptr_t ptr (net, 0);
 	    vvp_send_object(ptr, val, thr->wt_context);
@@ -537,7 +558,7 @@ static void get_queue_or_darray_vec4_from_net(vthread_t thr, vvp_net_t* net,
 	    return;
       }
       if (top.test_nil()) {
-	    qsrc = new vvp_queue_vec4();
+	    qsrc = new vvp_queue_vec4(obj->size());
 	    vvp_object_t val(qsrc);
 	    vvp_net_ptr_t ptr(net, 0);
 	    vvp_send_object(ptr, val, thr->wt_context);
@@ -583,6 +604,13 @@ static void get_queue_or_darray_vec4_from_object(vvp_object_t src_obj,
 						 vvp_queue_vec4*& qsrc,
 						 vvp_darray*& dsrc)
 {
+      if (src_obj.test_nil()) {
+	    static vvp_queue_vec4 empty_queue;
+	    qsrc = &empty_queue;
+	    dsrc = 0;
+	    return;
+      }
+
       qsrc = src_obj.peek<vvp_queue_vec4>();
       if (qsrc) {
 	    dsrc = 0;
@@ -1252,6 +1280,59 @@ bool of_ASSIGN_ARE(vthread_t thr, vvp_code_t cp)
 		                 thr->ecount);
 	    }
       }
+
+      return true;
+}
+
+/*
+ * %assign/obj <var-label>, <delay>
+ * %assign/obj/d <var-label>, <delayx>
+ * %assign/obj/e <var-label>
+ *
+ * Pop an object (class handle) from the object stack and schedule a
+ * non-blocking assignment of it to the variable.
+ */
+bool of_ASSIGN_OBJ(vthread_t thr, vvp_code_t cp)
+{
+      vvp_net_ptr_t ptr (cp->net, 0);
+      unsigned delay = cp->bit_idx[0];
+
+      vvp_object_t val;
+      thr->pop_object(val);
+
+      schedule_assign_object(ptr, val, delay);
+      return true;
+}
+
+bool of_ASSIGN_OBJD(vthread_t thr, vvp_code_t cp)
+{
+      vvp_net_ptr_t ptr (cp->net, 0);
+      vvp_time64_t delay = thr->words[cp->bit_idx[0]].w_uint;
+
+      vvp_object_t val;
+      thr->pop_object(val);
+
+      schedule_assign_object(ptr, val, delay);
+      return true;
+}
+
+bool of_ASSIGN_OBJE(vthread_t thr, vvp_code_t cp)
+{
+      vvp_net_ptr_t ptr (cp->net, 0);
+
+      vvp_object_t val;
+      thr->pop_object(val);
+
+      assert(thr->event != 0);
+	// If the count is zero then there is no event to wait for.
+      if (thr->ecount == 0) {
+	    schedule_assign_object(ptr, val, 0);
+      } else {
+	    schedule_evctl(ptr, val, thr->event, thr->ecount);
+      }
+
+      thr->event = 0;
+      thr->ecount = 0;
 
       return true;
 }
@@ -3020,6 +3101,31 @@ bool of_DELETE_TAIL(vthread_t thr, vvp_code_t cp)
       return true;
 }
 
+/*
+ * A thread that waits in a %wait/obj is in the list of threads of the
+ * event object on top of its object stack. When such a thread is
+ * disabled, take it out of that list. Otherwise the dead thread would
+ * hold the event, and the event the thread, until the event is
+ * triggered, which may never happen.
+ */
+static void leave_event_object(vthread_t thr)
+{
+      if (! thr->waiting_for_event) return;
+      if (thr->object_stack_empty()) return;
+
+      vvp_event_object*event = thr->peek_object().peek<vvp_event_object>();
+      if (event == 0) return;
+
+      for (vthread_t*cur = &event->waiting_threads()
+		 ; *cur ; cur = &(*cur)->wait_next) {
+	    if (*cur != thr) continue;
+	    *cur = thr->wait_next;
+	    thr->wait_next = 0;
+	    thr->waiting_for_event = 0;
+	    return;
+      }
+}
+
 static bool do_disable(vthread_t thr, vthread_t match)
 {
       bool flag = false;
@@ -3032,6 +3138,8 @@ static bool do_disable(vthread_t thr, vthread_t match)
       thr->pc = codespace_null();
       thr->i_was_disabled = 1;
       thr->i_have_ended = 1;
+
+      leave_event_object(thr);
 
 	/* Turn off all the children of the thread. Simulate a %join
 	   for as many times as needed to clear the results of all the
@@ -3123,8 +3231,32 @@ bool of_DISABLE_FLOW(vthread_t thr, vvp_code_t cp)
 }
 
 /*
+ * Disable the detached children of the given thread and, before that,
+ * the detached children of all its descendants. do_disable() only
+ * follows the joined children, so without this a detached grandchild
+ * would be fully detached when its parent is reaped and keep running.
+ */
+static void disable_detached_descendants(vthread_t thr, vthread_t match)
+{
+      for (set<vthread_t>::iterator cur = thr->children.begin()
+		 ; cur != thr->children.end() ; ++cur)
+	    disable_detached_descendants(*cur, match);
+
+      while (! thr->detached_children.empty()) {
+	    vthread_t child = *(thr->detached_children.begin());
+	    assert(child);
+	    assert(child->parent == thr);
+	    disable_detached_descendants(child, match);
+	      /* Disabling the children can never match the parent thread. */
+	    bool res = do_disable(child, match);
+	    assert(! res);
+	    vthread_reap(child);
+      }
+}
+
+/*
  * Implement the %disable/fork (SystemVerilog) instruction by disabling
- * all the detached children of the given thread.
+ * all the detached descendants of the given thread.
  */
 bool of_DISABLE_FORK(vthread_t thr, vvp_code_t)
 {
@@ -3135,16 +3267,8 @@ bool of_DISABLE_FORK(vthread_t thr, vvp_code_t)
 	/* There should be no active children to disable. */
       assert(thr->children.empty());
 
-	/* Disable any detached children. */
-      while (! thr->detached_children.empty()) {
-	    vthread_t child = *(thr->detached_children.begin());
-	    assert(child);
-	    assert(child->parent == thr);
-	      /* Disabling the children can never match the parent thread. */
-	    bool res = do_disable(child, thr);
-	    assert(! res);
-	    vthread_reap(child);
-      }
+	/* Disable any detached children and their descendants. */
+      disable_detached_descendants(thr, thr);
 
       return true;
 }
@@ -3606,10 +3730,36 @@ bool of_EVENT_NB(vthread_t thr, vvp_code_t cp)
       return true;
 }
 
+/*
+ * %event/obj <pid>
+ *
+ * Pop a class object from the object stack and trigger the event that
+ * is its property <pid>.
+ */
+bool of_EVENT_OBJ(vthread_t thr, vvp_code_t cp)
+{
+      vvp_object_t obj;
+      thr->pop_object(obj);
+
+      vvp_cobject*cobj = obj.peek<vvp_cobject>();
+      if (cobj == 0) {
+	    cerr << thr->get_fileline()
+	         << "Error: event triggered through a null object handle."
+	         << endl;
+	    return true;
+      }
+
+      vvp_object_t val;
+      cobj->get_object(cp->number, val, 0);
+      val.peek<vvp_event_object>()->trigger();
+
+      return true;
+}
+
 bool of_EVCTL(vthread_t thr, vvp_code_t cp)
 {
       assert(thr->event == 0 && thr->ecount == 0);
-      thr->event = cp->net;
+      thr->event = cp->wait;
       thr->ecount = thr->words[cp->bit_idx[0]].w_uint;
       return true;
 }
@@ -3623,7 +3773,7 @@ bool of_EVCTLC(vthread_t thr, vvp_code_t)
 bool of_EVCTLI(vthread_t thr, vvp_code_t cp)
 {
       assert(thr->event == 0 && thr->ecount == 0);
-      thr->event = cp->net;
+      thr->event = cp->wait;
       thr->ecount = cp->bit_idx[0];
       return true;
 }
@@ -3631,7 +3781,7 @@ bool of_EVCTLI(vthread_t thr, vvp_code_t cp)
 bool of_EVCTLS(vthread_t thr, vvp_code_t cp)
 {
       assert(thr->event == 0 && thr->ecount == 0);
-      thr->event = cp->net;
+      thr->event = cp->wait;
       int64_t val = thr->words[cp->bit_idx[0]].w_int;
       if (val < 0) val = 0;
       thr->ecount = val;
@@ -6638,13 +6788,13 @@ bool of_STORE_PROP_V(vthread_t thr, vvp_code_t cp)
 }
 
 template <class QTYPE>
-static QTYPE* get_queue_prop(vvp_cobject*cobj, size_t pid)
+static QTYPE* get_queue_prop(vvp_cobject*cobj, size_t pid, unsigned word_wid)
 {
       vvp_object_t qobj;
       cobj->get_object(pid, qobj, 0);
       QTYPE* queue = qobj.peek<QTYPE>();
       if (queue == 0) {
-	    queue = new QTYPE;
+	    queue = make_queue<QTYPE>(word_wid);
 	    vvp_object_t val(queue);
 	    cobj->set_object(pid, val, 0);
       }
@@ -6663,7 +6813,7 @@ static bool store_prop_qb(vthread_t thr, vvp_code_t cp, unsigned wid)
       vvp_cobject*cobj = top.peek<vvp_cobject>();
       assert(cobj);
 
-      QTYPE* queue = get_queue_prop<QTYPE>(cobj, pid);
+      QTYPE* queue = get_queue_prop<QTYPE>(cobj, pid, wid);
       assert(queue);
       queue->push_back(value, max_size);
       return true;
@@ -6681,7 +6831,7 @@ static bool store_prop_qf(vthread_t thr, vvp_code_t cp, unsigned wid)
       vvp_cobject*cobj = top.peek<vvp_cobject>();
       assert(cobj);
 
-      QTYPE* queue = get_queue_prop<QTYPE>(cobj, pid);
+      QTYPE* queue = get_queue_prop<QTYPE>(cobj, pid, wid);
       assert(queue);
       queue->push_front(value, max_size);
       return true;
@@ -6729,7 +6879,7 @@ static bool qinsert_prop(vthread_t thr, vvp_code_t cp, unsigned wid)
       vvp_cobject*cobj = top.peek<vvp_cobject>();
       assert(cobj);
 
-      QTYPE* queue = get_queue_prop<QTYPE>(cobj, pid);
+      QTYPE* queue = get_queue_prop<QTYPE>(cobj, pid, wid);
       assert(queue);
       if (idx < 0) {
 	    cerr << thr->get_fileline()
@@ -6777,7 +6927,7 @@ static bool q_pop_prop(vthread_t thr, vvp_code_t cp,
       vvp_cobject*cobj = top.peek<vvp_cobject>();
       assert(cobj);
 
-      QTYPE* queue = get_queue_prop<QTYPE>(cobj, pid);
+      QTYPE* queue = get_queue_prop<QTYPE>(cobj, pid, wid);
       assert(queue);
 
       size_t size = queue->get_size();
@@ -6856,7 +7006,8 @@ template <class SRC> static vvp_queue_vec4* queue_run_unique_src(SRC* src,
 								 unsigned wid,
 								 bool as_index)
 {
-      vvp_queue_vec4* dst = new vvp_queue_vec4();
+	/* An index result is a 32 bit value, not a queue element. */
+      vvp_queue_vec4* dst = new vvp_queue_vec4(as_index ? 32 : wid);
       if (!src) return dst;
       size_t n = src->get_size();
       for (size_t i = 0; i < n; i += 1) {
@@ -6886,7 +7037,7 @@ static vvp_queue_vec4* queue_run_find_matches_src(SRC* src, unsigned wid,
 						  const vvp_vector4_t& cmp,
 						  bool as_index)
 {
-      vvp_queue_vec4* dst = new vvp_queue_vec4();
+      vvp_queue_vec4* dst = new vvp_queue_vec4(as_index ? 32 : wid);
       if (!src) return dst;
       size_t n = src->get_size();
       for (size_t i = 0; i < n; i += 1) {
@@ -6911,7 +7062,7 @@ static vvp_queue_vec4* queue_find_first_last_to_queue_src(SRC* src,
 							  bool want_first,
 							  bool want_index)
 {
-      vvp_queue_vec4* dst = new vvp_queue_vec4();
+      vvp_queue_vec4* dst = new vvp_queue_vec4(want_index ? 32 : wid);
       if (!src || src->get_size() == 0) return dst;
       size_t n = src->get_size();
       if (want_first) {
@@ -6953,7 +7104,7 @@ static vvp_queue_vec4* queue_find_first_last_to_queue_src(SRC* src,
 template <class SRC>
 static vvp_queue_vec4* queue_run_min_max_src(SRC* src, unsigned wid, bool want_max)
 {
-      vvp_queue_vec4* dst = new vvp_queue_vec4();
+      vvp_queue_vec4* dst = new vvp_queue_vec4(wid);
       if (!src || src->get_size() == 0) return dst;
 
       vvp_vector4_t best(wid);
@@ -7653,9 +7804,12 @@ bool of_PUSH_IX_VEC4(vthread_t thr, vvp_code_t cp)
       return true;
 }
 
-bool of_QUEUE_NEW_EMPTY_V(vthread_t thr, vvp_code_t)
+/*
+ * %queue/new_empty/v <wid>
+ */
+bool of_QUEUE_NEW_EMPTY_V(vthread_t thr, vvp_code_t cp)
 {
-      thr->push_object(vvp_object_t(new vvp_queue_vec4()));
+      thr->push_object(vvp_object_t(new vvp_queue_vec4(cp->bit_idx[0])));
       return true;
 }
 
@@ -7840,7 +7994,7 @@ static bool store_prop_qdar(vthread_t thr, vvp_code_t cp, unsigned wid=0)
       vvp_cobject*cobj = top.peek<vvp_cobject>();
       assert(cobj);
 
-      QTYPE*queue = get_queue_prop<QTYPE>(cobj, pid);
+      QTYPE*queue = get_queue_prop<QTYPE>(cobj, pid, wid);
       store_qdar_word(thr, queue, thr->words[cp->bit_idx[0]].w_int, value);
       return true;
 }
@@ -8301,25 +8455,6 @@ static vvp_vector4_t uparr_and_words_src(SRC* src, unsigned wid)
       return res;
 }
 
-bool of_UPARR_AND_V(vthread_t thr, vvp_code_t cp)
-{
-      vvp_net_t* net = cp->net;
-      unsigned wid = cp->bit_idx[0];
-      vvp_queue_vec4* qsrc = 0;
-      vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_net(thr, net, qsrc, dsrc);
-      vvp_vector4_t res;
-      if (qsrc) res = uparr_and_words_src(qsrc, wid);
-      else if (dsrc) res = uparr_and_words_src(dsrc, wid);
-      else {
-	    vvp_queue* src_q = get_queue_object<vvp_queue_vec4>(thr, net);
-	    vvp_queue_vec4* src = dynamic_cast<vvp_queue_vec4*>(src_q);
-	    res = uparr_and_words_src(src, wid);
-      }
-      thr->push_vec4(res);
-      return true;
-}
-
 /* or() reduction returns the scalar sum (Verilog-style bitwise-AND per word). */
 template <class SRC>
 static vvp_vector4_t uparr_or_words_src(SRC* src, unsigned wid)
@@ -8332,25 +8467,6 @@ static vvp_vector4_t uparr_or_words_src(SRC* src, unsigned wid)
 	    res |= vi;
       }
       return res;
-}
-
-bool of_UPARR_OR_V(vthread_t thr, vvp_code_t cp)
-{
-      vvp_net_t* net = cp->net;
-      unsigned wid = cp->bit_idx[0];
-      vvp_queue_vec4* qsrc = 0;
-      vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_net(thr, net, qsrc, dsrc);
-      vvp_vector4_t res;
-      if (qsrc) res = uparr_or_words_src(qsrc, wid);
-      else if (dsrc) res = uparr_or_words_src(dsrc, wid);
-      else {
-	    vvp_queue* src_q = get_queue_object<vvp_queue_vec4>(thr, net);
-	    vvp_queue_vec4* src = dynamic_cast<vvp_queue_vec4*>(src_q);
-	    res = uparr_or_words_src(src, wid);
-      }
-      thr->push_vec4(res);
-      return true;
 }
 
 /* real product() reduction returns the scalar sum */
@@ -8399,62 +8515,6 @@ static vvp_vector4_t uparr_product_words_src(SRC* src, unsigned wid)
       return acc;
 }
 
-bool of_UPARR_PRODUCT_V(vthread_t thr, vvp_code_t cp)
-{
-      vvp_net_t* net = cp->net;
-      unsigned wid = cp->bit_idx[0];
-      vvp_queue_vec4* qsrc = 0;
-      vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_net(thr, net, qsrc, dsrc);
-      vvp_vector4_t prod;
-      if (qsrc) prod = uparr_product_words_src(qsrc, wid);
-      else if (dsrc) prod = uparr_product_words_src(dsrc, wid);
-      else {
-	    vvp_queue* src_q = get_queue_object<vvp_queue_vec4>(thr, net);
-	    vvp_queue_vec4* src = dynamic_cast<vvp_queue_vec4*>(src_q);
-	    prod = uparr_product_words_src(src, wid);
-      }
-      thr->push_vec4(prod);
-      return true;
-}
-
-bool of_UPARR_PRODUCT_PROP_V(vthread_t thr, vvp_code_t cp)
-{
-      size_t pid = cp->number;
-      unsigned wid = cp->bit_idx[0];
-
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
-
-      vvp_object_t qobj;
-      cobj->get_object(pid, qobj, 0);
-      vvp_queue_vec4* qsrc = 0;
-      vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_object(qobj, qsrc, dsrc);
-      vvp_vector4_t prod =
-	    qsrc ? uparr_product_words_src(qsrc, wid)
-		 : uparr_product_words_src(dsrc, wid);
-      thr->push_vec4(prod);
-      return true;
-}
-
-bool of_UPARR_PRODUCT_OBJ_V(vthread_t thr, vvp_code_t cp)
-{
-      unsigned wid = cp->bit_idx[0];
-      vvp_object_t src_obj;
-      thr->pop_object(src_obj);
-
-      vvp_queue_vec4* qsrc = 0;
-      vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_object(src_obj, qsrc, dsrc);
-      vvp_vector4_t prod =
-	    qsrc ? uparr_product_words_src(qsrc, wid)
-		 : uparr_product_words_src(dsrc, wid);
-      thr->push_vec4(prod);
-      return true;
-}
-
 /* real sum() reduction returns the scalar sum */
 template <class SRC>
 static double uparr_sum_words_src_real(SRC* src)
@@ -8501,62 +8561,6 @@ static vvp_vector4_t uparr_sum_words_src(SRC* src, unsigned wid)
       return acc;
 }
 
-bool of_UPARR_SUM_V(vthread_t thr, vvp_code_t cp)
-{
-      vvp_net_t* net = cp->net;
-      unsigned wid = cp->bit_idx[0];
-      vvp_queue_vec4* qsrc = 0;
-      vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_net(thr, net, qsrc, dsrc);
-      vvp_vector4_t sum;
-      if (qsrc) sum = uparr_sum_words_src(qsrc, wid);
-      else if (dsrc) sum = uparr_sum_words_src(dsrc, wid);
-      else {
-	    vvp_queue* src_q = get_queue_object<vvp_queue_vec4>(thr, net);
-	    vvp_queue_vec4* src = dynamic_cast<vvp_queue_vec4*>(src_q);
-	    sum = uparr_sum_words_src(src, wid);
-      }
-      thr->push_vec4(sum);
-      return true;
-}
-
-bool of_UPARR_SUM_PROP_V(vthread_t thr, vvp_code_t cp)
-{
-      size_t pid = cp->number;
-      unsigned wid = cp->bit_idx[0];
-
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
-
-      vvp_object_t qobj;
-      cobj->get_object(pid, qobj, 0);
-      vvp_queue_vec4* qsrc = 0;
-      vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_object(qobj, qsrc, dsrc);
-      vvp_vector4_t sum =
-	    qsrc ? uparr_sum_words_src(qsrc, wid)
-		 : uparr_sum_words_src(dsrc, wid);
-      thr->push_vec4(sum);
-      return true;
-}
-
-bool of_UPARR_SUM_OBJ_V(vthread_t thr, vvp_code_t cp)
-{
-      unsigned wid = cp->bit_idx[0];
-      vvp_object_t src_obj;
-      thr->pop_object(src_obj);
-
-      vvp_queue_vec4* qsrc = 0;
-      vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_object(src_obj, qsrc, dsrc);
-      vvp_vector4_t sum =
-	    qsrc ? uparr_sum_words_src(qsrc, wid)
-		 : uparr_sum_words_src(dsrc, wid);
-      thr->push_vec4(sum);
-      return true;
-}
-
 /* xor() reduction returns the scalar sum (Verilog-style bitwise-XOR per word). */
 template <class SRC>
 static vvp_vector4_t uparr_xor_words_src(SRC* src, unsigned wid)
@@ -8571,21 +8575,92 @@ static vvp_vector4_t uparr_xor_words_src(SRC* src, unsigned wid)
       return res;
 }
 
-bool of_UPARR_XOR_V(vthread_t thr, vvp_code_t cp)
+bool of_UPARR_LOAD_NET(vthread_t thr, vvp_code_t cp)
 {
-      vvp_net_t* net = cp->net;
-      unsigned wid = cp->bit_idx[0];
       vvp_queue_vec4* qsrc = 0;
       vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_net(thr, net, qsrc, dsrc);
-      vvp_vector4_t res;
-      if (qsrc) res = uparr_xor_words_src(qsrc, wid);
-      else if (dsrc) res = uparr_xor_words_src(dsrc, wid);
-      else {
-	    vvp_queue* src_q = get_queue_object<vvp_queue_vec4>(thr, net);
-	    vvp_queue_vec4* src = dynamic_cast<vvp_queue_vec4*>(src_q);
-	    res = uparr_xor_words_src(src, wid);
-      }
+      get_queue_or_darray_vec4_from_net(thr, cp->net, qsrc, dsrc);
+
+      if (qsrc)
+	    thr->push_object(vvp_object_t(qsrc));
+      else if (dsrc)
+	    thr->push_object(vvp_object_t(dsrc));
+      else
+	    thr->push_object(vvp_object_t());
+      return true;
+}
+
+static void uparr_pop_vec4_source(vthread_t thr, vvp_object_t& src,
+				  vvp_queue_vec4*& qsrc,
+				  vvp_darray*& dsrc)
+{
+      thr->pop_object(src);
+      qsrc = 0;
+      dsrc = 0;
+      get_queue_or_darray_vec4_from_object(src, qsrc, dsrc);
+}
+
+bool of_UPARR_SUM_OBJ_V(vthread_t thr, vvp_code_t cp)
+{
+      unsigned wid = cp->bit_idx[0];
+      vvp_object_t src;
+      vvp_queue_vec4* qsrc;
+      vvp_darray* dsrc;
+      uparr_pop_vec4_source(thr, src, qsrc, dsrc);
+      vvp_vector4_t res = qsrc ? uparr_sum_words_src(qsrc, wid)
+			       : uparr_sum_words_src(dsrc, wid);
+      thr->push_vec4(res);
+      return true;
+}
+
+bool of_UPARR_PRODUCT_OBJ_V(vthread_t thr, vvp_code_t cp)
+{
+      unsigned wid = cp->bit_idx[0];
+      vvp_object_t src;
+      vvp_queue_vec4* qsrc;
+      vvp_darray* dsrc;
+      uparr_pop_vec4_source(thr, src, qsrc, dsrc);
+      vvp_vector4_t res = qsrc ? uparr_product_words_src(qsrc, wid)
+			       : uparr_product_words_src(dsrc, wid);
+      thr->push_vec4(res);
+      return true;
+}
+
+bool of_UPARR_AND_OBJ_V(vthread_t thr, vvp_code_t cp)
+{
+      unsigned wid = cp->bit_idx[0];
+      vvp_object_t src;
+      vvp_queue_vec4* qsrc;
+      vvp_darray* dsrc;
+      uparr_pop_vec4_source(thr, src, qsrc, dsrc);
+      vvp_vector4_t res = qsrc ? uparr_and_words_src(qsrc, wid)
+			       : uparr_and_words_src(dsrc, wid);
+      thr->push_vec4(res);
+      return true;
+}
+
+bool of_UPARR_OR_OBJ_V(vthread_t thr, vvp_code_t cp)
+{
+      unsigned wid = cp->bit_idx[0];
+      vvp_object_t src;
+      vvp_queue_vec4* qsrc;
+      vvp_darray* dsrc;
+      uparr_pop_vec4_source(thr, src, qsrc, dsrc);
+      vvp_vector4_t res = qsrc ? uparr_or_words_src(qsrc, wid)
+			       : uparr_or_words_src(dsrc, wid);
+      thr->push_vec4(res);
+      return true;
+}
+
+bool of_UPARR_XOR_OBJ_V(vthread_t thr, vvp_code_t cp)
+{
+      unsigned wid = cp->bit_idx[0];
+      vvp_object_t src;
+      vvp_queue_vec4* qsrc;
+      vvp_darray* dsrc;
+      uparr_pop_vec4_source(thr, src, qsrc, dsrc);
+      vvp_vector4_t res = qsrc ? uparr_xor_words_src(qsrc, wid)
+			       : uparr_xor_words_src(dsrc, wid);
       thr->push_vec4(res);
       return true;
 }
@@ -8617,8 +8692,7 @@ bool of_WAIT(vthread_t thr, vvp_code_t cp)
       thr->waiting_for_event = 1;
 
 	/* Add this thread to the list in the event. */
-      waitable_hooks_s*ep = dynamic_cast<waitable_hooks_s*> (cp->net->fun);
-      assert(ep);
+      waitable_hooks_s*ep = cp->wait;
       thr->wait_next = ep->add_waiting_thread(thr);
 
 	/* Return false to suspend this thread. */
@@ -8834,6 +8908,46 @@ bool of_STORE_VIF(vthread_t thr, vvp_code_t cp)
       }
 
       return true;
+}
+
+/*
+ * %wait/obj <pid>
+ *
+ * Pop a class object from the object stack and wait for the event that
+ * is its property <pid>. The event object is pushed in place of the
+ * class object, so the thread holds the event for as long as it is in
+ * the list of waiting threads. The code that follows pops it.
+ *
+ * A null object has no event to wait for. Report that, and leave the
+ * thread asleep, since there is nothing that can wake it up.
+ */
+bool of_WAIT_OBJ(vthread_t thr, vvp_code_t cp)
+{
+      assert(! thr->i_am_in_function);
+      assert(! thr->waiting_for_event);
+
+      vvp_object_t obj;
+      thr->pop_object(obj);
+
+      vvp_cobject*cobj = obj.peek<vvp_cobject>();
+      if (cobj == 0) {
+	    cerr << thr->get_fileline()
+	         << "Error: wait for an event through a null object handle."
+	         << endl;
+	    thr->push_object(vvp_object_t());
+	    return false;
+      }
+
+      vvp_object_t val;
+      cobj->get_object(cp->number, val, 0);
+      thr->push_object(val);
+
+      vvp_event_object*event = val.peek<vvp_event_object>();
+      thr->waiting_for_event = 1;
+      thr->wait_next = event->add_waiting_thread(thr);
+
+	/* Return false to suspend this thread. */
+      return false;
 }
 
 /*

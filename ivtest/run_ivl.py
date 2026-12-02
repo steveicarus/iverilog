@@ -97,7 +97,7 @@ def log_results(key, title, res) -> None:
         fd.write(res.stderr)
 
 
-def compare_files(log_path, gold_path):
+def compare_files(log_path, gold_path, ignore_synthesis_warning=False):
     '''Compare the log file and the gold file
 
     The files are read it, line at a time, and the lines are compared.
@@ -109,6 +109,10 @@ def compare_files(log_path, gold_path):
     # Remove the valgrind lines from the log. They start with ==PID==
     # and error messages are **PID**
     a = list(filter(lambda item: not re.match('(==\\d+==)|(\\*\\*\\d+\\*\\*)', item), a_raw))
+
+    if ignore_synthesis_warning:
+        a = [line for line in a if not re.fullmatch(
+            r'.+:\d+: warning: Process not synthesized\.\n?', line)]
 
     # Allow to omit empty gold files
     if os.path.exists(gold_path):
@@ -175,13 +179,13 @@ def run_CE(options: dict, cfg: dict) -> list:
     if is_execution_error(res.returncode):
         return [1, "Failed - CE (execution error)."]
     if options['gold'] is not None:
-        gold_rtn = check_gold(options, log_list)
+        gold_rtn = check_gold(options, log_list, cfg)
         if gold_rtn[0]:
             return [1, "Failed - CE (Gold file doesn't match output)."]
     return [0, "Passed - CE."]
 
 
-def check_gold(options: dict, log_list: list) -> list:
+def check_gold(options: dict, log_list: list, cfg: dict) -> list:
     '''Check if the log and gold file match'''
     compared = True
     for log_name in log_list:
@@ -191,7 +195,9 @@ def check_gold(options: dict, log_list: list) -> list:
         # pylint: disable-next=consider-using-f-string
         gold_path = os.path.join("gold", "{gold}-{log}.gold".format(gold=options['gold'],
                                                                     log=log_name))
-        compared = compared and compare_files(log_path, gold_path)
+        ignore_synthesis_warning = cfg['synth'] and log_name == "iverilog-stderr"
+        compared = compared and compare_files(log_path, gold_path,
+                                              ignore_synthesis_warning)
 
     if compared:
         return [0, "Passed."]
@@ -221,7 +227,7 @@ def check_diff(fname1: str, fname2: str, skip: int, expected_fail: bool) -> list
     return [1, "Failed - Files {name1} and {name2} differ.".format(name1=fname1,
                                                                   name2=fname2)]
 
-def check_run_outputs(options: dict, it_stdout: str, log_list: list,
+def check_run_outputs(options: dict, cfg: dict, it_stdout: str, log_list: list,
                       expected_fail: bool) -> list:
     '''Check the output files, and return success or failed.
 
@@ -231,7 +237,7 @@ def check_run_outputs(options: dict, it_stdout: str, log_list: list,
 
     # Check the results against the gold file if it exists.
     if options['gold'] is not None:
-        return check_gold(options, log_list)
+        return check_gold(options, log_list, cfg)
 
     # If there is a diff description, then compare named files instead of
     # the log and a gold file.
@@ -346,7 +352,8 @@ def do_run_normal(options: dict, cfg: dict, expected_fail: bool,
     if cfg['vlog95']:
         log_list[2:2] = ["iverilog-vlog95-stdout", "iverilog-vlog95-stderr"]
 
-    return check_run_outputs(options, vvp_res.stdout.decode('ascii'), log_list, expected_fail)
+    return check_run_outputs(options, cfg, vvp_res.stdout.decode('ascii'),
+                             log_list, expected_fail)
 
 def run_normal(options: dict, cfg: dict) -> list:
     '''Run a normal test'''
