@@ -32,6 +32,7 @@
 # include  "vvp_cleanup.h"
 #endif
 # include  <set>
+# include  <map>
 # include  <typeinfo>
 # include  <vector>
 # include  <cstdlib>
@@ -598,13 +599,21 @@ static void get_queue_or_darray_real_from_net(vthread_t thr, vvp_net_t* net,
       dsrc = 0;
 }
 
+static vvp_queue_vec4* get_empty_queue_vec4(unsigned word_wid)
+{
+      static std::map<unsigned, vvp_queue_vec4*> empty_queues;
+      vvp_queue_vec4*& empty_queue = empty_queues[word_wid];
+      if (!empty_queue) empty_queue = new vvp_queue_vec4(word_wid);
+      return empty_queue;
+}
+
 static void get_queue_or_darray_vec4_from_object(vvp_object_t src_obj,
+						 unsigned word_wid,
 						 vvp_queue_vec4*& qsrc,
 						 vvp_darray*& dsrc)
 {
       if (src_obj.test_nil()) {
-	    static vvp_queue_vec4 empty_queue;
-	    qsrc = &empty_queue;
+	    qsrc = get_empty_queue_vec4(word_wid);
 	    dsrc = 0;
 	    return;
       }
@@ -7158,7 +7167,7 @@ bool of_QUEUE_FIND_PROP_V(vthread_t thr, vvp_code_t cp)
       cobj->get_object(pid, qobj, 0);
       vvp_queue_vec4* qsrc = 0;
       vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_object(qobj, qsrc, dsrc);
+      get_queue_or_darray_vec4_from_object(qobj, wid, qsrc, dsrc);
       vvp_queue_vec4* dst = qsrc ? queue_run_find_matches_src(qsrc, wid, cmp, false)
 				 : queue_run_find_matches_src(dsrc, wid, cmp, false);
       thr->push_object(vvp_object_t(dst));
@@ -7201,7 +7210,7 @@ bool of_QUEUE_FIND_INDEX_PROP_V(vthread_t thr, vvp_code_t cp)
       cobj->get_object(pid, qobj, 0);
       vvp_queue_vec4* qsrc = 0;
       vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_object(qobj, qsrc, dsrc);
+      get_queue_or_darray_vec4_from_object(qobj, wid, qsrc, dsrc);
       vvp_queue_vec4* dst = qsrc ? queue_run_find_matches_src(qsrc, wid, cmp, true)
 				 : queue_run_find_matches_src(dsrc, wid, cmp, true);
       thr->push_object(vvp_object_t(dst));
@@ -7244,7 +7253,7 @@ bool of_QUEUE_FIND_FIRST_PROP_V(vthread_t thr, vvp_code_t cp)
       cobj->get_object(pid, qobj, 0);
       vvp_queue_vec4* qsrc = 0;
       vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_object(qobj, qsrc, dsrc);
+      get_queue_or_darray_vec4_from_object(qobj, wid, qsrc, dsrc);
       vvp_queue_vec4* dst =
 	    qsrc ? queue_find_first_last_to_queue_src(qsrc, wid, cmp, true, false)
 		 : queue_find_first_last_to_queue_src(dsrc, wid, cmp, true, false);
@@ -7288,7 +7297,7 @@ bool of_QUEUE_FIND_FIRST_INDEX_PROP_V(vthread_t thr, vvp_code_t cp)
       cobj->get_object(pid, qobj, 0);
       vvp_queue_vec4* qsrc = 0;
       vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_object(qobj, qsrc, dsrc);
+      get_queue_or_darray_vec4_from_object(qobj, wid, qsrc, dsrc);
       vvp_queue_vec4* dst =
 	    qsrc ? queue_find_first_last_to_queue_src(qsrc, wid, cmp, true, true)
 		 : queue_find_first_last_to_queue_src(dsrc, wid, cmp, true, true);
@@ -7332,7 +7341,7 @@ bool of_QUEUE_FIND_LAST_PROP_V(vthread_t thr, vvp_code_t cp)
       cobj->get_object(pid, qobj, 0);
       vvp_queue_vec4* qsrc = 0;
       vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_object(qobj, qsrc, dsrc);
+      get_queue_or_darray_vec4_from_object(qobj, wid, qsrc, dsrc);
       vvp_queue_vec4* dst =
 	    qsrc ? queue_find_first_last_to_queue_src(qsrc, wid, cmp, false, false)
 		 : queue_find_first_last_to_queue_src(dsrc, wid, cmp, false, false);
@@ -7376,7 +7385,7 @@ bool of_QUEUE_FIND_LAST_INDEX_PROP_V(vthread_t thr, vvp_code_t cp)
       cobj->get_object(pid, qobj, 0);
       vvp_queue_vec4* qsrc = 0;
       vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_object(qobj, qsrc, dsrc);
+      get_queue_or_darray_vec4_from_object(qobj, wid, qsrc, dsrc);
       vvp_queue_vec4* dst =
 	    qsrc ? queue_find_first_last_to_queue_src(qsrc, wid, cmp, false, true)
 		 : queue_find_first_last_to_queue_src(dsrc, wid, cmp, false, true);
@@ -7411,7 +7420,7 @@ bool of_QUEUE_MIN_OBJ_V(vthread_t thr, vvp_code_t cp)
 
       vvp_queue_vec4* qsrc = 0;
       vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_object(src_obj, qsrc, dsrc);
+      get_queue_or_darray_vec4_from_object(src_obj, wid, qsrc, dsrc);
       vvp_queue_vec4* dst = qsrc ? queue_run_min_max_src(qsrc, wid, false)
 				 : queue_run_min_max_src(dsrc, wid, false);
       thr->push_object(vvp_object_t(dst));
@@ -7431,7 +7440,7 @@ bool of_QUEUE_MIN_PROP_V(vthread_t thr, vvp_code_t cp)
       cobj->get_object(pid, qobj, 0);
       vvp_queue_vec4* qsrc = 0;
       vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_object(qobj, qsrc, dsrc);
+      get_queue_or_darray_vec4_from_object(qobj, wid, qsrc, dsrc);
       vvp_queue_vec4* dst = qsrc ? queue_run_min_max_src(qsrc, wid, false)
 				 : queue_run_min_max_src(dsrc, wid, false);
       thr->push_object(vvp_object_t(dst));
@@ -7465,7 +7474,7 @@ bool of_QUEUE_MAX_OBJ_V(vthread_t thr, vvp_code_t cp)
 
       vvp_queue_vec4* qsrc = 0;
       vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_object(src_obj, qsrc, dsrc);
+      get_queue_or_darray_vec4_from_object(src_obj, wid, qsrc, dsrc);
       vvp_queue_vec4* dst = qsrc ? queue_run_min_max_src(qsrc, wid, true)
 				 : queue_run_min_max_src(dsrc, wid, true);
       thr->push_object(vvp_object_t(dst));
@@ -7485,7 +7494,7 @@ bool of_QUEUE_MAX_PROP_V(vthread_t thr, vvp_code_t cp)
       cobj->get_object(pid, qobj, 0);
       vvp_queue_vec4* qsrc = 0;
       vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_object(qobj, qsrc, dsrc);
+      get_queue_or_darray_vec4_from_object(qobj, wid, qsrc, dsrc);
       vvp_queue_vec4* dst = qsrc ? queue_run_min_max_src(qsrc, wid, true)
 				 : queue_run_min_max_src(dsrc, wid, true);
       thr->push_object(vvp_object_t(dst));
@@ -7500,7 +7509,7 @@ bool of_QUEUE_UNIQUE_OBJ_V(vthread_t thr, vvp_code_t cp)
 
       vvp_queue_vec4* qsrc = 0;
       vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_object(src_obj, qsrc, dsrc);
+      get_queue_or_darray_vec4_from_object(src_obj, wid, qsrc, dsrc);
       vvp_queue_vec4* dst = qsrc ? queue_run_unique_src(qsrc, wid, false)
 				 : queue_run_unique_src(dsrc, wid, false);
       thr->push_object(vvp_object_t(dst));
@@ -7515,7 +7524,7 @@ bool of_QUEUE_UNIQUE_INDEX_OBJ_V(vthread_t thr, vvp_code_t cp)
 
       vvp_queue_vec4* qsrc = 0;
       vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_object(src_obj, qsrc, dsrc);
+      get_queue_or_darray_vec4_from_object(src_obj, wid, qsrc, dsrc);
       vvp_queue_vec4* dst = qsrc ? queue_run_unique_src(qsrc, wid, true)
 				 : queue_run_unique_src(dsrc, wid, true);
       thr->push_object(vvp_object_t(dst));
@@ -7554,7 +7563,7 @@ bool of_QUEUE_UNIQUE_PROP_V(vthread_t thr, vvp_code_t cp)
       cobj->get_object(pid, qobj, 0);
       vvp_queue_vec4* qsrc = 0;
       vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_object(qobj, qsrc, dsrc);
+      get_queue_or_darray_vec4_from_object(qobj, wid, qsrc, dsrc);
       vvp_queue_vec4* dst = qsrc ? queue_run_unique_src(qsrc, wid, false)
 				 : queue_run_unique_src(dsrc, wid, false);
       thr->push_object(vvp_object_t(dst));
@@ -7593,7 +7602,7 @@ bool of_QUEUE_UNIQUE_INDEX_PROP_V(vthread_t thr, vvp_code_t cp)
       cobj->get_object(pid, qobj, 0);
       vvp_queue_vec4* qsrc = 0;
       vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_object(qobj, qsrc, dsrc);
+      get_queue_or_darray_vec4_from_object(qobj, wid, qsrc, dsrc);
       vvp_queue_vec4* dst = qsrc ? queue_run_unique_src(qsrc, wid, true)
 				 : queue_run_unique_src(dsrc, wid, true);
       thr->push_object(vvp_object_t(dst));
@@ -7733,7 +7742,7 @@ bool of_QUEUE_WORD_PROP_V(vthread_t thr, vvp_code_t cp)
       cobj->get_object(pid, qobj, 0);
       vvp_queue_vec4* qsrc = 0;
       vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_object(qobj, qsrc, dsrc);
+      get_queue_or_darray_vec4_from_object(qobj, wid, qsrc, dsrc);
       vvp_vector4_t out(wid);
       if (qsrc) {
 	    if ((size_t)adr >= qsrc->get_size()) {
@@ -8589,13 +8598,14 @@ bool of_UPARR_LOAD_NET(vthread_t thr, vvp_code_t cp)
 }
 
 static void uparr_pop_vec4_source(vthread_t thr, vvp_object_t& src,
+				  unsigned wid,
 				  vvp_queue_vec4*& qsrc,
 				  vvp_darray*& dsrc)
 {
       thr->pop_object(src);
       qsrc = 0;
       dsrc = 0;
-      get_queue_or_darray_vec4_from_object(src, qsrc, dsrc);
+      get_queue_or_darray_vec4_from_object(src, wid, qsrc, dsrc);
 }
 
 bool of_UPARR_SUM_OBJ_V(vthread_t thr, vvp_code_t cp)
@@ -8604,7 +8614,7 @@ bool of_UPARR_SUM_OBJ_V(vthread_t thr, vvp_code_t cp)
       vvp_object_t src;
       vvp_queue_vec4* qsrc;
       vvp_darray* dsrc;
-      uparr_pop_vec4_source(thr, src, qsrc, dsrc);
+      uparr_pop_vec4_source(thr, src, wid, qsrc, dsrc);
       vvp_vector4_t res = qsrc ? uparr_sum_words_src(qsrc, wid)
 			       : uparr_sum_words_src(dsrc, wid);
       thr->push_vec4(res);
@@ -8617,7 +8627,7 @@ bool of_UPARR_PRODUCT_OBJ_V(vthread_t thr, vvp_code_t cp)
       vvp_object_t src;
       vvp_queue_vec4* qsrc;
       vvp_darray* dsrc;
-      uparr_pop_vec4_source(thr, src, qsrc, dsrc);
+      uparr_pop_vec4_source(thr, src, wid, qsrc, dsrc);
       vvp_vector4_t res = qsrc ? uparr_product_words_src(qsrc, wid)
 			       : uparr_product_words_src(dsrc, wid);
       thr->push_vec4(res);
@@ -8630,7 +8640,7 @@ bool of_UPARR_AND_OBJ_V(vthread_t thr, vvp_code_t cp)
       vvp_object_t src;
       vvp_queue_vec4* qsrc;
       vvp_darray* dsrc;
-      uparr_pop_vec4_source(thr, src, qsrc, dsrc);
+      uparr_pop_vec4_source(thr, src, wid, qsrc, dsrc);
       vvp_vector4_t res = qsrc ? uparr_and_words_src(qsrc, wid)
 			       : uparr_and_words_src(dsrc, wid);
       thr->push_vec4(res);
@@ -8643,7 +8653,7 @@ bool of_UPARR_OR_OBJ_V(vthread_t thr, vvp_code_t cp)
       vvp_object_t src;
       vvp_queue_vec4* qsrc;
       vvp_darray* dsrc;
-      uparr_pop_vec4_source(thr, src, qsrc, dsrc);
+      uparr_pop_vec4_source(thr, src, wid, qsrc, dsrc);
       vvp_vector4_t res = qsrc ? uparr_or_words_src(qsrc, wid)
 			       : uparr_or_words_src(dsrc, wid);
       thr->push_vec4(res);
@@ -8656,7 +8666,7 @@ bool of_UPARR_XOR_OBJ_V(vthread_t thr, vvp_code_t cp)
       vvp_object_t src;
       vvp_queue_vec4* qsrc;
       vvp_darray* dsrc;
-      uparr_pop_vec4_source(thr, src, qsrc, dsrc);
+      uparr_pop_vec4_source(thr, src, wid, qsrc, dsrc);
       vvp_vector4_t res = qsrc ? uparr_xor_words_src(qsrc, wid)
 			       : uparr_xor_words_src(dsrc, wid);
       thr->push_vec4(res);
