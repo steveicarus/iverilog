@@ -602,6 +602,13 @@ static void get_queue_or_darray_vec4_from_object(vvp_object_t src_obj,
 						 vvp_queue_vec4*& qsrc,
 						 vvp_darray*& dsrc)
 {
+      if (src_obj.test_nil()) {
+	    static vvp_queue_vec4 empty_queue;
+	    qsrc = &empty_queue;
+	    dsrc = 0;
+	    return;
+      }
+
       qsrc = src_obj.peek<vvp_queue_vec4>();
       if (qsrc) {
 	    dsrc = 0;

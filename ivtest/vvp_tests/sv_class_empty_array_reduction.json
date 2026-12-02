@@ -1,0 +1,5 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_class_empty_array_reduction.v",
+    "iverilog-args" : [ "-g2012" ]
+}
