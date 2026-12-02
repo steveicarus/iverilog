@@ -8238,12 +8238,22 @@ void PSetupHold::elaborate(Design*des, NetScope*scope) const
             if (!timing_check_constant(des, scope, setup_limit_.get(), *this,
                                        "$setuphold", "setup limit", setup_limit, true) ||
                 !timing_check_constant(des, scope, hold_limit_.get(), *this,
-                                       "$setuphold", "hold limit", hold_limit, true,
-                                       !reference_condition && !data_condition)) return;
+                                       "$setuphold", "hold limit", hold_limit, true, true)) return;
+            // Compare magnitudes after rounding both limits at the declaring scope.
+            if (hold_limit < 0.0) {
+                  double scale = std::pow(10.0, scope->time_unit() - scope->time_precision());
+                  if (std::floor(setup_limit * scale + 0.5) <
+                      std::floor(-hold_limit * scale + 0.5)) {
+                        cerr << get_fileline() << ": error: negative $setuphold window in "
+                             << scope_path(scope) << ": negative HOLD exceeds SETUP." << endl;
+                        des->errors += 1;
+                        return;
+                  }
+            }
             // Keep the zero approximation for a negative limit outside the
             // single-check interior-delay domain. VVP checks feasibility across
             // the shared stream and enforces the startup restriction on updates.
-            if (hold_limit < 0.0 && setup_limit <= -hold_limit) {
+            if (hold_limit < 0.0 && (reference_condition || data_condition || setup_limit <= -hold_limit)) {
                   cerr << get_fileline() << ": sorry: negative $setuphold hold limit in "
                        << scope_path(scope) << " is not currently supported; using zero." << endl;
                   hold_limit = 0.0;

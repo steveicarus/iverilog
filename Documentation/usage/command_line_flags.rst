@@ -165,6 +165,11 @@ These flags affect the general behavior of the compiler.
     Scaled-real VPI reads return the signed HOLD and unsigned tick reads
     return zero for that component.
 
+    A negative HOLD whose magnitude exceeds SETUP after rounding to the
+    module precision gives a negative timing window. Elaboration reports an
+    error for that declaration. SDF reports the invalid update and preserves
+    both limits of the matched check, including when only one limit was supplied.
+
     Apply the signed limits at simulation time zero, before any participating
     check sees a selected reference edge. To change the shift, apply the
     limits before a named delayed-data terminal delivers a non-X value or
@@ -173,8 +178,9 @@ These flags affect the general behavior of the compiler.
     has populated only the internal timing history. For separate SDF
     entries that start from HDL 0/0, apply the
     positive SETUP before the negative HOLD, or supply both in a single
-    SETUPHOLD entry. A HOLD applied first can take the diagnosed zero
-    approximation at the then-current SETUP. A write that cannot configure
+    SETUPHOLD entry. A negative HOLD of at least one tick applied first
+    gives a negative window at SETUP zero, so both limits stay at zero.
+    A write that cannot configure
     the shared stream reports a diagnostic and
     preserves that object's previous limits. Other timing roles on the
     raw data source can preclude a shift. Combined checks retain a diagnosed
