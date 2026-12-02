@@ -1108,6 +1108,8 @@ class NetSetupHold : public NetTwoEventCheck {
                          data_edge, setup_limit, reference_condition,
                          reference_condition_kind, data_condition,
                          data_condition_kind), hold_limit_(hold_limit) { }
+      NetNet*delayed_reference = nullptr;
+      NetNet*delayed_data = nullptr;
       double setup_limit() const { return limit(); }
       double hold_limit() const { return hold_limit_; }
     private:
@@ -1385,6 +1387,9 @@ class NetScope : public Definitions, public Attrib {
       inline bool is_unit() const { return is_unit_; }
       inline TYPE type() const { return type_; }
       void print_type(std::ostream&) const;
+
+	// True for explicit constructors and generated class initializers.
+      bool is_constructor() const;
 
 	// This provides a link to the variable initialization process
 	// for use when evaluating a constant function. Note this is
@@ -2750,6 +2755,7 @@ class NetBUFZ  : public NetNode {
     public:
       explicit NetBUFZ(NetScope*s, perm_string n, unsigned wid, bool transp, int port_info_index = -1);
       ~NetBUFZ() override;
+      virtual NetNet* timing_source() const { return nullptr; }
 
       unsigned width() const;
       bool transparent() const { return transparent_; }
@@ -2779,7 +2785,9 @@ class NetBUFZ  : public NetNode {
  *
  *     0   -- Output (always returns 0 or 1)
  *     1   -- Input
- *     2   -- Input (wildcard input for EQX and EQZ variants)
+ *     2   -- Input
+ *
+ * XEQ and ZEQ match wildcards in either input.
  */
 class NetCaseCmp  : public NetNode {
 

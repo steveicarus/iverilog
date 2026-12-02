@@ -715,7 +715,7 @@ void PFunction::elaborate_sig(Design*des, NetScope*scope) const
       elaborate_sig_wires_(des, scope);
 
       NetNet*ret_sig;
-      if (gn_system_verilog() && (fname=="new" || fname=="new@")) {
+      if (scope->is_constructor()) {
 	      // Special case: this is a constructor, so the return
 	      // signal is also the first argument. For example, the
 	      // source code for the definition may be:
@@ -866,19 +866,9 @@ void PTaskFunc::elaborate_sig_ports_(Design*des, NetScope*scope,
 	      // that expression here.
 	    if (ports_->at(idx).defe != 0) {
 		  if (tmp->port_type() == NetNet::PINPUT) {
-			  // Elaborate a class port default in the context of
-			  // the class type.
-			if (tmp->data_type() == IVL_VT_CLASS) {
-			      tmp_def = elab_and_eval(des, scope,
+			tmp_def = elaborate_rval_expr(des, scope, tmp->net_type(),
 			                              ports_->at(idx).defe,
-			                              tmp->net_type(),
 			                              scope->need_const_func());
-			} else {
-			      tmp_def = elab_and_eval(des, scope,
-			                              ports_->at(idx).defe,
-			                              -1,
-			                              scope->need_const_func());
-			}
 			if (tmp_def == 0) {
 			      cerr << get_fileline()
 				   << ": error: Unable to evaluate "

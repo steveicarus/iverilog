@@ -150,6 +150,7 @@ br_gh1559			vvp_tests/br_gh1559.json
 br_gh1562			vvp_tests/br_gh1562.json
 br_gh1563			vvp_tests/br_gh1563.json
 br_gh1574			vvp_tests/br_gh1574a.json
+br_gh1574b			vvp_tests/br_gh1574b.json
 br_gh1588_fail			vvp_tests/br_gh1588_fail.json
 br_gh1591a			vvp_tests/br_gh1591a.json
 br_gh1591b			vvp_tests/br_gh1591b.json
@@ -171,6 +172,8 @@ br_gh1751			vvp_tests/br_gh1751.json
 br_gh1758			vvp_tests/br_gh1758.json
 br_gh1765			vvp_tests/br_gh1765.json
 br_gh1782			vvp_tests/br_gh1782.json
+br_gh1784			vvp_tests/br_gh1784.json
+br_gh1784b			vvp_tests/br_gh1784b.json
 br_gh1786			vvp_tests/br_gh1786.json
 br_gh1793a			vvp_tests/br_gh1793a.json
 br_gh1793b			vvp_tests/br_gh1793b.json
@@ -182,9 +185,11 @@ br_gh1812			vvp_tests/br_gh1812.json
 br_gh1824			vvp_tests/br_gh1824.json
 br_gh1833			vvp_tests/br_gh1833.json
 br_gh1833b			vvp_tests/br_gh1833b.json
+br_gh1840			vvp_tests/br_gh1840.json
 br_gh1853			vvp_tests/br_gh1853.json
 br_gh1855			vvp_tests/br_gh1855.json
 br_gh1863			vvp_tests/br_gh1863.json
+br_gh1872			vvp_tests/br_gh1872.json
 ca_func2			vvp_tests/ca_func2.json
 ca_time_real			vvp_tests/ca_time_real.json
 case1				vvp_tests/case1.json
@@ -194,6 +199,7 @@ case3				vvp_tests/case3.json
 case_duplicate_default_fail	vvp_tests/case_duplicate_default_fail.json
 case_mux_array_word		vvp_tests/case_mux_array_word.json
 casex_synth			vvp_tests/casex_synth.json
+casez_synth			vvp_tests/casez_synth.json
 cast_int_ams			vvp_tests/cast_int_ams.json
 cast_real_invalid1		vvp_tests/cast_real_invalid1.json
 cast_real_invalid2		vvp_tests/cast_real_invalid2.json
@@ -310,6 +316,7 @@ func_return_uarray		vvp_tests/func_return_uarray.json
 func_return_uarray_2d		vvp_tests/func_return_uarray_2d.json
 func_return_uarray_rt_fail	vvp_tests/func_return_uarray_rt_fail.json
 func_return_vpi_select		vvp_tests/func_return_vpi_select.json
+func_signed_dup		vvp_tests/func_signed_dup.json
 function_escaped_name		vvp_tests/function_escaped_name.json
 function_escaped_name_strict	vvp_tests/function_escaped_name_strict.json
 function_name_block_fail	vvp_tests/function_name_block_fail.json
@@ -757,6 +764,7 @@ setuphold_cond_timezero		vvp_tests/setuphold_cond_timezero.json
 setuphold_cond_transfer		vvp_tests/setuphold_cond_transfer.json
 setuphold_cond_truth		vvp_tests/setuphold_cond_truth.json
 setuphold_cond_zero		vvp_tests/setuphold_cond_zero.json
+setuphold_delayed_aliases	vvp_tests/setuphold_delayed_aliases.json
 setuphold_hdl_alias		vvp_tests/setuphold_hdl_alias.json
 setuphold_hdl_boundaries	vvp_tests/setuphold_hdl_boundaries.json
 setuphold_hdl_constants		vvp_tests/setuphold_hdl_constants.json
@@ -793,6 +801,9 @@ setuphold_sdf_cond_exact	vvp_tests/setuphold_sdf_cond_exact.json
 setuphold_sdf_cond_reject	vvp_tests/setuphold_sdf_cond_reject.json
 setuphold_sdf_cond_select	vvp_tests/setuphold_sdf_cond_select.json
 setuphold_sdf_cond_wildcard	vvp_tests/setuphold_sdf_cond_wildcard.json
+setuphold_sdf_implicit_startup	vvp_tests/setuphold_sdf_implicit_startup.json
+setuphold_sdf_startup_negative_hold	vvp_tests/setuphold_sdf_startup_negative_hold.json
+setuphold_shared_delayed_data	vvp_tests/setuphold_shared_delayed_data.json
 sf_countbits_fail		vvp_tests/sf_countbits_fail.json
 sf_countones_fail		vvp_tests/sf_countones_fail.json
 sf_isunknown_fail		vvp_tests/sf_isunknown_fail.json
@@ -932,6 +943,9 @@ sv_class_const_nested_block	vvp_tests/sv_class_const_nested_block.json
 sv_class_const_static_assign_fail	vvp_tests/sv_class_const_static_assign_fail.json
 sv_class_const_static_init	vvp_tests/sv_class_const_static_init.json
 sv_class_const_static_local_fail	vvp_tests/sv_class_const_static_local_fail.json
+sv_class_constructor_return_value_fail	vvp_tests/sv_class_constructor_return_value_fail.json
+sv_class_constructor_static_fail	vvp_tests/sv_class_constructor_static_fail.json
+sv_class_constructor_virtual_fail	vvp_tests/sv_class_constructor_virtual_fail.json
 sv_class_darray_delete		vvp_tests/sv_class_darray_delete.json
 sv_class_darray_prop_copy	vvp_tests/sv_class_darray_prop_copy.json
 sv_class_darray_prop_locators	vvp_tests/sv_class_darray_prop_locators.json
@@ -1056,6 +1070,15 @@ sv_darray_sum_with		vvp_tests/sv_darray_sum_with.json
 sv_darray_unique		vvp_tests/sv_darray_unique.json
 sv_darray_unique_with		vvp_tests/sv_darray_unique_with.json
 sv_declaration_after_null_statement_fail	vvp_tests/sv_declaration_after_null_statement_fail.json
+sv_default_argument_enum			vvp_tests/sv_default_argument_enum.json
+sv_default_argument_enum_function_fail	vvp_tests/sv_default_argument_enum_function_fail.json
+sv_default_argument_enum_task_fail	vvp_tests/sv_default_argument_enum_task_fail.json
+sv_default_argument_enum_type_fail	vvp_tests/sv_default_argument_enum_type_fail.json
+sv_default_argument_enum_void_fail	vvp_tests/sv_default_argument_enum_void_fail.json
+sv_default_argument_integral	vvp_tests/sv_default_argument_integral.json
+sv_default_argument_pattern		vvp_tests/sv_default_argument_pattern.json
+sv_default_argument_real		vvp_tests/sv_default_argument_real.json
+sv_default_argument_two_state		vvp_tests/sv_default_argument_two_state.json
 sv_default_port_value1		vvp_tests/sv_default_port_value1.json
 sv_default_port_value2		vvp_tests/sv_default_port_value2.json
 sv_default_port_value3		vvp_tests/sv_default_port_value3.json
@@ -1070,6 +1093,12 @@ sv_enum_escaped_name		vvp_tests/sv_enum_escaped_name.json
 sv_enum_method_case_width	vvp_tests/sv_enum_method_case_width.json
 sv_enum_reference_order		vvp_tests/sv_enum_reference_order.json
 sv_enum_reference_order_relaxed	vvp_tests/sv_enum_reference_order_relaxed.json
+sv_extern_constructor_array_fail	vvp_tests/sv_extern_constructor_array_fail.json
+sv_extern_constructor_real_fail	vvp_tests/sv_extern_constructor_real_fail.json
+sv_extern_constructor_static_fail	vvp_tests/sv_extern_constructor_static_fail.json
+sv_extern_constructor_typedef	vvp_tests/sv_extern_constructor_typedef.json
+sv_extern_constructor_virtual_fail	vvp_tests/sv_extern_constructor_virtual_fail.json
+sv_extern_constructor_width_fail	vvp_tests/sv_extern_constructor_width_fail.json
 sv_extern_method		vvp_tests/sv_extern_method.json
 sv_extern_method_default	vvp_tests/sv_extern_method_default.json
 sv_extern_method_dup_fail	vvp_tests/sv_extern_method_dup_fail.json
@@ -1246,6 +1275,7 @@ sv_queue_ap_method		vvp_tests/sv_queue_ap_method.json
 sv_queue_assign_op		vvp_tests/sv_queue_assign_op.json
 sv_queue_dollar			vvp_tests/sv_queue_dollar.json
 sv_queue_dollar_fail		vvp_tests/sv_queue_dollar_fail.json
+sv_queue_empty_read		vvp_tests/sv_queue_empty_read.json
 sv_queue_find			vvp_tests/sv_queue_find.json
 sv_queue_find_locators_ext	vvp_tests/sv_queue_find_locators_ext.json
 sv_queue_find_with		vvp_tests/sv_queue_find_with.json

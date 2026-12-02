@@ -152,6 +152,18 @@ void pform_set_method_static(bool flag)
       method_static_flag = flag;
 }
 
+void pform_check_constructor_qualifiers(const struct vlltype&loc)
+{
+      if (method_static_flag) {
+	    cerr << loc << ": error: A constructor cannot be static." << endl;
+	    error_count += 1;
+      }
+      if (method_virtual_flag) {
+	    cerr << loc << ": error: A constructor cannot be virtual." << endl;
+	    error_count += 1;
+      }
+}
+
 void pform_set_this_class(const struct vlltype&loc, PTaskFunc*net)
 {
       if (pform_cur_class == 0)

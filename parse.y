@@ -1751,8 +1751,7 @@ class_item /* IEEE1800-2005: A.1.8 */
     /* IEEE1800 A.1.8: class_constructor_declaration */
   : method_qualifier_opt K_function K_new
       { assert(current_function==0);
-	if ($1)
-	      yyerror(@1, "error: A constructor cannot be virtual.");
+	pform_check_constructor_qualifiers(@3);
 	current_function = pform_push_constructor_scope(@3);
       }
     tf_port_list_parens_opt ';'
@@ -1791,7 +1790,9 @@ class_item /* IEEE1800-2005: A.1.8 */
     /* External class method definitions... */
 
   | K_extern method_qualifier_opt K_function K_new extern_proto_ports ';'
-      { pform_class_extern_method(@3, "new", false, $2, $5); }
+      { pform_check_constructor_qualifiers(@4);
+	pform_class_extern_method(@3, "new", false, $2, $5);
+      }
   | K_extern method_qualifier_opt K_function data_type_or_implicit_or_void_plus_id
     extern_proto_ports ';'
       { pform_class_extern_method(@3, $4.id, false, $2, $5, $4.type);

@@ -21,8 +21,13 @@
 # include  "config.h"
 # include  "delay.h"
 # include  "tchk.h"
+# include <map>
+# include <set>
+# include <string>
+# include <cmath>
 # include  "arith.h"
 # include  "compile.h"
+# include  "event.h"
 # include  "logic.h"
 # include  "resolv.h"
 # include  "udp.h"
@@ -76,6 +81,8 @@ enum operand_e {
       OA_FUNC_PTR,
 	/* The operand is a second functor pointer */
       OA_FUNC_PTR2,
+	/* The operand is a waitable event functor. */
+      OA_WAIT_PTR,
 	/* The operand is a VPI handle */
       OA_VPI_PTR,
 	/* String */
@@ -177,10 +184,10 @@ static const struct opcode_table_s opcode_table[] = {
       { "%dup/str",  of_DUP_STR, 0, {OA_NONE,   OA_NONE,     OA_NONE} },
       { "%dup/vec4", of_DUP_VEC4,0, {OA_NONE,   OA_NONE,     OA_NONE} },
       { "%end",    of_END,    0,  {OA_NONE,     OA_NONE,     OA_NONE} },
-      { "%evctl",  of_EVCTL,  2,  {OA_FUNC_PTR, OA_BIT1,     OA_NONE} },
+      { "%evctl",  of_EVCTL,  2,  {OA_WAIT_PTR, OA_BIT1,     OA_NONE} },
       { "%evctl/c",of_EVCTLC, 0,  {OA_NONE,     OA_NONE,     OA_NONE} },
-      { "%evctl/i",of_EVCTLI, 2,  {OA_FUNC_PTR, OA_BIT1,     OA_NONE} },
-      { "%evctl/s",of_EVCTLS, 2,  {OA_FUNC_PTR, OA_BIT1,     OA_NONE} },
+      { "%evctl/i",of_EVCTLI, 2,  {OA_WAIT_PTR, OA_BIT1,     OA_NONE} },
+      { "%evctl/s",of_EVCTLS, 2,  {OA_WAIT_PTR, OA_BIT1,     OA_NONE} },
       { "%event",    of_EVENT,    1, {OA_FUNC_PTR, OA_NONE, OA_NONE} },
       { "%event/nb", of_EVENT_NB, 2, {OA_FUNC_PTR, OA_BIT1, OA_NONE} },
       { "%flag_get/vec4", of_FLAG_GET_VEC4, 1, {OA_NUMBER, OA_NONE, OA_NONE} },
@@ -310,7 +317,7 @@ static const struct opcode_table_s opcode_table[] = {
       { "%queue/min/obj/v", of_QUEUE_MIN_OBJ_V, 1, {OA_BIT1, OA_NONE, OA_NONE} },
       { "%queue/min/prop/v", of_QUEUE_MIN_PROP_V, 2, {OA_NUMBER, OA_BIT1, OA_NONE} },
       { "%queue/min/v", of_QUEUE_MIN_V, 2, {OA_FUNC_PTR, OA_BIT1, OA_NONE} },
-      { "%queue/new_empty/v", of_QUEUE_NEW_EMPTY_V, 0, {OA_NONE, OA_NONE, OA_NONE} },
+      { "%queue/new_empty/v", of_QUEUE_NEW_EMPTY_V, 1, {OA_BIT1, OA_NONE, OA_NONE} },
       { "%queue/size/v", of_QUEUE_SIZE_V, 1, {OA_FUNC_PTR, OA_NONE, OA_NONE} },
       { "%queue/unique/index/obj/v", of_QUEUE_UNIQUE_INDEX_OBJ_V, 1, {OA_BIT1, OA_NONE, OA_NONE} },
       { "%queue/unique/index/prop/v", of_QUEUE_UNIQUE_INDEX_PROP_V, 2, {OA_NUMBER, OA_BIT1, OA_NONE} },
@@ -398,21 +405,15 @@ static const struct opcode_table_s opcode_table[] = {
       { "%test_nul/a",   of_TEST_NUL_A,   2,{OA_ARR_PTR, OA_BIT1,    OA_NONE} },
       { "%test_nul/obj", of_TEST_NUL_OBJ, 0,{OA_NONE,    OA_NONE,    OA_NONE} },
       { "%test_nul/prop",of_TEST_NUL_PROP,2,{OA_NUMBER,  OA_BIT1,    OA_NONE} },
-      { "%uparr/and/prop/v",     of_UPARR_AND_PROP_V,     2, {OA_NUMBER,   OA_BIT1, OA_NONE} },
-      { "%uparr/and/v",          of_UPARR_AND_V,          2, {OA_FUNC_PTR, OA_BIT1, OA_NONE} },
-      { "%uparr/or/prop/v",      of_UPARR_OR_PROP_V,      2, {OA_NUMBER,   OA_BIT1, OA_NONE} },
-      { "%uparr/or/v",           of_UPARR_OR_V,           2, {OA_FUNC_PTR, OA_BIT1, OA_NONE} },
+      { "%uparr/and/obj/v",      of_UPARR_AND_OBJ_V,      1, {OA_BIT1,     OA_NONE, OA_NONE} },
+      { "%uparr/load/net",       of_UPARR_LOAD_NET,       1, {OA_FUNC_PTR, OA_NONE, OA_NONE} },
+      { "%uparr/or/obj/v",       of_UPARR_OR_OBJ_V,       1, {OA_BIT1,     OA_NONE, OA_NONE} },
       { "%uparr/product/obj/v",  of_UPARR_PRODUCT_OBJ_V,  1, {OA_BIT1,     OA_NONE, OA_NONE} },
-      { "%uparr/product/prop/v", of_UPARR_PRODUCT_PROP_V, 2, {OA_NUMBER,   OA_BIT1, OA_NONE} },
       { "%uparr/product/r",      of_UPARR_PRODUCT_REAL,   1, {OA_FUNC_PTR, OA_NONE, OA_NONE} },
-      { "%uparr/product/v",      of_UPARR_PRODUCT_V,      2, {OA_FUNC_PTR, OA_BIT1, OA_NONE} },
       { "%uparr/sum/obj/v",      of_UPARR_SUM_OBJ_V,      1, {OA_BIT1,     OA_NONE, OA_NONE} },
-      { "%uparr/sum/prop/v",     of_UPARR_SUM_PROP_V,     2, {OA_NUMBER,   OA_BIT1, OA_NONE} },
       { "%uparr/sum/r",          of_UPARR_SUM_REAL,       1, {OA_FUNC_PTR, OA_NONE, OA_NONE} },
-      { "%uparr/sum/v",          of_UPARR_SUM_V,          2, {OA_FUNC_PTR, OA_BIT1, OA_NONE} },
-      { "%uparr/xor/prop/v",     of_UPARR_XOR_PROP_V,     2, {OA_NUMBER,   OA_BIT1, OA_NONE} },
-      { "%uparr/xor/v",          of_UPARR_XOR_V,          2, {OA_FUNC_PTR, OA_BIT1, OA_NONE} },
-      { "%wait",   of_WAIT,   1,  {OA_FUNC_PTR, OA_NONE,     OA_NONE} },
+      { "%uparr/xor/obj/v",      of_UPARR_XOR_OBJ_V,      1, {OA_BIT1,     OA_NONE, OA_NONE} },
+      { "%wait",   of_WAIT,   1,  {OA_WAIT_PTR, OA_NONE,     OA_NONE} },
       { "%wait/fork",of_WAIT_FORK,0,{OA_NONE,   OA_NONE,     OA_NONE} },
       { "%xnor",   of_XNOR,   0,  {OA_NONE,     OA_NONE,     OA_NONE} },
       { "%xnor/r", of_XNORR,  0,  {OA_NONE,     OA_NONE,     OA_NONE} },
@@ -672,6 +673,37 @@ void functor_ref_lookup(vvp_net_t**ref, char*lab)
       res->ref    = ref;
 
       resolv_submit(res);
+}
+
+struct wait_gen_resolv_list_s: public resolv_list_s {
+      wait_gen_resolv_list_s(waitable_hooks_s**ref, char*txt)
+      : resolv_list_s(txt), ref_(ref)
+      {
+      }
+
+      bool resolve(bool mes) override;
+
+    private:
+      waitable_hooks_s**ref_;
+};
+
+bool wait_gen_resolv_list_s::resolve(bool mes)
+{
+      vvp_net_t*net = vvp_net_lookup(label());
+      if (net) {
+	    *ref_ = dynamic_cast<waitable_hooks_s*>(net->fun);
+	    if (*ref_) return true;
+      }
+
+      if (mes) {
+	    fprintf(stderr, "unresolved wait reference: %s\n", label());
+      }
+      return false;
+}
+
+static void wait_ref_lookup(waitable_hooks_s**ref, char*lab)
+{
+      resolv_submit(new wait_gen_resolv_list_s(ref, lab));
 }
 
 /*
@@ -938,6 +970,36 @@ void compile_compiletf(struct __vpiSysTaskCall*obj)
  * the final stuff. Clean up deferred linking here.
  */
 
+// Keep one transport per raw source while linking the timing declarations
+// and their separately named delayed terminals.
+static std::map<std::string,vvp_net_t*> timing_delays;
+static std::set<std::string> restricted_timing_sources;
+
+static vvp_net_t* timing_delay(const char*source)
+{
+      auto&stream = timing_delays[source];
+      if (!stream) {
+            stream = new vvp_net_t;
+            stream->fun = new vvp_fun_tchk_delay(stream);
+            input_connect(stream, 0, strdup(source));
+      }
+      return stream;
+}
+
+void compile_tchk_delay(char*label, struct symb_s source)
+{
+      // A force on one named delayed terminal must not override the shared
+      // transport, another terminal, or a check's internal delivery.
+      vvp_net_t*terminal = new vvp_net_t;
+      terminal->fun = new vvp_fun_bufz;
+      auto*stream = timing_delay(source.text);
+      static_cast<vvp_fun_tchk_delay*>(stream->fun)->has_named_terminal = true;
+      stream->link(vvp_net_ptr_t(terminal, 0));
+      define_functor_symbol(label, terminal);
+      free(label);
+      free(source.text);
+}
+
 void compile_cleanup(void)
 {
       int lnerrs = -1;
@@ -973,6 +1035,16 @@ void compile_cleanup(void)
       } while (nerrs && !last);
 
       compile_errors += nerrs;
+      for (auto&entry : timing_delays) {
+            auto*stream = static_cast<vvp_fun_tchk_delay*>(entry.second->fun);
+            stream->unsupported_consumer |= restricted_timing_sources.count(entry.first) != 0;
+            if (stream->configure(nullptr, 0, 0, false)) {
+                  yyerror("incompatible shared delayed-data constraints on SETUPHOLD");
+                  compile_errors += 1;
+            }
+      }
+      timing_delays.clear();
+      restricted_timing_sources.clear();
 
       if (verbose_flag) {
 	    fprintf(stderr, " ... Removing symbol tables\n");
@@ -2049,6 +2121,17 @@ void compile_code(char*label, char*mnem, comp_operands_t opa)
 		  functor_ref_lookup(&code->net2, opa->argv[idx].symb.text);
 		  break;
 
+		case OA_WAIT_PTR:
+		    /* Resolve the label to its waitable interface, postponing
+		       the lookup if the event has not been defined yet. */
+		  if (opa->argv[idx].ltype != L_SYMB) {
+			yyerror("operand format");
+			break;
+		  }
+
+		  wait_ref_lookup(&code->wait, opa->argv[idx].symb.text);
+		  break;
+
 		case OA_NUMBER:
 		  if (opa->argv[idx].ltype != L_NUMB) {
 			yyerror("operand format");
@@ -2289,6 +2372,7 @@ void compile_tchk_width(unsigned file_idx, unsigned lineno, char* edge_nm,
       net->fun = fun;
       __vpiTchkWidth* obj = new __vpiTchkWidth(scope, file_idx, lineno, fun, condition_form);
       fun->vpi_tchk = obj;
+      restricted_timing_sources.insert(reference.text);
       input_connect(net, 0, strdup(reference.text));
       compile_vpi_lookup(&obj->reference_, reference.text);
       if (*notifier) compile_vpi_lookup(&obj->notifier_, notifier);
@@ -2323,6 +2407,7 @@ void compile_tchk_period(unsigned file_idx, unsigned lineno, char* edge_nm,
       net->fun = fun;
       __vpiTchkPeriod* obj = new __vpiTchkPeriod(scope, file_idx, lineno, fun, condition_form);
       fun->vpi_tchk = obj;
+      restricted_timing_sources.insert(reference.text);
       input_connect(net, 0, strdup(reference.text));
       compile_vpi_lookup(&obj->reference_, reference.text);
       if (*notifier) compile_vpi_lookup(&obj->notifier_, notifier);
@@ -2384,7 +2469,9 @@ void compile_tchk_two_event(int kind, unsigned file_idx, unsigned lineno,
       obj->reference_condition_mode_ = reference_condition_mode;
       obj->data_condition_mode_ = data_condition_mode;
       fun->vpi_tchk = obj;
+      restricted_timing_sources.insert(reference.text);
       input_connect(net, 0, strdup(reference.text));
+      restricted_timing_sources.insert(data.text);
       input_connect(net, 1, strdup(data.text));
       compile_vpi_lookup(&obj->reference_, reference.text);
       compile_vpi_lookup(&obj->data_, data.text);
@@ -2442,7 +2529,9 @@ void compile_tchk_recrem(unsigned file_idx, unsigned lineno,
       obj->reference_condition_mode_ = reference_condition_value;
       obj->data_condition_mode_ = data_condition_value;
       fun->vpi_tchk = obj;
+      restricted_timing_sources.insert(reference.text);
       input_connect(net, 0, strdup(reference.text));
+      restricted_timing_sources.insert(data.text);
       input_connect(net, 1, strdup(data.text));
       compile_vpi_lookup(&obj->reference_, reference.text);
       compile_vpi_lookup(&obj->data_, data.text);
@@ -2480,8 +2569,9 @@ void compile_tchk_setuphold(unsigned file_idx, unsigned lineno,
       vvp_time64_t setup_ticks, hold_ticks;
       if (!edges_valid || reference_condition_value > 2 || data_condition_value > 2
           || !vpip_tchk_delay_to_ticks(setup_limit, scope, setup_ticks) ||
-          !vpip_tchk_delay_to_ticks(hold_limit, scope, hold_ticks)) {
+          !vpip_tchk_delay_to_ticks(std::fabs(hold_limit), scope, hold_ticks)) {
             yyerror("invalid SETUPHOLD edge, condition mode or unrepresentable limit");
+            compile_errors += 1;
             free(reference.text);
             free(data.text);
             free(notifier);
@@ -2490,6 +2580,20 @@ void compile_tchk_setuphold(unsigned file_idx, unsigned lineno,
             return;
       }
 
+      if (hold_limit < 0) {
+            vvp_time64_t recovered = 0;
+            if (!vpip_tchk_delay_to_ticks(vpip_time_to_scaled_real(hold_ticks, scope),
+                                          scope, recovered) || recovered != hold_ticks) {
+                  yyerror("negative HOLD cannot be read back exactly");
+                  compile_errors += 1;
+                  free(reference.text);
+                  free(data.text);
+                  free(notifier);
+                  free(reference_condition_label);
+                  free(data_condition_label);
+                  return;
+            }
+      }
       vvp_net_t* net = new vvp_net_t;
       vvp_fun_tchk_setuphold* fun = new vvp_fun_tchk_setuphold(
             reference_edge, data_edge, setup_ticks, hold_ticks,
@@ -2499,6 +2603,14 @@ void compile_tchk_setuphold(unsigned file_idx, unsigned lineno,
       obj->reference_condition_mode_ = reference_condition_value;
       obj->data_condition_mode_ = data_condition_value;
       fun->vpi_tchk = obj;
+      vvp_net_t*stream_net = timing_delay(data.text);
+      auto*stream = static_cast<vvp_fun_tchk_delay*>(stream_net->fun);
+      fun->data_transport = stream;
+      fun->negative_hold = hold_limit < 0 && hold_ticks != 0;
+      stream->checks.push_back(fun);
+      stream->unsupported_consumer |= reference_condition_label || data_condition_label;
+      restricted_timing_sources.insert(reference.text);
+      stream_net->link(vvp_net_ptr_t(net, 2));
       input_connect(net, 0, strdup(reference.text));
       input_connect(net, 1, strdup(data.text));
       compile_vpi_lookup(&obj->reference_, reference.text);
