@@ -7443,7 +7443,8 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
  * Keep them real until the runtime applies the module precision. */
 static bool timing_check_constant(Design*des, NetScope*scope, PExpr*expr,
                                   const LineInfo&loc, const char*kind,
-                                  const char*which, double&value, bool combined = false)
+                                  const char*which, double&value, bool combined = false,
+                                  bool retain_negative = false)
 {
       // Timing-check limits may use specparams. Require a constant without
       // treating this timing context as a non-annotatable parameter use.
@@ -7465,7 +7466,7 @@ static bool timing_check_constant(Design*des, NetScope*scope, PExpr*expr,
 	    des->errors += 1;
 	    return false;
       }
-      if (value < 0.0) {
+      if (value < 0.0 && !retain_negative) {
             cerr << loc.get_fileline() << ": sorry: negative " << kind << " "
                  << which << " in " << scope_path(scope) << " is not currently supported; using zero." << endl;
             value = 0.0;
@@ -7829,22 +7830,28 @@ public:
             connect(pin(1), source->pin(0));
             connect(pin(0), dest->pin(0));
       }
+      NetNet* timing_source() const override { return setuphold_source; }
+      NetNet*setuphold_source = nullptr;
 };
 
 // A part-to-vector connection drives just this declared bit. Other bits
 // may have independent timing-check copies or ordinary net drivers.
 class NetTimingCheckBitCopy : public NetPartSelect {
 public:
-      NetTimingCheckBitCopy(NetNet*source, NetNet*dest, unsigned bit)
-      : NetPartSelect(dest, bit, 1, NetPartSelect::PV)
+      NetTimingCheckBitCopy(NetNet*source, NetNet*dest, unsigned bit,
+                            NetNet*terminal)
+      : NetPartSelect(dest, bit, 1, NetPartSelect::PV),
+        raw_source(source), scalar_terminal(terminal)
       {
-            connect(pin(0), source->pin(0));
+            connect(pin(0), terminal->pin(0));
       }
+      NetNet*const raw_source;
+      NetNet*const scalar_terminal;
 };
 
-static bool timing_check_bit_copy(Design*des, NetScope*scope, NetNet*source,
-                                  const name_component_t&term, const LineInfo&loc,
-                                  const char*kind)
+static NetNet* timing_check_bit_terminal(Design*des, NetScope*scope, NetNet*source,
+                                        const name_component_t&term, const LineInfo&loc,
+                                        const char*kind)
 {
       NetNet*dest = scope->find_signal(term.name);
       long index;
@@ -7859,34 +7866,41 @@ static bool timing_check_bit_copy(Design*des, NetScope*scope, NetNet*source,
             cerr << loc.get_fileline() << ": error: " << kind
                  << " delayed terminal bit must select an in-range constant bit of a local packed net." << endl;
             des->errors += 1;
-            return false;
+            return nullptr;
       }
       unsigned bit = dest->sb_to_idx({}, index);
       for (const Link*link = dest->pin(0).nexus()->first_nlink(); link;
            link = link->next_nlink()) {
             const auto*copy = dynamic_cast<const NetTimingCheckBitCopy*>(link->get_obj());
             if (!copy || link != &copy->pin(1) || copy->base() != bit) continue;
-            if (copy->pin(0).is_linked(source->pin(0))) return true;
+            if (copy->raw_source->pin(0).nexus() == source->pin(0).nexus())
+                  return copy->scalar_terminal;
             cerr << loc.get_fileline() << ": error: " << kind << " delayed terminal "
                  << term.name << "[" << index << "] used for different source signals." << endl;
             des->errors += 1;
-            return false;
+            return nullptr;
       }
-      auto*copy = new NetTimingCheckBitCopy(source, dest, bit);
+      // Use the same scalar delay driver as a named scalar terminal. The
+      // part-to-vector connection carries its delivered value to this bit.
+      NetNet*terminal = new NetNet(scope, scope->local_symbol(), NetNet::WIRE,
+                                   &netvector_t::scalar_logic);
+      terminal->set_line(loc);
+      auto*copy = new NetTimingCheckBitCopy(source, dest, bit, terminal);
       copy->set_line(loc);
       des->add_node(copy);
-      return true;
+      return terminal;
 }
 
 static bool timing_check_copy(Design*des, NetScope*scope, NetNet*source,
                               const pform_name_t*name, const LineInfo&loc,
-                              const char*kind)
+                              const char*kind, NetNet**setuphold_terminal = nullptr)
 {
       if (!name) return true;
+      NetNet*dest;
       if (name->size() == 1 && !name->front().index.empty())
-            return timing_check_bit_copy(des, scope, source, name->front(), loc, kind);
-      NetNet*dest = timing_check_signal(des, scope, *name, loc, kind,
-                                       false, "delayed terminal");
+            dest = timing_check_bit_terminal(des, scope, source, name->front(), loc, kind);
+      else
+            dest = timing_check_signal(des, scope, *name, loc, kind, false, "delayed terminal");
       if (!dest) return false;
       if (dest->type() == NetNet::REG || dest == source) {
             cerr << loc.get_fileline() << ": error: " << kind
@@ -7894,17 +7908,27 @@ static bool timing_check_copy(Design*des, NetScope*scope, NetNet*source,
             des->errors += 1;
             return false;
       }
-      for (const Link*pin = dest->pin(0).nexus()->first_nlink(); pin;
+      for (Link*pin = dest->pin(0).nexus()->first_nlink(); pin;
            pin = pin->next_nlink()) {
-            const auto*copy = dynamic_cast<const NetTimingCheckCopy*>(pin->get_obj());
+            auto*copy = dynamic_cast<NetTimingCheckCopy*>(pin->get_obj());
             if (!copy || pin != &copy->pin(0)) continue;
-            if (copy->pin(1).is_linked(source->pin(0))) return true;
+            if (copy->pin(1).is_linked(source->pin(0))) {
+                  if (setuphold_terminal) {
+                        copy->setuphold_source = source;
+                        *setuphold_terminal = dest;
+                  }
+                  return true;
+            }
             cerr << loc.get_fileline() << ": error: " << kind << " delayed terminal "
                  << *name << " used for different source signals." << endl;
             des->errors += 1;
             return false;
       }
       auto*copy = new NetTimingCheckCopy(scope, source, dest);
+      if (setuphold_terminal) {
+            copy->setuphold_source = source;
+            *setuphold_terminal = dest;
+      }
       copy->set_line(loc);
       des->add_node(copy);
       return true;
@@ -8069,15 +8093,24 @@ void PSetupHold::elaborate(Design*des, NetScope*scope) const
             if (!timing_check_constant(des, scope, setup_limit_.get(), *this,
                                        "$setuphold", "setup limit", setup_limit, true) ||
                 !timing_check_constant(des, scope, hold_limit_.get(), *this,
-                                       "$setuphold", "hold limit", hold_limit, true)) return;
-            if (!timing_check_copy(des, scope, reference, delayed_reference_.get(),
-                                   *this, "$setuphold") ||
-                !timing_check_copy(des, scope, data, delayed_data_.get(),
-                                   *this, "$setuphold")) return;
+                                       "$setuphold", "hold limit", hold_limit, true,
+                                       !reference_condition && !data_condition)) return;
+            // Keep the zero approximation for a negative limit outside the
+            // single-check interior-delay domain. VVP checks feasibility across
+            // the shared stream and enforces the startup restriction on updates.
+            if (hold_limit < 0.0 && setup_limit <= -hold_limit) {
+                  cerr << get_fileline() << ": sorry: negative $setuphold hold limit in "
+                       << scope_path(scope) << " is not currently supported; using zero." << endl;
+                  hold_limit = 0.0;
+            }
             std::unique_ptr<NetSetupHold> check(new NetSetupHold(scope, reference,
                   data, notifier, reference_edge, data_edge, setup_limit, hold_limit,
                   reference_condition, reference_condition_kind,
                   data_condition, data_condition_kind));
+            if (!timing_check_copy(des, scope, reference, delayed_reference_.get(),
+                                   *this, "$setuphold", &check->delayed_reference) ||
+                !timing_check_copy(des, scope, data, delayed_data_.get(),
+                                   *this, "$setuphold", &check->delayed_data)) return;
             check->set_line(*this);
             scope->add_setuphold(std::move(check));
             return;

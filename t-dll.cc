@@ -833,6 +833,7 @@ bool dll_target::bufz(const NetBUFZ*net)
       struct ivl_net_logic_s *obj = new struct ivl_net_logic_s;
 
       assert(net->pin_count() == 2);
+      if (auto*source = net->timing_source()) obj->timing_source = find_signal(des_, source);
 
       obj->type_ = net->transparent()? IVL_LO_BUFT : IVL_LO_BUFZ;
       obj->width_= net->width();
@@ -2597,6 +2598,7 @@ void dll_target::signal(const NetNet*net)
       obj->discipline = net->get_discipline();
 
       obj->array_dimensions_ = net->unpacked_dimensions();
+      obj->unpacked_dims = net->unpacked_dims();
 
       switch (net->port_type()) {
 
@@ -2712,8 +2714,11 @@ void dll_target::signal(const NetNet*net)
 	    }
 	    obj->array_words = net->unpacked_count();
       } else {
-	      // The back-end API doesn't yet support multi-dimension
-	      // unpacked arrays, so just report the canonical dimensions.
+	      // The array base and address swap are only reported for
+	      // one dimensional unpacked arrays. For a multi-dimension
+	      // array just report the canonical dimensions; the bounds
+	      // of each dimension are available to the back-end through
+	      // ivl_signal_array_msb() and ivl_signal_array_lsb().
 	    obj->array_base = 0;
 	      // For a queue we pass the maximum queue size as the array words.
 	    if (obj->net_type->base_type() == IVL_VT_QUEUE) {
@@ -2971,6 +2976,8 @@ void dll_target::setuphold_check(const NetSetupHold*check)
       }
 
       ivl_setuphold_t obj = new ivl_setuphold_s;
+      obj->delayed_reference = check->delayed_reference ? find_signal(des_, check->delayed_reference) : nullptr;
+      obj->delayed_data = check->delayed_data ? find_signal(des_, check->delayed_data) : nullptr;
       obj->scope = find_scope(des_, check->scope());
       obj->reference = find_signal(des_, check->reference());
       obj->data = find_signal(des_, check->data());

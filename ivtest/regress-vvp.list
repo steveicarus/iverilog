@@ -150,6 +150,7 @@ br_gh1559			vvp_tests/br_gh1559.json
 br_gh1562			vvp_tests/br_gh1562.json
 br_gh1563			vvp_tests/br_gh1563.json
 br_gh1574			vvp_tests/br_gh1574a.json
+br_gh1574b			vvp_tests/br_gh1574b.json
 br_gh1588_fail			vvp_tests/br_gh1588_fail.json
 br_gh1591a			vvp_tests/br_gh1591a.json
 br_gh1591b			vvp_tests/br_gh1591b.json
@@ -171,6 +172,8 @@ br_gh1751			vvp_tests/br_gh1751.json
 br_gh1758			vvp_tests/br_gh1758.json
 br_gh1765			vvp_tests/br_gh1765.json
 br_gh1782			vvp_tests/br_gh1782.json
+br_gh1784			vvp_tests/br_gh1784.json
+br_gh1784b			vvp_tests/br_gh1784b.json
 br_gh1786			vvp_tests/br_gh1786.json
 br_gh1793a			vvp_tests/br_gh1793a.json
 br_gh1793b			vvp_tests/br_gh1793b.json
@@ -313,6 +316,7 @@ func_return_uarray		vvp_tests/func_return_uarray.json
 func_return_uarray_2d		vvp_tests/func_return_uarray_2d.json
 func_return_uarray_rt_fail	vvp_tests/func_return_uarray_rt_fail.json
 func_return_vpi_select		vvp_tests/func_return_vpi_select.json
+func_signed_dup		vvp_tests/func_signed_dup.json
 function_escaped_name		vvp_tests/function_escaped_name.json
 function_escaped_name_strict	vvp_tests/function_escaped_name_strict.json
 function_name_block_fail	vvp_tests/function_name_block_fail.json
@@ -760,6 +764,7 @@ setuphold_cond_timezero		vvp_tests/setuphold_cond_timezero.json
 setuphold_cond_transfer		vvp_tests/setuphold_cond_transfer.json
 setuphold_cond_truth		vvp_tests/setuphold_cond_truth.json
 setuphold_cond_zero		vvp_tests/setuphold_cond_zero.json
+setuphold_delayed_aliases	vvp_tests/setuphold_delayed_aliases.json
 setuphold_hdl_alias		vvp_tests/setuphold_hdl_alias.json
 setuphold_hdl_boundaries	vvp_tests/setuphold_hdl_boundaries.json
 setuphold_hdl_constants		vvp_tests/setuphold_hdl_constants.json
@@ -796,6 +801,9 @@ setuphold_sdf_cond_exact	vvp_tests/setuphold_sdf_cond_exact.json
 setuphold_sdf_cond_reject	vvp_tests/setuphold_sdf_cond_reject.json
 setuphold_sdf_cond_select	vvp_tests/setuphold_sdf_cond_select.json
 setuphold_sdf_cond_wildcard	vvp_tests/setuphold_sdf_cond_wildcard.json
+setuphold_sdf_implicit_startup	vvp_tests/setuphold_sdf_implicit_startup.json
+setuphold_sdf_startup_negative_hold	vvp_tests/setuphold_sdf_startup_negative_hold.json
+setuphold_shared_delayed_data	vvp_tests/setuphold_shared_delayed_data.json
 sf_countbits_fail		vvp_tests/sf_countbits_fail.json
 sf_countones_fail		vvp_tests/sf_countones_fail.json
 sf_isunknown_fail		vvp_tests/sf_isunknown_fail.json
@@ -1267,6 +1275,7 @@ sv_queue_ap_method		vvp_tests/sv_queue_ap_method.json
 sv_queue_assign_op		vvp_tests/sv_queue_assign_op.json
 sv_queue_dollar			vvp_tests/sv_queue_dollar.json
 sv_queue_dollar_fail		vvp_tests/sv_queue_dollar_fail.json
+sv_queue_empty_read		vvp_tests/sv_queue_empty_read.json
 sv_queue_find			vvp_tests/sv_queue_find.json
 sv_queue_find_locators_ext	vvp_tests/sv_queue_find_locators_ext.json
 sv_queue_find_with		vvp_tests/sv_queue_find_with.json
@@ -1500,6 +1509,7 @@ timing_check_delayed_signals	vvp_tests/timing_check_delayed_signals.json
 timing_check_optional_conditions	vvp_tests/timing_check_optional_conditions.json
 timing_delayed_bit	vvp_tests/timing_delayed_bit.json
 timing_delayed_bit_index_fail	vvp_tests/timing_delayed_bit_index_fail.json
+timing_delayed_bit_signed	vvp_tests/timing_delayed_bit_signed.json
 timing_delayed_bit_source_fail	vvp_tests/timing_delayed_bit_source_fail.json
 timing_delayed_bit_wide_fail	vvp_tests/timing_delayed_bit_wide_fail.json
 timing_check_shared_copies	vvp_tests/timing_check_shared_copies.json
