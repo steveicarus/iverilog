@@ -281,7 +281,7 @@ extern bool of_QPOP_PROP_F_REAL(vthread_t thr, vvp_code_t code);
 extern bool of_QPOP_PROP_F_STR(vthread_t thr, vvp_code_t code);
 extern bool of_QPOP_PROP_F_V(vthread_t thr, vvp_code_t code);
 extern bool of_PROP_QUEUE_SIZE(vthread_t thr, vvp_code_t code);
-extern bool of_QUEUE_APPEND_WORD_V(vthread_t thr, vvp_code_t code);
+extern bool of_QUEUE_APPEND_WORD(vthread_t thr, vvp_code_t code);
 extern bool of_QSLICE(vthread_t thr, vvp_code_t code);
 extern bool of_QUEUE_NEW_EMPTY_V(vthread_t thr, vvp_code_t code);
 extern bool of_QUEUE_SIZE_V(vthread_t thr, vvp_code_t code);
