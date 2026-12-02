@@ -8979,7 +8979,7 @@ bool of_EVENT_VIF(vthread_t thr, vvp_code_t cp)
 {
       static std::map<std::pair<vvp_net_t*,unsigned>,vvp_net_t*> events;
 
-      unsigned long edge = 0;
+      uint32_t edge = 0;
       vvp_vector4_t edge_val = thr->pop_vec4();
       vector4_to_value(edge_val, edge, false);
       assert(edge < 4);
