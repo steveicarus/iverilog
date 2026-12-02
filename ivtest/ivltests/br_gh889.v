@@ -1,3 +1,4 @@
+`timescale 1ns/1ns
 `celldefine
 module XOR20 (input A, input B, output Q);
    xor   (Q,B,A);

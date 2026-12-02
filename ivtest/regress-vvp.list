@@ -688,6 +688,8 @@ sdf_escaped_interconnect	vvp_tests/sdf_escaped_interconnect.json
 sdf_escaped_local		vvp_tests/sdf_escaped_local.json
 sdf_escaped_missing		vvp_tests/sdf_escaped_missing.json
 sdf_header			vvp_tests/sdf_header.json
+sdf_instance_named	vvp_tests/sdf_instance_named.json
+sdf_instance_wildcard	vvp_tests/sdf_instance_wildcard.json
 sdf_interconnect1		vvp_tests/sdf_interconnect1.json
 sdf_interconnect2		vvp_tests/sdf_interconnect2.json
 sdf_interconnect3		vvp_tests/sdf_interconnect3.json
