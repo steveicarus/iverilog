@@ -1,0 +1,2 @@
+ivltests/timing_delayed_bit_reject.v:10: error: $setuphold delayed terminal bit must select an in-range constant bit of a local packed net.
+1 error(s) during elaboration.
