@@ -599,6 +599,31 @@ static void get_queue_or_darray_real_from_net(vthread_t thr, vvp_net_t* net,
       dsrc = 0;
 }
 
+static void get_queue_or_darray_real_from_object(vvp_object_t src_obj,
+						 vvp_queue_real*& qsrc,
+						 vvp_darray*& dsrc)
+{
+      if (src_obj.test_nil()) {
+	    static vvp_queue_real empty_queue;
+	    qsrc = &empty_queue;
+	    dsrc = 0;
+	    return;
+      }
+
+      qsrc = src_obj.peek<vvp_queue_real>();
+      if (qsrc) {
+	    dsrc = 0;
+	    return;
+      }
+      vvp_darray* dany = src_obj.peek<vvp_darray>();
+      if (dany && dynamic_cast<vvp_queue*>(dany) == 0) {
+	    dsrc = dany;
+	    return;
+      }
+      qsrc = 0;
+      dsrc = 0;
+}
+
 static vvp_queue_vec4* get_empty_queue_vec4(unsigned word_wid)
 {
       static std::map<unsigned, vvp_queue_vec4*> empty_queues;
@@ -8508,6 +8533,19 @@ bool of_UPARR_PRODUCT_REAL(vthread_t thr, vvp_code_t cp)
       return true;
 }
 
+bool of_UPARR_PRODUCT_OBJ_REAL(vthread_t thr, vvp_code_t cp)
+{
+      vvp_object_t src;
+      thr->pop_object(src);
+      vvp_queue_real* qsrc = 0;
+      vvp_darray* dsrc = 0;
+      get_queue_or_darray_real_from_object(src, qsrc, dsrc);
+      double product = qsrc ? uparr_product_words_src_real(qsrc)
+			    : uparr_product_words_src_real(dsrc);
+      thr->push_real(product);
+      return true;
+}
+
 /* product() reduction returns the scalar product (Verilog-style multiplication per word). */
 template <class SRC>
 static vvp_vector4_t uparr_product_words_src(SRC* src, unsigned wid)
@@ -8550,6 +8588,19 @@ bool of_UPARR_SUM_REAL(vthread_t thr, vvp_code_t cp)
 	    vvp_queue_real* src = dynamic_cast<vvp_queue_real*>(src_q);
 	    sum = uparr_sum_words_src_real(src);
       }
+      thr->push_real(sum);
+      return true;
+}
+
+bool of_UPARR_SUM_OBJ_REAL(vthread_t thr, vvp_code_t cp)
+{
+      vvp_object_t src;
+      thr->pop_object(src);
+      vvp_queue_real* qsrc = 0;
+      vvp_darray* dsrc = 0;
+      get_queue_or_darray_real_from_object(src, qsrc, dsrc);
+      double sum = qsrc ? uparr_sum_words_src_real(qsrc)
+			: uparr_sum_words_src_real(dsrc);
       thr->push_real(sum);
       return true;
 }
