@@ -118,8 +118,14 @@ def process_test(item: list, cfg: list) -> str:
         force_gen(it_opts)
         process_overrides('force-sv', it_dict, it_opts)
 
+    if cfg['synth']:
+        process_overrides('synth', it_dict, it_opts)
+
     if cfg['vlog95']:
         process_overrides('vlog95', it_dict, it_opts)
+
+    if cfg['synth'] and '-S' not in it_opts['iverilog_args']:
+        it_opts['iverilog_args'].append('-S')
 
     # Get the overridden test type.
     it_type = it_opts['type']
@@ -156,6 +162,8 @@ def print_header(cfg: dict, files: list):
     ivl_version = run_ivl.get_ivl_version(cfg['suffix'])
 
     print("Running ", end='')
+    if cfg['synth']:
+        print("synthesized ", end='')
     if cfg['vlog95']:
         print("vlog95 ", end='')
     print("compiler/VVP tests for Icarus Verilog ", end='')
@@ -189,6 +197,8 @@ if __name__ == "__main__":
                       help='Run the test suite with valgrind, default "%(default)s".')
     argp.add_argument('--force-sv', action='store_true',
                       help='Force tests to be run as SystemVerilog, default "%(default)s".')
+    argp.add_argument('--synth', action='store_true',
+                      help='Synthesize tests with -S before simulation, default "%(default)s".')
     argp.add_argument('--vlog95', action='store_true',
                       help='Convert tests to Verilog 95 and then run, default "%(default)s".')
     argp.add_argument('files', nargs='*', type=str, default=['regress-vvp.list'],
@@ -200,6 +210,7 @@ if __name__ == "__main__":
         'strict'        : args.strict,
         'with-valgrind' : args.with_valgrind,
         'force-sv'      : args.force_sv,
+        'synth'         : args.synth,
         'vlog95'        : args.vlog95
               }
 
