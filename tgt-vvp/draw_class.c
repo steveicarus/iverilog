@@ -53,6 +53,9 @@ static void show_prop_type(ivl_type_t ptype)
 	  case IVL_VT_STRING:
 	    fprintf(vvp_out, "\"S\"");
 	    break;
+	  case IVL_VT_EVENT:
+	    fprintf(vvp_out, "\"e\"");
+	    break;
 	  case IVL_VT_BOOL:
 	  case IVL_VT_LOGIC:
 	    show_prop_type_vector(ptype);

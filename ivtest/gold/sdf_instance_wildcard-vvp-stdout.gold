@@ -1,0 +1,2 @@
+SDF WARNING: ivltests/sdf_instance_wildcard.sdf:15: INCREMENT IOPATH is not supported for a wildcard instance.
+PASSED

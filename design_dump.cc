@@ -145,6 +145,9 @@ ostream& operator << (ostream&o, ivl_variable_type_t val)
 	  case IVL_VT_QUEUE:
 	    o << "queue";
 	    break;
+	  case IVL_VT_EVENT:
+	    o << "event";
+	    break;
       }
       return o;
 }
@@ -313,6 +316,12 @@ ostream& netstring_t::debug_dump(ostream&fd) const
 ostream& netchandle_t::debug_dump(ostream&fd) const
 {
       fd << "chandle";
+      return fd;
+}
+
+ostream& netevent_t::debug_dump(ostream&fd) const
+{
+      fd << "event";
       return fd;
 }
 

@@ -41,6 +41,9 @@ extern bool of_ANDR(vthread_t thr, vvp_code_t code);
 extern bool of_ASSIGN_AR(vthread_t thr, vvp_code_t code);
 extern bool of_ASSIGN_ARD(vthread_t thr, vvp_code_t code);
 extern bool of_ASSIGN_ARE(vthread_t thr, vvp_code_t code);
+extern bool of_ASSIGN_OBJ(vthread_t thr, vvp_code_t code);
+extern bool of_ASSIGN_OBJD(vthread_t thr, vvp_code_t code);
+extern bool of_ASSIGN_OBJE(vthread_t thr, vvp_code_t code);
 extern bool of_ASSIGN_VEC4(vthread_t thr, vvp_code_t code);
 extern bool of_ASSIGN_VEC4D(vthread_t thr, vvp_code_t code);
 extern bool of_ASSIGN_VEC4E(vthread_t thr, vvp_code_t code);
@@ -116,6 +119,7 @@ extern bool of_DUP_VEC4(vthread_t thr, vvp_code_t code);
 extern bool of_END(vthread_t thr, vvp_code_t code);
 extern bool of_EVENT(vthread_t thr, vvp_code_t code);
 extern bool of_EVENT_NB(vthread_t thr, vvp_code_t code);
+extern bool of_EVENT_OBJ(vthread_t thr, vvp_code_t code);
 extern bool of_EVENT_VIF(vthread_t thr, vvp_code_t code);
 extern bool of_EVCTL(vthread_t thr, vvp_code_t code);
 extern bool of_EVCTLC(vthread_t thr, vvp_code_t code);
@@ -344,20 +348,18 @@ extern bool of_TEST_NUL(vthread_t thr, vvp_code_t code);
 extern bool of_TEST_NUL_A(vthread_t thr, vvp_code_t code);
 extern bool of_TEST_NUL_OBJ(vthread_t thr, vvp_code_t code);
 extern bool of_TEST_NUL_PROP(vthread_t thr, vvp_code_t code);
-extern bool of_UPARR_AND_V(vthread_t thr, vvp_code_t code);
-extern bool of_UPARR_OR_V(vthread_t thr, vvp_code_t code);
+extern bool of_UPARR_AND_OBJ_V(vthread_t thr, vvp_code_t code);
+extern bool of_UPARR_LOAD_NET(vthread_t thr, vvp_code_t code);
+extern bool of_UPARR_OR_OBJ_V(vthread_t thr, vvp_code_t code);
 extern bool of_UPARR_PRODUCT_OBJ_V(vthread_t thr, vvp_code_t code);
-extern bool of_UPARR_PRODUCT_PROP_V(vthread_t thr, vvp_code_t code);
 extern bool of_UPARR_PRODUCT_REAL(vthread_t thr, vvp_code_t code);
-extern bool of_UPARR_PRODUCT_V(vthread_t thr, vvp_code_t code);
 extern bool of_UPARR_SUM_OBJ_V(vthread_t thr, vvp_code_t code);
-extern bool of_UPARR_SUM_PROP_V(vthread_t thr, vvp_code_t code);
 extern bool of_UPARR_SUM_REAL(vthread_t thr, vvp_code_t code);
-extern bool of_UPARR_SUM_V(vthread_t thr, vvp_code_t code);
-extern bool of_UPARR_XOR_V(vthread_t thr, vvp_code_t code);
+extern bool of_UPARR_XOR_OBJ_V(vthread_t thr, vvp_code_t code);
 extern bool of_VPI_CALL(vthread_t thr, vvp_code_t code);
 extern bool of_WAIT(vthread_t thr, vvp_code_t code);
 extern bool of_WAIT_FORK(vthread_t thr, vvp_code_t code);
+extern bool of_WAIT_OBJ(vthread_t thr, vvp_code_t code);
 extern bool of_WAIT_VIF(vthread_t thr, vvp_code_t code);
 extern bool of_XNOR(vthread_t thr, vvp_code_t code);
 extern bool of_XNORR(vthread_t thr, vvp_code_t code);
@@ -372,6 +374,8 @@ extern bool of_REAP_UFUNC(vthread_t thr, vvp_code_t code);
 
 extern bool of_CHUNK_LINK(vthread_t thr, vvp_code_t code);
 
+struct waitable_hooks_s;
+
 /*
  * This is the format of a machine code instruction.
  */
@@ -381,6 +385,7 @@ struct vvp_code_s {
       union {
 	    unsigned long number;
 	    vvp_net_t    *net;
+	    waitable_hooks_s*wait;
 	    vvp_code_t   cptr;
 	    vvp_array_t array;
 	    class __vpiHandle*handle;

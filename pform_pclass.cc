@@ -135,6 +135,29 @@ void pform_class_property(const struct vlltype&loc,
 }
 
 /*
+ * An event that is declared in a class is a property of the class, so
+ * that each object has events of its own.
+ */
+void pform_class_events(const struct vlltype&loc,
+			property_qualifier_t property_qual,
+			list<pform_ident_t>*names)
+{
+      for (const pform_ident_t&name : *names) {
+	    decl_assignment_t decl;
+	    decl.name = name;
+	    FILE_NAME(&decl, loc);
+	    list<decl_assignment_t*> decls (1, &decl);
+
+	    event_type_t*type = new event_type_t;
+	    FILE_NAME(type, loc);
+
+	    pform_class_property(loc, property_qual, type, &decls);
+      }
+
+      delete names;
+}
+
+/*
  * The "virtual" method qualifier is parsed before the function or task
  * scope exists, so remember it here until pform_set_this_class() sees
  * the method.
@@ -150,6 +173,18 @@ void pform_set_method_virtual(bool flag)
 void pform_set_method_static(bool flag)
 {
       method_static_flag = flag;
+}
+
+void pform_check_constructor_qualifiers(const struct vlltype&loc)
+{
+      if (method_static_flag) {
+	    cerr << loc << ": error: A constructor cannot be static." << endl;
+	    error_count += 1;
+      }
+      if (method_virtual_flag) {
+	    cerr << loc << ": error: A constructor cannot be virtual." << endl;
+	    error_count += 1;
+      }
 }
 
 void pform_set_this_class(const struct vlltype&loc, PTaskFunc*net)

@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "casez_synth.v",
+    "iverilog-args" : [ "-S" ],
+    "vlog95"        : {
+        "__comment" : "Case equality is not supported",
+        "type"      : "CE"
+    }
+}

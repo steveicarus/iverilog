@@ -1,0 +1,2 @@
+ivltests/br_gh1898g.v:13: Error: wait for an event through a null object handle.
+ivltests/br_gh1898g.v:19: Error: event triggered through a null object handle.

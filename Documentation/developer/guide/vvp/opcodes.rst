@@ -166,6 +166,25 @@ the width of the value on the stack.
 The actual assignment is suppressed if flags-4 is 1. This is so that
 calculations of offset can set the flag on errors.
 
+* %assign/obj <var-label>, <delay>
+* %assign/obj/d <var-label>, <delayx>
+* %assign/obj/e <var-label>
+
+This instruction provides a non-blocking assign of an object (a class
+handle) to the object variable addressed by the <var-label> after the
+given <delay>. The object is popped from the object stack, and the
+scheduled assignment holds a reference to it until it is done.
+
+The %assign/obj/d variation gets the delay from integer register
+<delayx>.
+
+The %assign/obj/e variation uses the information in the thread
+event control registers to determine when to perform the assign.
+%evctl is used to set the event control information. The registers
+are cleared by this instruction. If the repetition count is zero, the
+assign is scheduled in the NBA region of the current time step with
+no delay and no wait for the event.
+
 * %assign/vif "member", <file>, <line>
 
 This is the non-blocking form of %store/vif. Pop a virtual interface
@@ -541,6 +560,15 @@ this information is not managed correctly.
 This instruction is used to send a pulse to an event object. The
 <functor-label> is an event variable. This instruction simply writes
 an arbitrary value to the event to trigger the event.
+
+* %event/obj <pid>
+
+Pop a class object from the object stack and trigger its event
+property <pid>, which schedules all the threads that wait for it. An
+event property has the type "e", and each class object has its own
+event object for it, so there is no functor to name and the event is
+found through the class object instead. If the popped object is nil,
+this reports an error and triggers nothing.
 
 * %event/vif "member", <file>, <line>
 
@@ -1425,6 +1453,15 @@ in its list and the list is cleared.
 This instruction puts the current thread to sleep until all the detached
 children have finished executing. The last detached child is responsible
 for restarting the parent when it finishes.
+
+* %wait/obj <pid>
+
+Pop a class object from the object stack and place the thread in the
+list of threads that wait for its event property <pid>, see
+%event/obj. The event object is pushed in place of the class object,
+so that the thread holds on to it while it waits, and the code that
+follows must pop it. If the popped object is nil, this reports an
+error, pushes nil, and the thread does not wake up again.
 
 * %wait/vif
 

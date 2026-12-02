@@ -2908,6 +2908,30 @@ DelayType NetRepeat::delay_type(bool print_delay) const
       return get_loop_delay_type(expr_.get(), statement_.get(), print_delay);
 }
 
+/*
+ * The wait for the event of a class object is a system task in the
+ * netlist (see PEventStatement::elaborate_st), but it is an event
+ * control, and the process waits in it.
+ */
+DelayType NetSTask::delay_type(bool print_delay) const
+{
+	// The wait for an event of a virtual interface member is an
+	// internal system task, and it always blocks.
+      if (strcmp(name_, "$ivl_vif$wait") == 0)
+	    return DEFINITE_DELAY;
+
+      if (strcmp(name(), "$ivl_class_event$wait") != 0)
+	    return NO_DELAY;
+
+      if (print_delay) {
+	    cerr << get_fileline() << ": error: an event control is not allowed "
+	            "in an always_comb, always_ff or always_latch process."
+	         << endl;
+      }
+
+      return DEFINITE_DELAY;
+}
+
 DelayType NetTaskDef::delay_type(bool print_delay) const
 {
       if (proc_) {
@@ -2925,15 +2949,6 @@ DelayType NetUTask::delay_type(bool print_delay) const
       } else {
 	    return task()->task_def()->delay_type(print_delay);
       }
-}
-
-/*
- * The wait for an event of a virtual interface member is an internal
- * system task, and it always blocks.
- */
-DelayType NetSTask::delay_type(bool) const
-{
-      return strcmp(name_, "$ivl_vif$wait") == 0 ? DEFINITE_DELAY : NO_DELAY;
 }
 
 static bool do_expr_event_match(const NetExpr*expr, const NetEvWait*evwt)
@@ -3440,6 +3455,15 @@ bool NetScope::check_synth(ivl_process_type_t pr_type,
 bool NetSTask::check_synth(ivl_process_type_t pr_type,
                            const NetScope* /* scope */) const
 {
+	// The event of a class object is waited for and triggered with
+	// system tasks. Report them as NetEvWait and NetEvTrig do.
+      if (strcmp(name(), "$ivl_class_event$wait") == 0)
+	    return false;
+      if (strcmp(name(), "$ivl_class_event$trigger") == 0) {
+	    print_synth_warning(this, "An event trigger", pr_type);
+	    return false;
+      }
+
       if (strcmp(name(), "$ivl_darray_method$delete") == 0 ||
           strcmp(name(), "$ivl_darray_method$reverse") == 0 ||
           strcmp(name(), "$ivl_darray_method$sort") == 0 ||

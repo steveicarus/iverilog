@@ -41,6 +41,78 @@ module main;
 	 $finish;
       end
 
+      sel = 2'b0x;
+      #1 if (out !== 2'b10) begin
+	 $display("FAILED -- sel=%b, out=%b", sel, out);
+	 $finish;
+      end
+
+      sel = 2'b0z;
+      #1 if (out !== 2'b10) begin
+	 $display("FAILED -- sel=%b, out=%b", sel, out);
+	 $finish;
+      end
+
+      sel = 2'b1x;
+      #1 if (out !== 2'b00) begin
+	 $display("FAILED -- sel=%b, in=%b, out=%b", sel, in, out);
+	 $finish;
+      end
+
+      sel = 2'b1z;
+      #1 if (out !== 2'b00) begin
+	 $display("FAILED -- sel=%b, in=%b, out=%b", sel, in, out);
+	 $finish;
+      end
+
+      sel = 2'bx0;
+      #1 if (out !== 2'b10) begin
+	 $display("FAILED -- sel=%b, out=%b", sel, out);
+	 $finish;
+      end
+
+      sel = 2'bx1;
+      #1 if (out !== 2'b10) begin
+	 $display("FAILED -- sel=%b, out=%b", sel, out);
+	 $finish;
+      end
+
+      sel = 2'bxx;
+      #1 if (out !== 2'b10) begin
+	 $display("FAILED -- sel=%b, out=%b", sel, out);
+	 $finish;
+      end
+
+      sel = 2'bxz;
+      #1 if (out !== 2'b10) begin
+	 $display("FAILED -- sel=%b, out=%b", sel, out);
+	 $finish;
+      end
+
+      sel = 2'bz0;
+      #1 if (out !== 2'b10) begin
+	 $display("FAILED -- sel=%b, out=%b", sel, out);
+	 $finish;
+      end
+
+      sel = 2'bz1;
+      #1 if (out !== 2'b10) begin
+	 $display("FAILED -- sel=%b, out=%b", sel, out);
+	 $finish;
+      end
+
+      sel = 2'bzx;
+      #1 if (out !== 2'b10) begin
+	 $display("FAILED -- sel=%b, out=%b", sel, out);
+	 $finish;
+      end
+
+      sel = 2'bzz;
+      #1 if (out !== 2'b10) begin
+	 $display("FAILED -- sel=%b, out=%b", sel, out);
+	 $finish;
+      end
+
       $display("PASSED");
    end
 endmodule // main

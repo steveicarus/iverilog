@@ -1,0 +1,4 @@
+(DELAYFILE (SDFVERSION "3.0") (TIMESCALE 1ps)
+ (CELL (CELLTYPE "paths") (INSTANCE) (DELAY (ABSOLUTE
+   (IOPATH A\[1\] Z\[1\] (31) (37))
+   (IOPATH (posedge A\[1\]) Q\[1\] (41) (43))))))

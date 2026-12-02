@@ -20,6 +20,7 @@
 # include  "class_type.h"
 # include  "compile.h"
 # include  "vvp_darray.h"
+# include  "event.h"
 # include  "vpi_priv.h"
 # include  "config.h"
 # include  <map>
@@ -254,6 +255,20 @@ class property_object : public class_property_t {
       size_t array_size_;
 };
 
+/*
+ * An event property holds an event object that is made along with the
+ * class object. Apart from that it is a property that holds an object,
+ * so a copy of the class object shares the event.
+ */
+class property_event : public property_object {
+    public:
+      inline property_event(void) : property_object(0) { }
+      ~property_event() override { }
+
+    public:
+      void construct(char*buf) const override;
+};
+
 template <class T> void property_atom<T>::set_vec4(char*buf, const vvp_vector4_t&val)
 {
       T*tmp = reinterpret_cast<T*> (buf+offset_);
@@ -406,6 +421,11 @@ void property_object::copy(char*dst, char*src)
       }
 }
 
+void property_event::construct(char*buf) const
+{
+      new (buf+offset_) vvp_object_t (new vvp_event_object);
+}
+
 /* **** */
 
 class_type::class_type(const string&nam, size_t nprop)
@@ -447,6 +467,8 @@ void class_type::set_property(size_t idx, const string&name, const string&type, 
 	    properties_[idx].type = new property_string;
       else if (type == "o")
 	    properties_[idx].type = new property_object(array_size);
+      else if (type == "e")
+	    properties_[idx].type = new property_event;
       else if (type[0] == 'b') {
 	    size_t wid = strtoul(type.c_str()+1, 0, 0);
 	    properties_[idx].type = new property_bit(wid);

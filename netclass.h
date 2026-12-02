@@ -30,6 +30,7 @@
 # include  <vector>
 
 class Design;
+class NetEvent;
 class NetExpr;
 class NetNet;
 class NetScope;
@@ -151,6 +152,11 @@ class netclass_t : public ivl_type_s {
 	// property. Search by name. The signal is created by the
 	// elaborate_sig pass.
       NetNet*find_static_property(perm_string name) const;
+
+	// Find the elaborated event (NetEvent) for a static event
+	// property. Search by name. The event is created by the
+	// elaborate_sig pass.
+      NetEvent*find_static_event(perm_string name) const;
 
 	// Test if this scope is a method within the class. This is
 	// used to check scope for handling data protection keywords
