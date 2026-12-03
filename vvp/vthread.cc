@@ -7687,11 +7687,43 @@ bool of_QUEUE_SIZE_V(vthread_t thr, vvp_code_t cp)
       return true;
 }
 
-bool of_QUEUE_WORD_V(vthread_t thr, vvp_code_t cp)
+/* Read one element for the type-agnostic %queue/word. real/string sources
+   push their native stack type; vec4 sources keep the original path. */
+static void queue_word_real(vthread_t thr, vvp_darray* src, int64_t adr)
+{
+      double out = 0.0;
+      if (thr->flags[4] != BIT4_1 && adr >= 0 && (size_t)adr < src->get_size())
+	    src->get_word((unsigned)adr, out);
+      thr->push_real(out);
+}
+
+static void queue_word_string(vthread_t thr, vvp_darray* src, int64_t adr)
+{
+      string out;
+      if (thr->flags[4] != BIT4_1 && adr >= 0 && (size_t)adr < src->get_size())
+	    src->get_word((unsigned)adr, out);
+      thr->push_str(out);
+}
+
+bool of_QUEUE_WORD(vthread_t thr, vvp_code_t cp)
 {
       unsigned wid = cp->bit_idx[0];
       unsigned ix_reg = cp->bit_idx[1];
       int64_t adr = thr->words[ix_reg].w_int;
+      vvp_net_t* net = cp->net;
+      vvp_fun_signal_object* obj = dynamic_cast<vvp_fun_signal_object*>(net->fun);
+      assert(obj);
+      vvp_object_t top = obj->get_object();
+      if (vvp_darray* da = top.peek<vvp_darray>()) {
+	    if (dynamic_cast<vvp_queue_real*>(da) || dynamic_cast<vvp_darray_real*>(da)) {
+		  queue_word_real(thr, da, adr);
+		  return true;
+	    }
+	    if (dynamic_cast<vvp_queue_string*>(da) || dynamic_cast<vvp_darray_string*>(da)) {
+		  queue_word_string(thr, da, adr);
+		  return true;
+	    }
+      }
       if (thr->flags[4] == BIT4_1) {
 	    thr->push_vec4(vvp_vector4_t(wid));
 	    return true;
@@ -7700,7 +7732,6 @@ bool of_QUEUE_WORD_V(vthread_t thr, vvp_code_t cp)
 	    thr->push_vec4(vvp_vector4_t(wid));
 	    return true;
       }
-      vvp_net_t* net = cp->net;
       vvp_queue_vec4* qsrc = 0;
       vvp_darray* dsrc = 0;
       get_queue_or_darray_vec4_from_net(thr, net, qsrc, dsrc);
@@ -7730,20 +7761,12 @@ bool of_QUEUE_WORD_V(vthread_t thr, vvp_code_t cp)
       return true;
 }
 
-bool of_QUEUE_WORD_PROP_V(vthread_t thr, vvp_code_t cp)
+bool of_QUEUE_WORD_PROP(vthread_t thr, vvp_code_t cp)
 {
       size_t pid = cp->number;
       unsigned wid = cp->bit_idx[0];
       unsigned ix_reg = cp->bit_idx[1];
       int64_t adr = thr->words[ix_reg].w_int;
-      if (thr->flags[4] == BIT4_1) {
-	    thr->push_vec4(vvp_vector4_t(wid));
-	    return true;
-      }
-      if (adr < 0) {
-	    thr->push_vec4(vvp_vector4_t(wid));
-	    return true;
-      }
 
       vvp_object_t saved_top;
       bool popped_top = false;
@@ -7765,6 +7788,23 @@ bool of_QUEUE_WORD_PROP_V(vthread_t thr, vvp_code_t cp)
 
       vvp_object_t qobj;
       cobj->get_object(pid, qobj, 0);
+      if (vvp_darray* da = qobj.peek<vvp_darray>()) {
+	    if (dynamic_cast<vvp_queue_real*>(da) || dynamic_cast<vvp_darray_real*>(da)) {
+		  queue_word_real(thr, da, adr);
+		  if (popped_top) thr->push_object(saved_top);
+		  return true;
+	    }
+	    if (dynamic_cast<vvp_queue_string*>(da) || dynamic_cast<vvp_darray_string*>(da)) {
+		  queue_word_string(thr, da, adr);
+		  if (popped_top) thr->push_object(saved_top);
+		  return true;
+	    }
+      }
+      if (thr->flags[4] == BIT4_1 || adr < 0) {
+	    if (popped_top) thr->push_object(saved_top);
+	    thr->push_vec4(vvp_vector4_t(wid));
+	    return true;
+      }
       vvp_queue_vec4* qsrc = 0;
       vvp_darray* dsrc = 0;
       get_queue_or_darray_vec4_from_object(qobj, wid, qsrc, dsrc);
@@ -7772,12 +7812,14 @@ bool of_QUEUE_WORD_PROP_V(vthread_t thr, vvp_code_t cp)
       if (qsrc) {
 	    if ((size_t)adr >= qsrc->get_size()) {
 		  thr->push_vec4(out);
+		  if (popped_top) thr->push_object(saved_top);
 		  return true;
 	    }
 	    qsrc->get_word((unsigned)adr, out);
       } else if (dsrc) {
 	    if ((size_t)adr >= dsrc->get_size()) {
 		  thr->push_vec4(out);
+		  if (popped_top) thr->push_object(saved_top);
 		  return true;
 	    }
 	    dsrc->get_word((unsigned)adr, out);
@@ -7836,12 +7878,17 @@ bool of_PUSH_IX_VEC4(vthread_t thr, vvp_code_t cp)
       return true;
 }
 
-/*
- * %queue/new_empty/v <wid>
- */
-bool of_QUEUE_NEW_EMPTY_V(vthread_t thr, vvp_code_t cp)
+/* Create an empty accumulator queue. The element type operand selects
+   vec4 (0), real (1) or string (2); width applies to vec4 only. */
+bool of_QUEUE_NEW_EMPTY(vthread_t thr, vvp_code_t cp)
 {
-      thr->push_object(vvp_object_t(new vvp_queue_vec4(cp->bit_idx[0])));
+      vvp_queue* q;
+      switch (cp->number) {
+	  case 1: q = new vvp_queue_real(); break;
+	  case 2: q = new vvp_queue_string(); break;
+	  default: q = new vvp_queue_vec4(cp->bit_idx[0]); break;
+      }
+      thr->push_object(vvp_object_t(q));
       return true;
 }
 
@@ -7855,10 +7902,10 @@ bool of_QUEUE_APPEND_WORD(vthread_t thr, vvp_code_t cp)
 	    vvp_vector4_t elem = thr->pop_vec4();
 	    assert(elem.size() == wid);
 	    q->push_back(elem, 0);
-      } else if (vvp_queue_real* q = qobj.peek<vvp_queue_real>()) {
-	    q->push_back(thr->pop_real(), 0);
-      } else if (vvp_queue_string* q = qobj.peek<vvp_queue_string>()) {
-	    q->push_back(thr->pop_str(), 0);
+      } else if (vvp_queue_real* qr = qobj.peek<vvp_queue_real>()) {
+	    qr->push_back(thr->pop_real(), 0);
+      } else if (vvp_queue_string* qs = qobj.peek<vvp_queue_string>()) {
+	    qs->push_back(thr->pop_str(), 0);
       } else {
 	    assert(0);
       }

@@ -194,7 +194,7 @@ static int eval_array_pattern_object(ivl_expr_t ex)
 		          ivl_expr_file(ex), ivl_expr_lineno(ex), max_elems, max_size, max_size);
 		  max_elems = max_size;
 	    }
-	    fprintf(vvp_out, "    %%queue/new_empty/v %u;\n",
+	    fprintf(vvp_out, "    %%queue/new_empty %u, 0;\n",
 	            ivl_type_packed_width(element_type));
       } else {
 	    unsigned size_reg = allocate_word();
@@ -507,7 +507,7 @@ static void emit_queue_with_on_match(enum queue_locator_with_mode_e mode,
       int as_index = queue_with_as_index(mode);
 
       if (!multi) {
-	    fprintf(vvp_out, "    %%queue/new_empty/v %u;\n",
+	    fprintf(vvp_out, "    %%queue/new_empty %u, 0;\n",
 	            as_index ? 32 : elem_wid);
       }
       if (as_index) {
@@ -595,7 +595,7 @@ static void emit_queue_with_finish(enum queue_locator_with_mode_e mode,
 	    }
 	    return;
       }
-      fprintf(vvp_out, "    %%queue/new_empty/v %u;\n",
+      fprintf(vvp_out, "    %%queue/new_empty %u, 0;\n",
               queue_with_as_index(mode) ? 32 : elem_wid);
       if (is_prop) {
 	    fprintf(vvp_out, "    %%pop/obj 1, 1;\n");
@@ -642,7 +642,7 @@ static int eval_queue_method_find_with(ivl_expr_t expr)
 	    fprintf(vvp_out, "    %%prop/queue/size %u;\n", pidx);
 	    fprintf(vvp_out, "    %%ix/vec4/s %d;\n", n_reg);
 	    if (multi) {
-		  fprintf(vvp_out, "    %%queue/new_empty/v %u;\n",
+		  fprintf(vvp_out, "    %%queue/new_empty %u, 0;\n",
 		          queue_with_as_index(mode) ? 32 : elem_wid);
 	    }
 	    emit_queue_with_init_index(reverse, i_reg, n_reg);
@@ -650,14 +650,14 @@ static int eval_queue_method_find_with(ivl_expr_t expr)
 	    emit_queue_with_loop_test(reverse, i_reg, n_reg, lab_loop_end);
 	    /* cmpix leaves flag 4 set; %queue/word* uses flag 4 for X push */
 	    fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
-	    fprintf(vvp_out, "    %%queue/word/prop/v %u, %u, %d;\n", pidx,
+	    fprintf(vvp_out, "    %%queue/word/prop %u, %u, %d;\n", pidx,
 		    elem_wid, i_reg);
       } else {
 	    ivl_signal_t sig = ivl_expr_signal(qarg);
 	    fprintf(vvp_out, "    %%queue/size/v v%p_0;\n", sig);
 	    fprintf(vvp_out, "    %%ix/vec4/s %d;\n", n_reg);
 	    if (multi) {
-		  fprintf(vvp_out, "    %%queue/new_empty/v %u;\n",
+		  fprintf(vvp_out, "    %%queue/new_empty %u, 0;\n",
 		          queue_with_as_index(mode) ? 32 : elem_wid);
 	    }
 	    emit_queue_with_init_index(reverse, i_reg, n_reg);
@@ -665,7 +665,7 @@ static int eval_queue_method_find_with(ivl_expr_t expr)
 		    lab_top);
 	    emit_queue_with_loop_test(reverse, i_reg, n_reg, lab_loop_end);
 	    fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
-	    fprintf(vvp_out, "    %%queue/word/v v%p_0, %u, %d;\n", sig, elem_wid,
+	    fprintf(vvp_out, "    %%queue/word v%p_0, %u, %d;\n", sig, elem_wid,
 		    i_reg);
       }
 
