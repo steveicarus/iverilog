@@ -307,6 +307,19 @@ class vvp_vector4_t {
 	// Test that the vectors are equal, with xz comparing as equal.
       bool eq_xz(const vvp_vector4_t&that) const;
 
+      using compare_t =
+	    vvp_bit4_t (vvp_vector4_t::*)(const vvp_vector4_t&) const;
+
+        // Compare equal-width vectors using four-state logical equality.
+      vvp_bit4_t logical_eq(const vvp_vector4_t&that) const;
+        // Also report whether both vectors have identical four-state bits.
+      vvp_bit4_t logical_eq(const vvp_vector4_t&that, bool&exact) const;
+
+        // Compare equal-width vectors with the specified wildcard rules.
+      vvp_bit4_t casex_eq(const vvp_vector4_t&that) const;
+      vvp_bit4_t casez_eq(const vvp_vector4_t&that) const;
+      vvp_bit4_t wildcard_eq(const vvp_vector4_t&that) const;
+
 	// Return true if there is an X or Z anywhere in the vector.
       bool has_xz() const;
 
@@ -360,6 +373,13 @@ class vvp_vector4_t {
       void copy_from_(const vvp_vector4_t&that);
       void copy_from_big_(const vvp_vector4_t&that);
       void copy_inverted_from_(const vvp_vector4_t&that);
+
+      enum class compare_mode {
+	    LOGICAL, LOGICAL_EXACT, CASEX, CASEZ, WILDCARD
+      };
+
+      template <compare_mode mode>
+      vvp_bit4_t compare_(const vvp_vector4_t&that, bool*exact = nullptr) const;
 
       void allocate_words_(unsigned long inita, unsigned long initb);
 
