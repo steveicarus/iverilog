@@ -146,7 +146,7 @@ vhdl_rand23_bit		normal,-g2005-sv,ivltests/vhdl_rand23_bit.vhd		ivltests
 vhdl_range		normal,-g2005-sv,ivltests/vhdl_range_pkg.vhd,ivltests/vhdl_range.vhd	ivltests
 vhdl_range_func		normal,-g2005-sv,ivltests/vhdl_range_func_pkg.vhd,ivltests/vhdl_range_func.vhd,	ivltests
 vhdl_real		normal,-g2005-sv,ivltests/vhdl_real.vhd			ivltests
-vhdl_record_elab	normal,-g2005-sv,ivltests/vhdl_record_elab_pkg.vhd,ivltests/vhdl_record_elab.vhd	ivltests
+vhdl_record_elab	normal,-g2005-sv,ivltests/vhdl_record_elab.vhd	ivltests
 vhdl_reduce		normal,-g2005-sv,ivltests/vhdl_reduce.vhd		ivltests
 vhdl_report		normal,-g2005-sv,ivltests/vhdl_report_pkg.vhd,ivltests/vhdl_report.vhd	ivltests gold=vhdl_report.gold
 vhdl_resize		normal,-g2005-sv,ivltests/vhdl_resize.vhd		ivltests
