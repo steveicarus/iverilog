@@ -1016,10 +1016,11 @@ bool vvp_fun_modpath_edge::test_vec4(const vvp_vector4_t&bit)
  * make some specific delays path operations
  *
  */
-static int modpath_src_get(int, vpiHandle ref)
+static int modpath_src_get(int code, vpiHandle ref)
 {
       struct __vpiModPathSrc*obj =dynamic_cast<__vpiModPathSrc*>(ref);
       assert(obj);
+      if (code == vpiModPathHasIfNone) return obj->ifnone;
       return 0;
 }
 

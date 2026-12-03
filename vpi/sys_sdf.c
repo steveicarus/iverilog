@@ -458,7 +458,7 @@ void sdf_interconnect_delays(struct interconnect_port_s port1, struct interconne
             sdf_interconnect_delays_cell(port1, port2, delval_list, increment, sdf_lineno);
 }
 
-static void sdf_cond_iopath_delays_cell(const char*key, int vpi_edge, const char*src, const char*dst,
+static void sdf_cond_iopath_delays_cell(const char*key, bool ifnone, int vpi_edge, const char*src, const char*dst,
                        const struct sdf_delval_list_s*delval_list,
                        const int sdf_lineno)
 {
@@ -506,6 +506,7 @@ static void sdf_cond_iopath_delays_cell(const char*key, int vpi_edge, const char
 
             /* A COND names the original source condition, independently of
                its current value. Never fall back to an endpoint-only match. */
+            if (ifnone && !vpi_get(vpiModPathHasIfNone, path)) continue;
             if (key) {
                   const char*condition = vpi_get_str(_vpiModPathCondition, path);
                   if (!condition || strcmp(key, condition) != 0) continue;
@@ -533,14 +534,14 @@ static void sdf_cond_iopath_delays_cell(const char*key, int vpi_edge, const char
       }
 
       if (match_count == 0) {
-	    vpi_printf("SDF ERROR: %s:%d: Unable to match ModPath %s%s -> %s in %s\n",
+	    vpi_printf("SDF ERROR: %s:%d: Unable to match %sModPath %s%s -> %s in %s\n",
 	               sdf_fname, sdf_lineno,
-	               edge_str(vpi_edge), src, dst,
+	               ifnone ? "CONDELSE " : "", edge_str(vpi_edge), src, dst,
 	               vpi_get_str(vpiFullName, sdf_cur_cell));
       }
 }
 
-void sdf_cond_iopath_delays(const char*key, int vpi_edge, const char*src, const char*dst,
+void sdf_cond_iopath_delays(const char*key, bool ifnone, int vpi_edge, const char*src, const char*dst,
                        const struct sdf_delval_list_s*delval_list,
                        const int sdf_lineno)
 {
@@ -550,14 +551,14 @@ void sdf_cond_iopath_delays(const char*key, int vpi_edge, const char*src, const 
             return;
       }
       for (size_t idx = 0; select_record_target(idx); idx += 1)
-            sdf_cond_iopath_delays_cell(key, vpi_edge, src, dst, delval_list, sdf_lineno);
+            sdf_cond_iopath_delays_cell(key, ifnone, vpi_edge, src, dst, delval_list, sdf_lineno);
 }
 
 void sdf_iopath_delays(int vpi_edge, const char*src, const char*dst,
                        const struct sdf_delval_list_s*delval_list,
                        const int sdf_lineno)
 {
-      sdf_cond_iopath_delays(0, vpi_edge, src, dst, delval_list, sdf_lineno);
+      sdf_cond_iopath_delays(0, false, vpi_edge, src, dst, delval_list, sdf_lineno);
 }
 
 static void check_command_line_args(void)
@@ -715,7 +716,7 @@ static void sdf_single_limit_cell(int check_type, const char* check_name,
       int edge = event.port.vpi_edge;
       const char* reference = event.port.string_val;
       if (!reference || event.condition.kind == SDF_TCHK_COND_UNSUPPORTED) {
-            vpi_printf("SDF WARNING: %s:%d: conditional or hierarchical %s event not supported.\n",
+            vpi_printf("SDF WARNING: %s:%d: Unsupported event form for %s. Skipping this entry.\n",
                        sdf_fname, lineno, check_name);
             return;
       }

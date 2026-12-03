@@ -8360,13 +8360,73 @@ public:
       NetNet*setuphold_source = nullptr;
 };
 
+// A part-to-vector connection drives just this declared bit. Other bits
+// may have independent timing-check copies or ordinary net drivers.
+class NetTimingCheckBitCopy : public NetPartSelect {
+public:
+      NetTimingCheckBitCopy(NetNet*source, NetNet*dest, unsigned bit,
+                            NetNet*terminal)
+      : NetPartSelect(dest, bit, 1, NetPartSelect::PV),
+        raw_source(source), scalar_terminal(terminal)
+      {
+            connect(pin(0), terminal->pin(0));
+      }
+      NetNet*const raw_source;
+      NetNet*const scalar_terminal;
+};
+
+static NetNet* timing_check_bit_terminal(Design*des, NetScope*scope, NetNet*source,
+                                        const name_component_t&term, const LineInfo&loc,
+                                        const char*kind)
+{
+      NetNet*dest = scope->find_signal(term.name);
+      long index;
+      std::unique_ptr<NetExpr> expr;
+      if (term.index.size() == 1 && term.index.front().sel == index_component_t::SEL_BIT)
+            expr.reset(elab_and_eval(des, scope, term.index.front().msb, -1, true));
+      const auto*constant = dynamic_cast<const NetEConst*>(expr.get());
+      if (!dest || dest->type() == NetNet::REG || dest->packed_dimensions() != 1 ||
+          dest->unpacked_dimensions() || (dest->data_type() != IVL_VT_LOGIC &&
+          dest->data_type() != IVL_VT_BOOL) || !constant ||
+          !constant->value().try_long(index) || !dest->sb_is_valid({}, index)) {
+            cerr << loc.get_fileline() << ": error: " << kind
+                 << " delayed terminal bit must select an in-range constant bit of a local packed net." << endl;
+            des->errors += 1;
+            return nullptr;
+      }
+      unsigned bit = dest->sb_to_idx({}, index);
+      for (const Link*link = dest->pin(0).nexus()->first_nlink(); link;
+           link = link->next_nlink()) {
+            const auto*copy = dynamic_cast<const NetTimingCheckBitCopy*>(link->get_obj());
+            if (!copy || link != &copy->pin(1) || copy->base() != bit) continue;
+            if (copy->raw_source->pin(0).nexus() == source->pin(0).nexus())
+                  return copy->scalar_terminal;
+            cerr << loc.get_fileline() << ": error: " << kind << " delayed terminal "
+                 << term.name << "[" << index << "] used for different source signals." << endl;
+            des->errors += 1;
+            return nullptr;
+      }
+      // Use the same scalar delay driver as a named scalar terminal. The
+      // part-to-vector connection carries its delivered value to this bit.
+      NetNet*terminal = new NetNet(scope, scope->local_symbol(), NetNet::WIRE,
+                                   &netvector_t::scalar_logic);
+      terminal->set_line(loc);
+      auto*copy = new NetTimingCheckBitCopy(source, dest, bit, terminal);
+      copy->set_line(loc);
+      des->add_node(copy);
+      return terminal;
+}
+
 static bool timing_check_copy(Design*des, NetScope*scope, NetNet*source,
                               const pform_name_t*name, const LineInfo&loc,
                               const char*kind, NetNet**setuphold_terminal = nullptr)
 {
       if (!name) return true;
-      NetNet*dest = timing_check_signal(des, scope, *name, loc, kind,
-                                       false, "delayed terminal");
+      NetNet*dest;
+      if (name->size() == 1 && !name->front().index.empty())
+            dest = timing_check_bit_terminal(des, scope, source, name->front(), loc, kind);
+      else
+            dest = timing_check_signal(des, scope, *name, loc, kind, false, "delayed terminal");
       if (!dest) return false;
       if (dest->type() == NetNet::REG || dest == source) {
             cerr << loc.get_fileline() << ": error: " << kind

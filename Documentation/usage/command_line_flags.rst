@@ -149,8 +149,10 @@ These flags affect the general behavior of the compiler.
     ``&&&`` qualifier: a bare signal, ``signal === 1'b0``, or
     ``signal === 1'b1``.
 
-    In scalar ``$setuphold`` and ``$recrem`` declarations, supplying the
-    optional timestamp condition or timecheck condition produces a warning
+    In scalar ``$setuphold`` and ``$recrem`` declarations, a delayed terminal
+    can be a local scalar net or a constant bit of a one-dimensional packed
+    net. Declarations sharing a destination bit must use the same source.
+    Supplying the optional timestamp condition or timecheck condition produces a warning
     and skips that check. Its named delayed terminals still drive the cell.
     Other supported checks remain active and can be annotated.
 
@@ -180,9 +182,11 @@ These flags affect the general behavior of the compiler.
     raw data source can preclude a shift. Combined checks retain a diagnosed
     zero approximation for negative SETUP, negative RECOVERY/REMOVAL, and
     certain out-of-domain HOLD limits. Standalone checks require nonnegative
-    HDL limits. A negative SDF limit on a matching standalone check reports
-    an SDF error and sets its limit to zero. An unmatched SDF timing check
-    reports an SDF error and annotation continues with the next record.
+    HDL limits. If a negative SDF limit matches a ``$setup``, ``$hold``,
+    ``$recovery`` or ``$removal`` check, the annotator reports an SDF error and
+    sets the limit to zero. For WIDTH and PERIOD, it reports an SDF error
+    and retains the previous limit. An unmatched SDF timing check reports
+    an SDF error and annotation continues with the next record.
 
   * std-include/no-std-include
 

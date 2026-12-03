@@ -305,7 +305,7 @@ static const struct opcode_table_s opcode_table[] = {
       { "%qpop/prop/f/str", of_QPOP_PROP_F_STR, 1, {OA_NUMBER, OA_NONE, OA_NONE} },
       { "%qpop/prop/f/v",   of_QPOP_PROP_F_V,    2, {OA_NUMBER, OA_BIT1, OA_NONE} },
       { "%qslice", of_QSLICE, 0, {OA_NONE, OA_NONE, OA_NONE} },
-      { "%queue/append_word/v", of_QUEUE_APPEND_WORD_V, 1, {OA_BIT1, OA_NONE, OA_NONE} },
+      { "%queue/append_word", of_QUEUE_APPEND_WORD, 1, {OA_BIT1, OA_NONE, OA_NONE} },
       { "%queue/find/index/prop/v", of_QUEUE_FIND_INDEX_PROP_V, 2, {OA_NUMBER, OA_BIT1, OA_NONE} },
       { "%queue/find/index/v", of_QUEUE_FIND_INDEX_V, 2, {OA_FUNC_PTR, OA_BIT1, OA_NONE} },
       { "%queue/find/prop/v", of_QUEUE_FIND_PROP_V, 2, {OA_NUMBER, OA_BIT1, OA_NONE} },
@@ -417,8 +417,10 @@ static const struct opcode_table_s opcode_table[] = {
       { "%uparr/and/obj/v",      of_UPARR_AND_OBJ_V,      1, {OA_BIT1,     OA_NONE, OA_NONE} },
       { "%uparr/load/net",       of_UPARR_LOAD_NET,       1, {OA_FUNC_PTR, OA_NONE, OA_NONE} },
       { "%uparr/or/obj/v",       of_UPARR_OR_OBJ_V,       1, {OA_BIT1,     OA_NONE, OA_NONE} },
+      { "%uparr/product/obj/r",  of_UPARR_PRODUCT_OBJ_REAL, 0, {OA_NONE,   OA_NONE, OA_NONE} },
       { "%uparr/product/obj/v",  of_UPARR_PRODUCT_OBJ_V,  1, {OA_BIT1,     OA_NONE, OA_NONE} },
       { "%uparr/product/r",      of_UPARR_PRODUCT_REAL,   1, {OA_FUNC_PTR, OA_NONE, OA_NONE} },
+      { "%uparr/sum/obj/r",      of_UPARR_SUM_OBJ_REAL,    0, {OA_NONE,    OA_NONE, OA_NONE} },
       { "%uparr/sum/obj/v",      of_UPARR_SUM_OBJ_V,      1, {OA_BIT1,     OA_NONE, OA_NONE} },
       { "%uparr/sum/r",          of_UPARR_SUM_REAL,       1, {OA_FUNC_PTR, OA_NONE, OA_NONE} },
       { "%uparr/xor/obj/v",      of_UPARR_XOR_OBJ_V,      1, {OA_BIT1,     OA_NONE, OA_NONE} },
@@ -1883,6 +1885,7 @@ static struct __vpiModPathSrc*make_modpath_src(struct __vpiModPath*path,
       net->fun = obj;
 
 	/* Save the vpiEdge directory into the input path term. */
+      srcobj->ifnone = ifnone;
       srcobj->path_term_in.edge = vpi_edge;
       input_connect(net, 0, src.text);
       dst->add_modpath_src(obj, ifnone);

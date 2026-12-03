@@ -211,7 +211,7 @@ static int eval_array_pattern_object(ivl_expr_t ex)
 		  if (idx >= max_elems) {
 			fprintf(vvp_out, "    %%pop/vec4 1;\n");
 		  } else if (base_type == IVL_VT_QUEUE) {
-			fprintf(vvp_out, "    %%queue/append_word/v %u;\n",
+			fprintf(vvp_out, "    %%queue/append_word %u;\n",
 			        ivl_type_packed_width(element_type));
 		  } else {
 			fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", idx);
@@ -512,10 +512,10 @@ static void emit_queue_with_on_match(enum queue_locator_with_mode_e mode,
       }
       if (as_index) {
 	    fprintf(vvp_out, "    %%push/ix/vec4 %d, 32, 1;\n", i_reg);
-	    fprintf(vvp_out, "    %%queue/append_word/v 32;\n");
+	    fprintf(vvp_out, "    %%queue/append_word 32;\n");
       } else {
 	    fprintf(vvp_out, "    %%load/vec4 v%p_0;\n", item_sig);
-	    fprintf(vvp_out, "    %%queue/append_word/v %u;\n", elem_wid);
+	    fprintf(vvp_out, "    %%queue/append_word %u;\n", elem_wid);
       }
       fprintf(vvp_out, "    %%jmp T_%u.%u;\n", thread_count, match_lab);
 }
@@ -675,7 +675,7 @@ static int eval_queue_method_find_with(ivl_expr_t expr)
 
       if (queue_with_expr_value(mode)) {
 	    draw_eval_vec4(pred);
-	    fprintf(vvp_out, "    %%queue/append_word/v %u;\n", elem_wid);
+	    fprintf(vvp_out, "    %%queue/append_word %u;\n", elem_wid);
 	    fprintf(vvp_out, "    %%jmp T_%u.%u;\n", thread_count, lab_nom);
       } else {
 	    int pf = draw_eval_condition(pred);

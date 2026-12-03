@@ -1,0 +1,11 @@
+{
+    "type": "CE",
+    "gold": "timing_delayed_bit_wide_fail",
+    "source": "timing_delayed_bit_reject.v",
+    "iverilog-args": [
+        "-gspecify",
+        "-s",
+        "tb",
+        "-DWIDE_INDEX"
+    ]
+}

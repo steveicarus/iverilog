@@ -680,6 +680,8 @@ sdf_cond_reject			vvp_tests/sdf_cond_reject.json
 sdf_cond_scalar			vvp_tests/sdf_cond_scalar.json
 sdf_cond_scalar_2state		vvp_tests/sdf_cond_scalar_2state.json
 sdf_cond_vlog95			vvp_tests/sdf_cond_vlog95.json
+sdf_condelse	vvp_tests/sdf_condelse.json
+sdf_condelse_no_default	vvp_tests/sdf_condelse_no_default.json
 sdf_escaped_generate		vvp_tests/sdf_escaped_generate.json
 sdf_escaped_instance		vvp_tests/sdf_escaped_instance.json
 sdf_escaped_instance_slash	vvp_tests/sdf_escaped_instance_slash.json
@@ -1033,6 +1035,7 @@ sv_class_queue_prop_methods	vvp_tests/sv_class_queue_prop_methods.json
 sv_class_queue_prop_size_str_real	vvp_tests/sv_class_queue_prop_size_str_real.json
 sv_class_reduction_and_or_xor	vvp_tests/sv_class_reduction_and_or_xor.json
 sv_class_empty_array_reduction	vvp_tests/sv_class_empty_array_reduction.json
+sv_class_real_reduction		vvp_tests/sv_class_real_reduction.json
 sv_class_shallow_copy_arrays	vvp_tests/sv_class_shallow_copy_arrays.json
 sv_class_static_array		vvp_tests/sv_class_static_array.json
 sv_class_static_handle_method	vvp_tests/sv_class_static_handle_method.json
@@ -1571,6 +1574,11 @@ test_vams_math			vvp_tests/test_vams_math.json
 timeformat_neg_width		vvp_tests/timeformat_neg_width.json
 timing_check_delayed_signals	vvp_tests/timing_check_delayed_signals.json
 timing_check_optional_conditions	vvp_tests/timing_check_optional_conditions.json
+timing_delayed_bit	vvp_tests/timing_delayed_bit.json
+timing_delayed_bit_index_fail	vvp_tests/timing_delayed_bit_index_fail.json
+timing_delayed_bit_signed	vvp_tests/timing_delayed_bit_signed.json
+timing_delayed_bit_source_fail	vvp_tests/timing_delayed_bit_source_fail.json
+timing_delayed_bit_wide_fail	vvp_tests/timing_delayed_bit_wide_fail.json
 timing_check_shared_copies	vvp_tests/timing_check_shared_copies.json
 timing_check_syntax		vvp_tests/timing_check_syntax.json
 uarray_ca_fail			vvp_tests/uarray_ca_fail.json

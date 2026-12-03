@@ -1,8 +1,8 @@
-SDF WARNING: ivltests/period_sdf_cond_reject.sdf:3: conditional or hierarchical PERIOD event not supported.
+SDF WARNING: ivltests/period_sdf_cond_reject.sdf:3: Unsupported event form for PERIOD. Skipping this entry.
 SDF WARNING: ivltests/period_sdf_cond_reject.sdf:4: PERIOD COND uses unsupported logical '!'. It cannot match a standard SystemVerilog specify timing-check condition.
-SDF WARNING: ivltests/period_sdf_cond_reject.sdf:5: conditional or hierarchical PERIOD event not supported.
-SDF WARNING: ivltests/period_sdf_cond_reject.sdf:6: conditional or hierarchical PERIOD event not supported.
-SDF WARNING: ivltests/period_sdf_cond_reject.sdf:7: conditional or hierarchical PERIOD event not supported.
+SDF WARNING: ivltests/period_sdf_cond_reject.sdf:5: Unsupported event form for PERIOD. Skipping this entry.
+SDF WARNING: ivltests/period_sdf_cond_reject.sdf:6: Unsupported event form for PERIOD. Skipping this entry.
+SDF WARNING: ivltests/period_sdf_cond_reject.sdf:7: Unsupported event form for PERIOD. Skipping this entry.
 SDF ERROR: ivltests/period_sdf_cond_reject.sdf:8: Unable to match PERIOD posedge C in tb.u
 SDF ERROR: ivltests/period_sdf_cond_reject.sdf:9: Unable to match PERIOD posedge C in tb.u
 SDF ERROR: ivltests/period_sdf_cond_reject.sdf:10: Unable to match PERIOD posedge C in tb.u

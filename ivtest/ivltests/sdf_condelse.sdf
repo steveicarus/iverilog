@@ -1,0 +1,13 @@
+(DELAYFILE
+  (SDFVERSION "3.0")
+  (TIMESCALE 1ps)
+  (CELL
+    (CELLTYPE "scan_probe") (INSTANCE)
+    (DELAY (ABSOLUTE
+      (COND SCE == 1'b1 (IOPATH (posedge CLK) Q (7) (7)))
+      (CONDELSE (IOPATH CLK Q (19) (19)))
+    )
+     (INCREMENT (CONDELSE (IOPATH CLK Q (23) (23))))
+    )
+  )
+)

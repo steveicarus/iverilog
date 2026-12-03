@@ -217,9 +217,11 @@ the object's delays and do not insert another delay stage. SDF annotation uses
 this endpoint-based interface; ordinary application code should use it too.
 
 For a scalar path, ``vpi_iterate(vpiPort, path)`` returns its source and
-destination port handles, in that order. ``vpi_get_delays`` reads the effective
-values from the delay object used for execution. For example, to read rise and
-fall delays in global simulation ticks::
+destination port handles, in that order. With ``vpiSimTime``, ``vpi_get_delays``
+returns the nonnegative delays used for propagation, in global simulation
+ticks. With ``vpiScaledRealTime``, it returns the retained real delays in the
+destination module's time unit. These values can be negative or fractional.
+For example, to read rise and fall delays in ticks::
 
   s_vpi_time values[2] = {{0}};
   s_vpi_delay delays = {0};
@@ -238,8 +240,7 @@ path handle does not remove its connection or invalidate another handle to the
 same object. Use ``vpi_compare_objects`` to compare object identity within a
 simulation. The stored port handles identify the base ports; they do not expose
 the bit selections of indexed INTERCONNECT entries. Lookup reuse lets subsequent
-annotation update the same delay object. Delay arithmetic, timebase conversion
-and event scheduling are unchanged.
+annotation update the same delay object.
 
 Diagnostic global enumeration (Icarus extension)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
