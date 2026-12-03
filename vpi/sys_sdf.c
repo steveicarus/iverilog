@@ -986,17 +986,23 @@ static bool sdf_put_setuphold_pair(vpiHandle check, vpiHandle scope,
       if (negative) {
             if (!hold->defined)
                   sdf_tchk_limit_time(-old_real_hold, scope, &ticks[1]);
-            if (sdf_ticks(&ticks[1]) > sdf_ticks(&ticks[0])) {
-                  vpi_printf("SDF ERROR: %s:%d: negative SETUPHOLD window in %s: "
-                             "negative HOLD exceeds SETUP; limits unchanged.\n",
+            PLI_UINT64 h = sdf_ticks(&ticks[1]);
+            PLI_UINT64 s = sdf_ticks(&ticks[0]);
+            if (h && s <= h) {
+                  vpi_printf("SDF ERROR: %s:%d: nonpositive SETUPHOLD window in %s; "
+                             "negative HOLD must be zero.\n", sdf_fname, lineno,
+                             vpi_get_str(vpiFullName, scope));
+                  sdf_tchk_limit_time(0, scope, &ticks[1]);
+                  negative = false;
+            } else if (hold->defined && !allow_signed_hold) {
+                  hold->value = 0;
+                  sdf_tchk_limit_time(0, scope, &ticks[1]);
+                  negative = false;
+            } else if (h && s - h == 1) {
+                  vpi_printf("SDF WARNING: %s:%d: SETUPHOLD window in %s contains "
+                             "no simulation tick; these limits cannot trigger a violation.\n",
                              sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
-                  return false;
             }
-      }
-      if (negative && hold->defined && !allow_signed_hold) {
-            hold->value = 0;
-            sdf_tchk_limit_time(0, scope, &ticks[1]);
-            negative = false;
       }
       if (negative) {
             if (!setup.defined) {
@@ -1045,6 +1051,10 @@ static bool sdf_put_setuphold_pair(vpiHandle check, vpiHandle scope,
       if (!matched)
             vpi_printf("SDF ERROR: %s:%d: SETUPHOLD limit update did not take effect in %s.\n",
                        sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
+      else if (!sdf_ticks(&ticks[0]) && !sdf_ticks(&ticks[1]))
+            vpi_printf("SDF WARNING: %s:%d: both SETUPHOLD limits in %s are zero; "
+                       "these limits cannot trigger a violation.\n", sdf_fname, lineno,
+                       vpi_get_str(vpiFullName, scope));
       return matched;
 }
 

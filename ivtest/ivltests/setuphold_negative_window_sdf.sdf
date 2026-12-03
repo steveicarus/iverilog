@@ -10,4 +10,8 @@
   (CELL (CELLTYPE "cell_ff") (INSTANCE valid) (TIMINGCHECK
     (SETUPHOLD (posedge D) (posedge C) (120) (-60))
     (SETUP (posedge D) (posedge C) (50))
-    (SETUP (posedge D) (posedge C) (130)))))
+    (SETUP (posedge D) (posedge C) (130))))
+  (CELL (CELLTYPE "cell_ff") (INSTANCE equal_limits) (TIMINGCHECK
+    (SETUPHOLD (posedge D) (posedge C) (50) (-50))))
+  (CELL (CELLTYPE "cell_ff") (INSTANCE zero_limits) (TIMINGCHECK
+    (SETUPHOLD (posedge D) (posedge C) (0) (0)))))

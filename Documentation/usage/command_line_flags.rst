@@ -165,10 +165,16 @@ These flags affect the general behavior of the compiler.
     Scaled-real VPI reads return the signed HOLD and unsigned tick reads
     return zero for that component.
 
-    A negative HOLD whose magnitude exceeds SETUP after rounding to the
-    module precision gives a negative timing window. Elaboration reports an
-    error for that declaration. SDF reports the invalid update and preserves
-    both limits of the matched check, including when only one limit was supplied.
+    When the rounded HOLD is negative and its magnitude is at least SETUP,
+    HDL elaboration and SDF annotation report an error and use zero for HOLD.
+    A partial SDF entry is checked with the retained value of the other
+    component. For example, replacing SETUP in 120/-60 ps with 50 ps
+    requests 50/0 ps. A 0/0 check cannot trigger a violation.
+    For a signed window, the endpoints are excluded. Its ability to trigger
+    depends on the global simulation precision after the limits have been
+    rounded at the cell precision. If just one global tick separates the
+    endpoints, no event fits strictly inside. VVP currently cannot choose
+    an interior tick for the delayed data in that case.
 
     Apply the signed limits at simulation time zero, before any participating
     check sees a selected reference edge. To change the shift, apply the

@@ -1,2 +1,0 @@
-ivltests/setuphold_negative_window_fail.v:5: error: negative $setuphold window in tb: negative HOLD exceeds SETUP.
-1 error(s) during elaboration.
