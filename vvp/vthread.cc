@@ -7845,17 +7845,23 @@ bool of_QUEUE_NEW_EMPTY_V(vthread_t thr, vvp_code_t cp)
       return true;
 }
 
-bool of_QUEUE_APPEND_WORD_V(vthread_t thr, vvp_code_t cp)
+/* Append the top value to the queue object on the object stack. The element
+   type is taken from the queue itself, so one opcode serves vec4/real/string. */
+bool of_QUEUE_APPEND_WORD(vthread_t thr, vvp_code_t cp)
 {
       unsigned wid = cp->bit_idx[0];
-      vvp_vector4_t elem = thr->pop_vec4();
-      assert(elem.size() == wid);
-      vvp_object_t qobj;
-      thr->pop_object(qobj);
-      vvp_queue_vec4* q = qobj.peek<vvp_queue_vec4>();
-      assert(q);
-      q->push_back(elem, 0);
-      thr->push_object(qobj);
+      vvp_object_t& qobj = thr->peek_object();
+      if (vvp_queue_vec4* q = qobj.peek<vvp_queue_vec4>()) {
+	    vvp_vector4_t elem = thr->pop_vec4();
+	    assert(elem.size() == wid);
+	    q->push_back(elem, 0);
+      } else if (vvp_queue_real* q = qobj.peek<vvp_queue_real>()) {
+	    q->push_back(thr->pop_real(), 0);
+      } else if (vvp_queue_string* q = qobj.peek<vvp_queue_string>()) {
+	    q->push_back(thr->pop_str(), 0);
+      } else {
+	    assert(0);
+      }
       return true;
 }
 

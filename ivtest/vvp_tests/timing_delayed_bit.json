@@ -1,0 +1,9 @@
+{
+    "type": "normal",
+    "source": "timing_delayed_bit.v",
+    "iverilog-args": [
+        "-gspecify",
+        "-s",
+        "tb"
+    ]
+}

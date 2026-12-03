@@ -476,6 +476,7 @@ static void sdf_cond_iopath_delays_cell(const char*key, bool ifnone, int vpi_edg
       if (iter) while ( (path = vpi_scan(iter)) ) {
 	    s_vpi_delay delays;
 	    struct t_vpi_time delay_vals[12];
+	    bool has_value = false;
 	    int idx;
 
 	    vpiHandle path_t_in = vpi_handle(vpiModPathIn,path);
@@ -524,12 +525,15 @@ static void sdf_cond_iopath_delays_cell(const char*key, bool ifnone, int vpi_edg
 	    for (idx = 0 ; idx < delval_list->count ; idx += 1) {
 		  delay_vals[idx].type = vpiScaledRealTime;
 		  if (delval_list->val[idx].defined) {
+			has_value = true;
 			delay_vals[idx].real = delval_list->val[idx].value
 			                       * sdf_delay_scale(sdf_cur_cell);
 		  }
 	    }
 
-	    vpi_put_delays(path, &delays);
+	    /* A short replacement can regenerate X/Z delays even when
+	       its rise/fall values are unchanged. */
+	    if (has_value) vpi_put_delays(path, &delays);
 	    match_count += 1;
       }
 
