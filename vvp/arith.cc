@@ -603,166 +603,41 @@ void vvp_cmp_nee::recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
       net->send_vec4(eeq, 0);
 }
 
-vvp_cmp_eq::vvp_cmp_eq(unsigned wid)
-: vvp_arith_(wid)
-{
-}
-
-/*
- * Compare Vector a and Vector b. If in any bit position the a and b
- * bits are known and different, then the result is 0. Otherwise, if
- * there are X/Z bits anywhere in A or B, the result is X. Finally,
- * the result is 1.
- */
-void vvp_cmp_eq::recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
-                           vvp_context_t)
+template <vvp_vector4_t::compare_t compare, bool invert>
+void vvp_cmp_<compare, invert>::recv_vec4(vvp_net_ptr_t ptr,
+                                          const vvp_vector4_t&bit,
+                                          vvp_context_t)
 {
       dispatch_operand_(ptr, bit);
 
       if (op_a_.size() != op_b_.size()) {
 	    cerr << "COMPARISON size mismatch. "
 		 << "a=" << op_a_ << ", b=" << op_b_ << endl;
-	    assert(0);
-      }
-
-      vvp_vector4_t res (1);
-      res.set_bit(0, BIT4_1);
-
-      for (unsigned idx = 0 ;  idx < op_a_.size() ;  idx += 1) {
-	    vvp_bit4_t a = op_a_.value(idx);
-	    vvp_bit4_t b = op_b_.value(idx);
-
-	    if (a == BIT4_X)
-		  res.set_bit(0, BIT4_X);
-	    else if (a == BIT4_Z)
-		  res.set_bit(0, BIT4_X);
-	    else if (b == BIT4_X)
-		  res.set_bit(0, BIT4_X);
-	    else if (b == BIT4_Z)
-		  res.set_bit(0, BIT4_X);
-            else if (a != b) {
-		  res.set_bit(0, BIT4_0);
-		  break;
-	    }
-      }
-
-      vvp_net_t*net = ptr.ptr();
-      net->send_vec4(res, 0);
-}
-
-vvp_cmp_eqx::vvp_cmp_eqx(unsigned wid)
-: vvp_arith_(wid)
-{
-}
-
-// For casex, X and Z bits in either operand are wildcards.
-void vvp_cmp_eqx::recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
-                           vvp_context_t)
-{
-      dispatch_operand_(ptr, bit);
-
-      if (op_a_.size() != op_b_.size()) {
-	    cerr << "COMPARISON size mismatch. "
-		 << "a=" << op_a_ << ", b=" << op_b_ << endl;
-	    assert(0);
-      }
-
-      vvp_vector4_t res (1);
-      res.set_bit(0, BIT4_1);
-
-      for (unsigned idx = 0 ;  idx < op_a_.size() ;  idx += 1) {
-	    vvp_bit4_t a = op_a_.value(idx);
-	    vvp_bit4_t b = op_b_.value(idx);
-
-	    if (a != b && !bit4_is_xz(a) && !bit4_is_xz(b)) {
-		  res.set_bit(0, BIT4_0);
-		  break;
-	    }
-      }
-
-      vvp_net_t*net = ptr.ptr();
-      net->send_vec4(res, 0);
-}
-
-vvp_cmp_eqz::vvp_cmp_eqz(unsigned wid)
-: vvp_arith_(wid)
-{
-}
-
-// For casez, Z bits in either operand are wildcards.
-void vvp_cmp_eqz::recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
-                           vvp_context_t)
-{
-      dispatch_operand_(ptr, bit);
-
-      if (op_a_.size() != op_b_.size()) {
-	    cerr << "COMPARISON size mismatch. "
-		 << "a=" << op_a_ << ", b=" << op_b_ << endl;
-	    assert(0);
-      }
-
-      vvp_vector4_t res (1);
-      res.set_bit(0, BIT4_1);
-
-      for (unsigned idx = 0 ;  idx < op_a_.size() ;  idx += 1) {
-	    vvp_bit4_t a = op_a_.value(idx);
-	    vvp_bit4_t b = op_b_.value(idx);
-
-	    if (a != b && a != BIT4_Z && b != BIT4_Z) {
-		  res.set_bit(0, BIT4_0);
-		  break;
-	    }
-      }
-
-      vvp_net_t*net = ptr.ptr();
-      net->send_vec4(res, 0);
-}
-
-vvp_cmp_ne::vvp_cmp_ne(unsigned wid)
-: vvp_arith_(wid)
-{
-}
-
-/*
- * Compare Vector a and Vector b. If in any bit position the a and b
- * bits are known and different, then the result is 1. Otherwise, if
- * there are X/Z bits anywhere in A or B, the result is X. Finally,
- * the result is 0.
- */
-void vvp_cmp_ne::recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
-                           vvp_context_t)
-{
-      dispatch_operand_(ptr, bit);
-
-      if (op_a_.size() != op_b_.size()) {
-	    cerr << "internal error: vvp_cmp_ne: op_a_=" << op_a_
-		 << ", op_b_=" << op_b_ << endl;
 	    assert(op_a_.size() == op_b_.size());
       }
 
-      vvp_vector4_t res (1);
-      res.set_bit(0, BIT4_0);
+      const vvp_bit4_t result = (op_a_.*compare)(op_b_);
+      ptr.ptr()->send_vec4(vvp_vector4_t(1, invert ? ~result : result), 0);
+}
 
-      for (unsigned idx = 0 ;  idx < op_a_.size() ;  idx += 1) {
-	    vvp_bit4_t a = op_a_.value(idx);
-	    vvp_bit4_t b = op_b_.value(idx);
+vvp_cmp_eq::vvp_cmp_eq(unsigned wid)
+: vvp_cmp_<&vvp_vector4_t::logical_eq>(wid)
+{
+}
 
-	    if (a == BIT4_X)
-		  res.set_bit(0, BIT4_X);
-	    else if (a == BIT4_Z)
-		  res.set_bit(0, BIT4_X);
-	    else if (b == BIT4_X)
-		  res.set_bit(0, BIT4_X);
-	    else if (b == BIT4_Z)
-		  res.set_bit(0, BIT4_X);
-            else if (a != b) {
-		  res.set_bit(0, BIT4_1);
-		  break;
-	    }
-      }
+vvp_cmp_eqx::vvp_cmp_eqx(unsigned wid)
+: vvp_cmp_<&vvp_vector4_t::casex_eq>(wid)
+{
+}
 
-      vvp_net_t*net = ptr.ptr();
-      net->send_vec4(res, 0);
+vvp_cmp_eqz::vvp_cmp_eqz(unsigned wid)
+: vvp_cmp_<&vvp_vector4_t::casez_eq>(wid)
+{
+}
+
+vvp_cmp_ne::vvp_cmp_ne(unsigned wid)
+: vvp_cmp_<&vvp_vector4_t::logical_eq, true>(wid)
+{
 }
 
 
@@ -812,73 +687,13 @@ void vvp_cmp_gt::recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
 }
 
 vvp_cmp_weq::vvp_cmp_weq(unsigned wid)
-: vvp_arith_(wid)
+: vvp_cmp_<&vvp_vector4_t::wildcard_eq>(wid)
 {
-}
-
-void vvp_cmp_weq::recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
-                            vvp_context_t)
-{
-      dispatch_operand_(ptr, bit);
-
-      vvp_vector4_t eeq (1);
-      eeq.set_bit(0, BIT4_1);
-
-      assert(op_a_.size() == op_b_.size());
-      for (unsigned idx = 0 ;  idx < op_a_.size() ;  idx += 1) {
-	    vvp_bit4_t a = op_a_.value(idx);
-	    vvp_bit4_t b = op_b_.value(idx);
-	    if (b == BIT4_X)
-		  continue;
-	    else if (b == BIT4_Z)
-		  continue;
-	    else if (a == BIT4_X)
-		  eeq.set_bit(0, BIT4_X);
-	    else if (a == BIT4_Z)
-		  eeq.set_bit(0, BIT4_X);
-            else if (a != b) {
-		  eeq.set_bit(0, BIT4_0);
-		  break;
-	    }
-      }
-
-      vvp_net_t*net = ptr.ptr();
-      net->send_vec4(eeq, 0);
 }
 
 vvp_cmp_wne::vvp_cmp_wne(unsigned wid)
-: vvp_arith_(wid)
+: vvp_cmp_<&vvp_vector4_t::wildcard_eq, true>(wid)
 {
-}
-
-void vvp_cmp_wne::recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
-                            vvp_context_t)
-{
-      dispatch_operand_(ptr, bit);
-
-      vvp_vector4_t eeq (1);
-      eeq.set_bit(0, BIT4_0);
-
-      assert(op_a_.size() == op_b_.size());
-      for (unsigned idx = 0 ;  idx < op_a_.size() ;  idx += 1) {
-	    vvp_bit4_t a = op_a_.value(idx);
-	    vvp_bit4_t b = op_b_.value(idx);
-	    if (b == BIT4_X)
-		  continue;
-	    else if (b == BIT4_Z)
-		  continue;
-	    else if (a == BIT4_X)
-		  eeq.set_bit(0, BIT4_X);
-	    else if (a == BIT4_Z)
-		  eeq.set_bit(0, BIT4_X);
-            else if (a != b) {
-		  eeq.set_bit(0, BIT4_1);
-		  break;
-	    }
-      }
-
-      vvp_net_t*net = ptr.ptr();
-      net->send_vec4(eeq, 0);
 }
 
 

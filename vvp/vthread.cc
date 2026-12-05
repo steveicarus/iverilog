@@ -2113,40 +2113,9 @@ bool of_CAST_VEC4_STR(vthread_t thr, vvp_code_t cp)
 
 static void do_CMPE(vthread_t thr, const vvp_vector4_t&lval, const vvp_vector4_t&rval)
 {
-      assert(rval.size() == lval.size());
-
-      if (lval.has_xz() || rval.has_xz()) {
-
-	    unsigned wid = lval.size();
-	    vvp_bit4_t eq  = BIT4_1;
-	    vvp_bit4_t eeq = BIT4_1;
-
-	    for (unsigned idx = 0 ; idx < wid ; idx += 1) {
-		  vvp_bit4_t lv = lval.value(idx);
-		  vvp_bit4_t rv = rval.value(idx);
-
-		  if (lv != rv)
-			eeq = BIT4_0;
-
-		  if (eq==BIT4_1 && (bit4_is_xz(lv) || bit4_is_xz(rv)))
-			eq = BIT4_X;
-		  if ((lv == BIT4_0) && (rv==BIT4_1))
-			eq = BIT4_0;
-		  if ((lv == BIT4_1) && (rv==BIT4_0))
-			eq = BIT4_0;
-
-		  if (eq == BIT4_0)
-			break;
-	    }
-
-	    thr->flags[4] = eq;
-	    thr->flags[6] = eeq;
-
-      } else {
-	      // If there are no XZ bits anywhere, then the results of
-	      // == match the === test.
-	    thr->flags[4] = thr->flags[6] = (lval.eeq(rval)? BIT4_1 : BIT4_0);
-      }
+      bool exact;
+      thr->flags[4] = lval.logical_eq(rval, exact);
+      thr->flags[6] = exact ? BIT4_1 : BIT4_0;
 }
 
 /*
@@ -2499,94 +2468,35 @@ bool of_CMPIU(vthread_t thr, vvp_code_t cp)
 }
 
 
+template <vvp_vector4_t::compare_t compare, bool invert = false>
+static bool do_CMP(vthread_t thr)
+{
+      const vvp_vector4_t&rval = thr->peek_vec4(0);
+      const vvp_vector4_t&lval = thr->peek_vec4(1);
+
+      const vvp_bit4_t result = (lval.*compare)(rval);
+      thr->flags[4] = invert ? ~result : result;
+
+      thr->pop_vec4(2);
+      return true;
+}
+
 /*
  * %cmp/x
  */
 bool of_CMPX(vthread_t thr, vvp_code_t)
 {
-      vvp_bit4_t eq = BIT4_1;
-      vvp_vector4_t rval = thr->pop_vec4();
-      vvp_vector4_t lval = thr->pop_vec4();
-
-      assert(rval.size() == lval.size());
-      unsigned wid = lval.size();
-
-      for (unsigned idx = 0 ; idx < wid ; idx += 1) {
-	    vvp_bit4_t lv = lval.value(idx);
-	    vvp_bit4_t rv = rval.value(idx);
-	    if ((lv != rv) && !bit4_is_xz(lv) && !bit4_is_xz(rv)) {
-		  eq = BIT4_0;
-		  break;
-	    }
-      }
-
-      thr->flags[4] = eq;
-      return true;
-}
-
-static void do_CMPWE(vthread_t thr, const vvp_vector4_t&lval, const vvp_vector4_t&rval)
-{
-      assert(rval.size() == lval.size());
-
-      if (lval.has_xz() || rval.has_xz()) {
-
-	    unsigned wid = lval.size();
-	    vvp_bit4_t eq  = BIT4_1;
-
-	    for (unsigned idx = 0 ; idx < wid ; idx += 1) {
-		  vvp_bit4_t lv = lval.value(idx);
-		  vvp_bit4_t rv = rval.value(idx);
-
-		  if (bit4_is_xz(rv))
-			continue;
-		  if ((eq == BIT4_1) && bit4_is_xz(lv))
-			eq = BIT4_X;
-		  if ((lv == BIT4_0) && (rv==BIT4_1))
-			eq = BIT4_0;
-		  if ((lv == BIT4_1) && (rv==BIT4_0))
-			eq = BIT4_0;
-
-		  if (eq == BIT4_0)
-			break;
-	    }
-
-	    thr->flags[4] = eq;
-
-      } else {
-	      // If there are no XZ bits anywhere, then the results of
-	      // ==? match the === test.
-	    thr->flags[4] = (lval.eeq(rval)? BIT4_1 : BIT4_0);
-      }
+      return do_CMP<&vvp_vector4_t::casex_eq>(thr);
 }
 
 bool of_CMPWE(vthread_t thr, vvp_code_t)
 {
-	// We are going to pop these and push nothing in their
-	// place, but for now it is more efficient to use a constant
-	// reference. When we finish, pop the stack without copies.
-      const vvp_vector4_t&rval = thr->peek_vec4(0);
-      const vvp_vector4_t&lval = thr->peek_vec4(1);
-
-      do_CMPWE(thr, lval, rval);
-
-      thr->pop_vec4(2);
-      return true;
+      return do_CMP<&vvp_vector4_t::wildcard_eq>(thr);
 }
 
 bool of_CMPWNE(vthread_t thr, vvp_code_t)
 {
-	// We are going to pop these and push nothing in their
-	// place, but for now it is more efficient to use a constant
-	// reference. When we finish, pop the stack without copies.
-      const vvp_vector4_t&rval = thr->peek_vec4(0);
-      const vvp_vector4_t&lval = thr->peek_vec4(1);
-
-      do_CMPWE(thr, lval, rval);
-
-      thr->flags[4] =  ~thr->flags[4];
-
-      thr->pop_vec4(2);
-      return true;
+      return do_CMP<&vvp_vector4_t::wildcard_eq, true>(thr);
 }
 
 bool of_CMPWR(vthread_t thr, vvp_code_t)
@@ -2608,24 +2518,7 @@ bool of_CMPWR(vthread_t thr, vvp_code_t)
  */
 bool of_CMPZ(vthread_t thr, vvp_code_t)
 {
-      vvp_bit4_t eq = BIT4_1;
-      vvp_vector4_t rval = thr->pop_vec4();
-      vvp_vector4_t lval = thr->pop_vec4();
-
-      assert(rval.size() == lval.size());
-      unsigned wid = lval.size();
-
-      for (unsigned idx = 0 ; idx < wid ; idx += 1) {
-	    vvp_bit4_t lv = lval.value(idx);
-	    vvp_bit4_t rv = rval.value(idx);
-	    if ((lv != rv) && (rv != BIT4_Z) && (lv != BIT4_Z)) {
-		  eq = BIT4_0;
-		  break;
-	    }
-      }
-
-      thr->flags[4] = eq;
-      return true;
+      return do_CMP<&vvp_vector4_t::casez_eq>(thr);
 }
 
 /*

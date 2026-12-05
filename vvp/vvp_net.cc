@@ -1784,6 +1784,87 @@ bool vvp_vector4_t::eq_xz(const vvp_vector4_t&that) const
       return true;
 }
 
+template <vvp_vector4_t::compare_mode mode>
+inline vvp_bit4_t vvp_vector4_t::compare_(const vvp_vector4_t&that,
+                                          bool*exact) const
+{
+      assert(size_ == that.size_);
+
+      constexpr bool check_exact = mode == compare_mode::LOGICAL_EXACT;
+      constexpr bool casez = mode == compare_mode::CASEZ;
+      constexpr bool case_match = casez || mode == compare_mode::CASEX;
+
+      const bool small = size_ <= BITS_PER_WORD;
+      const unsigned long*left_a = small ? &abits_val_ : abits_ptr_;
+      const unsigned long*left_b = small ? &bbits_val_ : bbits_ptr_;
+      const unsigned long*right_a = small ? &that.abits_val_ : that.abits_ptr_;
+      const unsigned long*right_b = small ? &that.bbits_val_ : that.bbits_ptr_;
+
+      const unsigned tail = size_ % BITS_PER_WORD;
+      const unsigned words = size_ / BITS_PER_WORD + (tail != 0);
+      const unsigned long tail_mask = tail ? (1UL << tail) - 1 : ~0UL;
+      unsigned long unknown = 0;
+      unsigned long difference = 0;
+      for (unsigned idx = 0 ; idx < words ; idx += 1) {
+	    unsigned long mask = idx+1 == words ? tail_mask : ~0UL;
+	    const unsigned long lhs = left_a[idx];
+	    const unsigned long rhs = right_a[idx];
+	    const unsigned long lhs_xz = left_b[idx];
+	    const unsigned long rhs_xz = right_b[idx];
+	    const unsigned long xz = lhs_xz | rhs_xz;
+	    const unsigned long a_diff = lhs ^ rhs;
+	    const unsigned long b_diff = lhs_xz ^ rhs_xz;
+
+	    if (mode == compare_mode::CASEX) {
+		  mask &= ~xz;
+	    } else if (casez) {
+		    // Compare X exactly and mask Z bits in either operand.
+		  mask &= ~((lhs_xz & ~lhs) | (rhs_xz & ~rhs));
+	    } else if (mode == compare_mode::WILDCARD) {
+		  mask &= ~rhs_xz;
+	    }
+
+	    const unsigned long compared_diff = a_diff | (casez ? b_diff : 0);
+	    const unsigned long unknown_bits = case_match ? 0 : xz;
+	    const unsigned long word_mismatch = compared_diff & ~unknown_bits & mask;
+	    if (word_mismatch) {
+		  if (check_exact) *exact = false;
+		  return BIT4_0;
+	    }
+
+	    unknown |= unknown_bits & mask;
+	    if (check_exact) difference |= (a_diff | b_diff) & mask;
+      }
+
+      if (check_exact) *exact = difference == 0;
+      return unknown ? BIT4_X : BIT4_1;
+}
+
+vvp_bit4_t vvp_vector4_t::logical_eq(const vvp_vector4_t&that) const
+{
+      return compare_<compare_mode::LOGICAL>(that);
+}
+
+vvp_bit4_t vvp_vector4_t::logical_eq(const vvp_vector4_t&that, bool&exact) const
+{
+      return compare_<compare_mode::LOGICAL_EXACT>(that, &exact);
+}
+
+vvp_bit4_t vvp_vector4_t::casex_eq(const vvp_vector4_t&that) const
+{
+      return compare_<compare_mode::CASEX>(that);
+}
+
+vvp_bit4_t vvp_vector4_t::casez_eq(const vvp_vector4_t&that) const
+{
+      return compare_<compare_mode::CASEZ>(that);
+}
+
+vvp_bit4_t vvp_vector4_t::wildcard_eq(const vvp_vector4_t&that) const
+{
+      return compare_<compare_mode::WILDCARD>(that);
+}
+
 bool vvp_vector4_t::has_xz() const
 {
       if (size_ < BITS_PER_WORD) {
