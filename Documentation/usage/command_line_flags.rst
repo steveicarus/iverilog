@@ -167,6 +167,17 @@ These flags affect the general behavior of the compiler.
     Scaled-real VPI reads return the signed HOLD and unsigned tick reads
     return zero for that component.
 
+    When the rounded HOLD is negative and its magnitude is at least SETUP,
+    HDL elaboration and SDF annotation report an error and use zero for HOLD.
+    A partial SDF entry is checked with the retained value of the other
+    component. For example, replacing SETUP in 120/-60 ps with 50 ps
+    requests 50/0 ps. A 0/0 check cannot trigger a violation.
+    For a signed window, the endpoints are excluded. Its ability to trigger
+    depends on the global simulation precision after the limits have been
+    rounded at the cell precision. If just one global tick separates the
+    endpoints, no event fits strictly inside. VVP currently cannot choose
+    an interior tick for the delayed data in that case.
+
     Apply the signed limits at simulation time zero, before any participating
     check sees a selected reference edge. To change the shift, apply the
     limits before a named delayed-data terminal delivers a non-X value or
@@ -175,8 +186,9 @@ These flags affect the general behavior of the compiler.
     has populated only the internal timing history. For separate SDF
     entries that start from HDL 0/0, apply the
     positive SETUP before the negative HOLD, or supply both in a single
-    SETUPHOLD entry. A HOLD applied first can take the diagnosed zero
-    approximation at the then-current SETUP. A write that cannot configure
+    SETUPHOLD entry. A negative HOLD of at least one tick applied first
+    gives a negative window at SETUP zero, so both limits stay at zero.
+    A write that cannot configure
     the shared stream reports a diagnostic and
     preserves that object's previous limits. Other timing roles on the
     raw data source can preclude a shift. Combined checks retain a diagnosed

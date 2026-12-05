@@ -966,7 +966,7 @@ static PLI_UINT64 sdf_ticks(const s_vpi_time *time)
  * Negative HOLD uses scaled-real VPI; an omitted SETUP must round-trip. */
 static bool sdf_put_setuphold_pair(vpiHandle check, vpiHandle scope,
                                    struct sdf_delay_s setup, struct sdf_delay_s *hold,
-                                   int lineno, bool *unchanged)
+                                   int lineno, bool allow_signed_hold, bool *unchanged)
 {
       s_vpi_time ticks[2] = {{0}};
       s_vpi_delay delays = {0};
@@ -987,13 +987,26 @@ static bool sdf_put_setuphold_pair(vpiHandle check, vpiHandle scope,
       if (setup.defined) sdf_tchk_limit_time(setup.value, scope, &ticks[0]);
       if (hold->defined) sdf_tchk_limit_time(fabs(hold->value), scope, &ticks[1]);
       bool negative = hold->defined ? hold->value < 0 : reals[1].real < 0;
-      if (negative && hold->defined && reals[1].real >= 0 &&
-          sdf_ticks(&ticks[1]) && sdf_ticks(&ticks[0]) < sdf_ticks(&ticks[1])) {
-            /* A negative total lies outside the signed domain. Keep the
-             * diagnostic zero approximation for a previously unsigned pair. */
-            hold->value = 0;
-            sdf_tchk_limit_time(0, scope, &ticks[1]);
-            negative = false;
+      if (negative) {
+            if (!hold->defined)
+                  sdf_tchk_limit_time(-old_real_hold, scope, &ticks[1]);
+            PLI_UINT64 h = sdf_ticks(&ticks[1]);
+            PLI_UINT64 s = sdf_ticks(&ticks[0]);
+            if (h && s <= h) {
+                  vpi_printf("SDF ERROR: %s:%d: nonpositive SETUPHOLD window in %s; "
+                             "negative HOLD must be zero.\n", sdf_fname, lineno,
+                             vpi_get_str(vpiFullName, scope));
+                  sdf_tchk_limit_time(0, scope, &ticks[1]);
+                  negative = false;
+            } else if (hold->defined && !allow_signed_hold) {
+                  hold->value = 0;
+                  sdf_tchk_limit_time(0, scope, &ticks[1]);
+                  negative = false;
+            } else if (h && s - h == 1) {
+                  vpi_printf("SDF WARNING: %s:%d: SETUPHOLD window in %s contains "
+                             "no simulation tick; these limits cannot trigger a violation.\n",
+                             sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
+            }
       }
       if (negative) {
             if (!setup.defined) {
@@ -1010,7 +1023,6 @@ static bool sdf_put_setuphold_pair(vpiHandle check, vpiHandle scope,
             }
             if (setup.defined) reals[0].real = setup.value;
             if (hold->defined) reals[1].real = hold->value;
-            else sdf_tchk_limit_time(-reals[1].real, scope, &ticks[1]);
       } else {
             delays.time_type = vpiSimTime;
             delays.da = ticks;
@@ -1043,6 +1055,10 @@ static bool sdf_put_setuphold_pair(vpiHandle check, vpiHandle scope,
       if (!matched)
             vpi_printf("SDF ERROR: %s:%d: SETUPHOLD limit update did not take effect in %s.\n",
                        sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
+      else if (!sdf_ticks(&ticks[0]) && !sdf_ticks(&ticks[1]))
+            vpi_printf("SDF WARNING: %s:%d: both SETUPHOLD limits in %s are zero; "
+                       "these limits cannot trigger a violation.\n", sdf_fname, lineno,
+                       vpi_get_str(vpiFullName, scope));
       return matched;
 }
 
@@ -1099,7 +1115,7 @@ static void sdf_setup_hold_values_cell(int check_type, struct sdf_tchk_port_s da
                   setup.value >= 0 &&
                   !vpi_handle(vpiCondition, vpi_handle(vpiTchkRefTerm, check)) &&
                   !vpi_handle(vpiCondition, vpi_handle(vpiTchkDataTerm, check));
-            if (signed_hold) scaled_hold = hold.value * scale;
+            if (target == vpiSetupHold) scaled_hold = hold.value * scale;
             if ((setup.defined && !sdf_tchk_limit_valid(scaled_setup, scope)) ||
                 (hold.defined && !sdf_tchk_limit_valid(fabs(scaled_hold), scope))) {
                   vpi_printf("SDF ERROR: %s:%d: unrepresentable %s limit\n",
@@ -1111,7 +1127,7 @@ static void sdf_setup_hold_values_cell(int check_type, struct sdf_tchk_port_s da
                   struct sdf_delay_s setup_limit = {setup.defined, scaled_setup};
                   struct sdf_delay_s hold_limit = {hold.defined, scaled_hold};
                   if (!sdf_put_setuphold_pair(check, scope, setup_limit, &hold_limit,
-                                              lineno, &unchanged))
+                                              lineno, signed_hold, &unchanged))
                         continue;
                   scaled_hold = hold_limit.value;
                   sdf_report_negative_limits(target, scope, lineno, setup.value,

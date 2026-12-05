@@ -8509,15 +8509,35 @@ void PSetupHold::elaborate(Design*des, NetScope*scope) const
             if (!timing_check_constant(des, scope, setup_limit_.get(), *this,
                                        "$setuphold", "setup limit", setup_limit, true) ||
                 !timing_check_constant(des, scope, hold_limit_.get(), *this,
-                                       "$setuphold", "hold limit", hold_limit, true,
-                                       !reference_condition && !data_condition)) return;
-            // Keep the zero approximation for a negative limit outside the
-            // single-check interior-delay domain. VVP checks feasibility across
-            // the shared stream and enforces the startup restriction on updates.
-            if (hold_limit < 0.0 && setup_limit <= -hold_limit) {
+                                       "$setuphold", "hold limit", hold_limit, true, true)) return;
+            // Limits round in the cell; pin events can arrive on the finer
+            // simulation grid. Preserve SETUP when recovering an invalid pair.
+            const double scale = std::pow(10.0, scope->time_unit() - scope->time_precision());
+            const double setup = std::floor(setup_limit * scale + 0.5);
+            const double hold = std::floor(std::fabs(hold_limit) * scale + 0.5);
+            // Do not turn an unrepresentable negative magnitude into a valid zero.
+            const long double global_scale = std::pow(10.0L, scope->time_precision() - des->get_precision());
+            if (hold_limit < 0.0 && hold * global_scale >= std::ldexp(1.0L, 64)) {
+                  cerr << get_fileline() << ": error: unrepresentable $setuphold HOLD in "
+                       << scope_path(scope) << "." << endl;
+                  des->errors += 1;
+                  return;
+            }
+            if (hold_limit < 0.0 && hold != 0 && setup <= hold) {
+                  cerr << get_fileline() << ": error: nonpositive $setuphold window in "
+                       << scope_path(scope) << "; using zero for HOLD." << endl;
+                  hold_limit = 0.0;
+            } else if (hold_limit < 0.0 && (reference_condition || data_condition)) {
                   cerr << get_fileline() << ": sorry: negative $setuphold hold limit in "
                        << scope_path(scope) << " is not currently supported; using zero." << endl;
                   hold_limit = 0.0;
+            }
+            if ((setup == 0 && (hold == 0 || hold_limit == 0.0)) ||
+                (hold_limit < 0.0 && hold != 0 && setup - hold == 1 &&
+                 scope->time_precision() == des->get_precision())) {
+                  cerr << get_fileline() << ": warning: $setuphold window in "
+                       << scope_path(scope) << " contains no simulation tick; "
+                       << "these limits cannot trigger a violation." << endl;
             }
             std::unique_ptr<NetSetupHold> check(new NetSetupHold(scope, reference,
                   data, notifier, reference_edge, data_edge, setup_limit, hold_limit,
