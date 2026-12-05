@@ -87,7 +87,11 @@ static int yywrap(void)
       return REAL_NUMBER;
 }
 
-([a-zA-Z_]|(\\[^ \t\b\f\r\n]))([a-zA-Z0-9$_]|(\\[^ \t\b\f\r\n]))* {
+  /* An escaped character must be printable (IEEE 1800-2023 section 5.6.1), so
+     a backslash followed by a control character is not an identifier and is
+     reported as a syntax error. A NUL byte used to match here, and it then
+     terminated the copied identifier and left a trailing backslash behind. */
+([a-zA-Z_]|(\\[^\000-\040\177]))([a-zA-Z0-9$_]|(\\[^\000-\040\177]))* {
       return lookup_keyword(yytext);
 }
 

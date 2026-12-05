@@ -1,0 +1,14 @@
+SDF ERROR: ivltests/setuphold_negative_window_sdf.sdf:3: nonpositive SETUPHOLD window in tb.full; negative HOLD must be zero.
+SDF ERROR: ivltests/setuphold_negative_window_sdf.sdf:6: nonpositive SETUPHOLD window in tb.partial_setup; negative HOLD must be zero.
+SDF ERROR: ivltests/setuphold_negative_window_sdf.sdf:9: nonpositive SETUPHOLD window in tb.partial_hold; negative HOLD must be zero.
+SDF ERROR: ivltests/setuphold_negative_window_sdf.sdf:12: nonpositive SETUPHOLD window in tb.valid; negative HOLD must be zero.
+SDF ERROR: ivltests/setuphold_negative_window_sdf.sdf:15: nonpositive SETUPHOLD window in tb.equal_limits; negative HOLD must be zero.
+SDF WARNING: ivltests/setuphold_negative_window_sdf.sdf:17: both SETUPHOLD limits in tb.zero_limits are zero; these limits cannot trigger a violation.
+SHC_OBJECT tb.full setuphold C/posedge D/posedge limit=50 ticks=50 limit=0 ticks=0 events=0
+SHC_OBJECT tb.partial_setup setuphold C/posedge D/posedge limit=50 ticks=50 limit=0 ticks=0 events=0
+SHC_OBJECT tb.partial_hold setuphold C/posedge D/posedge limit=70 ticks=70 limit=0 ticks=0 events=0
+SHC_OBJECT tb.valid setuphold C/posedge D/posedge limit=130 ticks=130 limit=0 ticks=0 events=0
+SHC_OBJECT tb.equal_limits setuphold C/posedge D/posedge limit=50 ticks=50 limit=0 ticks=0 events=0
+SHC_OBJECT tb.zero_limits setuphold C/posedge D/posedge limit=0 ticks=0 limit=0 ticks=0 events=0
+SHC_COMPLETE objects=6 callbacks=0
+PASSED

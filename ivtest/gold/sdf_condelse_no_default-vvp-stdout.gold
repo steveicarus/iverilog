@@ -1,2 +1,3 @@
 SDF ERROR: ivltests/sdf_condelse_no_default.sdf:3: Unable to match CONDELSE ModPath A -> Z in tb.u
+SDF ERROR: ivltests/sdf_condelse_no_default.sdf:4: Unable to match CONDELSE ModPath A -> Z in tb.u
 PASSED

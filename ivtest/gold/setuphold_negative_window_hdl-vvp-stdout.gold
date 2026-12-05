@@ -1,0 +1,4 @@
+SHC_OBJECT tb.reversed setuphold C/posedge D/posedge limit=50 ticks=50 limit=0 ticks=0 events=0
+SHC_OBJECT tb.equal_limits setuphold C/posedge D/posedge limit=50 ticks=50 limit=0 ticks=0 events=0
+SHC_COMPLETE objects=2 callbacks=0
+PASSED

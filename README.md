@@ -60,7 +60,10 @@ not required, but helpful in case of problems.
 
 You can use:
 ```bash
+# Debian/Ubuntu
 apt install -y autoconf gperf make gcc g++ bison flex
+# openSUSE
+zypper install -y autoconf gperf make gcc gcc-c++ bison flex
 ```
 
 You need the following software to compile Icarus Verilog from source
