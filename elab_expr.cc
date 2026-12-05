@@ -102,13 +102,16 @@ static NetExpr* elab_queue_locator_with_predicate(
       ws->set_line(&loc);
 
       unsigned ew = ivl_type_packed_width(element_type);
-      bool is_real = ivl_type_base(element_type) == IVL_VT_REAL;
+      ivl_variable_type_t ebase = ivl_type_base(element_type);
+      bool is_real = ebase == IVL_VT_REAL;
+      bool is_string = ebase == IVL_VT_STRING;
       ivl_type_t item_type;
       if (is_real) {
 	    item_type = &netreal_t::type_real;
+      } else if (is_string) {
+	    item_type = &netstring_t::type_string;
       } else {
-	    item_type = new netvector_t(ivl_type_base(element_type),
-					(long)ew - 1, 0,
+	    item_type = new netvector_t(ebase, (long)ew - 1, 0,
 					ivl_type_signed(element_type));
       }
       NetNet* item_net = new NetNet(ws, lex_strings.make("item"), NetNet::REG,
@@ -203,7 +206,13 @@ static NetExpr* elab_array_locator_method(Design* des, NetScope* scope,
 					  const vector<named_pexpr_t>& parms,
 					  PExpr* with_expr, const char* kind)
 {
-      if (!method_supports_integral(element_type)) {
+      bool is_find = method_name == "find" || method_name == "find_index" ||
+	    method_name == "find_first" || method_name == "find_first_index" ||
+	    method_name == "find_last" || method_name == "find_last_index";
+      ivl_variable_type_t ebase = ivl_type_base(element_type);
+      bool elem_ok = method_supports_integral(element_type) ||
+	    (is_find && (ebase == IVL_VT_REAL || ebase == IVL_VT_STRING));
+      if (!elem_ok) {
 	    cerr << loc.get_fileline() << ": sorry: " << kind << " "
 		 << method_name << "() for this element type ("
 		 << *element_type << ") is not yet supported." << endl;
