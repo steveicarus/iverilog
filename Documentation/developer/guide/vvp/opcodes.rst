@@ -185,6 +185,14 @@ are cleared by this instruction. If the repetition count is zero, the
 assign is scheduled in the NBA region of the current time step with
 no delay and no wait for the event.
 
+* %assign/vif "member", <file>, <line>
+
+This is the non-blocking form of %store/vif. Pop a virtual interface
+handle from the object stack and a 64 bit delay from the vec4 stack,
+then the value as for %store/vif. The write to the member is scheduled
+after the delay. If the handle is null, the simulation stops with a
+fatal error that gives the <file> and <line> of the access.
+
 * %assign/wr <vpi-label>, <delay>
 * %assign/wr/d <vpi-label>, <delayx>
 * %assign/wr/e <vpi-label>
@@ -561,6 +569,16 @@ event property has the type "e", and each class object has its own
 event object for it, so there is no functor to name and the event is
 found through the class object instead. If the popped object is nil,
 this reports an error and triggers nothing.
+
+* %event/vif "member", <file>, <line>
+
+Pop a virtual interface handle from the object stack and an edge from
+the vec4 stack, and find the event for that edge of the named member
+of the interface instance. The edge is 0 for any change, 1 for
+posedge, 2 for negedge and 3 for either edge. A named event member is
+its own event. The event is kept for the %wait/vif that follows. If
+the handle is null, the simulation stops with a fatal error that gives
+the <file> and <line> of the access.
 
 * %file_line <file> <line> <description>
 
@@ -1444,6 +1462,13 @@ list of threads that wait for its event property <pid>, see
 so that the thread holds on to it while it waits, and the code that
 follows must pop it. If the popped object is nil, this reports an
 error, pushes nil, and the thread does not wake up again.
+
+* %wait/vif
+
+Wait for any of the events that the %event/vif instructions right
+before this one found. The handles are read when the wait starts, so
+a later change of a virtual interface variable does not redirect a
+pending wait.
 
 * %xnor
 
