@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_real_with_reduction.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+	"__comment"     : "SystemVerilog real sum()/product() with expression",
+	"type"          : "CE"
+    }
+}

@@ -544,6 +544,13 @@ void draw_eval_real(ivl_expr_t expr)
 	    break;
 
 	  case IVL_EX_SFUNC:
+	    /* Queue locator `with` on a real array is lowered in eval_object.c. */
+	    if (ivl_expr_parms(expr) == 4 &&
+		strncmp(ivl_expr_name(expr), "$ivl_queue_method$",
+			sizeof("$ivl_queue_method$") - 1) == 0 &&
+		strstr(ivl_expr_name(expr), "_with") != 0) {
+		  if (draw_queue_method_find_sfunc(expr) == 0) break;
+	    }
 	    if (strcmp(ivl_expr_name(expr), "$ivl_queue_method$pop_back")==0)
 		  real_ex_pop(expr);
 	    else if (strcmp(ivl_expr_name(expr), "$ivl_queue_method$pop_front")==0)
