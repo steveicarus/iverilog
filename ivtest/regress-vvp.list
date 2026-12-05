@@ -1321,6 +1321,7 @@ sv_queue_sum			vvp_tests/sv_queue_sum.json
 sv_queue_sum_with		vvp_tests/sv_queue_sum_with.json
 sv_queue_unique			vvp_tests/sv_queue_unique.json
 sv_queue_unique_with		vvp_tests/sv_queue_unique_with.json
+sv_real_with_reduction		vvp_tests/sv_real_with_reduction.json
 sv_ref_arg1			vvp_tests/sv_ref_arg1.json
 sv_ref_arg2			vvp_tests/sv_ref_arg2.json
 sv_ref_arg3			vvp_tests/sv_ref_arg3.json

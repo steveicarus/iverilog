@@ -7666,7 +7666,7 @@ bool of_PROP_QUEUE_SIZE(vthread_t thr, vvp_code_t cp)
       return true;
 }
 
-bool of_QUEUE_SIZE_V(vthread_t thr, vvp_code_t cp)
+bool of_QUEUE_SIZE(vthread_t thr, vvp_code_t cp)
 {
       vvp_net_t* net = cp->net;
       vvp_queue_vec4* qsrc = 0;
@@ -7674,6 +7674,14 @@ bool of_QUEUE_SIZE_V(vthread_t thr, vvp_code_t cp)
       get_queue_or_darray_vec4_from_net(thr, net, qsrc, dsrc);
       size_t sz =
 	    qsrc ? qsrc->get_size() : (dsrc ? dsrc->get_size() : 0);
+      if (!qsrc && !dsrc) {
+	    vvp_fun_signal_object* obj =
+		  dynamic_cast<vvp_fun_signal_object*>(net->fun);
+	    if (obj) {
+		  vvp_object_t top = obj->get_object();
+		  if (vvp_darray* d = top.peek<vvp_darray>()) sz = d->get_size();
+	    }
+      }
 
       vvp_vector4_t val(32, BIT4_0);
       unsigned long ul = sz;
@@ -7884,11 +7892,14 @@ bool of_PUSH_IX_VEC4(vthread_t thr, vvp_code_t cp)
    vec4 (0), real (1) or string (2); width applies to vec4 only. */
 bool of_QUEUE_NEW_EMPTY(vthread_t thr, vvp_code_t cp)
 {
+      const char* type = cp->text;
       vvp_queue* q;
-      switch (cp->number) {
-	  case 1: q = new vvp_queue_real(); break;
-	  case 2: q = new vvp_queue_string(); break;
-	  default: q = new vvp_queue_vec4(cp->bit_idx[0]); break;
+      if (type && strcmp(type, "real") == 0) {
+	    q = new vvp_queue_real();
+      } else if (type && strcmp(type, "string") == 0) {
+	    q = new vvp_queue_string();
+      } else {
+	    q = new vvp_queue_vec4(cp->bit_idx[0]);
       }
       thr->push_object(vvp_object_t(q));
       return true;

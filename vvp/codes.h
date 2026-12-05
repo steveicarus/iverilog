@@ -288,7 +288,7 @@ extern bool of_PROP_QUEUE_SIZE(vthread_t thr, vvp_code_t code);
 extern bool of_QUEUE_APPEND_WORD(vthread_t thr, vvp_code_t code);
 extern bool of_QSLICE(vthread_t thr, vvp_code_t code);
 extern bool of_QUEUE_NEW_EMPTY(vthread_t thr, vvp_code_t code);
-extern bool of_QUEUE_SIZE_V(vthread_t thr, vvp_code_t code);
+extern bool of_QUEUE_SIZE(vthread_t thr, vvp_code_t code);
 extern bool of_QUEUE_WORD_PROP(vthread_t thr, vvp_code_t code);
 extern bool of_QUEUE_WORD(vthread_t thr, vvp_code_t code);
 extern bool of_CMPIX_LTU(vthread_t thr, vvp_code_t code);

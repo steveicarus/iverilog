@@ -102,11 +102,17 @@ static NetExpr* elab_queue_locator_with_predicate(
       ws->set_line(&loc);
 
       unsigned ew = ivl_type_packed_width(element_type);
-      const netvector_t* item_vec = new netvector_t(ivl_type_base(element_type),
-						    (long)ew - 1, 0,
-						    ivl_type_signed(element_type));
+      bool is_real = ivl_type_base(element_type) == IVL_VT_REAL;
+      ivl_type_t item_type;
+      if (is_real) {
+	    item_type = &netreal_t::type_real;
+      } else {
+	    item_type = new netvector_t(ivl_type_base(element_type),
+					(long)ew - 1, 0,
+					ivl_type_signed(element_type));
+      }
       NetNet* item_net = new NetNet(ws, lex_strings.make("item"), NetNet::REG,
-				    item_vec);
+				    item_type);
       item_net->set_line(loc);
       item_net->local_flag(true);
 
@@ -117,8 +123,13 @@ static NetExpr* elab_queue_locator_with_predicate(
 
       NetExpr* pred = 0;
       if (method_suffix == "sum" || method_suffix == "product") {
-	    pred = elab_and_eval(des, ws, with_expr, (int)ew, false, false,
-				 ivl_type_base(element_type));
+	    if (is_real) {
+		  pred = elab_and_eval(des, ws, with_expr, 1, false, false,
+				       IVL_VT_REAL);
+	    } else {
+		  pred = elab_and_eval(des, ws, with_expr, (int)ew, false, false,
+				       ivl_type_base(element_type));
+	    }
       } else {
 	    pred = elab_and_eval(des, ws, with_expr, 1, false, false,
 				 IVL_VT_BOOL);
@@ -261,7 +272,7 @@ static NetExpr* elab_array_reduction_method_real(Design* des, NetScope* scope,
                                                  NetExpr* array_arg,
                                                  ivl_type_t element_type,
                                                  const vector<named_pexpr_t>& parms,
-                                                 const PExpr* with_expr)
+                                                 PExpr* with_expr)
 {
       if (method_name != "product" && method_name != "sum") {
 	    cerr << loc.get_fileline() << ": error: " << method_name
@@ -275,12 +286,16 @@ static NetExpr* elab_array_reduction_method_real(Design* des, NetScope* scope,
       snprintf(sfunc, sizeof sfunc, "$ivl_uparr_method$%s_real", method_name.str());
 
       if (with_expr) {
-	    (void) scope;
-	    cerr << loc.get_fileline() << ": sorry: real "  << method_name
-	         << "() reduction does not currently support a with expression."
-	         << endl;
-	    des->errors += 1;
-	    return 0;
+	    if (!parms.empty()) {
+		  cerr << loc.get_fileline() << ": error: array locator "
+		       << "`with` clause cannot be combined with a "
+		       << "method argument." << endl;
+		  des->errors += 1;
+		  return 0;
+	    }
+	    return elab_queue_locator_with_predicate(des, scope, loc, with_expr,
+						     array_arg, element_type,
+						     element_type, method_name);
       }
 
       if (parms.size() != 0) {
