@@ -2915,6 +2915,11 @@ DelayType NetRepeat::delay_type(bool print_delay) const
  */
 DelayType NetSTask::delay_type(bool print_delay) const
 {
+	// The wait for an event of a virtual interface member is an
+	// internal system task, and it always blocks.
+      if (strcmp(name_, "$ivl_vif$wait") == 0)
+	    return DEFINITE_DELAY;
+
       if (strcmp(name(), "$ivl_class_event$wait") != 0)
 	    return NO_DELAY;
 
@@ -3466,6 +3471,10 @@ bool NetSTask::check_synth(ivl_process_type_t pr_type,
           strcmp(name(), "$ivl_darray_method$shuffle") == 0) {
 	    cerr << get_fileline() << ": warning: Dynamic array "
 	            "ordering/delete method cannot be synthesized "
+	         << get_process_type_as_string(pr_type) << endl;
+      } else if (strcmp(name(), "$ivl_vif$wait") == 0) {
+	    cerr << get_fileline() << ": warning: An event control on a "
+	            "virtual interface member cannot be synthesized "
 	         << get_process_type_as_string(pr_type) << endl;
       } else if (strncmp(name(), "$ivl_vif$", 9) == 0) {
 	    cerr << get_fileline() << ": warning: A write through a "
