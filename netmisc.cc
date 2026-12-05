@@ -864,7 +864,8 @@ NetExpr* condition_reduce(NetExpr*expr)
 
 NetExpr* elab_and_eval(Design*des, NetScope*scope, PExpr*pe,
 		       int context_width, bool need_const, bool annotatable,
-		       ivl_variable_type_t cast_type, bool force_unsigned)
+		       ivl_variable_type_t cast_type, bool force_unsigned,
+		       bool stream_rval)
 {
       PExpr::width_mode_t mode = PExpr::SIZED;
       if ((context_width == -2) && !gn_strict_expr_width_flag)
@@ -941,7 +942,15 @@ NetExpr* elab_and_eval(Design*des, NetScope*scope, PExpr*pe,
 		 << "Calculated width is " << expr_width << "." << endl;
       }
 
-      NetExpr*tmp = pe->elaborate_expr(des, scope, expr_width, flags);
+	// A streaming concatenation that is the source of an assignment is
+	// fitted to the target in its own way, so it has to know the width
+	// of the target and not only the width to elaborate to.
+      NetExpr*tmp;
+      const PEStreamingConcat*stream = dynamic_cast<PEStreamingConcat*>(pe);
+      if (stream && stream_rval && context_width > 0)
+	    tmp = stream->elaborate_rval(des, scope, context_width, flags);
+      else
+	    tmp = pe->elaborate_expr(des, scope, expr_width, flags);
       if (tmp == 0) return 0;
 
       if ((cast_type != IVL_VT_NO_TYPE) && (cast_type != tmp->expr_type())) {

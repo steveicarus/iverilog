@@ -92,6 +92,15 @@ NetAssign_* PExpr::elaborate_lval(Design*des, NetScope*, bool, bool, bool) const
       return 0;
 }
 
+NetAssign_* PEStreamingConcat::elaborate_lval(Design*des, NetScope*,
+					      bool, bool, bool) const
+{
+      cerr << get_fileline() << ": sorry: Streaming concatenation not "
+	   << "supported in l-values." << endl;
+      des->errors += 1;
+      return 0;
+}
+
 /*
  * Concatenation expressions can appear as l-values. Handle them here.
  *

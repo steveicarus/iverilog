@@ -1,0 +1,2 @@
+ivltests/sv_streaming_concat_split_fail.v:14: sorry: The operand 2{test.f(a[3:0])} of this streaming concatenation is split between slices. That is only supported for variables, nets, class properties, constants and constant part selects of them.
+1 error(s) during elaboration.

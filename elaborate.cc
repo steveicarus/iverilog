@@ -1972,6 +1972,13 @@ void PGModule::elaborate_mod_(Design*des, const Module*rmod, NetScope*scope) con
 			if (literal->value().is_single())
 			      context_width = prts_vector_width;
 		  }
+		    // A streaming concatenation is fitted to the port like
+		    // it is to the target of an assignment. This is not
+		    // done for an instance array, where the expression is
+		    // either copied to or split over the instances.
+		  if (instance.size() == 1 &&
+		      dynamic_cast<PEStreamingConcat*>(pins[idx]))
+			context_width = prts_vector_width;
 		    // FIXME: The default value is getting the wrong value for
 		    //        an array instance since only one scope is used
 		    //        and the value can be different for each scope.
@@ -1993,7 +2000,8 @@ void PGModule::elaborate_mod_(Design*des, const Module*rmod, NetScope*scope) con
 			}
 			elab_scope = elab_scope_inst[0];
 		  }
-		  NetExpr*tmp_expr = elab_and_eval(des, elab_scope, pins[idx], context_width, using_default);
+		  NetExpr*tmp_expr = elab_and_eval(des, elab_scope, pins[idx], context_width, using_default,
+						   false, IVL_VT_NO_TYPE, false, true);
 		  if (tmp_expr == 0) {
 			cerr << pins[idx]->get_fileline()
 			     << ": error: Failed to elaborate input port '"

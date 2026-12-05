@@ -1,0 +1,2 @@
+ivltests/sv_streaming_concat_slice_fail.v:9: error: The slice size of a streaming concatenation must be a constant that is greater than zero.
+1 error(s) during elaboration.

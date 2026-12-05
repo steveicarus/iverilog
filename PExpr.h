@@ -350,6 +350,69 @@ class PEConcat : public PExpr {
 };
 
 /*
+ * A SystemVerilog streaming concatenation, `{>>{a, b}}` or
+ * `{<<slice{a, b}}` (IEEE1800-2017: 11.4.14). The operands are packed
+ * left to right into a stream of bits. The << operator then cuts the
+ * stream into slices, starting with the right-most bit, and reverses the
+ * order of the slices. The slice size is a constant expression or a type
+ * and defaults to 1.
+ */
+class PEStreamingConcat : public PExpr {
+
+    public:
+      PEStreamingConcat(bool reverse, PExpr*slice, const std::list<PExpr*>&p);
+      ~PEStreamingConcat() override = default;
+
+      void dump(std::ostream&) const override;
+
+      bool has_aa_term(Design*des, NetScope*scope) const override;
+
+      unsigned test_width(Design*des, NetScope*scope,
+			  width_mode_t&mode) override;
+
+      NetExpr*elaborate_expr(Design*des, NetScope*scope,
+			     ivl_type_t type, unsigned flags) const override;
+      NetExpr*elaborate_expr(Design*des, NetScope*scope,
+			     unsigned expr_wid, unsigned flags) const override;
+
+	// A streaming concatenation is not an operand like any other. It
+	// can only be the source of an assignment, the operand of a cast
+	// or an operand of another streaming concatenation, and these
+	// methods elaborate it for those places.
+
+	// The stream as the source of an assignment to a packed target that
+	// is lv_width bits wide.
+      NetExpr*elaborate_rval(Design*des, NetScope*scope,
+			     unsigned lv_width, unsigned flags) const;
+	// The stream as the operand of a cast to the given type.
+      NetExpr*elaborate_cast(Design*des, NetScope*scope,
+			     ivl_type_t type, unsigned flags) const;
+
+	// Unpacking a stream into the target of an assignment is not
+	// supported yet. These report that.
+      NetNet*elaborate_lnet(Design*des, NetScope*scope,
+			    bool var_allowed_in_sv) const override;
+      NetAssign_*elaborate_lval(Design*des, NetScope*scope,
+				bool is_cassign, bool is_force,
+				bool is_init = false) const override;
+
+    private:
+	// The stream itself, as wide as its operands together.
+      NetExpr*elaborate_stream_(Design*des, NetScope*scope,
+				unsigned flags) const;
+      NetExpr*elaborate_operand_(Design*des, NetScope*scope,
+				 PExpr*parm, unsigned flags) const;
+      bool elaborate_slice_size_(Design*des, NetScope*scope,
+				 unsigned long&size) const;
+      bool reverse_slices_(Design*des, std::vector<NetExpr*>&items,
+			   unsigned long width, unsigned long size) const;
+
+      bool reverse_;
+      std::unique_ptr<PExpr> slice_;
+      std::vector<PExpr*>parms_;
+};
+
+/*
  * Event expressions are expressions that can be combined with the
  * event "or" operator. These include "posedge foo" and similar, and
  * also include named events. "edge" events are associated with an

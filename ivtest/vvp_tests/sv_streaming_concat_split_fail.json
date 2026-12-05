@@ -1,0 +1,6 @@
+{
+    "type"          : "CE",
+    "source"        : "sv_streaming_concat_split_fail.v",
+    "gold"          : "sv_streaming_concat_split_fail",
+    "iverilog-args" : [ "-g2005-sv" ]
+}

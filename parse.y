@@ -1363,7 +1363,7 @@ Module::port_t *module_declare_interface_port(const YYLTYPE&loc, char *type,
 %token K_timer K_transition K_units K_white_noise K_wreal
 %token K_zi_nd K_zi_np K_zi_zd K_zi_zp
 
-%type <flag>    from_exclude
+%type <flag>    from_exclude stream_operator
 %type <number>  number pos_neg_number
 %type <flag>    signing unsigned_signed_opt signed_unsigned_opt
 %type <flag>    import_export union_soft_opt
@@ -3346,29 +3346,28 @@ statement_or_null /* IEEE1800-2005: A.6.4 */
       }
   ;
 
-stream_expression
-  : expression
-  ;
-
-stream_expression_list
-  : stream_expression_list ',' stream_expression
-  | stream_expression
-  ;
-
 stream_operator
-  : K_LS
-  | K_RS
+  : K_LS { $$ = true; }
+  | K_RS { $$ = false; }
   ;
+
+  /* The optional slice size is a constant expression or a type. The
+     elaborator sorts that out. */
 
 streaming_concatenation /* IEEE1800-2005: A.8.1 */
-  : '{' stream_operator '{' stream_expression_list '}' '}'
-      { /* streaming concatenation is a SystemVerilog thing. */
-	if (pform_requires_sv(@2, "Streaming concatenation")) {
-	      yyerror(@2, "sorry: Streaming concatenation not supported.");
-	      $$ = 0;
-	} else {
-	      $$ = 0;
-	}
+  : '{' stream_operator '{' expression_list_proper '}' '}'
+      { PEStreamingConcat*tmp = new PEStreamingConcat($2, nullptr, *$4);
+	FILE_NAME(tmp, @1);
+	delete $4;
+	pform_requires_sv(@1, "Streaming concatenation");
+	$$ = tmp;
+      }
+  | '{' stream_operator expression '{' expression_list_proper '}' '}'
+      { PEStreamingConcat*tmp = new PEStreamingConcat($2, $3, *$5);
+	FILE_NAME(tmp, @1);
+	delete $5;
+	pform_requires_sv(@1, "Streaming concatenation");
+	$$ = tmp;
       }
   ;
 
@@ -6098,6 +6097,7 @@ lpvalue
 
   | streaming_concatenation
       { yyerror(@1, "sorry: Streaming concatenation not supported in l-values.");
+	delete $1;
 	$$ = 0;
       }
   ;
