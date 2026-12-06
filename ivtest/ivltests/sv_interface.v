@@ -34,7 +34,7 @@ module test ();
    initial begin
       wait (cnt == 3*16);
       if (!err) $display("PASSED");
-      $finish;
+      $finish(0);
    end
 
    // interface instance
