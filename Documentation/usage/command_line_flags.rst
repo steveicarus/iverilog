@@ -191,9 +191,26 @@ These flags affect the general behavior of the compiler.
     A write that cannot configure
     the shared stream reports a diagnostic and
     preserves that object's previous limits. Other timing roles on the
-    raw data source can preclude a shift. Combined checks retain a diagnosed
-    zero approximation for negative SETUP, negative RECOVERY/REMOVAL, and
-    certain out-of-domain HOLD limits. Standalone checks require nonnegative
+    raw data source can preclude a shift.
+
+    For static HDL with negative SETUP, unconditional scalar ``$setuphold``
+    checks on the same local reference can share a delayed clock. Its delay
+    is the largest quantized negative SETUP magnitude plus one global tick.
+    Data stays at its original time. For a clock delay *r*, each active
+    check must admit the limits ``SETUP + r`` and ``HOLD - r`` with both
+    positive. A peer with just one zero limit retains its original event
+    ordering. If the checks or other timing roles on that clock preclude
+    a shared delay, VVP reports the zero-SETUP approximation and keeps the
+    original clock. When the rounded negative SETUP magnitude reaches or
+    exceeds HOLD, elaboration retains the zero-SETUP approximation.
+    Scaled-real VPI reads preserve the signed SETUP.
+    Unsigned tick reads give zero for that component.
+
+    SDF and VPI cannot replace a statically bound negative SETUP. Other
+    declarations on the clock can receive nonnegative replacements
+    compatible with its delay. Negative SETUP supplied by SDF, negative
+    RECOVERY/REMOVAL, and certain out-of-domain HOLD limits retain a
+    diagnosed zero approximation. Standalone checks require nonnegative
     HDL limits. If a negative SDF limit matches a ``$setup``, ``$hold``,
     ``$recovery`` or ``$removal`` check, the annotator reports an SDF error and
     sets the limit to zero. For WIDTH and PERIOD, it reports an SDF error

@@ -481,11 +481,12 @@ void __vpiTchkSetupHold::vpi_get_delays(p_vpi_delay delays)
       vvp_time64_t values[2] = {fun_->setup_limit_, fun_->hold_limit_};
       for (unsigned idx = 0; idx < 2; idx += 1) {
             delays->da[idx].type = delays->time_type;
+            const bool negative = idx == 0 ? fun_->negative_setup : fun_->negative_hold;
             if (delays->time_type == vpiScaledRealTime) {
                   delays->da[idx].real = vpip_time_to_scaled_real(values[idx], scope_);
-                  if (idx == 1 && fun_->negative_hold) delays->da[idx].real *= -1.0;
+                  if (negative) delays->da[idx].real *= -1.0;
             } else if (delays->time_type == vpiSimTime) {
-                  if (idx == 1 && fun_->negative_hold) values[idx] = 0;
+                  if (negative) values[idx] = 0;
                   delays->da[idx].high = values[idx] >> 32;
                   delays->da[idx].low = values[idx] & 0xffffffff;
             }
@@ -496,6 +497,13 @@ void __vpiTchkSetupHold::vpi_put_delays(p_vpi_delay delays)
 {
       if (!delays || delays->no_of_delays != 2 || !delays->da ||
           delays->mtm_flag || delays->append_flag || delays->pulsere_flag) return;
+      // Replacing this static negative limit can require a different clock
+      // delay for every sibling declaration and named terminal.
+      if (fun_->negative_setup) {
+            vpi_printf("VPI ERROR: cannot reannotate a static negative SETUP in %s\n",
+                       scope_->vpi_get_str(vpiFullName));
+            return;
+      }
       vvp_time64_t values[2];
       bool negative = false;
       for (unsigned idx = 0; idx < 2; idx += 1) {

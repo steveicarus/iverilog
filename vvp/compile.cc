@@ -1008,6 +1008,7 @@ void compile_compiletf(struct __vpiSysTaskCall*obj)
 // and their separately named delayed terminals.
 static std::map<std::string,vvp_net_t*> timing_delays;
 static std::set<std::string> restricted_timing_sources;
+static std::map<std::string,std::vector<vvp_net_t*> > setuphold_references;
 
 static vvp_net_t* timing_delay(const char*source)
 {
@@ -1034,6 +1035,47 @@ void compile_tchk_delay(char*label, struct symb_s source)
       free(source.text);
 }
 
+// Only HDL groups that actually request a delayed reference need a clock
+// transport. Link before resolving forward references to raw input signals.
+static void link_setuphold_references()
+{
+      for (const auto& group : setuphold_references) {
+            vvp_time64_t magnitude = 0;
+            for (auto*net : group.second) {
+                  auto*check = static_cast<vvp_fun_tchk_setuphold*>(net->fun);
+                  magnitude = std::max(magnitude, check->negative_setup_magnitude());
+            }
+            if (!magnitude) continue;
+
+            auto*stream_net = timing_delay(group.first.c_str());
+            auto*stream = static_cast<vvp_fun_tchk_delay*>(stream_net->fun);
+            const auto shift = magnitude + 1;
+            bool valid = shift && stream->checks.empty()
+                      && !restricted_timing_sources.count(group.first);
+            for (auto*net : group.second) {
+                  auto*check = static_cast<vvp_fun_tchk_setuphold*>(net->fun);
+                  if (!check->accepts_reference_shift(shift)) {
+                        valid = false;
+                        break;
+                  }
+            }
+            if (!valid) {
+                  // Preserve the former zero approximation without changing
+                  // the clock or the other checks sharing its source.
+                  for (auto*net : group.second)
+                        static_cast<vvp_fun_tchk_setuphold*>(net->fun)->approximate_negative_setup();
+                  continue;
+            }
+
+            stream->shift = shift;
+            for (auto*net : group.second) {
+                  auto*check = static_cast<vvp_fun_tchk_setuphold*>(net->fun);
+                  check->reference_shift = shift;
+                  stream_net->link(vvp_net_ptr_t(net, 3));
+            }
+      }
+}
+
 void compile_cleanup(void)
 {
       int lnerrs = -1;
@@ -1045,6 +1087,7 @@ void compile_cleanup(void)
 	    fflush(stderr);
       }
 
+      link_setuphold_references();
       do {
 	    resolv_list_s *res = resolv_list;
 	    resolv_list = 0x0;
@@ -1071,12 +1114,15 @@ void compile_cleanup(void)
       compile_errors += nerrs;
       for (auto&entry : timing_delays) {
             auto*stream = static_cast<vvp_fun_tchk_delay*>(entry.second->fun);
-            stream->unsupported_consumer |= restricted_timing_sources.count(entry.first) != 0;
+            if (stream->checks.empty()) continue;
+            stream->unsupported_consumer |= restricted_timing_sources.count(entry.first) != 0
+                                        || setuphold_references.count(entry.first) != 0;
             if (stream->configure(nullptr, 0, 0, false)) {
                   yyerror("incompatible shared delayed-data constraints on SETUPHOLD");
                   compile_errors += 1;
             }
       }
+      setuphold_references.clear();
       timing_delays.clear();
       restricted_timing_sources.clear();
 
@@ -2603,7 +2649,7 @@ void compile_tchk_setuphold(unsigned file_idx, unsigned lineno,
       delete[] data_condition;
       vvp_time64_t setup_ticks, hold_ticks;
       if (!edges_valid || reference_condition_value > 2 || data_condition_value > 2
-          || !vpip_tchk_delay_to_ticks(setup_limit, scope, setup_ticks) ||
+          || !vpip_tchk_delay_to_ticks(std::fabs(setup_limit), scope, setup_ticks) ||
           !vpip_tchk_delay_to_ticks(std::fabs(hold_limit), scope, hold_ticks)) {
             yyerror("invalid SETUPHOLD edge, condition mode or unrepresentable limit");
             compile_errors += 1;
@@ -2615,11 +2661,12 @@ void compile_tchk_setuphold(unsigned file_idx, unsigned lineno,
             return;
       }
 
-      if (hold_limit < 0) {
+      if (hold_limit < 0 || setup_limit < 0) {
+            auto magnitude = setup_limit < 0 ? setup_ticks : hold_ticks;
             vvp_time64_t recovered = 0;
-            if (!vpip_tchk_delay_to_ticks(vpip_time_to_scaled_real(hold_ticks, scope),
-                                          scope, recovered) || recovered != hold_ticks) {
-                  yyerror("negative HOLD cannot be read back exactly");
+            if (!vpip_tchk_delay_to_ticks(vpip_time_to_scaled_real(magnitude, scope),
+                                          scope, recovered) || recovered != magnitude) {
+                  yyerror("negative SETUPHOLD limit cannot be read back exactly");
                   compile_errors += 1;
                   free(reference.text);
                   free(data.text);
@@ -2641,10 +2688,14 @@ void compile_tchk_setuphold(unsigned file_idx, unsigned lineno,
       vvp_net_t*stream_net = timing_delay(data.text);
       auto*stream = static_cast<vvp_fun_tchk_delay*>(stream_net->fun);
       fun->data_transport = stream;
+      fun->negative_setup = setup_limit < 0 && setup_ticks != 0;
       fun->negative_hold = hold_limit < 0 && hold_ticks != 0;
       stream->checks.push_back(fun);
-      stream->unsupported_consumer |= reference_condition_label || data_condition_label;
-      restricted_timing_sources.insert(reference.text);
+      if (reference_condition_label || data_condition_label) {
+            stream->unsupported_consumer = true;
+            restricted_timing_sources.insert(reference.text);
+      }
+      setuphold_references[reference.text].push_back(net);
       stream_net->link(vvp_net_ptr_t(net, 2));
       input_connect(net, 0, strdup(reference.text));
       input_connect(net, 1, strdup(data.text));
