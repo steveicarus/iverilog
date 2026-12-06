@@ -1,0 +1,3 @@
+(DELAYFILE (SDFVERSION "3.0") (TIMESCALE 1ps)
+  (CELL (CELLTYPE "coarse_path") (INSTANCE dut)
+    (DELAY (ABSOLUTE (IOPATH A Y (70) (20000000000000000000.0) () () () () () () () () () ())))))

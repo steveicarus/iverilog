@@ -92,14 +92,12 @@ static double sdf_delay_scale(vpiHandle scope)
       return sdf_timescale / pow(10.0, (double)unit);
 }
 
-/* Check accumulated INTERCONNECT values using the receiver's rounding and
-   global scaling. The runtime also validates real writes; this preflight
-   preserves the SDF filename and line in its out-of-range diagnostic. */
-static bool interconnect_increment_fits(double value, vpiHandle scope)
+/* Round a delay in module units to the local precision, then scale it
+   to simulation ticks. A null result only checks the range. */
+static bool sdf_effective_delay_ticks(double value, vpiHandle scope, s_vpi_time *result)
 {
       if (!isfinite(value)) return false;
-      /* Retain negative totals; only their effective scheduling ticks clamp. */
-      if (value < 0.0) return true;
+      if (value < 0.0) value = 0.0;
       int precision = vpi_get(vpiTimePrecision, scope);
       int shift = vpi_get(vpiTimeUnit, scope) - precision;
       double rounded = value * pow(10.0, shift) + 0.5;
@@ -110,6 +108,11 @@ static bool interconnect_increment_fits(double value, vpiHandle scope)
       for (int idx = 0; idx < shift; idx += 1) {
             if (ticks > (~(PLI_UINT64)0) / 10) return false;
             ticks *= 10;
+      }
+      if (result) {
+            result->type = vpiSimTime;
+            result->high = ticks >> 32;
+            result->low = (PLI_UINT32)ticks;
       }
       return true;
 }
@@ -431,7 +434,7 @@ static void sdf_interconnect_delays_cell(struct interconnect_port_s port1, struc
 		    // Validate accumulated totals, not the individual increments.
 		  if (increment) {
 			for (int idx = 0; idx < delval_list->count; idx += 1) {
-			      if (!interconnect_increment_fits(delay_vals[idx].real, delay_scope)) {
+			      if (!sdf_effective_delay_ticks(delay_vals[idx].real, delay_scope, NULL)) {
 				    vpi_printf("SDF WARNING: %s:%d: INTERCONNECT increment "
 				               "is outside the simulation time range; delays unchanged.\n",
 				               sdf_fname, sdf_lineno);
@@ -516,24 +519,29 @@ static void sdf_cond_iopath_delays_cell(const char*key, bool ifnone, int vpi_edg
 	      /* Ah, this must be a match! */
 	    delays.da = delay_vals;
 	    delays.no_of_delays = delval_list->count;
-	    delays.time_type = vpiScaledRealTime;
+	    delays.time_type = vpiSimTime;
 	    delays.mtm_flag = 0;
 	    delays.append_flag = 0;
 	    delays.pulsere_flag = 0;
 	    vpi_get_delays(path, &delays);
 
+	    /* Omitted fields already contain exact simulation ticks. */
 	    for (idx = 0 ; idx < delval_list->count ; idx += 1) {
-		  delay_vals[idx].type = vpiScaledRealTime;
-		  if (delval_list->val[idx].defined) {
-			has_value = true;
-			delay_vals[idx].real = delval_list->val[idx].value
-			                       * sdf_delay_scale(sdf_cur_cell);
+		  if (!delval_list->val[idx].defined) continue;
+		  double value = delval_list->val[idx].value * sdf_delay_scale(sdf_cur_cell);
+		  if (!sdf_effective_delay_ticks(value, sdf_cur_cell, &delay_vals[idx])) {
+			vpi_printf("SDF WARNING: %s:%d: IOPATH %s -> %s in %s is outside "
+			           "the simulation time range; delays unchanged.\n",
+			           sdf_fname, sdf_lineno, src, dst,
+			           vpi_get_str(vpiFullName, sdf_cur_cell));
+			break;
 		  }
+		  has_value = true;
 	    }
 
 	    /* A short replacement can regenerate X/Z delays even when
 	       its rise/fall values are unchanged. */
-	    if (has_value) vpi_put_delays(path, &delays);
+	    if (has_value && idx == delval_list->count) vpi_put_delays(path, &delays);
 	    match_count += 1;
       }
 

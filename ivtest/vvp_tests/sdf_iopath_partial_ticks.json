@@ -1,0 +1,6 @@
+{
+    "type": "normal",
+    "source": "sdf_iopath_partial_ticks.v",
+    "iverilog-args": ["-g2005", "-gspecify", "-s", "top"],
+    "vpi-sources": ["vpi/sdf_iopath_partial_ticks.c"]
+}
