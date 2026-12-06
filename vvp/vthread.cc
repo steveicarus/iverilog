@@ -8782,7 +8782,7 @@ bool of_UPARR_PRODUCT_REAL(vthread_t thr, vvp_code_t cp)
       return true;
 }
 
-bool of_UPARR_PRODUCT_OBJ_REAL(vthread_t thr, vvp_code_t cp)
+bool of_UPARR_PRODUCT_OBJ_REAL(vthread_t thr, vvp_code_t)
 {
       vvp_object_t src;
       thr->pop_object(src);
@@ -8841,7 +8841,7 @@ bool of_UPARR_SUM_REAL(vthread_t thr, vvp_code_t cp)
       return true;
 }
 
-bool of_UPARR_SUM_OBJ_REAL(vthread_t thr, vvp_code_t cp)
+bool of_UPARR_SUM_OBJ_REAL(vthread_t thr, vvp_code_t)
 {
       vvp_object_t src;
       thr->pop_object(src);

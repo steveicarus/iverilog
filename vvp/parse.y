@@ -1099,13 +1099,13 @@ dimension
   /* Enumeration types */
 enum_type
   : T_LABEL K_ENUM2 '(' T_NUMBER ')' enum_type_names ';'
-      { compile_enum2_type($1, $4, false, $6); }
+      { compile_enum2state_type($1, $4, false, $6); }
   | T_LABEL K_ENUM2_S '(' T_NUMBER ')' enum_type_names ';'
-      { compile_enum2_type($1, $4, true, $6); }
+      { compile_enum2state_type($1, $4, true, $6); }
   | T_LABEL K_ENUM4 '(' T_NUMBER ')' enum_type_names ';'
-      { compile_enum4_type($1, $4, false, $6); }
+      { compile_enum4state_type($1, $4, false, $6); }
   | T_LABEL K_ENUM4_S '(' T_NUMBER ')' enum_type_names ';'
-      { compile_enum4_type($1, $4, true, $6); }
+      { compile_enum4state_type($1, $4, true, $6); }
   ;
 
 enum_type_names
