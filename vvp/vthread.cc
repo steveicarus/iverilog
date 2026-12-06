@@ -7859,19 +7859,12 @@ bool of_PROP_QUEUE_SIZE(vthread_t thr, vvp_code_t cp)
 bool of_QUEUE_SIZE(vthread_t thr, vvp_code_t cp)
 {
       vvp_net_t* net = cp->net;
-      vvp_queue_vec4* qsrc = 0;
-      vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_net(thr, net, qsrc, dsrc);
-      size_t sz =
-	    qsrc ? qsrc->get_size() : (dsrc ? dsrc->get_size() : 0);
-      if (!qsrc && !dsrc) {
-	    vvp_fun_signal_object* obj =
-		  dynamic_cast<vvp_fun_signal_object*>(net->fun);
-	    if (obj) {
-		  vvp_object_t top = obj->get_object();
-		  if (vvp_darray* d = top.peek<vvp_darray>()) sz = d->get_size();
-	    }
-      }
+      vvp_fun_signal_object* obj =
+	    dynamic_cast<vvp_fun_signal_object*>(net->fun);
+      assert(obj);
+      vvp_object_t top = obj->get_object();
+      vvp_darray* src = top.peek<vvp_darray>();
+      size_t sz = src ? src->get_size() : 0;
 
       vvp_vector4_t val(32, BIT4_0);
       unsigned long ul = sz;
