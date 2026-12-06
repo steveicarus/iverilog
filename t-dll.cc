@@ -3045,6 +3045,11 @@ bool dll_target::signal_paths(const NetNet*net)
 		  obj->path[ptr].sdf_condition_text = src->sdf_condition_text;
 		  obj->path[ptr].conditional = src->is_condit();
 		  obj->path[ptr].parallel = src->is_parallel();
+                  obj->path[ptr].selected_source = src->selected_source
+                      ? find_signal(des_, src->selected_source) : nullptr;
+                  obj->path[ptr].dst_selected = src->dst_selected;
+                  obj->path[ptr].src_index = src->src_index;
+                  obj->path[ptr].dst_index = src->dst_index;
 		  obj->path[ptr].posedge = src->is_posedge();
 		  obj->path[ptr].negedge = src->is_negedge();
 		  for (unsigned pe = 0 ;  pe < 12 ;  pe += 1) {

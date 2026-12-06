@@ -487,7 +487,10 @@ static void sdf_cond_iopath_delays_cell(const char*key, bool ifnone, int vpi_edg
 
 	      /* The expressions for the path terms must be signals,
 	         vpiNet or vpiReg. */
-	    assert(vpi_get(vpiType,path_in) == vpiNet);
+	    if (vpi_get(vpiType,path_in) == vpiNetBit ||
+                vpi_get(vpiType,path_out) == vpiNetBit ||
+                vpi_get(vpiType,path_out) == vpiRegBit) continue;
+            assert(vpi_get(vpiType,path_in) == vpiNet);
 	    assert(vpi_get(vpiType,path_out) == vpiNet
 		   || vpi_get(vpiType,path_out) == vpiReg);
 

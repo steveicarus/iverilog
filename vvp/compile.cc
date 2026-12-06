@@ -729,6 +729,7 @@ struct vpi_handle_resolv_list_s: public resolv_list_s {
       }
       virtual bool resolve(bool mes) override;
       vpiHandle *handle;
+      unsigned bit_plus_one = 0;
 };
 
 bool vpi_handle_resolv_list_s::resolve(bool mes)
@@ -782,6 +783,12 @@ bool vpi_handle_resolv_list_s::resolve(bool mes)
 
       if (val.ptr) {
 	    *handle = static_cast<vpiHandle>(val.ptr);
+            if (bit_plus_one) {
+                  auto*sig = dynamic_cast<__vpiSignal*>(*handle);
+                  if (!sig || bit_plus_one > sig->width()) return false;
+                  int step = sig->msb.get_value() >= sig->lsb.get_value() ? 1 : -1;
+                  *handle = sig->get_index(sig->lsb.get_value() + step*(int)(bit_plus_one-1));
+            }
 	    return true;
       }
 
@@ -789,6 +796,14 @@ bool vpi_handle_resolv_list_s::resolve(bool mes)
 	    fprintf(stderr, "unresolved vpi name lookup: %s\n", label());
 
       return false;
+}
+
+static void resolve_path_terminal(vpiHandle*handle, struct symb_s terminal)
+{
+      auto*res = new vpi_handle_resolv_list_s(terminal.text);
+      res->handle = handle;
+      res->bit_plus_one = terminal.idx;
+      resolv_submit(res);
 }
 
 void compile_vpi_lookup(vpiHandle *handle, char*label)
@@ -1820,7 +1835,7 @@ struct __vpiModPath* compile_modpath(char*label, unsigned width,
 
       define_functor_symbol(label, net);
 
-      compile_vpi_lookup(&modpath->path_term_out.expr, dest.text);
+      resolve_path_terminal(&modpath->path_term_out.expr, dest);
 
       free(label);
 
@@ -1903,7 +1918,7 @@ void compile_modpath_src(struct __vpiModPath*dst, char edge_c,
 	    make_modpath_src(dst, edge_c, src, vals, false);
       if (key) obj->sdf_condition = key;
       input_connect(obj->net, 1, condit_src.text);
-      compile_vpi_lookup(&obj->path_term_in.expr, path_term_in.text);
+      resolve_path_terminal(&obj->path_term_in.expr, path_term_in);
 }
 
 void compile_modpath_src(struct __vpiModPath*dst, char edge_c,
@@ -1916,7 +1931,7 @@ void compile_modpath_src(struct __vpiModPath*dst, char edge_c,
       assert(condit_src == 0);
       struct __vpiModPathSrc*obj =
 	    make_modpath_src(dst, edge_c, src, vals, ifnone);
-      compile_vpi_lookup(&obj->path_term_in.expr, path_term_in.text);
+      resolve_path_terminal(&obj->path_term_in.expr, path_term_in);
 }
 
 /*

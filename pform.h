@@ -461,12 +461,12 @@ extern PLet::let_port_t* pform_make_let_port(data_type_t*data_type,
  * Functions related to specify blocks.
  */
 extern PSpecPath*pform_make_specify_path(const struct vlltype&li,
-					 std::list<perm_string>*src, char pol,
-					 bool full_flag, std::list<perm_string>*dst);
+					 pform_name_t*src, char pol,
+					 bool full_flag, pform_name_t*dst);
 extern PSpecPath*pform_make_specify_edge_path(const struct vlltype&li,
 					 int edge_flag, /*posedge==true */
-					 std::list<perm_string>*src, char pol,
-					 bool full_flag, std::list<perm_string>*dst,
+					 pform_name_t*src, char pol,
+					 bool full_flag, pform_name_t*dst,
 					 PExpr*data_source_expression);
 extern PSpecPath*pform_assign_path_delay(PSpecPath*obj, std::list<PExpr*>*delays);
 

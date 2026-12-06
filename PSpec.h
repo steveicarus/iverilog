@@ -20,7 +20,7 @@
  */
 
 # include  "LineInfo.h"
-# include  "StringHeap.h"
+# include  "pform_types.h"
 # include  <vector>
 # include  <list>
 
@@ -57,8 +57,8 @@ class PExpr;
 class PSpecPath  : public LineInfo {
 
     public:
-      PSpecPath(const std::list<perm_string> &src_list,
-	        const std::list<perm_string> &dst_list,
+      PSpecPath(const pform_name_t &src_list,
+	        const pform_name_t &dst_list,
 		char polarity, bool full_flag);
       ~PSpecPath() override;
 
@@ -77,9 +77,9 @@ class PSpecPath  : public LineInfo {
 	// What is the polarity of the connection.
       char polarity_;
 	// Ordered set of source nodes of a path
-      std::vector<perm_string> src;
+      std::vector<name_component_t> src;
 	// Ordered set of destination nodes of a path
-      std::vector<perm_string> dst;
+      std::vector<name_component_t> dst;
 	// Data source expression
       class PExpr* data_source_expression;
 

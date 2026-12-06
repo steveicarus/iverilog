@@ -3279,8 +3279,8 @@ PLet::let_port_t* pform_make_let_port(data_type_t*data_type,
  * Specify paths.
  */
 extern PSpecPath* pform_make_specify_path(const struct vlltype&li,
-					  list<perm_string>*src, char pol,
-					  bool full_flag, list<perm_string>*dst)
+					  pform_name_t*src, char pol,
+					  bool full_flag, pform_name_t*dst)
 {
       PSpecPath*path = new PSpecPath(*src, *dst, pol, full_flag);
       FILE_NAME(path, li);
@@ -3293,8 +3293,8 @@ extern PSpecPath* pform_make_specify_path(const struct vlltype&li,
 
 extern PSpecPath*pform_make_specify_edge_path(const struct vlltype&li,
 					 int edge_flag, /*posedge==true */
-					 list<perm_string>*src, char pol,
-					 bool full_flag, list<perm_string>*dst,
+					 pform_name_t*src, char pol,
+					 bool full_flag, pform_name_t*dst,
 					 PExpr*data_source_expression)
 {
       PSpecPath*tmp = pform_make_specify_path(li, src, pol, full_flag, dst);

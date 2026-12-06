@@ -1511,7 +1511,7 @@ Module::port_t *module_declare_interface_port(const YYLTYPE&loc, char *type,
 %type <join_keyword> join_keyword
 
 %type <letter> spec_polarity
-%type <perm_strings>  specify_path_identifiers
+%type <pform_name>   specify_path_identifiers
 
 %type <specpath> specify_simple_path specify_simple_path_decl
 %type <specpath> specify_edge_path specify_edge_path_decl
@@ -7744,61 +7744,30 @@ specify_simple_path
 
 specify_path_identifiers
   : IDENTIFIER
-      { std::list<perm_string>*tmp = new std::list<perm_string>;
-	tmp->push_back(lex_strings.make($1));
-	$$ = tmp;
-	delete[]$1;
-      }
-  | IDENTIFIER '[' expr_primary ']'
-      { if (gn_specify_blocks_flag) {
-	      yywarn(@4, "warning: Bit selects are not currently supported "
-			 "in path declarations. The declaration "
-			 "will be applied to the whole vector.");
-	}
-	std::list<perm_string>*tmp = new std::list<perm_string>;
-	tmp->push_back(lex_strings.make($1));
-	$$ = tmp;
-	delete[]$1;
-      }
-  | IDENTIFIER '[' expr_primary polarity_operator expr_primary ']'
-      { if (gn_specify_blocks_flag) {
-	      yywarn(@4, "warning: Part selects are not currently supported "
-			 "in path declarations. The declaration "
-			 "will be applied to the whole vector.");
-	}
-	std::list<perm_string>*tmp = new std::list<perm_string>;
-	tmp->push_back(lex_strings.make($1));
-	$$ = tmp;
-	delete[]$1;
-      }
+      { $$ = new pform_name_t;
+        $$->emplace_back(lex_strings.make($1)); delete[] $1; }
+  | IDENTIFIER '[' expression ']'
+      { $$ = new pform_name_t;
+        $$->emplace_back(lex_strings.make($1)); delete[] $1;
+        index_component_t bit; bit.sel = index_component_t::SEL_BIT; bit.msb = $3;
+        $$->back().index.push_back(bit); }
+  | IDENTIFIER '[' expression polarity_operator expression ']'
+      { $$ = new pform_name_t;
+        $$->emplace_back(lex_strings.make($1)); delete[] $1;
+        if (gn_specify_blocks_flag)
+              yywarn(@1, "warning: Part selects are not currently supported in path declarations. The declaration will be applied to the whole vector.");
+        delete $3; delete $5; }
   | specify_path_identifiers ',' IDENTIFIER
-      { std::list<perm_string>*tmp = $1;
-	tmp->push_back(lex_strings.make($3));
-	$$ = tmp;
-	delete[]$3;
-      }
-  | specify_path_identifiers ',' IDENTIFIER '[' expr_primary ']'
-      { if (gn_specify_blocks_flag) {
-	      yywarn(@4, "warning: Bit selects are not currently supported "
-			 "in path declarations. The declaration "
-			 "will be applied to the whole vector.");
-	}
-	std::list<perm_string>*tmp = $1;
-	tmp->push_back(lex_strings.make($3));
-	$$ = tmp;
-	delete[]$3;
-      }
-  | specify_path_identifiers ',' IDENTIFIER '[' expr_primary polarity_operator expr_primary ']'
-      { if (gn_specify_blocks_flag) {
-	      yywarn(@4, "warning: Part selects are not currently supported "
-			 "in path declarations. The declaration "
-			 "will be applied to the whole vector.");
-	}
-	std::list<perm_string>*tmp = $1;
-	tmp->push_back(lex_strings.make($3));
-	$$ = tmp;
-	delete[]$3;
-      }
+      { $$ = $1; $$->emplace_back(lex_strings.make($3)); delete[] $3; }
+  | specify_path_identifiers ',' IDENTIFIER '[' expression ']'
+      { $$ = $1; $$->emplace_back(lex_strings.make($3)); delete[] $3;
+        index_component_t bit; bit.sel = index_component_t::SEL_BIT; bit.msb = $5;
+        $$->back().index.push_back(bit); }
+  | specify_path_identifiers ',' IDENTIFIER '[' expression polarity_operator expression ']'
+      { $$ = $1; $$->emplace_back(lex_strings.make($3)); delete[] $3;
+        if (gn_specify_blocks_flag)
+              yywarn(@3, "warning: Part selects are not currently supported in path declarations. The declaration will be applied to the whole vector.");
+        delete $5; delete $7; }
   ;
 
 specparam

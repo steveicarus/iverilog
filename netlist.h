@@ -637,6 +637,9 @@ class NetDelaySrc  : public NetObj {
       bool is_parallel() const;
       std::string sdf_condition;
       std::string sdf_condition_text;
+      NetNet* selected_source = nullptr;
+      bool dst_selected = false;
+      int src_index = 0, dst_index = 0;
 
       void dump(std::ostream&, unsigned ind) const;
 
