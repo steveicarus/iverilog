@@ -151,6 +151,14 @@ class vvp_fun_tchk_delay : public vvp_net_fun_t {
 
 class vvp_fun_tchk_setuphold : public vvp_net_fun_t {
     public:
+      // A nonzero reference shift is selected once while linking all
+      // declarations sharing the same HDL reference signal.
+      vvp_time64_t reference_shift = 0;
+      bool negative_setup = false;
+      vvp_time64_t negative_setup_magnitude() const
+      { return negative_setup ? setup_limit_ : 0; }
+      bool accepts_reference_shift(vvp_time64_t shift) const;
+      void approximate_negative_setup();
       vvp_fun_tchk_delay* data_transport = nullptr;
       const char* configure(vvp_time64_t setup, vvp_time64_t hold, bool negative);
       bool negative_hold = false;

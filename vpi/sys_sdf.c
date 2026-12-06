@@ -977,11 +977,17 @@ static bool sdf_put_setuphold_pair(vpiHandle check, vpiHandle scope,
       const PLI_UINT64 old_setup = sdf_ticks(&ticks[0]);
       const PLI_UINT64 old_hold = sdf_ticks(&ticks[1]);
       s_vpi_time reals[2] = {{0}};
-      /* An integer HOLD of zero can hide an existing signed pair. */
-      if (hold->value < 0 || !old_hold) {
+      /* Unsigned tick readback gives zero for either negative component. */
+      if (hold->value < 0 || !old_hold || !old_setup) {
             delays.time_type = vpiScaledRealTime;
             delays.da = reals;
             vpi_get_delays(check, &delays);
+      }
+      if (reals[0].real < 0) {
+            vpi_printf("SDF ERROR: %s:%d: cannot reannotate a static negative SETUP "
+                       "in %s; limits unchanged.\n",
+                       sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
+            return false;
       }
       const double old_real_hold = reals[1].real;
       if (setup.defined) sdf_tchk_limit_time(setup.value, scope, &ticks[0]);
