@@ -85,7 +85,8 @@ static void sys_lxt_or_vcd_register(void)
 
       for (idx = 0 ;  idx < vlog_info.argc ;  idx += 1) {
 
-            if (strcmp(vlog_info.argv[idx],"-fst") == 0) {
+            if (strcmp(vlog_info.argv[idx],"-fst") == 0 ||
+                strcmp(vlog_info.argv[idx],"-fst-parallel") == 0) {
 		  dumper = "fst";
 
 	    } else if (strcmp(vlog_info.argv[idx],"-fst-space") == 0) {
