@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_queue_empty_with.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+	"__comment"     : "SystemVerilog empty queue after a with clause keeps its element type",
+	"type"          : "CE"
+    }
+}
