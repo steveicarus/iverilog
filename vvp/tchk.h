@@ -138,6 +138,7 @@ class vvp_fun_tchk_delay : public vvp_net_fun_t {
                      vvp_context_t context) override;
       const char* configure(vvp_fun_tchk_setuphold*changed, vvp_time64_t setup,
                      vvp_time64_t hold, bool negative);
+      const char* configure_initial();
       std::vector<vvp_fun_tchk_setuphold*> checks;
       vvp_time64_t shift = 0;
       bool unsupported_consumer = false;
@@ -181,6 +182,7 @@ class vvp_fun_tchk_setuphold : public vvp_net_fun_t {
       void violation(vvp_time64_t now, bool setup, vvp_time64_t interval,
                      vvp_time64_t limit);
       friend class __vpiTchkSetupHold;
+      bool approximate_qualified_hold();
       friend class vvp_fun_tchk_delay;
 };
 

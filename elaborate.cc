@@ -8680,7 +8680,8 @@ void PSetupHold::elaborate(Design*des, NetScope*scope) const
                   cerr << get_fileline() << ": error: nonpositive $setuphold window in "
                        << scope_path(scope) << "; using zero for HOLD." << endl;
                   hold_limit = 0.0;
-            } else if (hold_limit < 0.0 && (reference_condition || data_condition)) {
+            } else if (hold_limit < 0.0 && (reference_condition || data_condition) &&
+                       (!reference_edge || !data_edge)) {
                   cerr << get_fileline() << ": sorry: negative $setuphold hold limit in "
                        << scope_path(scope) << " is not currently supported; using zero." << endl;
                   hold_limit = 0.0;

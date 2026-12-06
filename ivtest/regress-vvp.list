@@ -783,6 +783,10 @@ setuphold_cond_history		vvp_tests/setuphold_cond_history.json
 setuphold_cond_negedge		vvp_tests/setuphold_cond_negedge.json
 setuphold_cond_reference	vvp_tests/setuphold_cond_reference.json
 setuphold_cond_sdf		vvp_tests/setuphold_cond_sdf.json
+setuphold_cond_signed		vvp_tests/setuphold_cond_signed.json
+setuphold_cond_signed_limits	vvp_tests/setuphold_cond_signed_limits.json
+setuphold_cond_signed_sdf		vvp_tests/setuphold_cond_signed_sdf.json
+setuphold_cond_signed_window	vvp_tests/setuphold_cond_signed_window.json
 setuphold_cond_timezero		vvp_tests/setuphold_cond_timezero.json
 setuphold_cond_transfer		vvp_tests/setuphold_cond_transfer.json
 setuphold_cond_truth		vvp_tests/setuphold_cond_truth.json
