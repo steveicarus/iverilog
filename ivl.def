@@ -203,10 +203,12 @@ ivl_path_condit
 ivl_path_condition_key
 ivl_path_condition_text
 ivl_path_delay
+ivl_path_destination_index
 ivl_path_is_condit
 ivl_path_is_parallel
 ivl_path_scope
 ivl_path_source
+ivl_path_source_bit
 ivl_path_source_negedge
 ivl_path_source_posedge
 

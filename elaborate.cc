@@ -7738,6 +7738,23 @@ static std::string ordinary_path_condition_key(Design*des, NetScope*scope,
       return {};
 }
 
+static bool module_path_bit(Design*des, NetScope*scope, const name_component_t&term,
+                            NetNet*net, int&index)
+{
+      PExpr*select = term.index.front().msb;
+      std::unique_ptr<NetExpr> expr(elab_and_eval(des, scope, select, -1, true));
+      auto val = dynamic_cast<NetEConst*>(expr.get());
+      long bit;
+      if (!val || !val->value().try_long(bit) || net->packed_dimensions() != 1 ||
+          net->unpacked_dimensions() || !net->sb_is_valid({}, bit) || (long)(int)bit != bit) {
+            cerr << select->get_fileline() << ": error: Expected an in-range constant module path bit." << endl;
+            des->errors += 1;
+            return false;
+      }
+      index = bit;
+      return true;
+}
+
 void PSpecPath::elaborate(Design*des, NetScope*scope) const
 {
       uint64_t delay_value[12];
@@ -7813,10 +7830,10 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
 	     * with multiple sources/destinations if all the paths are only a
 	     * single bit wide (a scalar or a one bit vector). */
 	    bool all_single = true;
-	    typedef std::vector<perm_string>::const_iterator str_vec_iter;
+	    typedef std::vector<name_component_t>::const_iterator str_vec_iter;
 	    for (str_vec_iter cur = src.begin();
 		 ( cur != src.end() && all_single); ++ cur) {
-		  const NetNet *psig = scope->find_signal(*cur);
+		  const NetNet *psig = scope->find_signal(cur->name);
 		    /* We will report a missing signal as invalid later. For
 		     * now assume it's a single bit. */
 		  if (psig == 0) continue;
@@ -7824,7 +7841,7 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
 	    }
 	    for (str_vec_iter cur = dst.begin();
 		 ( cur != dst.end() && all_single); ++ cur) {
-		  const NetNet *psig = scope->find_signal(*cur);
+		  const NetNet *psig = scope->find_signal(cur->name);
 		    /* The same as above for source paths. */
 		  if (psig == 0) continue;
 		  if (psig->vector_width() != 1) all_single = false;
@@ -7839,7 +7856,7 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
       }
 
 	/* Create all the various paths from the path specifier. */
-      typedef std::vector<perm_string>::const_iterator str_vector_iter;
+      typedef std::vector<name_component_t>::const_iterator str_vector_iter;
       for (str_vector_iter cur = dst.begin()
 		 ; cur != dst.end() ; ++ cur ) {
 
@@ -7852,7 +7869,7 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
 		  cerr << " from ";
 	    }
 
-	    NetNet*dst_sig = scope->find_signal(*cur);
+	    NetNet*dst_sig = scope->find_signal(cur->name);
 	    if (dst_sig == 0) {
 		  cerr << get_fileline() << ": error: No wire '"
 		       << *cur << "' in this module." << endl;
@@ -7860,7 +7877,10 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
 		  continue;
 	    }
 
-	    unsigned long dst_wid = dst_sig->vector_width();
+	    int dst_index = 0;
+            if (!cur->index.empty() && !module_path_bit(des, scope, *cur, dst_sig, dst_index))
+                  continue;
+            unsigned long dst_wid = cur->index.empty() ? dst_sig->vector_width() : 1;
 
 	    if (dst_sig->port_type() != NetNet::POUTPUT
 		&& dst_sig->port_type() != NetNet::PINOUT) {
@@ -7874,6 +7894,8 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
 					       src.size(), condit_sig,
 					       conditional, !full_flag_);
 	    path->set_line(*this);
+            path->dst_selected = !cur->index.empty();
+            path->dst_index = dst_index;
 	    path->sdf_condition = ordinary_path_condition_key(des, scope, condition,
 						path->sdf_condition_text);
 
@@ -7915,7 +7937,7 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
 	    unsigned idx = 0;
 	    for (str_vector_iter cur_src = src.begin()
 		       ; cur_src != src.end() ; ++ cur_src ) {
-		  NetNet*src_sig = scope->find_signal(*cur_src);
+		  NetNet*src_sig = scope->find_signal(cur_src->name);
 		  if (src_sig == 0) {
 			cerr << get_fileline() << ": error: No wire '"
 			     << *cur_src << "' in this module." << endl;
@@ -7928,7 +7950,20 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
 			cerr << src_sig->name();
 		  }
 
-		  if ( (src_sig->port_type() != NetNet::PINPUT)
+		  if (!cur_src->index.empty() || path->dst_selected) {
+                        if (full_flag_ || src.size() != 1 || dst.size() != 1 ||
+                            edge || data_source_expression ||
+                            cur_src->index.empty() || !path->dst_selected) {
+                              cerr << get_fileline() << ": sorry: selected module path requires a simple parallel pair of bit selects." << endl;
+                              des->errors += 1;
+                              continue;
+                        }
+                        if (!module_path_bit(des, scope, *cur_src, src_sig, path->src_index))
+                              continue;
+                        path->selected_source = src_sig;
+                  }
+
+                  if ( (src_sig->port_type() != NetNet::PINPUT)
 		    && (src_sig->port_type() != NetNet::PINOUT) ) {
 
 			cerr << get_fileline() << ": error: Path source "
@@ -7940,7 +7975,7 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
 		    // For a parallel connection the source and destination
 		    // must be the same width.
 		  if (! full_flag_) {
-			unsigned long src_wid = src_sig->vector_width();
+			unsigned long src_wid = cur_src->index.empty() ? src_sig->vector_width() : 1;
 			if (src_wid != dst_wid) {
 			      cerr << get_fileline() << ": error: For a "
 			              "parallel connection the "

@@ -588,6 +588,11 @@ extern ivl_island_t ivl_branch_island(ivl_branch_t obj);
  *    These functions return true if the source is edge sensitive.
  */
 extern ivl_scope_t ivl_path_scope(ivl_delaypath_t obj);
+/* For a selected source, return its declared port and write its HDL index.
+ * For a whole source return null. The source nexus may alias several ports. */
+extern ivl_signal_t ivl_path_source_bit(ivl_delaypath_t path, int*declared_index);
+/* A selected destination returns 1 and writes its declared HDL index. */
+extern int ivl_path_destination_index(ivl_delaypath_t path, int*declared_index);
 extern ivl_nexus_t ivl_path_source(ivl_delaypath_t obj);
 extern uint64_t ivl_path_delay(ivl_delaypath_t obj, ivl_path_edge_t pt);
 extern const char* ivl_path_condition_key(ivl_delaypath_t obj);

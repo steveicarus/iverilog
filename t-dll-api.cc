@@ -2004,6 +2004,19 @@ extern ivl_scope_t ivl_path_scope(ivl_delaypath_t obj)
       return obj->scope;
 }
 
+extern ivl_signal_t ivl_path_source_bit(ivl_delaypath_t path, int*index)
+{
+      if (path->selected_source) *index = path->src_index;
+      return path->selected_source;
+}
+
+extern int ivl_path_destination_index(ivl_delaypath_t path, int*index)
+{
+      if (!path->dst_selected) return 0;
+      *index = path->dst_index;
+      return 1;
+}
+
 extern ivl_nexus_t ivl_path_source(ivl_delaypath_t net)
 {
       assert(net);

@@ -26,6 +26,9 @@
 static ivl_signal_t find_path_source_port(ivl_delaypath_t path)
 {
       unsigned idx;
+      int index;
+      ivl_signal_t selected = ivl_path_source_bit(path, &index);
+      if (selected) return selected;
       ivl_nexus_t nex = ivl_path_source(path);
       ivl_scope_t path_scope = ivl_path_scope(path);
 
@@ -56,7 +59,7 @@ static ivl_signal_t find_path_source_port(ivl_delaypath_t path)
 * modpath record.
 */
 static void draw_modpath_record(const char*label, const char*driver,
-				ivl_signal_t path_sig)
+				ivl_signal_t path_sig, int lane)
 {
       unsigned idx;
       typedef const char*ccharp;
@@ -80,7 +83,29 @@ static void draw_modpath_record(const char*label, const char*driver,
       }
 
       fprintf(vvp_out, "  .scope S_%p;\n", ivl_path_scope(ivl_signal_path(path_sig,0)));
-      fprintf(vvp_out, "%s .modpath %u %s v%p_0", label, width, driver, path_sig);
+      if (lane >= 0) {
+            /* Data drive and source events are selected independently. */
+            fprintf(vvp_out, "%s/data .part %s, %u, 1;\n", label, driver, (unsigned)lane);
+            unsigned matches = 0;
+            for (idx = 0; idx < ivl_signal_npath(path_sig); ++idx) {
+                  ivl_delaypath_t path = ivl_signal_path(path_sig, idx);
+                  int dest, source;
+                  if (!ivl_path_destination_index(path, &dest) ||
+                      !ivl_path_source_bit(path, &source)) continue;
+                  if (lane != abs(dest - ivl_signal_packed_lsb(path_sig, 0))) continue;
+                  ivl_signal_t port = find_path_source_port(path);
+                  fprintf(vvp_out,"%s/src%u .part %s, %u, 1;\n",label,idx,
+                          src_drivers[idx],(unsigned)abs(source - ivl_signal_packed_lsb(port,0)));
+                  ++matches;
+            }
+            if (!matches) {
+                  fprintf(vvp_out,"%s .part %s, %u, 1;\n",label,driver,(unsigned)lane);
+                  goto done;
+            }
+            fprintf(vvp_out,"%s .modpath 1 %s/data v%p_0[%u]",label,label,path_sig,(unsigned)lane);
+      } else {
+            fprintf(vvp_out, "%s .modpath %u %s v%p_0", label, width, driver, path_sig);
+      }
 
       for (idx = 0 ;  idx < ivl_signal_npath(path_sig); idx += 1) {
 	    ivl_delaypath_t path = ivl_signal_path(path_sig, idx);
@@ -93,7 +118,12 @@ static void draw_modpath_record(const char*label, const char*driver,
 	    const char*edge = ppos == pneg ? "" : ppos ? " +" : " -";
 	    ivl_signal_t src_sig;
 
-	    fprintf(vvp_out, ",\n   %s%s", src_drivers[idx], edge);
+	    int source, dest;
+            if (lane >= 0) {
+                  if (!ivl_path_destination_index(path, &dest) ||
+                      lane != abs(dest - ivl_signal_packed_lsb(path_sig, 0))) continue;
+                  fprintf(vvp_out,",\n   %s/src%u%s",label,idx,edge);
+            } else fprintf(vvp_out, ",\n   %s%s", src_drivers[idx], edge);
 	    fprintf(vvp_out,
 		    " (%"PRIu64",%"PRIu64",%"PRIu64
 		    ", %"PRIu64",%"PRIu64",%"PRIu64
@@ -120,14 +150,48 @@ static void draw_modpath_record(const char*label, const char*driver,
 
 	    src_sig = find_path_source_port(path);
 	    fprintf(vvp_out, " v%p_0", src_sig);
+            if (lane >= 0 && ivl_path_source_bit(path, &source))
+                  fprintf(vvp_out,"[%u]",(unsigned)abs(source - ivl_signal_packed_lsb(src_sig,0)));
             const char*key = ivl_path_condition_key(path);
             if (key[0]) fprintf(vvp_out, " \"%s\"", vvp_mangle_name(key));
       }
 
       fprintf(vvp_out, ";\n");
 
+done:
       free(src_drivers);
       free(con_drivers);
+}
+
+static void draw_vector_paths(const char*label, const char*driver, ivl_signal_t sig)
+{
+      unsigned selected = 0;
+      for (unsigned i = 0; i < ivl_signal_npath(sig); ++i) {
+            int bit;
+            if (ivl_path_destination_index(ivl_signal_path(sig,i), &bit)) ++selected;
+      }
+      if (!selected) {
+            draw_modpath_record(label, driver, sig, -1);
+            return;
+      }
+      unsigned width = ivl_signal_width(sig);
+      if (selected != ivl_signal_npath(sig)) {
+            fprintf(stderr, "sorry: whole-vector and selected paths on the same destination require a common event policy.\n");
+            ++vvp_errors;
+            return;
+      }
+      char lane[128], previous[128], joined[128];
+      for (unsigned i = 0; i < width; ++i) {
+            snprintf(lane, sizeof lane, "%s/b%u", label, i);
+            draw_modpath_record(width == 1 ? label : lane, driver, sig, i);
+            if (i == 0) snprintf(previous, sizeof previous, "%s", lane);
+            else {
+                  if (i+1 == width) snprintf(joined,sizeof joined,"%s",label);
+                  else snprintf(joined,sizeof joined,"%s/j%u",label,i);
+                  fprintf(vvp_out,"%s .concat [%u 1 0 0], %s, %s;\n",joined,i,previous,lane);
+                  snprintf(previous,sizeof previous,"%s",joined);
+            }
+      }
 }
 
 struct modpath_item {
@@ -158,7 +222,7 @@ void cleanup_modpath(void)
 	    modpath_list = cur->next;
 
 	    snprintf(modpath_label, sizeof modpath_label, "V_%p_%u/m", cur->path_sig, cur->drive_index);
-	    draw_modpath_record(modpath_label, cur->drive_label, cur->path_sig);
+	    draw_vector_paths(modpath_label, cur->drive_label, cur->path_sig);
 	    free(cur->drive_label);
 	    free(cur);
       }

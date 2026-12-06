@@ -866,7 +866,12 @@ static void emit_specify_paths(ivl_scope_t scope, ivl_signal_t sig)
 	    if (negedge && !posedge) {
 		  fprintf(vlog_out, "negedge ");
 	    }
-	    emit_nexus_as_ca(scope, source, 0, 0);
+	    int bit;
+            ivl_signal_t port = ivl_path_source_bit(dpath, &bit);
+            if (port) {
+                  emit_id(ivl_signal_basename(port));
+                  fprintf(vlog_out, "[%d]", bit);
+            } else emit_nexus_as_ca(scope, source, 0, 0);
 	    if (ivl_path_is_parallel(dpath)) {
 		  fprintf(vlog_out, " =>");
 	    } else {
@@ -876,6 +881,7 @@ static void emit_specify_paths(ivl_scope_t scope, ivl_signal_t sig)
 	       * sensitive path so add a constant to get the syntax right. */
 	    if (posedge || negedge) fprintf(vlog_out, "(");
 	    emit_id(ivl_signal_basename(sig));
+	    if (ivl_path_destination_index(dpath, &bit)) fprintf(vlog_out, "[%d]", bit);
 	    if (posedge || negedge) fprintf(vlog_out, " : 1'bx /* Missing */)");
 	    fprintf(vlog_out, ") = (");
 	    emit_path_delay(scope, dpath);
