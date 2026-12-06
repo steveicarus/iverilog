@@ -3,7 +3,8 @@
     "source"        : "sv_vif_null_write.v",
     "iverilog-args" : [ "-g2005-sv" ],
     "gold"          : "sv_vif_null_write",
-    "vlog95"        : {
-        "gold"      : ""
+    "vlog95" : {
+        "__comment"     : "Virtual interfaces are not translated",
+        "type" : "CE"
     }
 }
