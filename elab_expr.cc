@@ -211,7 +211,8 @@ static NetExpr* elab_array_locator_method(Design* des, NetScope* scope,
 	    method_name == "find_last" || method_name == "find_last_index";
       ivl_variable_type_t ebase = ivl_type_base(element_type);
       bool elem_ok = method_supports_integral(element_type) ||
-	    (is_find && (ebase == IVL_VT_REAL || ebase == IVL_VT_STRING));
+	    (is_find && with_expr &&
+	     (ebase == IVL_VT_REAL || ebase == IVL_VT_STRING));
       if (!elem_ok) {
 	    cerr << loc.get_fileline() << ": sorry: " << kind << " "
 		 << method_name << "() for this element type ("
