@@ -2174,7 +2174,9 @@ static int load_next_input(void)
     if (isp->file) {
 	free(isp->path);
 	assert(isp->file_close);
-	isp->file_close(isp->file);
+	/* Closing a VHDL input pipe also waits for vhdlpp. */
+	if (isp->file_close(isp->file) != 0)
+	    error_count += 1;
     } else {
 	/* If I am printing line directives and I just finished
 	 * macro substitution, I should terminate the line and

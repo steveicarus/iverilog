@@ -1,0 +1,6 @@
+{
+    "__comment" : "This input is intentionally absent.",
+    "type" : "CE",
+    "iverilog-args" : [ "-E" ],
+    "source" : "missing_preprocess_input.vhd"
+}
