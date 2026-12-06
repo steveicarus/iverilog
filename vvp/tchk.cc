@@ -439,6 +439,7 @@ const char* vvp_fun_tchk_delay::configure(vvp_fun_tchk_setuphold*changed,
                   const auto s = check == changed ? setup : check->setup_limit_;
                   const auto h = check == changed ? hold : check->hold_limit_;
                   const bool neg = check == changed ? negative : check->negative_hold;
+                  if (check->reference_shift) return refused;
                   if (!s && !h) continue; // disabled until a nonzero limit is applied
                   if (s <= next || (!neg && h > UINT64_MAX - next)) return refused;
             }
@@ -469,9 +470,44 @@ const char* vvp_fun_tchk_delay::configure(vvp_fun_tchk_setuphold*changed,
       return nullptr;
 }
 
+// A reference shift r translates the raw (setup, hold) window to
+// (setup+r, hold-r). Keep both sides strictly positive, unless disabled.
+static bool reference_limits_fit(vvp_time64_t r, vvp_time64_t setup,
+                                 bool negative_setup, vvp_time64_t hold)
+{
+      // A one-sided zero SETUP preserves the existing same-slot event order;
+      // moving the reference could convert that case into a safe endpoint.
+      if (!setup) return !hold;
+      return hold > r && (negative_setup ? setup < r : setup <= UINT64_MAX - r);
+}
+
+bool vvp_fun_tchk_setuphold::accepts_reference_shift(vvp_time64_t shift) const
+{
+      // The reference-only representation leaves this data source unshifted,
+      // including when it feeds a check on a different clock.
+      for (auto*peer : data_transport->checks)
+            if (peer->negative_hold) return false;
+      return reference_limits_fit(shift, setup_limit_, negative_setup, hold_limit_);
+}
+
+void vvp_fun_tchk_setuphold::approximate_negative_setup()
+{
+      if (!negative_setup) return;
+      assert(vpi_tchk && vpi_tchk->file_idx_ < file_names.size());
+      vpi_printf("%s:%u: sorry: incompatible shared delayed-reference constraints on "
+                 "$setuphold in %s; using zero for negative SETUP.\n",
+                 file_names[vpi_tchk->file_idx_], vpi_tchk->lineno_,
+                 vpi_get_str(vpiFullName, vpi_tchk->scope_));
+      negative_setup = false;
+      setup_limit_ = 0;
+}
+
 const char* vvp_fun_tchk_setuphold::configure(vvp_time64_t setup, vvp_time64_t hold,
                                       bool negative)
 {
+      if (reference_shift && (negative ||
+          !reference_limits_fit(reference_shift, setup, false, hold)))
+            return "replacement limits do not fit the static SETUPHOLD reference shift";
       if (const char*error = data_transport->configure(this, setup, hold, negative))
             return error;
       setup_limit_ = setup;
@@ -500,8 +536,10 @@ void vvp_fun_tchk_setuphold::recv_vec4(vvp_net_ptr_t port,
                                        const vvp_vector4_t& value,
                                        vvp_context_t)
 {
-      assert(port.port() < 3 && value.size() == 1 && vpi_tchk);
+      assert(port.port() < 4 && value.size() == 1 && vpi_tchk);
       unsigned index = port.port();
+      if (index == 0 && reference_shift) return;
+      if (index == 3) index = 0;
       if ((index == 2 && !data_transport->shift) ||
           (index == 1 && data_transport->shift)) return;
       if (index == 2) index = 1;
@@ -511,9 +549,8 @@ void vvp_fun_tchk_setuphold::recv_vec4(vvp_net_ptr_t port,
       assert(reference && data);
 
       // With zero transport an alias has one physical delivery for both
-      // roles. A shifted data event arrives separately, even when both raw
-      // ports are wired to the same signal.
-      if (!data_transport->shift && reference->node == data->node) {
+      // roles. A shifted event arrives separately even for tied raw ports.
+      if (!reference_shift && !data_transport->shift && reference->node == data->node) {
             if (index != 0) return;
             bool ref_event = tchk_event_matches(reference_edge_, previous_[0], next);
             bool data_event = tchk_event_matches(data_edge_, previous_[0], next);
@@ -553,9 +590,16 @@ void vvp_fun_tchk_setuphold::process_events(bool reference_event, bool data_even
       // events in either order. With a zero side, retain the corresponding
       // standalone window; two zero limits therefore never violate.
       if (!setup_limit_ && !hold_limit_) return;
-      const auto setup = setup_limit_ - data_transport->shift;
-      const auto hold = negative_hold ? data_transport->shift - hold_limit_
-                                      : data_transport->shift + hold_limit_;
+      vvp_time64_t setup, hold;
+      if (reference_shift) {
+            setup = negative_setup ? reference_shift - setup_limit_
+                                   : reference_shift + setup_limit_;
+            hold = hold_limit_ - reference_shift;
+      } else {
+            setup = setup_limit_ - data_transport->shift;
+            hold = negative_hold ? data_transport->shift - hold_limit_
+                                 : data_transport->shift + hold_limit_;
+      }
       bool setup_violation = false;
       bool hold_violation = false;
       vvp_time64_t setup_interval = 0, hold_interval = 0;

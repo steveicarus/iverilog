@@ -8616,14 +8616,16 @@ void PSetupHold::elaborate(Design*des, NetScope*scope) const
                                         : nullptr;
             if (!reference || !data || (notifier_ && !notifier)) return;
             double setup_limit = 0.0, hold_limit = 0.0;
+            const bool unconditional = !reference_condition && !data_condition;
             if (!timing_check_constant(des, scope, setup_limit_.get(), *this,
-                                       "$setuphold", "setup limit", setup_limit, true) ||
+                                       "$setuphold", "setup limit", setup_limit, true,
+                                       unconditional) ||
                 !timing_check_constant(des, scope, hold_limit_.get(), *this,
                                        "$setuphold", "hold limit", hold_limit, true, true)) return;
             // Limits round in the cell; pin events can arrive on the finer
-            // simulation grid. Preserve SETUP when recovering an invalid pair.
+            // simulation grid. Recover the negative component of an invalid pair.
             const double scale = std::pow(10.0, scope->time_unit() - scope->time_precision());
-            const double setup = std::floor(setup_limit * scale + 0.5);
+            double setup = std::floor(std::fabs(setup_limit) * scale + 0.5);
             const double hold = std::floor(std::fabs(hold_limit) * scale + 0.5);
             // Do not turn an unrepresentable negative magnitude into a valid zero.
             const long double global_scale = std::pow(10.0L, scope->time_precision() - des->get_precision());
@@ -8632,6 +8634,12 @@ void PSetupHold::elaborate(Design*des, NetScope*scope) const
                        << scope_path(scope) << "." << endl;
                   des->errors += 1;
                   return;
+            }
+            if (setup_limit < 0.0 && (hold_limit <= 0.0 || setup >= hold)) {
+                  cerr << get_fileline() << ": sorry: negative $setuphold setup limit in "
+                       << scope_path(scope) << " is not currently supported; using zero." << endl;
+                  setup_limit = 0.0;
+                  setup = 0.0;
             }
             if (hold_limit < 0.0 && hold != 0 && setup <= hold) {
                   cerr << get_fileline() << ": error: nonpositive $setuphold window in "

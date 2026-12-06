@@ -1,0 +1,7 @@
+work/vlog95.v:54: sorry: incompatible shared delayed-reference constraints on $setuphold in tb; using zero for negative SETUP.
+SHC_OBJECT tb setuphold clk/posedge d/posedge limit=0 ticks=0 limit=64 ticks=64 events=1
+SHC_OBJECT tb setuphold clk/posedge d/negedge limit=0 ticks=0 limit=236 ticks=236 events=0
+Timing violation: $setuphold hold at 1000 (module units), interval=0 limit=64, work/vlog95.v:53, scope=tb
+SHC_VIOLATION 0 1000
+SHC_COMPLETE objects=2 callbacks=1
+PASSED

@@ -1,0 +1,8 @@
+{
+    "type": "normal",
+    "gold": "setuphold_shared_reference_fallback",
+    "vlog95": {"gold": "setuphold_shared_reference_fallback-vlog95"},
+    "source": "setuphold_shared_reference_fallback.v",
+    "iverilog-args": ["-g2012", "-gspecify", "-Ttyp", "-s", "tb"],
+    "vpi-sources": ["vpi/setuphold_audit.c"]
+}
