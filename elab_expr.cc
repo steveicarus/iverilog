@@ -209,9 +209,12 @@ static NetExpr* elab_array_locator_method(Design* des, NetScope* scope,
       bool is_find = method_name == "find" || method_name == "find_index" ||
 	    method_name == "find_first" || method_name == "find_first_index" ||
 	    method_name == "find_last" || method_name == "find_last_index";
+      bool is_agg = method_name == "unique" ||
+	    method_name == "unique_index" ||
+	    method_name == "min" || method_name == "max";
       ivl_variable_type_t ebase = ivl_type_base(element_type);
       bool elem_ok = method_supports_integral(element_type) ||
-	    (is_find && with_expr &&
+	    ((is_find || is_agg) && with_expr &&
 	     (ebase == IVL_VT_REAL || ebase == IVL_VT_STRING));
       if (!elem_ok) {
 	    cerr << loc.get_fileline() << ": sorry: " << kind << " "
