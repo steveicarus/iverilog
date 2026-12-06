@@ -498,10 +498,6 @@ static int queue_with_as_index(enum queue_locator_with_mode_e mode)
 	     mode == QUEUE_WITH_UNIQUE_INDEX;
 }
 
-static int queue_with_is_find(enum queue_locator_with_mode_e mode)
-{
-      return mode <= QUEUE_WITH_FIND_LAST_INDEX;
-}
 
 /* On predicate match: append value/index and continue or stop. */
 static void emit_queue_with_on_match(enum queue_locator_with_mode_e mode,
@@ -575,9 +571,15 @@ static void emit_queue_with_finish(enum queue_locator_with_mode_e mode,
 				   int is_prop, unsigned elem_wid,
 				   int is_real, int is_string)
 {
+      const char* tcode = is_real ? "r" : (is_string ? "s" : "v");
       if (mode == QUEUE_WITH_UNIQUE || mode == QUEUE_WITH_UNIQUE_INDEX) {
-	    unsigned wid = (mode == QUEUE_WITH_UNIQUE_INDEX) ? 32 : elem_wid;
-	    fprintf(vvp_out, "    %%queue/unique/obj/v %u;\n", wid);
+	    if (mode == QUEUE_WITH_UNIQUE_INDEX) {
+		  /* The temp queue holds 32 bit indices, always vec4. */
+		  fprintf(vvp_out, "    %%queue/unique/obj/v 32;\n");
+	    } else {
+		  fprintf(vvp_out, "    %%queue/unique/obj/%s %u;\n", tcode,
+			  elem_wid);
+	    }
 	    if (is_prop) {
 		  fprintf(vvp_out, "    %%pop/obj 1, 1;\n");
 	    }
@@ -585,7 +587,8 @@ static void emit_queue_with_finish(enum queue_locator_with_mode_e mode,
       }
       if (mode == QUEUE_WITH_MIN || mode == QUEUE_WITH_MAX) {
 	    const char* opname = (mode == QUEUE_WITH_MIN) ? "min" : "max";
-	    fprintf(vvp_out, "    %%queue/%s/obj/v %u;\n", opname, elem_wid);
+	    fprintf(vvp_out, "    %%queue/%s/obj/%s %u;\n", opname, tcode,
+		    elem_wid);
 	    if (is_prop) {
 		  fprintf(vvp_out, "    %%pop/obj 1, 1;\n");
 	    }
@@ -649,9 +652,7 @@ static int eval_queue_method_find_with(ivl_expr_t expr)
       enum queue_locator_with_mode_e mode =
 	    queue_locator_with_mode_from_name(name);
       if ((int) mode < 0) return 1;
-      if (is_string && !queue_with_is_find(mode)) return 1;
-      if (is_real && !queue_with_is_find(mode) &&
-	  mode != UPARR_WITH_SUM && mode != UPARR_WITH_PRODUCT)
+      if (is_string && (mode == UPARR_WITH_SUM || mode == UPARR_WITH_PRODUCT))
 	    return 1;
       unsigned word_wid = (is_real || is_string) ? 0 : elem_wid;
       unsigned empty_wid = queue_with_as_index(mode) ? 32

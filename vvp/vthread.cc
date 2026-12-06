@@ -7158,6 +7158,196 @@ static vvp_queue_vec4* queue_run_min_max_src(SRC* src, unsigned wid, bool want_m
       return dst;
 }
 
+template <class SRC> static vvp_queue_real*
+queue_run_unique_real_src(SRC* src)
+{
+      vvp_queue_real* dst = new vvp_queue_real();
+      if (!src) return dst;
+      size_t n = src->get_size();
+      for (size_t i = 0; i < n; i += 1) {
+	    double vi;
+	    src->get_word(i, vi);
+	    bool seen = false;
+	    for (size_t j = 0; j < i; j += 1) {
+		  double vj;
+		  src->get_word(j, vj);
+		  if (vi == vj) { seen = true; break; }
+	    }
+	    if (seen) continue;
+	    dst->push_back(vi, 0);
+      }
+      return dst;
+}
+
+
+template <class SRC> static vvp_queue_string*
+queue_run_unique_string_src(SRC* src)
+{
+      vvp_queue_string* dst = new vvp_queue_string();
+      if (!src) return dst;
+      size_t n = src->get_size();
+      for (size_t i = 0; i < n; i += 1) {
+	    std::string vi;
+	    src->get_word(i, vi);
+	    bool seen = false;
+	    for (size_t j = 0; j < i; j += 1) {
+		  std::string vj;
+		  src->get_word(j, vj);
+		  if (vi == vj) { seen = true; break; }
+	    }
+	    if (seen) continue;
+	    dst->push_back(vi, 0);
+      }
+      return dst;
+}
+
+
+template <class SRC> static vvp_queue_real*
+queue_run_min_max_real_src(SRC* src, bool want_max)
+{
+      vvp_queue_real* dst = new vvp_queue_real();
+      if (!src || src->get_size() == 0) return dst;
+      double best;
+      src->get_word(0, best);
+      size_t n = src->get_size();
+      for (size_t i = 1; i < n; i += 1) {
+	    double v;
+	    src->get_word(i, v);
+	    bool replace = want_max ? (v > best) : (v < best);
+	    if (replace) best = v;
+      }
+      dst->push_back(best, 0);
+      return dst;
+}
+
+template <class SRC> static vvp_queue_string*
+queue_run_min_max_string_src(SRC* src, bool want_max)
+{
+      vvp_queue_string* dst = new vvp_queue_string();
+      if (!src || src->get_size() == 0) return dst;
+      std::string best;
+      src->get_word(0, best);
+      size_t n = src->get_size();
+      for (size_t i = 1; i < n; i += 1) {
+	    std::string v;
+	    src->get_word(i, v);
+	    bool replace = want_max ? (v > best) : (v < best);
+	    if (replace) best = v;
+      }
+      dst->push_back(best, 0);
+      return dst;
+}
+
+bool of_QUEUE_UNIQUE_OBJ_R(vthread_t thr, vvp_code_t cp)
+{
+      (void) cp;
+      vvp_object_t src_obj;
+      thr->pop_object(src_obj);
+      vvp_darray* dsrc = src_obj.peek<vvp_darray>();
+      vvp_queue_real* dst;
+      vvp_queue_real* q = dynamic_cast<vvp_queue_real*>(dsrc);
+      if (q) {
+	    dst = queue_run_unique_real_src(q);
+      } else {
+	    vvp_darray_real* a = dynamic_cast<vvp_darray_real*>(dsrc);
+	    dst = a ? queue_run_unique_real_src(a) : new vvp_queue_real();
+      }
+      thr->push_object(vvp_object_t(dst));
+      return true;
+}
+
+bool of_QUEUE_UNIQUE_OBJ_S(vthread_t thr, vvp_code_t cp)
+{
+      (void) cp;
+      vvp_object_t src_obj;
+      thr->pop_object(src_obj);
+      vvp_darray* dsrc = src_obj.peek<vvp_darray>();
+      vvp_queue_string* dst;
+      vvp_queue_string* q = dynamic_cast<vvp_queue_string*>(dsrc);
+      if (q) {
+	    dst = queue_run_unique_string_src(q);
+      } else {
+	    vvp_darray_string* a = dynamic_cast<vvp_darray_string*>(dsrc);
+	    dst = a ? queue_run_unique_string_src(a) : new vvp_queue_string();
+      }
+      thr->push_object(vvp_object_t(dst));
+      return true;
+}
+
+bool of_QUEUE_MIN_OBJ_R(vthread_t thr, vvp_code_t cp)
+{
+      (void) cp;
+      vvp_object_t src_obj;
+      thr->pop_object(src_obj);
+      vvp_darray* dsrc = src_obj.peek<vvp_darray>();
+      vvp_queue_real* dst;
+      vvp_queue_real* q = dynamic_cast<vvp_queue_real*>(dsrc);
+      if (q) {
+	    dst = queue_run_min_max_real_src(q, false);
+      } else {
+	    vvp_darray_real* a = dynamic_cast<vvp_darray_real*>(dsrc);
+	    dst = a ? queue_run_min_max_real_src(a, false) : new vvp_queue_real();
+      }
+      thr->push_object(vvp_object_t(dst));
+      return true;
+}
+
+bool of_QUEUE_MIN_OBJ_S(vthread_t thr, vvp_code_t cp)
+{
+      (void) cp;
+      vvp_object_t src_obj;
+      thr->pop_object(src_obj);
+      vvp_darray* dsrc = src_obj.peek<vvp_darray>();
+      vvp_queue_string* dst;
+      vvp_queue_string* q = dynamic_cast<vvp_queue_string*>(dsrc);
+      if (q) {
+	    dst = queue_run_min_max_string_src(q, false);
+      } else {
+	    vvp_darray_string* a = dynamic_cast<vvp_darray_string*>(dsrc);
+	    dst = a ? queue_run_min_max_string_src(a, false)
+		    : new vvp_queue_string();
+      }
+      thr->push_object(vvp_object_t(dst));
+      return true;
+}
+
+bool of_QUEUE_MAX_OBJ_R(vthread_t thr, vvp_code_t cp)
+{
+      (void) cp;
+      vvp_object_t src_obj;
+      thr->pop_object(src_obj);
+      vvp_darray* dsrc = src_obj.peek<vvp_darray>();
+      vvp_queue_real* dst;
+      vvp_queue_real* q = dynamic_cast<vvp_queue_real*>(dsrc);
+      if (q) {
+	    dst = queue_run_min_max_real_src(q, true);
+      } else {
+	    vvp_darray_real* a = dynamic_cast<vvp_darray_real*>(dsrc);
+	    dst = a ? queue_run_min_max_real_src(a, true) : new vvp_queue_real();
+      }
+      thr->push_object(vvp_object_t(dst));
+      return true;
+}
+
+bool of_QUEUE_MAX_OBJ_S(vthread_t thr, vvp_code_t cp)
+{
+      (void) cp;
+      vvp_object_t src_obj;
+      thr->pop_object(src_obj);
+      vvp_darray* dsrc = src_obj.peek<vvp_darray>();
+      vvp_queue_string* dst;
+      vvp_queue_string* q = dynamic_cast<vvp_queue_string*>(dsrc);
+      if (q) {
+	    dst = queue_run_min_max_string_src(q, true);
+      } else {
+	    vvp_darray_string* a = dynamic_cast<vvp_darray_string*>(dsrc);
+	    dst = a ? queue_run_min_max_string_src(a, true)
+		    : new vvp_queue_string();
+      }
+      thr->push_object(vvp_object_t(dst));
+      return true;
+}
+
 bool of_QUEUE_FIND_V(vthread_t thr, vvp_code_t cp)
 {
       vvp_vector4_t cmp = thr->pop_vec4();
