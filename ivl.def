@@ -94,6 +94,7 @@ ivl_hold_data
 ivl_hold_data_condition
 ivl_hold_data_condition_kind
 ivl_hold_data_edge
+ivl_hold_data_index
 ivl_hold_file
 ivl_hold_limit
 ivl_hold_lineno
@@ -343,6 +344,7 @@ ivl_setup_data
 ivl_setup_data_condition
 ivl_setup_data_condition_kind
 ivl_setup_data_edge
+ivl_setup_data_index
 ivl_setup_file
 ivl_setup_limit
 ivl_setup_lineno

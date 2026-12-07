@@ -2472,12 +2472,15 @@ static void draw_two_event_conditions(ivl_signal_t reference,
 static void draw_setup_in_scope(ivl_setup_t check)
 {
       ivl_signal_t notifier = ivl_setup_notifier(check);
-      fprintf(vvp_out, "    .tchk_setup %u %u, \"%s\", v%p_0, \"%s\", v%p_0, %.17e, ",
+      fprintf(vvp_out, "    .tchk_setup %u %u, \"%s\", v%p_0, \"%s\", v%p_0",
               ivl_file_table_index(ivl_setup_file(check)), ivl_setup_lineno(check),
               two_event_edge(ivl_setup_reference_edge(check)),
               ivl_setup_reference(check),
-              two_event_edge(ivl_setup_data_edge(check)), ivl_setup_data(check),
-              ivl_setup_limit(check));
+              two_event_edge(ivl_setup_data_edge(check)), ivl_setup_data(check));
+      int bit;
+      if (ivl_setup_data_index(check, &bit))
+            fprintf(vvp_out, "[%u]", (unsigned)abs(bit - ivl_signal_packed_lsb(ivl_setup_data(check), 0)));
+      fprintf(vvp_out, ", %.17e, ", ivl_setup_limit(check));
       if (notifier) fprintf(vvp_out, "v%p_0", notifier);
       else fprintf(vvp_out, "\"\"");
       draw_two_event_conditions(ivl_setup_reference_condition(check),
@@ -2490,12 +2493,15 @@ static void draw_setup_in_scope(ivl_setup_t check)
 static void draw_hold_in_scope(ivl_hold_t check)
 {
       ivl_signal_t notifier = ivl_hold_notifier(check);
-      fprintf(vvp_out, "    .tchk_hold %u %u, \"%s\", v%p_0, \"%s\", v%p_0, %.17e, ",
+      fprintf(vvp_out, "    .tchk_hold %u %u, \"%s\", v%p_0, \"%s\", v%p_0",
               ivl_file_table_index(ivl_hold_file(check)), ivl_hold_lineno(check),
               two_event_edge(ivl_hold_reference_edge(check)),
               ivl_hold_reference(check),
-              two_event_edge(ivl_hold_data_edge(check)), ivl_hold_data(check),
-              ivl_hold_limit(check));
+              two_event_edge(ivl_hold_data_edge(check)), ivl_hold_data(check));
+      int bit;
+      if (ivl_hold_data_index(check, &bit))
+            fprintf(vvp_out, "[%u]", (unsigned)abs(bit - ivl_signal_packed_lsb(ivl_hold_data(check), 0)));
+      fprintf(vvp_out, ", %.17e, ", ivl_hold_limit(check));
       if (notifier) fprintf(vvp_out, "v%p_0", notifier);
       else fprintf(vvp_out, "\"\"");
       draw_two_event_conditions(ivl_hold_reference_condition(check),

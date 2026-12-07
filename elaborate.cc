@@ -7738,8 +7738,8 @@ static std::string ordinary_path_condition_key(Design*des, NetScope*scope,
       return {};
 }
 
-static bool module_path_bit(Design*des, NetScope*scope, const name_component_t&term,
-                            NetNet*net, int&index)
+static bool constant_packed_bit(Design*des, NetScope*scope, const name_component_t&term,
+                                NetNet*net, int&index, const char*role = "module path")
 {
       PExpr*select = term.index.front().msb;
       std::unique_ptr<NetExpr> expr(elab_and_eval(des, scope, select, -1, true));
@@ -7747,7 +7747,7 @@ static bool module_path_bit(Design*des, NetScope*scope, const name_component_t&t
       long bit;
       if (!val || !val->value().try_long(bit) || net->packed_dimensions() != 1 ||
           net->unpacked_dimensions() || !net->sb_is_valid({}, bit) || (long)(int)bit != bit) {
-            cerr << select->get_fileline() << ": error: Expected an in-range constant module path bit." << endl;
+            cerr << select->get_fileline() << ": error: Expected an in-range constant " << role << " bit." << endl;
             des->errors += 1;
             return false;
       }
@@ -7878,7 +7878,7 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
 	    }
 
 	    int dst_index = 0;
-            if (!cur->index.empty() && !module_path_bit(des, scope, *cur, dst_sig, dst_index))
+            if (!cur->index.empty() && !constant_packed_bit(des, scope, *cur, dst_sig, dst_index))
                   continue;
             unsigned long dst_wid = cur->index.empty() ? dst_sig->vector_width() : 1;
 
@@ -7967,7 +7967,7 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
                         if (scalar_edge) {
                               path->scalar_bitpath_source = src_sig;
                         } else {
-                              if (!module_path_bit(des, scope, *cur_src, src_sig, path->src_index))
+                              if (!constant_packed_bit(des, scope, *cur_src, src_sig, path->src_index))
                                     continue;
                               path->selected_source = src_sig;
                         }
@@ -8263,6 +8263,27 @@ static bool timing_check_event(Design*des, NetScope*scope, const LineInfo&loc,
       return true;
 }
 
+// A bit-selected standalone data event retains the vector and the HDL index.
+static NetNet* standalone_data_port(Design*des, NetScope*scope,
+                                   const pform_name_t&name, const LineInfo&loc,
+                                   const char*kind, bool&selected, int&index)
+{
+      if (name.size() != 1 || name.front().index.size() != 1 ||
+          name.front().index.front().sel != index_component_t::SEL_BIT)
+            return timing_check_signal(des, scope, name, loc, kind, false, "data");
+      NetNet*net = scope->find_signal(name.front().name);
+      if (!net || net->packed_dimensions() != 1 || net->unpacked_dimensions() ||
+          (net->data_type() != IVL_VT_LOGIC && net->data_type() != IVL_VT_BOOL)) {
+            cerr << loc.get_fileline() << ": error: " << kind
+                 << " data bit requires a local packed logic or bit vector." << endl;
+            des->errors += 1;
+            return nullptr;
+      }
+      if (!constant_packed_bit(des, scope, name.front(), net, index, "timing-check data")) return nullptr;
+      selected = true;
+      return net;
+}
+
 void PSetup::elaborate(Design*des, NetScope*scope) const
 {
       if (!gn_specify_blocks_flag) return;
@@ -8277,8 +8298,10 @@ void PSetup::elaborate(Design*des, NetScope*scope) const
             return;
       NetNet*reference = timing_check_signal(des, scope, reference_->name,
                                              *this, "$setup", false);
-      NetNet*data = timing_check_signal(des, scope, data_->name,
-                                        *this, "$setup", false, "data");
+      bool selected = false;
+      int data_index = 0;
+      NetNet*data = standalone_data_port(des, scope, data_->name, *this,
+                                       "$setup", selected, data_index);
       NetNet*notifier = notifier_ ? timing_check_signal(des, scope, *notifier_,
                                                        *this, "$setup", true)
                                   : nullptr;
@@ -8291,6 +8314,8 @@ void PSetup::elaborate(Design*des, NetScope*scope) const
                                           limit, reference_condition,
                                           reference_condition_kind,
                                           data_condition, data_condition_kind));
+      check->data_selected = selected;
+      check->data_index = data_index;
       check->set_line(*this);
       scope->add_setup(std::move(check));
 }
@@ -8309,8 +8334,10 @@ void PHold::elaborate(Design*des, NetScope*scope) const
             return;
       NetNet*reference = timing_check_signal(des, scope, reference_->name,
                                              *this, "$hold", false);
-      NetNet*data = timing_check_signal(des, scope, data_->name,
-                                        *this, "$hold", false, "data");
+      bool selected = false;
+      int data_index = 0;
+      NetNet*data = standalone_data_port(des, scope, data_->name, *this,
+                                       "$hold", selected, data_index);
       NetNet*notifier = notifier_ ? timing_check_signal(des, scope, *notifier_,
                                                        *this, "$hold", true)
                                   : nullptr;
@@ -8323,6 +8350,8 @@ void PHold::elaborate(Design*des, NetScope*scope) const
                                           limit, reference_condition,
                                           reference_condition_kind,
                                           data_condition, data_condition_kind));
+      check->data_selected = selected;
+      check->data_index = data_index;
       check->set_line(*this);
       scope->add_hold(std::move(check));
 }

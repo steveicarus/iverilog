@@ -726,7 +726,8 @@ static int sdf_tchk_terminal_matches(vpiHandle check, int role,
       if (!term || (port.vpi_edge != vpiNoEdge &&
                     vpi_get(vpiEdge, term) != port.vpi_edge)) return 0;
       vpiHandle signal = vpi_handle(vpiExpr, term);
-      return signal && !strcmp(port.string_val, vpi_get_str(vpiName, signal)) &&
+      struct sdf_path_port endpoint = {port.string_val, port.selected, port.index, port.vpi_edge};
+      return signal && port.string_val && path_terminal_matches(endpoint, signal) &&
             sdf_tchk_condition_matches(term, event.condition);
 }
 
