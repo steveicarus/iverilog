@@ -785,6 +785,7 @@ setuphold_cond_transfer		vvp_tests/setuphold_cond_transfer.json
 setuphold_cond_truth		vvp_tests/setuphold_cond_truth.json
 setuphold_cond_zero		vvp_tests/setuphold_cond_zero.json
 setuphold_delayed_aliases	vvp_tests/setuphold_delayed_aliases.json
+setuphold_delayed_data_burst	vvp_tests/setuphold_delayed_data_burst.json
 setuphold_hdl_alias		vvp_tests/setuphold_hdl_alias.json
 setuphold_hdl_boundaries	vvp_tests/setuphold_hdl_boundaries.json
 setuphold_hdl_constants		vvp_tests/setuphold_hdl_constants.json
