@@ -21,7 +21,6 @@
  */
 
 extern int sdflex(void);
-static void yyerror(const char*msg);
 # include  "vpi_user.h"
 # include  "sdf_parse_priv.h"
 # include  "sdf_priv.h"
@@ -29,6 +28,8 @@ static void yyerror(const char*msg);
 # include  <string.h>
 # include  <stdlib.h>
 # include  "ivl_alloc.h"
+
+static void yyerror(struct sdf_parse_progress*progress, const char*msg);
 
 /* Each delay block selects its INTERCONNECT update mode before its entries
    are reduced. A following ABSOLUTE block restores replacement semantics. */
@@ -215,6 +216,8 @@ static void warn_timing_check_logical_not(const char* kind, int line)
 
 %type <delval_list> delval_list
 
+%parse-param {struct sdf_parse_progress*progress}
+
 %left K_LOR
 %left K_LAND
 %left K_EQ K_NE K_CEQ K_CNE
@@ -394,7 +397,8 @@ cell_list
 
 cell
   : '(' K_CELL celltype cell_instance
-      { sdf_select_instance($3, $4, @4.first_line); /* find the instance in the design */}
+      { progress->last_instance_line = @4.first_line;
+        sdf_select_instance($3, $4, @4.first_line); }
     timing_spec_list_opt
     ')'
       { free($3);
@@ -826,7 +830,9 @@ signed_real_number
 
 %%
 
-void yyerror(const char*msg)
+void yyerror(struct sdf_parse_progress*progress, const char*msg)
 {
-      vpi_printf("SDF ERROR: %s: Too many errors: %s\n", sdf_parse_path, msg);
+      if (!progress->first_error_line)
+            progress->first_error_line = yylloc.first_line;
+      vpi_printf("SDF ERROR: %s:%d: %s\n", sdf_parse_path, yylloc.first_line, msg);
 }

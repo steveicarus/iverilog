@@ -728,6 +728,7 @@ sdf_interconnect_scope_up_output	vvp_tests/sdf_interconnect_scope_up_output.json
 sdf_iopath_empty		vvp_tests/sdf_iopath_empty.json
 sdf_iopath_partial_ticks	vvp_tests/sdf_iopath_partial_ticks.json
 sdf_multidriver_readback	vvp_tests/sdf_multidriver_readback.json
+sdf_parse_progress		vvp_tests/sdf_parse_progress.json
 sdf_path_literal_brackets	vvp_tests/sdf_path_literal_brackets.json
 sdf_selected_bits	vvp_tests/sdf_selected_bits.json
 sdf_selected_condelse	vvp_tests/sdf_selected_condelse.json
