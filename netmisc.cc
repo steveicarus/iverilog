@@ -1052,8 +1052,13 @@ NetExpr* elab_and_eval(Design*des, NetScope*scope, PExpr*pe,
 	    switch (cast_type) {
 		case IVL_VT_DARRAY:
 		case IVL_VT_QUEUE:
-		  if ((expr_type == IVL_VT_DARRAY) || (expr_type == IVL_VT_QUEUE))
-			return tmp;
+		  if ((expr_type == IVL_VT_DARRAY) || (expr_type == IVL_VT_QUEUE)) {
+			  // Unknown types are resolved by the caller; a known
+			  // element type mismatch is an error, like a direct copy.
+			if (tmp->net_type() == 0)
+			      return tmp;
+			break;
+		  }
 
 		  // This is needed to handle the special case of `'{}` which
 		  // gets elaborated to NetENull.
