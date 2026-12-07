@@ -24,6 +24,13 @@
  * used to share declarations between the parse and the lexor.
  */
 
+/* Per-file parser progress. An INSTANCE can be parsed without matching a
+   simulation object, and entries can take effect before their CELL closes. */
+struct sdf_parse_progress {
+      int first_error_line;
+      int last_instance_line;
+};
+
 /* Owned annotation identity while parsing a COND expression. */
 enum sdf_cond_kind {
       SDF_COND_UNSUPPORTED,

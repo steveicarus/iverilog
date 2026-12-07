@@ -1,0 +1,23 @@
+SDF ERROR: ivltests/sdf_parse_progress.sdf:6: syntax error
+SDF ERROR: ivltests/sdf_parse_progress.sdf:6: Syntax error in TIMINGCHECK SPEC
+SDF ERROR: ivltests/sdf_parse_progress.sdf:4: Syntax error in CELL
+SDF ERROR: ivltests/sdf_parse_progress.sdf:1: Invalid DELAYFILE format
+SDF ERROR: ivltests/sdf_parse_progress.sdf: SDF parsing stopped. Earlier annotation updates remain in effect. First parser error at line 6. Last INSTANCE processed at line 4.
+PATH top.first 11 13
+PATH top.middle 17 19
+PATH top.last_cell 41 43
+PIN first 1 111
+PIN middle 1 117
+PIN last_cell 1 141
+PIN first 0 213
+PIN middle 0 219
+PIN last_cell 0 243
+PATH top.first 11 13
+PATH top.middle 17 19
+PATH top.last_cell 31 37
+PIN first 1 311
+PIN middle 1 317
+PIN last_cell 1 331
+PIN first 0 413
+PIN middle 0 419
+PIN last_cell 0 437
