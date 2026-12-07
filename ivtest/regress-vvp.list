@@ -394,6 +394,7 @@ missing_preprocess_verilog		vvp_tests/missing_preprocess_verilog.json
 missing_preprocess_vhdl		vvp_tests/missing_preprocess_vhdl.json
 mix_reset			vvp_tests/mix_reset.json
 mix_reset-synth			vvp_tests/mix_reset-synth.json
+modpath_clocked_output_bits	vvp_tests/modpath_clocked_output_bits.json
 modpath_pulse_asymmetric	vvp_tests/modpath_pulse_asymmetric.json
 modpath_pulse_finish		vvp_tests/modpath_pulse_finish.json
 modpath_pulse_rearm		vvp_tests/modpath_pulse_rearm.json

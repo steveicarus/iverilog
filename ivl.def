@@ -206,6 +206,7 @@ ivl_path_delay
 ivl_path_destination_index
 ivl_path_is_condit
 ivl_path_is_parallel
+ivl_path_scalar_source
 ivl_path_scope
 ivl_path_source
 ivl_path_source_bit

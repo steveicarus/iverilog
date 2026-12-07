@@ -29,6 +29,8 @@ static ivl_signal_t find_path_source_port(ivl_delaypath_t path)
       int index;
       ivl_signal_t selected = ivl_path_source_bit(path, &index);
       if (selected) return selected;
+      selected = ivl_path_scalar_source(path);
+      if (selected) return selected;
       ivl_nexus_t nex = ivl_path_source(path);
       ivl_scope_t path_scope = ivl_path_scope(path);
 
@@ -90,13 +92,13 @@ static void draw_modpath_record(const char*label, const char*driver,
             for (idx = 0; idx < ivl_signal_npath(path_sig); ++idx) {
                   ivl_delaypath_t path = ivl_signal_path(path_sig, idx);
                   int dest, source;
-                  if (!ivl_path_destination_index(path, &dest) ||
-                      !ivl_path_source_bit(path, &source)) continue;
+                  if (!ivl_path_destination_index(path, &dest)) continue;
                   if (lane != abs(dest - ivl_signal_packed_lsb(path_sig, 0))) continue;
                   ivl_signal_t port = find_path_source_port(path);
+                  ++matches;
+                  if (!ivl_path_source_bit(path, &source)) continue;
                   fprintf(vvp_out,"%s/src%u .part %s, %u, 1;\n",label,idx,
                           src_drivers[idx],(unsigned)abs(source - ivl_signal_packed_lsb(port,0)));
-                  ++matches;
             }
             if (!matches) {
                   fprintf(vvp_out,"%s .part %s, %u, 1;\n",label,driver,(unsigned)lane);
@@ -122,7 +124,9 @@ static void draw_modpath_record(const char*label, const char*driver,
             if (lane >= 0) {
                   if (!ivl_path_destination_index(path, &dest) ||
                       lane != abs(dest - ivl_signal_packed_lsb(path_sig, 0))) continue;
-                  fprintf(vvp_out,",\n   %s/src%u%s",label,idx,edge);
+                  if (ivl_path_source_bit(path, &source))
+                        fprintf(vvp_out,",\n   %s/src%u%s",label,idx,edge);
+                  else fprintf(vvp_out,",\n   %s%s",src_drivers[idx],edge);
             } else fprintf(vvp_out, ",\n   %s%s", src_drivers[idx], edge);
 	    fprintf(vvp_out,
 		    " (%"PRIu64",%"PRIu64",%"PRIu64
