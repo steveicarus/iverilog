@@ -433,7 +433,10 @@ enum queue_locator_with_mode_e {
       QUEUE_WITH_UNIQUE,
       QUEUE_WITH_UNIQUE_INDEX,
       UPARR_WITH_SUM,
-      UPARR_WITH_PRODUCT
+      UPARR_WITH_PRODUCT,
+      UPARR_WITH_AND,
+      UPARR_WITH_OR,
+      UPARR_WITH_XOR
 };
 
 static enum queue_locator_with_mode_e queue_locator_with_mode_from_name(
@@ -463,6 +466,12 @@ static enum queue_locator_with_mode_e queue_locator_with_mode_from_name(
 	    return UPARR_WITH_SUM;
       } else if (strcmp(name, "$ivl_queue_method$product_with") == 0) {
 	    return UPARR_WITH_PRODUCT;
+      } else if (strcmp(name, "$ivl_queue_method$and_with") == 0) {
+	    return UPARR_WITH_AND;
+      } else if (strcmp(name, "$ivl_queue_method$or_with") == 0) {
+	    return UPARR_WITH_OR;
+      } else if (strcmp(name, "$ivl_queue_method$xor_with") == 0) {
+	    return UPARR_WITH_XOR;
       }
       return (enum queue_locator_with_mode_e) -1;
 }
@@ -482,12 +491,17 @@ static int queue_with_multi(enum queue_locator_with_mode_e mode)
 	     mode == QUEUE_WITH_UNIQUE ||
 	     mode == QUEUE_WITH_UNIQUE_INDEX ||
 	     mode == UPARR_WITH_SUM ||
-	     mode == UPARR_WITH_PRODUCT;
+	     mode == UPARR_WITH_PRODUCT ||
+	     mode == UPARR_WITH_AND ||
+	     mode == UPARR_WITH_OR ||
+	     mode == UPARR_WITH_XOR;
 }
 
 static int queue_with_expr_value(enum queue_locator_with_mode_e mode)
 {
-      return mode == UPARR_WITH_SUM || mode == UPARR_WITH_PRODUCT;
+      return mode == UPARR_WITH_SUM || mode == UPARR_WITH_PRODUCT ||
+	     mode == UPARR_WITH_AND || mode == UPARR_WITH_OR ||
+	     mode == UPARR_WITH_XOR;
 }
 
 static int queue_with_as_index(enum queue_locator_with_mode_e mode)
@@ -616,6 +630,16 @@ static void emit_queue_with_finish(enum queue_locator_with_mode_e mode,
 	    }
 	    return;
       }
+      if (mode == UPARR_WITH_AND || mode == UPARR_WITH_OR ||
+	  mode == UPARR_WITH_XOR) {
+	    const char* opname = (mode == UPARR_WITH_AND) ? "and"
+		  : (mode == UPARR_WITH_OR) ? "or" : "xor";
+	    fprintf(vvp_out, "    %%uparr/%s/obj/v %u;\n", opname, elem_wid);
+	    if (is_prop) {
+		  fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
+	    }
+	    return;
+      }
       if (queue_with_multi(mode)) {
 	    if (is_prop) {
 		  fprintf(vvp_out, "    %%pop/obj 1, 1;\n");
@@ -654,9 +678,12 @@ static int eval_queue_method_find_with(ivl_expr_t expr)
       if ((int) mode < 0) return 1;
       if (is_string && (mode == UPARR_WITH_SUM || mode == UPARR_WITH_PRODUCT))
 	    return 1;
-      unsigned word_wid = (is_real || is_string) ? 0 : elem_wid;
+      unsigned val_wid = elem_wid;
+      if (queue_with_expr_value(mode) && !is_real && !is_string)
+	    val_wid = ivl_expr_width(pred);
+      unsigned word_wid = (is_real || is_string) ? 0 : val_wid;
       unsigned empty_wid = queue_with_as_index(mode) ? 32
-	    : ((is_real || is_string) ? 0 : elem_wid);
+	    : ((is_real || is_string) ? 0 : val_wid);
       const char* empty_type = queue_with_as_index(mode) ? "vec4"
 	    : (is_real ? "real" : (is_string ? "string" : "vec4"));
 
@@ -746,12 +773,12 @@ static int eval_queue_method_find_with(ivl_expr_t expr)
 
 	    fprintf(vvp_out, "T_%u.%u ; loop end (prop)\n", thread_count,
 		    lab_loop_end);
-	    emit_queue_with_finish(mode, 1, elem_wid, is_real, is_string);
+	    emit_queue_with_finish(mode, 1, val_wid, is_real, is_string);
 	    fprintf(vvp_out, "T_%u.%u ; with end (prop)\n", thread_count, lab_end);
       } else {
 	    fprintf(vvp_out, "T_%u.%u ; loop end (var)\n", thread_count,
 		    lab_loop_end);
-	    emit_queue_with_finish(mode, 0, elem_wid, is_real, is_string);
+	    emit_queue_with_finish(mode, 0, val_wid, is_real, is_string);
 	    fprintf(vvp_out, "T_%u.%u ; with end (var)\n", thread_count, lab_end);
       }
 

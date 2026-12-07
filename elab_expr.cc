@@ -125,7 +125,9 @@ static NetExpr* elab_queue_locator_with_predicate(
       index_net->local_flag(true);
 
       NetExpr* pred = 0;
-      if (method_suffix == "sum" || method_suffix == "product") {
+      if (method_suffix == "sum" || method_suffix == "product" ||
+	  method_suffix == "and" || method_suffix == "or" ||
+	  method_suffix == "xor") {
 	    if (is_real) {
 		  pred = elab_and_eval(des, ws, with_expr, 1, false, false,
 				       IVL_VT_REAL);
@@ -164,8 +166,28 @@ static NetExpr* elab_queue_locator_with_predicate(
 	    sfunc_name = lex_strings.make("$ivl_queue_method$sum_with");
       } else if (method_suffix == "product") {
 	    sfunc_name = lex_strings.make("$ivl_queue_method$product_with");
+      } else if (method_suffix == "and") {
+	    sfunc_name = lex_strings.make("$ivl_queue_method$and_with");
+      } else if (method_suffix == "or") {
+	    sfunc_name = lex_strings.make("$ivl_queue_method$or_with");
+      } else if (method_suffix == "xor") {
+	    sfunc_name = lex_strings.make("$ivl_queue_method$xor_with");
       } else {
-	    ivl_assert(loc, 0);
+	    cerr << loc.get_fileline() << ": sorry: " << method_suffix
+		 << "() with a `with` clause is not yet supported." << endl;
+	    des->errors += 1;
+	    return 0;
+      }
+
+      if (method_suffix == "sum" || method_suffix == "product" ||
+	  method_suffix == "and" || method_suffix == "or" ||
+	  method_suffix == "xor") {
+	    /* The reduction result is as wide as the with expression. */
+	    unsigned pw = pred->expr_width();
+	    if (!is_real && !is_string && pw != ew) {
+		  result_type = new netvector_t(pred->expr_type(),
+						(long)pw - 1, 0, false);
+	    }
       }
 
       NetESFunc* out = new NetESFunc(sfunc_name, result_type, 4);
