@@ -156,11 +156,15 @@ These flags affect the general behavior of the compiler.
     and skips that check. Its named delayed terminals still drive the cell.
     Other supported checks remain active and can be annotated.
 
-    An unconditional ``$setuphold`` can use a negative HOLD declared in HDL or
-    back-annotated from SDF at the start of simulation. Checks on the same
-    local data source share one delayed-data stream in that instance. The
-    reference stays at its original time. VVP quantizes the limits to the
-    module precision, then shifts the data by
+    A scalar ``$setuphold`` can use a negative HOLD declared in HDL or
+    back-annotated from SDF at the start of simulation. When either event
+    has an ``&&&`` qualifier, both events must specify a posedge or negedge.
+    Each qualifier is sampled on its own event:
+    the reference at the original clock and the data at delayed delivery.
+    Changes to a qualifier do not cancel the functional data transfer.
+    Checks on the same local data source share one delayed-data
+    stream in that instance. The reference stays at its original time. VVP
+    quantizes the limits to the module precision, then shifts the data by
     the largest negative HOLD magnitude plus one global simulation tick.
     Every enabled participant must admit that shift with positive remaining
     SETUP. Diagnostics measure intervals on the delivered signals.
@@ -188,6 +192,9 @@ These flags affect the general behavior of the compiler.
     positive SETUP before the negative HOLD, or supply both in a single
     SETUPHOLD entry. A negative HOLD of at least one tick applied first
     gives a negative window at SETUP zero, so both limits stay at zero.
+    When several checks on a shared data signal start with small positive
+    limits, set each participating SETUP to a feasible value before writing
+    negative HOLDs. Each write uses the other checks' current limits.
     A write that cannot configure
     the shared stream reports a diagnostic and
     preserves that object's previous limits. Other timing roles on the

@@ -986,7 +986,8 @@ static PLI_UINT64 sdf_ticks(const s_vpi_time *time)
  * Negative HOLD uses scaled-real VPI; an omitted SETUP must round-trip. */
 static bool sdf_put_setuphold_pair(vpiHandle check, vpiHandle scope,
                                    struct sdf_delay_s setup, struct sdf_delay_s *hold,
-                                   int lineno, bool allow_signed_hold, bool *unchanged)
+                                   int lineno, bool allow_signed_hold, bool late_qualified,
+                                   bool *unchanged)
 {
       s_vpi_time ticks[2] = {{0}};
       s_vpi_delay delays = {0};
@@ -1024,7 +1025,10 @@ static bool sdf_put_setuphold_pair(vpiHandle check, vpiHandle scope,
                              vpi_get_str(vpiFullName, scope));
                   sdf_tchk_limit_time(0, scope, &ticks[1]);
                   negative = false;
-            } else if (hold->defined && !allow_signed_hold) {
+            } else if (hold->defined && (!allow_signed_hold ||
+                       (late_qualified && old_real_hold >= 0))) {
+                  /* An unsigned qualified check keeps its zero-HOLD fallback
+                   * when first annotated after time zero. */
                   hold->value = 0;
                   sdf_tchk_limit_time(0, scope, &ticks[1]);
                   negative = false;
@@ -1135,12 +1139,22 @@ static void sdf_setup_hold_values_cell(int check_type, struct sdf_tchk_port_s da
             double scale = sdf_delay_scale(scope);
             double scaled_setup = fmax(0.0, setup.value) * scale;
             double scaled_hold = fmax(0.0, hold.value) * scale;
-            /* Pass signed HOLD to an unconditional SETUPHOLD. VVP checks
-             * whether the shared data delay can still be set at startup. */
-            bool signed_hold = target == vpiSetupHold && hold.value < 0 &&
-                  setup.value >= 0 &&
-                  !vpi_handle(vpiCondition, vpi_handle(vpiTchkRefTerm, check)) &&
-                  !vpi_handle(vpiCondition, vpi_handle(vpiTchkDataTerm, check));
+            bool signed_hold = false;
+            bool late_qualified = false;
+            if (target == vpiSetupHold && hold.value < 0 && setup.value >= 0) {
+                  vpiHandle ref_term = vpi_handle(vpiTchkRefTerm, check);
+                  vpiHandle data_term = vpi_handle(vpiTchkDataTerm, check);
+                  if (!vpi_handle(vpiCondition, ref_term) && !vpi_handle(vpiCondition, data_term))
+                        signed_hold = true;
+                  else if (vpi_get(vpiEdge, ref_term) != vpiNoEdge &&
+                           vpi_get(vpiEdge, data_term) != vpiNoEdge) {
+                        signed_hold = true;
+                        s_vpi_time now = {0};
+                        now.type = vpiSimTime;
+                        vpi_get_time(NULL, &now);
+                        late_qualified = now.high || now.low;
+                  }
+            }
             if (target == vpiSetupHold) scaled_hold = hold.value * scale;
             if ((setup.defined && !sdf_tchk_limit_valid(scaled_setup, scope)) ||
                 (hold.defined && !sdf_tchk_limit_valid(fabs(scaled_hold), scope))) {
@@ -1153,7 +1167,7 @@ static void sdf_setup_hold_values_cell(int check_type, struct sdf_tchk_port_s da
                   struct sdf_delay_s setup_limit = {setup.defined, scaled_setup};
                   struct sdf_delay_s hold_limit = {hold.defined, scaled_hold};
                   if (!sdf_put_setuphold_pair(check, scope, setup_limit, &hold_limit,
-                                              lineno, signed_hold, &unchanged))
+                                              lineno, signed_hold, late_qualified, &unchanged))
                         continue;
                   scaled_hold = hold_limit.value;
                   sdf_report_negative_limits(target, scope, lineno, setup.value,

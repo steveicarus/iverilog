@@ -1117,7 +1117,7 @@ void compile_cleanup(void)
             if (stream->checks.empty()) continue;
             stream->unsupported_consumer |= restricted_timing_sources.count(entry.first) != 0
                                         || setuphold_references.count(entry.first) != 0;
-            if (stream->configure(nullptr, 0, 0, false)) {
+            if (stream->configure_initial()) {
                   yyerror("incompatible shared delayed-data constraints on SETUPHOLD");
                   compile_errors += 1;
             }
@@ -2692,7 +2692,7 @@ void compile_tchk_setuphold(unsigned file_idx, unsigned lineno,
       fun->negative_hold = hold_limit < 0 && hold_ticks != 0;
       stream->checks.push_back(fun);
       if (reference_condition_label || data_condition_label) {
-            stream->unsupported_consumer = true;
+            if (!reference_edge || !data_edge) stream->unsupported_consumer = true;
             restricted_timing_sources.insert(reference.text);
       }
       setuphold_references[reference.text].push_back(net);

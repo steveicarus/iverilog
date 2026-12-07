@@ -420,6 +420,20 @@ void vvp_fun_tchk_delay::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t& valu
       }
 }
 
+const char* vvp_fun_tchk_delay::configure_initial()
+{
+      const char*error = configure(nullptr, 0, 0, false);
+      if (!error) return nullptr;
+
+      // A qualified negative HOLD previously kept its SETUP and ran with
+      // zero HOLD. Preserve that fallback if the shared transport cannot
+      // accommodate all consumers. Unqualified limits retain their checks.
+      bool retry = false;
+      for (auto*check : checks)
+            retry |= check->approximate_qualified_hold();
+      return retry ? configure(nullptr, 0, 0, false) : error;
+}
+
 const char* vvp_fun_tchk_delay::configure(vvp_fun_tchk_setuphold*changed,
                                    vvp_time64_t setup, vvp_time64_t hold,
                                    bool negative)
@@ -500,6 +514,19 @@ void vvp_fun_tchk_setuphold::approximate_negative_setup()
                  vpi_get_str(vpiFullName, vpi_tchk->scope_));
       negative_setup = false;
       setup_limit_ = 0;
+}
+
+bool vvp_fun_tchk_setuphold::approximate_qualified_hold()
+{
+      if (!negative_hold || !(vpi_tchk->reference_condition_ || vpi_tchk->data_condition_))
+            return false;
+      vpi_printf("%s:%u: sorry: negative $setuphold hold limit in %s "
+                 "is incompatible with the shared data delay; using zero.\n",
+                 file_names[vpi_tchk->file_idx_], vpi_tchk->lineno_,
+                 vpi_get_str(vpiFullName, vpi_tchk->scope_));
+      negative_hold = false;
+      hold_limit_ = 0;
+      return true;
 }
 
 const char* vvp_fun_tchk_setuphold::configure(vvp_time64_t setup, vvp_time64_t hold,
