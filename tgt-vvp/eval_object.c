@@ -361,6 +361,30 @@ static unsigned queue_unique_src_elem_wid(ivl_expr_t arg)
       return 0;
 }
 
+/* True when the queue/darray element behind arg is a signed vector. */
+static int queue_arg_element_signed(ivl_expr_t arg)
+{
+      ivl_type_t src_q = 0;
+      if (ivl_expr_type(arg) == IVL_EX_PROPERTY) {
+	    ivl_signal_t cl = ivl_expr_signal(arg);
+	    unsigned pidx = ivl_expr_property_idx(arg);
+	    src_q = ivl_type_prop_type(ivl_signal_net_type(cl), pidx);
+      } else if (ivl_expr_type(arg) == IVL_EX_SIGNAL) {
+	    src_q = ivl_signal_net_type(ivl_expr_signal(arg));
+      } else {
+	    return 0;
+      }
+      if (ivl_type_base(src_q) != IVL_VT_QUEUE &&
+	  ivl_type_base(src_q) != IVL_VT_DARRAY)
+	    return 0;
+
+      ivl_type_t elem = ivl_type_element(src_q);
+      if (elem == 0) return 0;
+      ivl_variable_type_t et = ivl_type_base(elem);
+      if (et != IVL_VT_BOOL && et != IVL_VT_LOGIC) return 0;
+      return ivl_type_signed(elem);
+}
+
 /*
  * Emit a queue locator opcode. Plain signal uses `op_v`; class property
  * uses `op_prop_v`. Returning a queue object leaves it on the object stack.
@@ -409,9 +433,20 @@ static int eval_queue_method_unique(ivl_expr_t expr)
 
       for (unsigned idx = 0; idx < sizeof table / sizeof table[0]; idx += 1) {
 	    if (strcmp(name, table[idx].name) == 0) {
+		  const char* op_v = table[idx].op_v;
+		  const char* op_prop_v = table[idx].op_prop_v;
+		  char op_v_s[64];
+		  char op_prop_s[64];
+		  int is_minmax = (strcmp(name, "$ivl_queue_method$min") == 0 ||
+				   strcmp(name, "$ivl_queue_method$max") == 0);
+		  if (is_minmax && queue_arg_element_signed(arg)) {
+			snprintf(op_v_s, sizeof op_v_s, "%s/s", op_v);
+			snprintf(op_prop_s, sizeof op_prop_s, "%s/s", op_prop_v);
+			op_v = op_v_s;
+			op_prop_v = op_prop_s;
+		  }
 		  return emit_queue_locator_opcode(arg, elem_wid,
-						   table[idx].op_v,
-						   table[idx].op_prop_v);
+						   op_v, op_prop_v);
 	    }
       }
       return 1;
@@ -583,7 +618,7 @@ static void emit_queue_with_step_index(int reverse, int i_reg, unsigned lab_top)
 
 static void emit_queue_with_finish(enum queue_locator_with_mode_e mode,
 				   int is_prop, unsigned elem_wid,
-				   int is_real, int is_string)
+				   int is_real, int is_string, int item_signed)
 {
       const char* tcode = is_real ? "r" : (is_string ? "s" : "v");
       if (mode == QUEUE_WITH_UNIQUE || mode == QUEUE_WITH_UNIQUE_INDEX) {
@@ -601,8 +636,9 @@ static void emit_queue_with_finish(enum queue_locator_with_mode_e mode,
       }
       if (mode == QUEUE_WITH_MIN || mode == QUEUE_WITH_MAX) {
 	    const char* opname = (mode == QUEUE_WITH_MIN) ? "min" : "max";
-	    fprintf(vvp_out, "    %%queue/%s/obj/%s %u;\n", opname, tcode,
-		    elem_wid);
+	    const char* sfx = (item_signed && !is_real && !is_string) ? "/s" : "";
+	    fprintf(vvp_out, "    %%queue/%s/obj/%s%s %u;\n", opname, tcode,
+		    sfx, elem_wid);
 	    if (is_prop) {
 		  fprintf(vvp_out, "    %%pop/obj 1, 1;\n");
 	    }
@@ -672,6 +708,10 @@ static int eval_queue_method_find_with(ivl_expr_t expr)
       int is_real = (elem_base == IVL_VT_REAL);
       int is_string = (elem_base == IVL_VT_STRING);
       if (elem_wid == 0 && !is_real && !is_string) return 1;
+      int item_signed = 0;
+      if (!is_real && !is_string) {
+	    item_signed = ivl_type_signed(ivl_signal_net_type(item_sig)) ? 1 : 0;
+      }
 
       enum queue_locator_with_mode_e mode =
 	    queue_locator_with_mode_from_name(name);
@@ -773,12 +813,14 @@ static int eval_queue_method_find_with(ivl_expr_t expr)
 
 	    fprintf(vvp_out, "T_%u.%u ; loop end (prop)\n", thread_count,
 		    lab_loop_end);
-	    emit_queue_with_finish(mode, 1, val_wid, is_real, is_string);
+	    emit_queue_with_finish(mode, 1, val_wid, is_real, is_string,
+				   item_signed);
 	    fprintf(vvp_out, "T_%u.%u ; with end (prop)\n", thread_count, lab_end);
       } else {
 	    fprintf(vvp_out, "T_%u.%u ; loop end (var)\n", thread_count,
 		    lab_loop_end);
-	    emit_queue_with_finish(mode, 0, val_wid, is_real, is_string);
+	    emit_queue_with_finish(mode, 0, val_wid, is_real, is_string,
+				   item_signed);
 	    fprintf(vvp_out, "T_%u.%u ; with end (var)\n", thread_count, lab_end);
       }
 

@@ -3067,6 +3067,102 @@ bool of_RSORT_PROP_OBJ(vthread_t thr, vvp_code_t cp)
       return true;
 }
 
+/* %sort/obj/s: ascending sort, signed elements */
+bool of_SORT_OBJ_S(vthread_t /*thr*/, vvp_code_t cp)
+{
+      vvp_net_t*net = cp->net;
+
+      vvp_fun_signal_object*obj = dynamic_cast<vvp_fun_signal_object*>(net->fun);
+      assert(obj);
+
+      vvp_object_t stor = obj->get_object();
+      if (stor.test_nil()) return true;
+
+      if (vvp_queue* queue = stor.peek<vvp_queue>()) {
+	    queue->sort_elems_signed(true);
+	    return true;
+      }
+
+      vvp_darray*darray = stor.peek<vvp_darray>();
+      assert(darray);
+      darray->sort_elems_signed(true);
+
+      return true;
+}
+
+/* %sort/prop/obj/s */
+bool of_SORT_PROP_OBJ_S(vthread_t thr, vvp_code_t cp)
+{
+      size_t pid = cp->number;
+
+      vvp_object_t& top = thr->peek_object();
+      vvp_cobject*cobj = top.peek<vvp_cobject>();
+      assert(cobj);
+
+      vvp_object_t arr_obj;
+      cobj->get_object(pid, arr_obj, 0);
+      if (arr_obj.test_nil()) return true;
+
+      if (vvp_queue* queue = arr_obj.peek<vvp_queue>()) {
+	    queue->sort_elems_signed(true);
+	    return true;
+      }
+
+      vvp_darray*darray = arr_obj.peek<vvp_darray>();
+      assert(darray);
+      darray->sort_elems_signed(true);
+
+      return true;
+}
+
+/* %rsort/obj/s: descending sort, signed elements */
+bool of_RSORT_OBJ_S(vthread_t /*thr*/, vvp_code_t cp)
+{
+      vvp_net_t*net = cp->net;
+
+      vvp_fun_signal_object*obj = dynamic_cast<vvp_fun_signal_object*>(net->fun);
+      assert(obj);
+
+      vvp_object_t stor = obj->get_object();
+      if (stor.test_nil()) return true;
+
+      if (vvp_queue* queue = stor.peek<vvp_queue>()) {
+	    queue->sort_elems_signed(false);
+	    return true;
+      }
+
+      vvp_darray*darray = stor.peek<vvp_darray>();
+      assert(darray);
+      darray->sort_elems_signed(false);
+
+      return true;
+}
+
+/* %rsort/prop/obj/s */
+bool of_RSORT_PROP_OBJ_S(vthread_t thr, vvp_code_t cp)
+{
+      size_t pid = cp->number;
+
+      vvp_object_t& top = thr->peek_object();
+      vvp_cobject*cobj = top.peek<vvp_cobject>();
+      assert(cobj);
+
+      vvp_object_t arr_obj;
+      cobj->get_object(pid, arr_obj, 0);
+      if (arr_obj.test_nil()) return true;
+
+      if (vvp_queue* queue = arr_obj.peek<vvp_queue>()) {
+	    queue->sort_elems_signed(false);
+	    return true;
+      }
+
+      vvp_darray*darray = arr_obj.peek<vvp_darray>();
+      assert(darray);
+      darray->sort_elems_signed(false);
+
+      return true;
+}
+
 /* %shuffle/obj */
 bool of_SHUFFLE_OBJ(vthread_t /*thr*/, vvp_code_t cp)
 {
@@ -7136,7 +7232,8 @@ static vvp_queue_vec4* queue_find_first_last_to_queue_src(SRC* src,
 
 /* min()/max() return one element with the selected extremum. */
 template <class SRC>
-static vvp_queue_vec4* queue_run_min_max_src(SRC* src, unsigned wid, bool want_max)
+static vvp_queue_vec4* queue_run_min_max_src(SRC* src, unsigned wid,
+					     bool want_max, bool is_signed)
 {
       vvp_queue_vec4* dst = new vvp_queue_vec4(wid);
       if (!src || src->get_size() == 0) return dst;
@@ -7149,7 +7246,8 @@ static vvp_queue_vec4* queue_run_min_max_src(SRC* src, unsigned wid, bool want_m
 	    vvp_vector4_t vi(wid);
 	    src->get_word(i, vi);
 
-	    vvp_bit4_t ge = compare_gtge(vi, best, BIT4_1);
+	    vvp_bit4_t ge = is_signed ? compare_gtge_signed(vi, best, BIT4_1)
+				      : compare_gtge(vi, best, BIT4_1);
 	    bool replace = want_max ? (ge == BIT4_1) : (ge == BIT4_0);
 	    if (replace) best = vi;
       }
@@ -7610,7 +7708,8 @@ bool of_QUEUE_FIND_LAST_INDEX_PROP_V(vthread_t thr, vvp_code_t cp)
       return true;
 }
 
-bool of_QUEUE_MIN_V(vthread_t thr, vvp_code_t cp)
+static void queue_minmax_v_impl(vthread_t thr, vvp_code_t cp, bool want_max,
+				bool is_signed)
 {
       vvp_net_t* net = cp->net;
       unsigned wid = cp->bit_idx[0];
@@ -7618,103 +7717,122 @@ bool of_QUEUE_MIN_V(vthread_t thr, vvp_code_t cp)
       vvp_darray* dsrc = 0;
       get_queue_or_darray_vec4_from_net(thr, net, qsrc, dsrc);
       vvp_queue_vec4* dst;
-      if (qsrc) dst = queue_run_min_max_src(qsrc, wid, false);
-      else if (dsrc) dst = queue_run_min_max_src(dsrc, wid, false);
+      if (qsrc) dst = queue_run_min_max_src(qsrc, wid, want_max, is_signed);
+      else if (dsrc) dst = queue_run_min_max_src(dsrc, wid, want_max, is_signed);
       else {
 	    vvp_queue* src_q = get_queue_object<vvp_queue_vec4>(thr, net);
 	    vvp_queue_vec4* src = dynamic_cast<vvp_queue_vec4*>(src_q);
-	    dst = queue_run_min_max_src(src, wid, false);
+	    dst = queue_run_min_max_src(src, wid, want_max, is_signed);
       }
       thr->push_object(vvp_object_t(dst));
+}
+
+static void queue_minmax_obj_v_impl(vthread_t thr, vvp_code_t cp,
+				    bool want_max, bool is_signed)
+{
+      unsigned wid = cp->bit_idx[0];
+      vvp_object_t src_obj;
+      thr->pop_object(src_obj);
+
+      vvp_queue_vec4* qsrc = 0;
+      vvp_darray* dsrc = 0;
+      get_queue_or_darray_vec4_from_object(src_obj, wid, qsrc, dsrc);
+      vvp_queue_vec4* dst =
+	    qsrc ? queue_run_min_max_src(qsrc, wid, want_max, is_signed)
+		 : queue_run_min_max_src(dsrc, wid, want_max, is_signed);
+      thr->push_object(vvp_object_t(dst));
+}
+
+static void queue_minmax_prop_v_impl(vthread_t thr, vvp_code_t cp,
+				     bool want_max, bool is_signed)
+{
+      size_t pid = cp->number;
+      unsigned wid = cp->bit_idx[0];
+
+      vvp_object_t& top = thr->peek_object();
+      vvp_cobject*cobj = top.peek<vvp_cobject>();
+      assert(cobj);
+
+      vvp_object_t qobj;
+      cobj->get_object(pid, qobj, 0);
+      vvp_queue_vec4* qsrc = 0;
+      vvp_darray* dsrc = 0;
+      get_queue_or_darray_vec4_from_object(qobj, wid, qsrc, dsrc);
+      vvp_queue_vec4* dst =
+	    qsrc ? queue_run_min_max_src(qsrc, wid, want_max, is_signed)
+		 : queue_run_min_max_src(dsrc, wid, want_max, is_signed);
+      thr->push_object(vvp_object_t(dst));
+}
+
+bool of_QUEUE_MIN_V(vthread_t thr, vvp_code_t cp)
+{
+      queue_minmax_v_impl(thr, cp, false, false);
+      return true;
+}
+
+bool of_QUEUE_MIN_V_S(vthread_t thr, vvp_code_t cp)
+{
+      queue_minmax_v_impl(thr, cp, false, true);
       return true;
 }
 
 bool of_QUEUE_MIN_OBJ_V(vthread_t thr, vvp_code_t cp)
 {
-      unsigned wid = cp->bit_idx[0];
-      vvp_object_t src_obj;
-      thr->pop_object(src_obj);
+      queue_minmax_obj_v_impl(thr, cp, false, false);
+      return true;
+}
 
-      vvp_queue_vec4* qsrc = 0;
-      vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_object(src_obj, wid, qsrc, dsrc);
-      vvp_queue_vec4* dst = qsrc ? queue_run_min_max_src(qsrc, wid, false)
-				 : queue_run_min_max_src(dsrc, wid, false);
-      thr->push_object(vvp_object_t(dst));
+bool of_QUEUE_MIN_OBJ_V_S(vthread_t thr, vvp_code_t cp)
+{
+      queue_minmax_obj_v_impl(thr, cp, false, true);
       return true;
 }
 
 bool of_QUEUE_MIN_PROP_V(vthread_t thr, vvp_code_t cp)
 {
-      size_t pid = cp->number;
-      unsigned wid = cp->bit_idx[0];
+      queue_minmax_prop_v_impl(thr, cp, false, false);
+      return true;
+}
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
-
-      vvp_object_t qobj;
-      cobj->get_object(pid, qobj, 0);
-      vvp_queue_vec4* qsrc = 0;
-      vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_object(qobj, wid, qsrc, dsrc);
-      vvp_queue_vec4* dst = qsrc ? queue_run_min_max_src(qsrc, wid, false)
-				 : queue_run_min_max_src(dsrc, wid, false);
-      thr->push_object(vvp_object_t(dst));
+bool of_QUEUE_MIN_PROP_V_S(vthread_t thr, vvp_code_t cp)
+{
+      queue_minmax_prop_v_impl(thr, cp, false, true);
       return true;
 }
 
 bool of_QUEUE_MAX_V(vthread_t thr, vvp_code_t cp)
 {
-      vvp_net_t* net = cp->net;
-      unsigned wid = cp->bit_idx[0];
-      vvp_queue_vec4* qsrc = 0;
-      vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_net(thr, net, qsrc, dsrc);
-      vvp_queue_vec4* dst;
-      if (qsrc) dst = queue_run_min_max_src(qsrc, wid, true);
-      else if (dsrc) dst = queue_run_min_max_src(dsrc, wid, true);
-      else {
-	    vvp_queue* src_q = get_queue_object<vvp_queue_vec4>(thr, net);
-	    vvp_queue_vec4* src = dynamic_cast<vvp_queue_vec4*>(src_q);
-	    dst = queue_run_min_max_src(src, wid, true);
-      }
-      thr->push_object(vvp_object_t(dst));
+      queue_minmax_v_impl(thr, cp, true, false);
+      return true;
+}
+
+bool of_QUEUE_MAX_V_S(vthread_t thr, vvp_code_t cp)
+{
+      queue_minmax_v_impl(thr, cp, true, true);
       return true;
 }
 
 bool of_QUEUE_MAX_OBJ_V(vthread_t thr, vvp_code_t cp)
 {
-      unsigned wid = cp->bit_idx[0];
-      vvp_object_t src_obj;
-      thr->pop_object(src_obj);
+      queue_minmax_obj_v_impl(thr, cp, true, false);
+      return true;
+}
 
-      vvp_queue_vec4* qsrc = 0;
-      vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_object(src_obj, wid, qsrc, dsrc);
-      vvp_queue_vec4* dst = qsrc ? queue_run_min_max_src(qsrc, wid, true)
-				 : queue_run_min_max_src(dsrc, wid, true);
-      thr->push_object(vvp_object_t(dst));
+bool of_QUEUE_MAX_OBJ_V_S(vthread_t thr, vvp_code_t cp)
+{
+      queue_minmax_obj_v_impl(thr, cp, true, true);
       return true;
 }
 
 bool of_QUEUE_MAX_PROP_V(vthread_t thr, vvp_code_t cp)
 {
-      size_t pid = cp->number;
-      unsigned wid = cp->bit_idx[0];
+      queue_minmax_prop_v_impl(thr, cp, true, false);
+      return true;
+}
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
-
-      vvp_object_t qobj;
-      cobj->get_object(pid, qobj, 0);
-      vvp_queue_vec4* qsrc = 0;
-      vvp_darray* dsrc = 0;
-      get_queue_or_darray_vec4_from_object(qobj, wid, qsrc, dsrc);
-      vvp_queue_vec4* dst = qsrc ? queue_run_min_max_src(qsrc, wid, true)
-				 : queue_run_min_max_src(dsrc, wid, true);
-      thr->push_object(vvp_object_t(dst));
+bool of_QUEUE_MAX_PROP_V_S(vthread_t thr, vvp_code_t cp)
+{
+      queue_minmax_prop_v_impl(thr, cp, true, true);
       return true;
 }
 
