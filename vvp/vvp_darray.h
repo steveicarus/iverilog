@@ -52,6 +52,8 @@ class vvp_darray : public vvp_object {
 
 	/* sort: ascending if true, descending if false; shuffle randomizes. */
       virtual void sort_elems(bool ascending);
+      /* Signed element ordering; falls back to sort_elems(). */
+      virtual void sort_elems_signed(bool ascending);
       virtual void shuffle_elems(void);
 };
 
@@ -90,6 +92,7 @@ class vvp_darray_vec4 : public vvp_darray {
       vvp_vector4_t get_bitstream(bool as_vec4) override;
       void reverse_elems(void) override;
       void sort_elems(bool ascending) override;
+      void sort_elems_signed(bool ascending) override;
       void shuffle_elems(void) override;
 
     private:
@@ -277,6 +280,7 @@ class vvp_queue_vec4 : public vvp_queue {
       void erase_tail(unsigned idx) override;
       void reverse_elems(void) override;
       void sort_elems(bool ascending) override;
+      void sort_elems_signed(bool ascending) override;
       void shuffle_elems(void) override;
       vvp_object* duplicate(void) const override { return new vvp_queue_vec4(*this); }
 

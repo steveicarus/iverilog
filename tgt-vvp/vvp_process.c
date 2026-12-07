@@ -1870,6 +1870,20 @@ static int show_reverse_method(ivl_statement_t net)
       return 0;
 }
 
+/* True when the queue/darray element type is a signed vector. */
+static int queue_element_is_signed(ivl_type_t arr_type)
+{
+      ivl_variable_type_t bt = ivl_type_base(arr_type);
+      if (bt != IVL_VT_QUEUE && bt != IVL_VT_DARRAY) return 0;
+
+      ivl_type_t elem = ivl_type_element(arr_type);
+      if (elem == 0) return 0;
+
+      bt = ivl_type_base(elem);
+      if (bt != IVL_VT_BOOL && bt != IVL_VT_LOGIC) return 0;
+      return ivl_type_signed(elem);
+}
+
 static int show_array_order_method(ivl_statement_t net, const char*descr,
 				   const char*op_signal, const char*op_prop)
 {
@@ -1877,6 +1891,10 @@ static int show_array_order_method(ivl_statement_t net, const char*descr,
 
       unsigned parm_count = ivl_stmt_parm_count(net);
       if (parm_count != 1) return 1;
+
+      /* sort/rsort order signed elements by their signed value. */
+      int sorted = (strncmp(op_signal, "%sort", 5) == 0 ||
+		    strncmp(op_signal, "%rsort", 6) == 0);
 
       ivl_expr_t parm = ivl_stmt_parm(net, 0);
       if (ivl_expr_type(parm) == IVL_EX_PROPERTY) {
@@ -1887,15 +1905,17 @@ static int show_array_order_method(ivl_statement_t net, const char*descr,
 	    ivl_variable_type_t bt = ivl_type_base(arr_type);
 	    if (bt != IVL_VT_QUEUE && bt != IVL_VT_DARRAY) return 1;
 
+	    int is_signed = sorted && queue_element_is_signed(arr_type);
 	    fprintf(vvp_out, "    %%load/obj v%p_0;\n", clas);
-	    fprintf(vvp_out, "    %s %u;\n", op_prop, pidx);
+	    fprintf(vvp_out, "    %s%s %u;\n", op_prop, is_signed ? "/s" : "", pidx);
 	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
 	    return 0;
       }
 
       assert(ivl_expr_type(parm) == IVL_EX_SIGNAL);
       ivl_signal_t var = ivl_expr_signal(parm);
-      fprintf(vvp_out, "    %s v%p_0;\n", op_signal, var);
+      int is_signed = sorted && queue_element_is_signed(ivl_signal_net_type(var));
+      fprintf(vvp_out, "    %s%s v%p_0;\n", op_signal, is_signed ? "/s" : "", var);
       return 0;
 }
 

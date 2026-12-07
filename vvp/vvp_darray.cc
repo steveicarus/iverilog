@@ -42,6 +42,14 @@ static bool vec4_lt_unsigned(const vvp_vector4_t&a, const vvp_vector4_t&b)
       return gt == BIT4_1;
 }
 
+static bool vec4_lt_signed(const vvp_vector4_t&a, const vvp_vector4_t&b)
+{
+      if (a.eeq(b)) return false;
+      vvp_bit4_t gt = compare_gtge_signed(b, a, BIT4_1);
+      if (gt == BIT4_X) return false;
+      return gt == BIT4_1;
+}
+
 } // namespace
 
 vvp_darray::~vvp_darray()
@@ -58,6 +66,11 @@ void vvp_darray::sort_elems(bool /*ascending*/)
 {
       cerr << "XXXX sort_elems() not implemented for "
            << typeid(*this).name() << endl;
+}
+
+void vvp_darray::sort_elems_signed(bool ascending)
+{
+      sort_elems(ascending);
 }
 
 void vvp_darray::shuffle_elems(void)
@@ -299,6 +312,18 @@ void vvp_darray_vec4::sort_elems(bool ascending)
 	    std::sort(array_.begin(), array_.end(),
 		      [](const vvp_vector4_t&a, const vvp_vector4_t&b) {
 			    return vec4_lt_unsigned(b, a);
+		      });
+      }
+}
+
+void vvp_darray_vec4::sort_elems_signed(bool ascending)
+{
+      if (ascending) {
+	    std::sort(array_.begin(), array_.end(), vec4_lt_signed);
+      } else {
+	    std::sort(array_.begin(), array_.end(),
+		      [](const vvp_vector4_t&a, const vvp_vector4_t&b) {
+			    return vec4_lt_signed(b, a);
 		      });
       }
 }
@@ -1119,6 +1144,18 @@ void vvp_queue_vec4::sort_elems(bool ascending)
 	    std::sort(queue.begin(), queue.end(),
 		      [](const vvp_vector4_t&a, const vvp_vector4_t&b) {
 			    return vec4_lt_unsigned(b, a);
+		      });
+      }
+}
+
+void vvp_queue_vec4::sort_elems_signed(bool ascending)
+{
+      if (ascending) {
+	    std::sort(queue.begin(), queue.end(), vec4_lt_signed);
+      } else {
+	    std::sort(queue.begin(), queue.end(),
+		      [](const vvp_vector4_t&a, const vvp_vector4_t&b) {
+			    return vec4_lt_signed(b, a);
 		      });
       }
 }
