@@ -28,6 +28,7 @@
 #include <cstdlib>
 #include <list>
 #include <vector>
+#include <unordered_set>
 #include <cassert>
 #include <cmath>
 #include "ivl_alloc.h"
@@ -768,9 +769,11 @@ vvp_fun_modpath::~vvp_fun_modpath()
       }
 }
 
-void vvp_fun_modpath::add_modpath_src(vvp_fun_modpath_src*that, bool ifnone)
+void vvp_fun_modpath::add_modpath_src(vvp_fun_modpath_src*that, bool ifnone,
+                                      const __vpiModPathTerm*input)
 {
       assert(that->next_ == 0);
+      that->input_ = input;
       if (ifnone) {
 	    that->next_ = ifnone_list_;
 	    ifnone_list_ = that;
@@ -827,24 +830,26 @@ void vvp_fun_modpath::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
 	    }
       }
 
-	/* Only add the ifnone delay if it has a later wake_time_ or
-	 * if there are no normal delays. */
-      vvp_time64_t ifnone_wake_time = candidate_wake_time;
-      for (vvp_fun_modpath_src*cur = ifnone_list_ ;  cur ;  cur=cur->next_) {
-	    if (cur->waiting_for_edge_)
-		  continue;
-	    if (candidate_list.empty()) {
-		  candidate_list.push_back(cur);
-		  ifnone_wake_time = cur->wake_time_;
-	    } else if (cur->wake_time_ == ifnone_wake_time &&
-	               ifnone_wake_time > candidate_wake_time) {
-		  candidate_list.push_back(cur);
-	    } else if (cur->wake_time_ > ifnone_wake_time) {
-		  candidate_list.assign(1, cur);
-		  ifnone_wake_time = cur->wake_time_;
-	    } else {
-		  continue; /* Skip this entry. */
-	    }
+      if (ifnone_list_) {
+            // Only a corresponding path from the same formal input can
+            // suppress a default at the same source-event time. Terminals
+            // have been resolved by the time simulation begins.
+            std::unordered_set<vpiHandle> active_inputs;
+            for (const auto*src : candidate_list)
+                  active_inputs.insert(src->input_->expr);
+            const vvp_time64_t ordinary_time = candidate_wake_time;
+
+            for (auto*cur = ifnone_list_; cur; cur = cur->next_) {
+                  if (cur->waiting_for_edge_) continue;
+                  if (cur->wake_time_ == ordinary_time &&
+                      active_inputs.count(cur->input_->expr)) continue;
+                  if (candidate_list.empty() || cur->wake_time_ > candidate_wake_time) {
+                        candidate_list.assign(1, cur);
+                        candidate_wake_time = cur->wake_time_;
+                  } else if (cur->wake_time_ == candidate_wake_time) {
+                        candidate_list.push_back(cur);
+                  }
+            }
       }
 
 	/* Handle the special case that there are no delays that

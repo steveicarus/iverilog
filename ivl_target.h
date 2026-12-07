@@ -588,7 +588,7 @@ extern ivl_island_t ivl_branch_island(ivl_branch_t obj);
  *    These functions return true if the source is edge sensitive.
  */
 extern ivl_scope_t ivl_path_scope(ivl_delaypath_t obj);
-/* Declared scalar port for a parallel path to a selected destination. */
+/* Declared input port of a path from a whole scalar signal, or null. */
 extern ivl_signal_t ivl_path_scalar_source(ivl_delaypath_t path);
 /* For a selected source, return its declared port and write its HDL index.
  * For a whole source return null. The source nexus may alias several ports. */

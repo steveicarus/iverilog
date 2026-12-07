@@ -638,7 +638,7 @@ class NetDelaySrc  : public NetObj {
       std::string sdf_condition;
       std::string sdf_condition_text;
       NetNet* selected_source = nullptr;
-      NetNet* scalar_bitpath_source = nullptr;
+      std::vector<NetNet*> scalar_sources;
       bool dst_selected = false;
       int src_index = 0, dst_index = 0;
 
