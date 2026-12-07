@@ -2096,6 +2096,9 @@ extern ivl_signal_t ivl_recrem_data(ivl_recrem_t check);
 extern ivl_signal_t ivl_recrem_data_condition(ivl_recrem_t check);
 extern ivl_tchk_cond_t ivl_recrem_data_condition_kind(ivl_recrem_t check);
 extern int ivl_recrem_data_edge(ivl_recrem_t check);
+/* Named outputs owned by a signed combined check. */
+extern ivl_signal_t ivl_recrem_delayed_data(ivl_recrem_t check);
+extern ivl_signal_t ivl_recrem_delayed_reference(ivl_recrem_t check);
 extern const char*ivl_recrem_file(ivl_recrem_t check);
 extern unsigned ivl_recrem_lineno(ivl_recrem_t check);
 extern ivl_signal_t ivl_recrem_notifier(ivl_recrem_t check);

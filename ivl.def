@@ -250,6 +250,8 @@ ivl_recrem_data
 ivl_recrem_data_condition
 ivl_recrem_data_condition_kind
 ivl_recrem_data_edge
+ivl_recrem_delayed_data
+ivl_recrem_delayed_reference
 ivl_recrem_file
 ivl_recrem_lineno
 ivl_recrem_notifier

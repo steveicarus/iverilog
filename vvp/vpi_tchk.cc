@@ -395,9 +395,12 @@ void __vpiTchkRecRem::vpi_get_delays(p_vpi_delay delays)
       vvp_time64_t values[2] = {fun_->recovery_limit_, fun_->removal_limit_};
       for (unsigned idx = 0; idx < 2; idx += 1) {
             delays->da[idx].type = delays->time_type;
+            const bool negative = idx == 0 ? fun_->negative_recovery : fun_->negative_removal;
             if (delays->time_type == vpiScaledRealTime) {
                   delays->da[idx].real = vpip_time_to_scaled_real(values[idx], scope_);
+                  if (negative) delays->da[idx].real *= -1.0;
             } else if (delays->time_type == vpiSimTime) {
+                  if (negative) values[idx] = 0;
                   delays->da[idx].high = values[idx] >> 32;
                   delays->da[idx].low = values[idx] & 0xffffffff;
             }
@@ -408,6 +411,11 @@ void __vpiTchkRecRem::vpi_put_delays(p_vpi_delay delays)
 {
       if (!delays || delays->no_of_delays != 2 || !delays->da ||
           delays->mtm_flag || delays->append_flag || delays->pulsere_flag) return;
+      if (fun_->negative_recovery || fun_->negative_removal) {
+            vpi_printf("VPI ERROR: cannot reannotate a statically signed RECREM in %s\n",
+                       scope_->vpi_get_str(vpiFullName));
+            return;
+      }
       vvp_time64_t values[2];
       for (unsigned idx = 0; idx < 2; idx += 1) {
             if (delays->time_type == vpiScaledRealTime) {

@@ -875,6 +875,7 @@ struct ivl_removal_s {
 
 /* Typed combined RECREM check, normalized reference/data roles. */
 struct ivl_recrem_s {
+      ivl_signal_t delayed_reference, delayed_data;
       ivl_scope_t scope;
       ivl_signal_t reference, data, notifier;
       ivl_signal_t reference_condition, data_condition;

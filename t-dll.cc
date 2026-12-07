@@ -2947,6 +2947,8 @@ void dll_target::recrem_check(const NetRecRem*check)
       }
 
       ivl_recrem_t obj = new ivl_recrem_s;
+      obj->delayed_reference = check->delayed_reference ? find_signal(des_, check->delayed_reference) : nullptr;
+      obj->delayed_data = check->delayed_data ? find_signal(des_, check->delayed_data) : nullptr;
       obj->scope = find_scope(des_, check->scope());
       obj->reference = find_signal(des_, check->reference());
       obj->data = find_signal(des_, check->data());

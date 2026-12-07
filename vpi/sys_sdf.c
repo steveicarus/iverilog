@@ -911,8 +911,6 @@ static void sdf_recovery_removal_values_cell(int check_type, struct sdf_tchk_por
                              sdf_fname, lineno, name);
                   continue;
             }
-            sdf_report_negative_limits(target, scope, lineno, recovery.value,
-                                       removal.value, &reported, false);
             s_vpi_time values[2];
             s_vpi_delay delays;
             memset(values, 0, sizeof values);
@@ -923,6 +921,22 @@ static void sdf_recovery_removal_values_cell(int check_type, struct sdf_tchk_por
             if (target == vpiRecrem) {
                   delays.time_type = vpiSimTime;
                   vpi_get_delays(check, &delays);
+                  /* A signed static component reads as zero in unsigned ticks.
+                   * Protect the bound pair before filling omitted slots. */
+                  if ((!values[0].high && !values[0].low) ||
+                      (!values[1].high && !values[1].low)) {
+                        s_vpi_time real[2] = {{0}};
+                        s_vpi_delay scaled = delays;
+                        scaled.time_type = vpiScaledRealTime;
+                        scaled.da = real;
+                        vpi_get_delays(check, &scaled);
+                        if (real[0].real < 0 || real[1].real < 0) {
+                              vpi_printf("SDF ERROR: %s:%d: cannot reannotate a statically "
+                                         "signed RECREM in %s; limits unchanged.\n",
+                                         sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
+                              continue;
+                        }
+                  }
                   if (recovery.defined)
                         sdf_tchk_limit_time(scaled_recovery, scope, &values[0]);
                   if (removal.defined)
@@ -931,6 +945,8 @@ static void sdf_recovery_removal_values_cell(int check_type, struct sdf_tchk_por
                   values[0].type = vpiScaledRealTime;
                   values[0].real = target == vpiRecovery ? scaled_recovery : scaled_removal;
             }
+            sdf_report_negative_limits(target, scope, lineno, recovery.value,
+                                       removal.value, &reported, false);
             vpi_put_delays(check, &delays);
             if (sdf_flag_inform) {
                   if (check_type == vpiRecrem)
