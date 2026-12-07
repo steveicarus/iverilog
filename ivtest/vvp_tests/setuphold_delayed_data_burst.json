@@ -1,0 +1,7 @@
+{
+    "type": "normal",
+    "source": "setuphold_delayed_data_burst.v",
+    "iverilog-args": ["-g2012", "-gspecify", "-Ttyp", "-s", "tb"],
+    "vpi-sources": ["vpi/value_change_cb.c"],
+    "gold": "setuphold_delayed_data_burst"
+}

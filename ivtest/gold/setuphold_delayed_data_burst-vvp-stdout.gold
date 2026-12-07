@@ -1,0 +1,9 @@
+At time 100 d = 1
+At time 100 d = 0
+At time 132 delayed_d = 1
+At time 132 delayed_d = 0
+At time 200 d = 1
+At time 232 delayed_d = 1
+At time 300 d = 0
+At time 332 delayed_d = 0
+PASSED
