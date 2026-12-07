@@ -461,7 +461,29 @@ void sdf_interconnect_delays(struct interconnect_port_s port1, struct interconne
             sdf_interconnect_delays_cell(port1, port2, delval_list, increment, sdf_lineno);
 }
 
-static void sdf_cond_iopath_delays_cell(const char*key, bool ifnone, int vpi_edge, const char*src, const char*dst,
+static bool path_terminal_matches(struct sdf_path_port port, vpiHandle expr)
+{
+      if (!expr) return false;
+      int type = vpi_get(vpiType, expr);
+      bool is_bit = type == vpiNetBit || type == vpiRegBit;
+      if (port.selected != is_bit) return false;
+      if (is_bit) {
+            if (vpi_get(vpiIndex, expr) != port.index) return false;
+            expr = vpi_handle(vpiParent, expr);
+      }
+      const char*name = expr ? vpi_get_str(vpiName, expr) : 0;
+      return name && strcmp(port.name, name) == 0;
+}
+
+/* Add the declared bit to diagnostics only for indexed terminals. */
+static const char* path_index_suffix(struct sdf_path_port port, char buf[32])
+{
+      if (!port.selected) return "";
+      snprintf(buf, 32, "[%d]", port.index);
+      return buf;
+}
+
+static void sdf_cond_iopath_delays_cell(const char*key, bool ifnone, struct sdf_path_port src, struct sdf_path_port dst,
                        const struct sdf_delval_list_s*delval_list,
                        const int sdf_lineno)
 {
@@ -488,27 +510,17 @@ static void sdf_cond_iopath_delays_cell(const char*key, bool ifnone, int vpi_edg
 	    vpiHandle path_in = vpi_handle(vpiExpr,path_t_in);
 	    vpiHandle path_out = vpi_handle(vpiExpr,path_t_out);
 
-	      /* The expressions for the path terms must be signals,
-	         vpiNet or vpiReg. */
-	    if (vpi_get(vpiType,path_in) == vpiNetBit ||
-                vpi_get(vpiType,path_out) == vpiNetBit ||
-                vpi_get(vpiType,path_out) == vpiRegBit) continue;
-            assert(vpi_get(vpiType,path_in) == vpiNet);
-	    assert(vpi_get(vpiType,path_out) == vpiNet
-		   || vpi_get(vpiType,path_out) == vpiReg);
-
-	      /* If the src name doesn't match, go on. */
-	    if (strcmp(src,vpi_get_str(vpiName,path_in)) != 0)
+	    if (!path_terminal_matches(src, path_in))
 		  continue;
 	      /* The edge type must match too. But note that if this
 	         IOPATH has no edge, then it matches with all edges of
 	         the modpath object. */
 /* --> Is this correct in the context of the 10, 01, etc. edges? */
-	    if (vpi_edge != vpiNoEdge && vpi_get(vpiEdge,path_t_in) != vpi_edge)
+	    if (src.edge != vpiNoEdge && vpi_get(vpiEdge,path_t_in) != src.edge)
 		  continue;
 
 	      /* If the dst name doesn't match, go on. */
-	    if (strcmp(dst,vpi_get_str(vpiName,path_out)) != 0)
+	    if (!path_terminal_matches(dst, path_out))
 		  continue;
 
             /* A COND names the original source condition, independently of
@@ -533,9 +545,11 @@ static void sdf_cond_iopath_delays_cell(const char*key, bool ifnone, int vpi_edg
 		  if (!delval_list->val[idx].defined) continue;
 		  double value = delval_list->val[idx].value * sdf_delay_scale(sdf_cur_cell);
 		  if (!sdf_effective_delay_ticks(value, sdf_cur_cell, &delay_vals[idx])) {
-			vpi_printf("SDF WARNING: %s:%d: IOPATH %s -> %s in %s is outside "
+			char src_suffix[32], dst_suffix[32];
+			vpi_printf("SDF WARNING: %s:%d: IOPATH %s%s -> %s%s in %s is outside "
 			           "the simulation time range; delays unchanged.\n",
-			           sdf_fname, sdf_lineno, src, dst,
+			           sdf_fname, sdf_lineno, src.name, path_index_suffix(src, src_suffix),
+			           dst.name, path_index_suffix(dst, dst_suffix),
 			           vpi_get_str(vpiFullName, sdf_cur_cell));
 			break;
 		  }
@@ -549,14 +563,16 @@ static void sdf_cond_iopath_delays_cell(const char*key, bool ifnone, int vpi_edg
       }
 
       if (match_count == 0) {
-	    vpi_printf("SDF ERROR: %s:%d: Unable to match %sModPath %s%s -> %s in %s\n",
+	    char src_suffix[32], dst_suffix[32];
+            vpi_printf("SDF ERROR: %s:%d: Unable to match %sModPath %s%s%s -> %s%s in %s\n",
 	               sdf_fname, sdf_lineno,
-	               ifnone ? "CONDELSE " : "", edge_str(vpi_edge), src, dst,
+	               ifnone ? "CONDELSE " : "", edge_str(src.edge), src.name, path_index_suffix(src, src_suffix),
+	               dst.name, path_index_suffix(dst, dst_suffix),
 	               vpi_get_str(vpiFullName, sdf_cur_cell));
       }
 }
 
-void sdf_cond_iopath_delays(const char*key, bool ifnone, int vpi_edge, const char*src, const char*dst,
+void sdf_cond_iopath_delays(const char*key, bool ifnone, struct sdf_path_port src, struct sdf_path_port dst,
                        const struct sdf_delval_list_s*delval_list,
                        const int sdf_lineno)
 {
@@ -566,14 +582,7 @@ void sdf_cond_iopath_delays(const char*key, bool ifnone, int vpi_edge, const cha
             return;
       }
       for (size_t idx = 0; select_record_target(idx); idx += 1)
-            sdf_cond_iopath_delays_cell(key, ifnone, vpi_edge, src, dst, delval_list, sdf_lineno);
-}
-
-void sdf_iopath_delays(int vpi_edge, const char*src, const char*dst,
-                       const struct sdf_delval_list_s*delval_list,
-                       const int sdf_lineno)
-{
-      sdf_cond_iopath_delays(0, false, vpi_edge, src, dst, delval_list, sdf_lineno);
+            sdf_cond_iopath_delays_cell(key, ifnone, src, dst, delval_list, sdf_lineno);
 }
 
 static void check_command_line_args(void)

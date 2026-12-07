@@ -1,0 +1,6 @@
+{
+    "type": "normal",
+    "source": "modpath_selected_condelse.v",
+    "iverilog-args": ["-gspecify", "-DANNOTATE_SELECTED_DEFAULT", "-s", "tb"],
+    "vpi-sources": ["vpi/sdf_selected_condelse.c"]
+}
