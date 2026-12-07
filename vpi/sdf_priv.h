@@ -89,11 +89,16 @@ extern void sdf_select_instance(const char*celltype, const char*inst,
                                 const int sdf_lineno);
 
 extern bool sdf_increment;
-extern void sdf_cond_iopath_delays(const char*key, bool ifnone, int edge, const char*src, const char*dst,
+struct sdf_path_port {
+      char*name;
+      bool selected;
+      int index;
+      int edge;
+};
+
+extern void sdf_cond_iopath_delays(const char*key, bool ifnone, struct sdf_path_port src, struct sdf_path_port dst,
                                    const struct sdf_delval_list_s*values, int line);
-extern void sdf_iopath_delays(int vpi_edge, const char*src, const char*dst,
-                              const struct sdf_delval_list_s*delval,
-                              const int sdf_lineno);
+
 
 extern void sdf_interconnect_delays(struct interconnect_port_s port1,
                                     struct interconnect_port_s port2,

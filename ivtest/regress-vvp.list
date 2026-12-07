@@ -729,6 +729,8 @@ sdf_iopath_empty		vvp_tests/sdf_iopath_empty.json
 sdf_iopath_partial_ticks	vvp_tests/sdf_iopath_partial_ticks.json
 sdf_multidriver_readback	vvp_tests/sdf_multidriver_readback.json
 sdf_path_literal_brackets	vvp_tests/sdf_path_literal_brackets.json
+sdf_selected_bits	vvp_tests/sdf_selected_bits.json
+sdf_selected_condelse	vvp_tests/sdf_selected_condelse.json
 setup_cond_data_fail		vvp_tests/setup_cond_data_fail.json
 setup_cond_reference_fail	vvp_tests/setup_cond_reference_fail.json
 setup_hdl_boundaries		vvp_tests/setup_hdl_boundaries.json

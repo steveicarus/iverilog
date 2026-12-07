@@ -25,7 +25,11 @@ module tb;
   probe u0(a, en, y0), u1(a, en, y1);
   bystander u2(a, en, y2);
 
+`ifdef ANNOTATE_SELECTED_DEFAULT
+  localparam default_rise = 31, default_fall = 37;
+`else
   localparam default_rise = 13, default_fall = 17;
+`endif
   reg [31:0] counts[0:5];
   integer errors, idx;
 
@@ -65,7 +69,12 @@ module tb;
     errors = 0;
     for (idx = 0; idx < 6; idx = idx + 1) counts[idx] = 0;
     a = 0; en = 1;
-    #100 a = 3;
+    #40;
+`ifdef ANNOTATE_SELECTED_DEFAULT
+    $sdf_annotate("ivltests/sdf_selected_condelse.sdf", tb);
+    $check_bit_delays(errors);
+`endif
+    #60 a = 3;
     #100 a = 0;
     #50 en = 0;
     #50 a = 3;
