@@ -1094,6 +1094,8 @@ class NetRecRem : public NetTwoEventCheck {
                          data_edge, recovery_limit, reference_condition,
                          reference_condition_kind, data_condition,
                          data_condition_kind), removal_limit_(removal_limit) { }
+      NetNet*delayed_reference = nullptr;
+      NetNet*delayed_data = nullptr;
       double recovery_limit() const { return limit(); }
       double removal_limit() const { return removal_limit_; }
     private:
