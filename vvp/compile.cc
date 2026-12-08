@@ -2576,12 +2576,23 @@ void compile_tchk_two_event(int kind, unsigned file_idx, unsigned lineno,
 }
 
 
+static void bind_optional_gate(char* text, vpiHandle& handle, bool& constant)
+{
+      if (!text) return;
+      if (text[0] && text[1] == 0 && strchr("01xz", text[0]))
+            constant = text[0] == '1';
+      else if (*text)
+            compile_vpi_lookup(&handle, strdup(text));
+      delete[] text;
+}
+
 void compile_tchk_recrem(unsigned file_idx, unsigned lineno,
                             char* reference_edge_text, struct symb_s reference,
                             char* data_edge_text, struct symb_s data,
                             double recovery_limit, double removal_limit, char* notifier,
                             char* reference_condition, uint64_t reference_condition_value,
-                            char* data_condition, uint64_t data_condition_value)
+                            char* data_condition, uint64_t data_condition_value,
+                            char* stamp, char* enable)
 {
       int reference_edge = 0, data_edge = 0;
       bool edges_valid = parse_tchk_event_edge(reference_edge_text, reference_edge)
@@ -2601,6 +2612,8 @@ void compile_tchk_recrem(unsigned file_idx, unsigned lineno,
       if (!edges_valid || reference_condition_value > 2 || data_condition_value > 2
           || !vpip_tchk_delay_to_ticks(recovery_limit, scope, recovery_ticks) ||
           !vpip_tchk_delay_to_ticks(removal_limit, scope, removal_ticks)) {
+            delete[] stamp;
+            delete[] enable;
             yyerror("invalid RECREM edge or unrepresentable limits");
             free(reference.text);
             free(data.text);
@@ -2632,6 +2645,8 @@ void compile_tchk_recrem(unsigned file_idx, unsigned lineno,
             compile_vpi_lookup(&obj->reference_condition_, reference_condition_label);
       if (data_condition_label)
             compile_vpi_lookup(&obj->data_condition_, data_condition_label);
+      bind_optional_gate(stamp, obj->stamp_, obj->stamp_constant_);
+      bind_optional_gate(enable, obj->enable_, obj->enable_constant_);
       vpip_attach_to_current_scope(obj);
 }
 
@@ -2641,7 +2656,8 @@ void compile_tchk_setuphold(unsigned file_idx, unsigned lineno,
                             char* data_edge_text, struct symb_s data,
                             double setup_limit, double hold_limit, char* notifier,
                             char* reference_condition, uint64_t reference_condition_value,
-                            char* data_condition, uint64_t data_condition_value)
+                            char* data_condition, uint64_t data_condition_value,
+                            char* stamp, char* enable)
 {
       int reference_edge = 0, data_edge = 0;
       bool edges_valid = parse_tchk_event_edge(reference_edge_text, reference_edge)
@@ -2661,6 +2677,8 @@ void compile_tchk_setuphold(unsigned file_idx, unsigned lineno,
       if (!edges_valid || reference_condition_value > 2 || data_condition_value > 2
           || !vpip_tchk_delay_to_ticks(std::fabs(setup_limit), scope, setup_ticks) ||
           !vpip_tchk_delay_to_ticks(std::fabs(hold_limit), scope, hold_ticks)) {
+            delete[] stamp;
+            delete[] enable;
             yyerror("invalid SETUPHOLD edge, condition mode or unrepresentable limit");
             compile_errors += 1;
             free(reference.text);
@@ -2705,6 +2723,10 @@ void compile_tchk_setuphold(unsigned file_idx, unsigned lineno,
             if (!reference_edge || !data_edge) stream->unsupported_consumer = true;
             restricted_timing_sources.insert(reference.text);
       }
+      if ((stamp && *stamp) || (enable && *enable)) {
+            stream->unsupported_consumer = true;
+            restricted_timing_sources.insert(reference.text);
+      }
       setuphold_references[reference.text].push_back(net);
       stream_net->link(vvp_net_ptr_t(net, 2));
       input_connect(net, 0, strdup(reference.text));
@@ -2717,5 +2739,7 @@ void compile_tchk_setuphold(unsigned file_idx, unsigned lineno,
             compile_vpi_lookup(&obj->reference_condition_, reference_condition_label);
       if (data_condition_label)
             compile_vpi_lookup(&obj->data_condition_, data_condition_label);
+      bind_optional_gate(stamp, obj->stamp_, obj->stamp_constant_);
+      bind_optional_gate(enable, obj->enable_, obj->enable_constant_);
       vpip_attach_to_current_scope(obj);
 }

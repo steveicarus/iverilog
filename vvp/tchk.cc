@@ -352,11 +352,13 @@ void vvp_fun_tchk_recrem::recv_vec4(vvp_net_ptr_t port,
 void vvp_fun_tchk_recrem::process_events(bool reference_event, bool data_event)
 {
       vvp_time64_t now = schedule_simtime();
-      if (reference_event) {
+      bool stamp = vpi_tchk->stamp_constant_ && two_event_condition_satisfied(vpi_tchk->stamp_, 1);
+      bool check = vpi_tchk->enable_constant_ && two_event_condition_satisfied(vpi_tchk->enable_, 1);
+      if (stamp && reference_event) {
             reference_time_ = now;
             have_reference_ = true;
       }
-      if (data_event) {
+      if (stamp && data_event) {
             data_time_ = now;
             have_data_ = true;
       }
@@ -364,6 +366,8 @@ void vvp_fun_tchk_recrem::process_events(bool reference_event, bool data_event)
       // With two positive limits, simultaneous events violate in either
       // order. With a zero limit, use the corresponding standalone window:
       // recovery includes zero; removal excludes it. Both-zero never fails.
+      if (!check) return;
+
       bool recovery_violation = false;
       bool removal_violation = false;
       vvp_time64_t recovery_interval = 0, removal_interval = 0;
@@ -604,14 +608,18 @@ void vvp_fun_tchk_setuphold::recv_vec4(vvp_net_ptr_t port,
 void vvp_fun_tchk_setuphold::process_events(bool reference_event, bool data_event)
 {
       vvp_time64_t now = schedule_simtime();
-      if (reference_event) {
+      bool stamp = vpi_tchk->stamp_constant_ && two_event_condition_satisfied(vpi_tchk->stamp_, 1);
+      bool check = vpi_tchk->enable_constant_ && two_event_condition_satisfied(vpi_tchk->enable_, 1);
+      if (stamp && reference_event) {
             reference_time_ = now;
             have_reference_ = true;
       }
-      if (data_event) {
+      if (stamp && data_event) {
             data_time_ = now;
             have_data_ = true;
       }
+
+      if (!check) return;
 
       // With two positive limits, the combined check includes simultaneous
       // events in either order. With a zero side, retain the corresponding

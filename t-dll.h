@@ -876,6 +876,7 @@ struct ivl_removal_s {
 /* Typed combined RECREM check, normalized reference/data roles. */
 struct ivl_recrem_s {
       ivl_scope_t scope;
+      ivl_timing_gate_t timestamp_gate, timecheck_gate;
       ivl_signal_t reference, data, notifier;
       ivl_signal_t reference_condition, data_condition;
       ivl_tchk_cond_t reference_condition_kind, data_condition_kind;
@@ -889,6 +890,7 @@ struct ivl_recrem_s {
 struct ivl_setuphold_s {
       ivl_signal_t delayed_reference, delayed_data;
       ivl_scope_t scope;
+      ivl_timing_gate_t timestamp_gate, timecheck_gate;
       ivl_signal_t reference, data, notifier;
       ivl_signal_t reference_condition, data_condition;
       ivl_tchk_cond_t reference_condition_kind, data_condition_kind;

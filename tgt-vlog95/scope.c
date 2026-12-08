@@ -1064,6 +1064,13 @@ static void emit_removal_checks(ivl_scope_t scope)
       }
 }
 
+static void emit_optional_gate(ivl_timing_gate_t gate)
+{
+      fprintf(vlog_out, ", ");
+      if (gate.signal) emit_id(ivl_signal_basename(gate.signal));
+      else if (gate.literal) fprintf(vlog_out, "1'b%c", gate.literal);
+}
+
 static void emit_recrem_checks(ivl_scope_t scope)
 {
       unsigned idx;
@@ -1082,10 +1089,13 @@ static void emit_recrem_checks(ivl_scope_t scope)
                                 ivl_recrem_data_condition_kind(check));
             fprintf(vlog_out, ", %.17e, %.17e", ivl_recrem_recovery_limit(check),
                     ivl_recrem_removal_limit(check));
-            if (notifier) {
+            ivl_timing_gate_t stamp = ivl_recrem_timestamp_gate(check), enable = ivl_recrem_timecheck_gate(check);
+            if (notifier || stamp.signal || stamp.literal || enable.signal || enable.literal) {
                   fprintf(vlog_out, ", ");
-                  emit_id(ivl_signal_basename(notifier));
+                  if (notifier) emit_id(ivl_signal_basename(notifier));
             }
+            if (stamp.signal || stamp.literal || enable.signal || enable.literal) emit_optional_gate(stamp);
+            if (enable.signal || enable.literal) emit_optional_gate(enable);
             fprintf(vlog_out, ");\n");
       }
 }
@@ -1110,12 +1120,17 @@ static void emit_setuphold_checks(ivl_scope_t scope)
                     ivl_setuphold_hold_limit(check));
             ivl_signal_t delayed_ref = ivl_setuphold_delayed_reference(check);
             ivl_signal_t delayed_data = ivl_setuphold_delayed_data(check);
-            if (notifier || delayed_ref || delayed_data) {
+            ivl_timing_gate_t stamp = ivl_setuphold_timestamp_gate(check), enable = ivl_setuphold_timecheck_gate(check);
+            if (notifier || delayed_ref || delayed_data || stamp.signal || stamp.literal || enable.signal || enable.literal) {
                   fprintf(vlog_out, ", ");
                   if (notifier) emit_id(ivl_signal_basename(notifier));
             }
+            if (delayed_ref || delayed_data || stamp.signal || stamp.literal || enable.signal || enable.literal)
+                  emit_optional_gate(stamp);
+            if (delayed_ref || delayed_data || enable.signal || enable.literal)
+                  emit_optional_gate(enable);
             if (delayed_ref || delayed_data) {
-                  fprintf(vlog_out, ",,, ");
+                  fprintf(vlog_out, ", ");
                   if (delayed_ref) emit_id(ivl_signal_basename(delayed_ref));
                   if (delayed_data) {
                         fprintf(vlog_out, ", ");

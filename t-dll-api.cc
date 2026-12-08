@@ -2441,6 +2441,12 @@ extern "C" const char*ivl_recrem_file(ivl_recrem_t check)
 extern "C" unsigned ivl_recrem_lineno(ivl_recrem_t check)
 { assert(check); return check->lineno; }
 
+extern "C" ivl_timing_gate_t ivl_recrem_timecheck_gate(ivl_recrem_t check)
+{ return check->timecheck_gate; }
+
+extern "C" ivl_timing_gate_t ivl_recrem_timestamp_gate(ivl_recrem_t check)
+{ return check->timestamp_gate; }
+
 extern "C" ivl_signal_t ivl_recrem_notifier(ivl_recrem_t check)
 { assert(check); return check->notifier; }
 
@@ -2796,6 +2802,12 @@ extern "C" double ivl_setuphold_hold_limit(ivl_setuphold_t check)
 
 extern "C" unsigned ivl_setuphold_lineno(ivl_setuphold_t check)
 { assert(check); return check->lineno; }
+
+extern "C" ivl_timing_gate_t ivl_setuphold_timecheck_gate(ivl_setuphold_t check)
+{ return check->timecheck_gate; }
+
+extern "C" ivl_timing_gate_t ivl_setuphold_timestamp_gate(ivl_setuphold_t check)
+{ return check->timestamp_gate; }
 
 extern "C" ivl_signal_t ivl_setuphold_notifier(ivl_setuphold_t check)
 { assert(check); return check->notifier; }

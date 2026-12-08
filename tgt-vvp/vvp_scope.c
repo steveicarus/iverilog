@@ -2541,6 +2541,13 @@ static void draw_removal_in_scope(ivl_removal_t check)
       fprintf(vvp_out, ";\n");
 }
 
+static void draw_optional_gate(ivl_timing_gate_t gate)
+{
+      if (gate.signal) fprintf(vvp_out, ", \"v%p_0\"", gate.signal);
+      else if (gate.literal) fprintf(vvp_out, ", \"%c\"", gate.literal);
+      else fprintf(vvp_out, ", \"\"");
+}
+
 static void draw_recrem_in_scope(ivl_recrem_t check)
 {
       ivl_signal_t notifier = ivl_recrem_notifier(check);
@@ -2556,6 +2563,13 @@ static void draw_recrem_in_scope(ivl_recrem_t check)
                                 ivl_recrem_reference_condition_kind(check),
                                 ivl_recrem_data_condition(check),
                                 ivl_recrem_data_condition_kind(check));
+      ivl_timing_gate_t stamp = ivl_recrem_timestamp_gate(check), enable = ivl_recrem_timecheck_gate(check);
+      if (stamp.signal || stamp.literal || enable.signal || enable.literal) {
+            if (!ivl_recrem_reference_condition(check) && !ivl_recrem_data_condition(check))
+                  fprintf(vvp_out, ", \"\", 1, \"\", 1");
+            draw_optional_gate(stamp);
+            draw_optional_gate(enable);
+      }
       fprintf(vvp_out, ";\n");
 }
 
@@ -2574,6 +2588,13 @@ static void draw_setuphold_in_scope(ivl_setuphold_t check)
                                 ivl_setuphold_reference_condition_kind(check),
                                 ivl_setuphold_data_condition(check),
                                 ivl_setuphold_data_condition_kind(check));
+      ivl_timing_gate_t stamp = ivl_setuphold_timestamp_gate(check), enable = ivl_setuphold_timecheck_gate(check);
+      if (stamp.signal || stamp.literal || enable.signal || enable.literal) {
+            if (!ivl_setuphold_reference_condition(check) && !ivl_setuphold_data_condition(check))
+                  fprintf(vvp_out, ", \"\", 1, \"\", 1");
+            draw_optional_gate(stamp);
+            draw_optional_gate(enable);
+      }
       fprintf(vvp_out, ";\n");
 }
 
