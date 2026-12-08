@@ -967,6 +967,7 @@ bool PEIdent::elaborate_lnet_packed_member_(Design*des, NetScope*scope,
 	// containing vector, and member y an offset and width within
 	// that.
       pform_name_t use_path = member_path;
+      ivl_type_t tail_type = 0;
 
       while (! use_path.empty()) {
 	    const name_component_t member_comp = use_path.front();
@@ -986,6 +987,7 @@ bool PEIdent::elaborate_lnet_packed_member_(Design*des, NetScope*scope,
 
 	    member_off += tmp_off;
 	    member_width = member->net_type->packed_width();
+	    tail_type = member->net_type;
 
 	    if (const netstruct_t*tmp_struct = dynamic_cast<const netstruct_t*> (member->net_type)) {
 		  struct_type = tmp_struct;
@@ -1008,18 +1010,56 @@ bool PEIdent::elaborate_lnet_packed_member_(Design*des, NetScope*scope,
 		       << "index.size()=" << tmp_index.size()
 		       << endl;
 	    }
-	    ivl_assert(*this, tmp_index.size() == 1);
 	    const index_component_t&tail_sel = tmp_index.back();
 	    ivl_assert(*this, tail_sel.sel == index_component_t::SEL_PART ||
 			      tail_sel.sel == index_component_t::SEL_BIT ||
 			      tail_sel.sel == index_component_t::SEL_IDX_UP ||
 			      tail_sel.sel == index_component_t::SEL_IDX_DO);
+
+	      // The selects are into the packed dimensions of the
+	      // member, which need not end at 0 and may be more than
+	      // one, for example "logic [1:0][3:0] m" or "logic [10:7] m".
+	    const netvector_t*mem_vec = dynamic_cast<const netvector_t*> (tail_type);
+	    if (mem_vec == 0) {
+		  cerr << get_fileline() << ": sorry: Continuous assignments "
+		       << "to a select of a struct member of this type are not "
+		       << "yet supported." << endl;
+		  des->errors += 1;
+		  return false;
+	    }
+	    const netranges_t&mem_packed_dims = mem_vec->packed_dims();
+	    if (tmp_index.size() > mem_packed_dims.size()) {
+		  cerr << get_fileline() << ": error: "
+		       << "Too many index expressions for member." << endl;
+		  des->errors += 1;
+		  return false;
+	    }
+
+	    list<long>prefix_indices;
+	    if (!evaluate_index_prefix(des, scope, prefix_indices, tmp_index)) {
+		  cerr << get_fileline() << ": error: A select of a struct "
+		       << "member requires constant indices here." << endl;
+		  des->errors += 1;
+		  return false;
+	    }
+
 	    long tmp_off;
 	    unsigned long tmp_wid;
-	    bool rc = calculate_part(this, des, scope, tail_sel, tmp_off, tmp_wid);
-	    ivl_assert(*this, rc);
-	    member_off += tmp_off;
-	    member_width = tmp_wid;
+	    if (!calculate_part(this, des, scope, tail_sel, tmp_off, tmp_wid))
+		  return false;
+
+	    long loff;
+	    unsigned long lwid;
+	    if (!prefix_to_slice(mem_packed_dims, prefix_indices, tmp_off, loff, lwid)
+		|| loff < 0
+		|| loff + lwid * tmp_wid > member_width) {
+		  cerr << get_fileline() << ": error: Index " << path()
+		       << " is out of range." << endl;
+		  des->errors += 1;
+		  return false;
+	    }
+	    member_off += loff;
+	    member_width = lwid * tmp_wid;
       }
 
       if (debug_elaborate) {
