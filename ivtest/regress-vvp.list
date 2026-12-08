@@ -495,6 +495,7 @@ port_header_duplicate_implicit_first_fail	vvp_tests/port_header_duplicate_implic
 pow_const_unknown		vvp_tests/pow_const_unknown.json
 pow_property			vvp_tests/pow_property.json
 pow_two_state			vvp_tests/pow_two_state.json
+pow_unsigned_base_signed_exp	vvp_tests/pow_unsigned_base_signed_exp.json
 pr1388974			vvp_tests/pr1388974.json
 pr1701890			vvp_tests/pr1701890.json
 pr1864110a			vvp_tests/pr1864110a.json
