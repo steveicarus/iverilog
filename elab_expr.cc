@@ -10218,8 +10218,7 @@ NetEConst* PENumber::elaborate_expr(Design*, NetScope*,
 {
       ivl_assert(*this, value_);
       verinum val = *value_;
-      if (val.has_len())
-            val.has_sign(signed_flag_);
+      val.has_sign(signed_flag_);
       val = cast_to_width(val, expr_wid);
       NetEConst*tmp = new NetEConst(val);
       tmp->cast_signed(signed_flag_);

@@ -1619,6 +1619,7 @@ udp_instance_reference_order	vvp_tests/udp_instance_reference_order.json
 udp_instance_shadow_fail	vvp_tests/udp_instance_shadow_fail.json
 udp_port_decl_conflict_fail	vvp_tests/udp_port_decl_conflict_fail.json
 union_duplicate_member_fail	vvp_tests/union_duplicate_member_fail.json
+unsized_signed_in_unsigned_expr	vvp_tests/unsized_signed_in_unsigned_expr.json
 uwire_fail2			vvp_tests/uwire_fail2.json
 uwire_fail3			vvp_tests/uwire_fail3.json
 va_math				vvp_tests/va_math.json
