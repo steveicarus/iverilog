@@ -212,7 +212,7 @@ extern struct dll_target dll_target_obj;
 
 struct ivl_delaypath_s {
       ivl_signal_t selected_source;
-      ivl_signal_t scalar_bitpath_source;
+      ivl_signal_t scalar_source;
       bool dst_selected;
       int src_index, dst_index;
       std::string sdf_condition;

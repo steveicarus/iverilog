@@ -1965,7 +1965,7 @@ static struct __vpiModPathSrc*make_modpath_src(struct __vpiModPath*path,
       srcobj->ifnone = ifnone;
       srcobj->path_term_in.edge = vpi_edge;
       input_connect(net, 0, src.text);
-      dst->add_modpath_src(obj, ifnone);
+      dst->add_modpath_src(obj, ifnone, &srcobj->path_term_in);
 
       return srcobj;
 }

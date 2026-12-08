@@ -7964,9 +7964,7 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
                               des->errors += 1;
                               continue;
                         }
-                        if (scalar_edge) {
-                              path->scalar_bitpath_source = src_sig;
-                        } else {
+                        if (bit_pair) {
                               if (!module_path_bit(des, scope, *cur_src, src_sig, path->src_index))
                                     continue;
                               path->selected_source = src_sig;
@@ -7996,6 +7994,9 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
 			}
 		  }
 
+                  // Distinct module ports can share a driving nexus.
+                  if (cur_src->index.empty() && src_sig->vector_width() == 1)
+                        path->scalar_sources[idx] = src_sig;
 		  connect(src_sig->pin(0), path->pin(idx));
 		  idx += 1;
 	    }

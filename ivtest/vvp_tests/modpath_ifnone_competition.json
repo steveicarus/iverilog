@@ -1,0 +1,5 @@
+{
+    "type"          : "normal",
+    "source"        : "modpath_ifnone_competition.v",
+    "iverilog-args" : [ "-g2012", "-gspecify" ]
+}
