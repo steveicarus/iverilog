@@ -256,6 +256,7 @@ class vvp_fun_modpath_edge  : public vvp_fun_modpath_src {
 */
 struct intermodpath_scalar_event;
 struct intermodpath_scalar_state;
+struct intermodpath_word_events;
 
 class vvp_fun_intermodpath  : public vvp_net_fun_t, private vvp_gen_event_s {
 
@@ -272,9 +273,10 @@ class vvp_fun_intermodpath  : public vvp_net_fun_t, private vvp_gen_event_s {
 
     protected:
       vvp_fun_intermodpath(vvp_net_t*net, vvp_scalar_t initial);
-      void receive_scalar(vvp_scalar_t drive);
+      bool receive_scalar(vvp_scalar_t drive, const vvp_fun_intermodpath&timing,
+                          intermodpath_word_events*word = nullptr);
       void follow_undelayed(vvp_scalar_t drive);
-      virtual void deliver_scalar(vvp_scalar_t drive);
+      virtual void deliver_scalar(vvp_scalar_t drive, bool publish);
 
     private:
       void run_run() override;

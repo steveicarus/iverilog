@@ -1410,6 +1410,7 @@ struct intermodpath_scalar_event : public vvp_gen_event_s {
       vvp_fun_intermodpath*owner;
       vvp_scalar_t target;
       const vvp_time64_t due;
+      intermodpath_scalar_event*next_bit = nullptr;
       list<intermodpath_scalar_event*>::iterator pending;
       list<intermodpath_scalar_event*>::iterator lifetime;
       intermodpath_event_registry&registry;
@@ -1479,20 +1480,49 @@ intermodpath_scalar_event::~intermodpath_scalar_event()
 
 void intermodpath_scalar_event::run_run()
 {
-      if (!owner) return;
-      assert(schedule_simtime() == due);
-      vvp_fun_intermodpath*o = owner;
-      detach();
-      o->scalar_->delivered = target;
-      o->deliver_scalar(target);
-      // The generic scheduler deletes this payload after return.
+      // Publish one word after applying the surviving bits of this input update.
+      auto*last = this;
+      for (auto*bit = next_bit; bit; bit = bit->next_bit) {
+            if (bit->owner) last = bit;
+      }
+      for (auto*bit = this; bit;) {
+            auto*next = bit->next_bit;
+            if (auto*o = bit->owner) {
+                  assert(schedule_simtime() == bit->due);
+                  bit->detach();
+                  o->scalar_->delivered = bit->target;
+                  o->deliver_scalar(bit->target, bit == last);
+            }
+            if (bit != this) delete bit;
+            bit = next;
+      }
+      // The scheduler deletes the head. Undispatched bits remain in the registry.
 }
 
-void vvp_fun_intermodpath::receive_scalar(vvp_scalar_t drive)
+// Local to one received word. Independent input updates retain their event order.
+struct intermodpath_word_events {
+      map<vvp_time64_t, intermodpath_scalar_event*> by_due;
+
+      bool join(intermodpath_scalar_event*event)
+      {
+            auto&head = by_due[event->due];
+            if (!head) {
+                  head = event;
+                  return false;
+            }
+            event->next_bit = head->next_bit;
+            head->next_bit = event;
+            return true;
+      }
+};
+
+bool vvp_fun_intermodpath::receive_scalar(vvp_scalar_t drive,
+                                         const vvp_fun_intermodpath&timing,
+                                         intermodpath_word_events*word)
 {
       const vvp_bit4_t prev = cur_vec4_.value(0);
       if (drive.value() != prev) {
-            const vvp_time64_t delay = delay_from_edge(prev, drive.value(), delay_);
+            const vvp_time64_t delay = delay_from_edge(prev, drive.value(), timing.delay_);
             const vvp_time64_t due = schedule_simtime() + delay;
             cur_vec4_.set_bit(0, drive.value());
 
@@ -1506,8 +1536,9 @@ void vvp_fun_intermodpath::receive_scalar(vvp_scalar_t drive)
                   ? scalar_->delivered : scalar_->pending.back()->target;
             if (drive.value() != projected.value()) {
                   auto*event = new intermodpath_scalar_event(this, drive, due);
-                  schedule_generic(event, delay, false, true, true);
-                  return;
+                  if (!word || !word->join(event))
+                        schedule_generic(event, delay, false, true, true);
+                  return false;
             }
       }
 
@@ -1516,8 +1547,10 @@ void vvp_fun_intermodpath::receive_scalar(vvp_scalar_t drive)
             scalar_->pending.back()->target = drive;
       } else if (!scalar_->delivered.eeq(drive)) {
             scalar_->delivered = drive;
-            deliver_scalar(drive);
+            deliver_scalar(drive, !word);
+            return true;
       }
+      return false;
 }
 
 vvp_fun_intermodpath::vvp_fun_intermodpath(vvp_net_t*net, unsigned width)
@@ -1541,8 +1574,9 @@ void vvp_fun_intermodpath::follow_undelayed(vvp_scalar_t drive)
       scalar_->delivered = drive;
 }
 
-void vvp_fun_intermodpath::deliver_scalar(vvp_scalar_t drive)
+void vvp_fun_intermodpath::deliver_scalar(vvp_scalar_t drive, bool publish)
 {
+      assert(publish);
       net_->send_vec4(vvp_vector4_t(1, drive.value()), 0);
 }
 
@@ -1598,7 +1632,7 @@ void vvp_fun_intermodpath::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit
       }
       if (scalar_) {
             assert(bit.size() == 1);
-            receive_scalar(vvp_scalar_t(bit.value(0), 6, 6));
+            receive_scalar(vvp_scalar_t(bit.value(0), 6, 6), *this);
             return;
       }
 
@@ -1923,7 +1957,7 @@ class intermodpath_lane final : public vvp_fun_intermodpath {
       bool timed() const { return timed_; }
 
     private:
-      void deliver_scalar(vvp_scalar_t drive) override;
+      void deliver_scalar(vvp_scalar_t drive, bool publish) override;
       // Once timed, retain the queue across subsequent zero-delay writes.
       bool timed_ = false;
       intermodpath_bus&bus_;
@@ -1963,10 +1997,26 @@ class intermodpath_bus final : public vvp_net_fun_t {
             return node;
       }
 
-      void deliver(unsigned index, vvp_scalar_t drive)
+      // Port-wide writes share one delay table. Each bit keeps its own
+      // history and outstanding pulse events, including across later writes.
+      vvp_net_t*path(bool indexed, unsigned index)
+      {
+            if (indexed && !whole_delay_) return lane(index);
+            if (!indexed && lanes_.empty()) {
+                  for (unsigned bit = 0; bit < output_.size(); ++bit) lane(bit);
+                  vvp_net_t*first = lanes_.begin()->second;
+                  whole_delay_ = static_cast<intermodpath_lane*>(first->fun);
+                  return first;
+            }
+            fprintf(stderr, "VPI error: Overlapping whole-port and bit-select "
+                            "INTERCONNECT paths are not supported.\n");
+            return nullptr;
+      }
+
+      void deliver(unsigned index, vvp_scalar_t drive, bool send)
       {
             output_.set_bit(index, drive);
-            publish();
+            if (send) publish();
       }
 
       void recv_vec4(vvp_net_ptr_t, const vvp_vector4_t&value, vvp_context_t) override
@@ -1989,6 +2039,7 @@ class intermodpath_bus final : public vvp_net_fun_t {
             assert(base <= output_.size() && value.size() <= output_.size() - base);
             strength_ = strength_ || strength;
             bool changed = false;
+            intermodpath_word_events events;
             auto itm = lanes_.lower_bound(base);
             for (unsigned off = 0; off < value.size(); ++off) {
                   const unsigned idx = base + off;
@@ -1996,8 +2047,10 @@ class intermodpath_bus final : public vvp_net_fun_t {
                   if (itm != lanes_.end() && itm->first == idx) {
                         auto*fun = static_cast<intermodpath_lane*>(itm->second->fun);
                         ++itm;
-                        if (fun->timed()) {
-                              fun->receive_scalar(drive);
+                        const auto&delay = whole_delay_ ? *whole_delay_ : *fun;
+                        if (delay.timed()) {
+                              if (fun->receive_scalar(drive, delay, whole_delay_ ? &events : nullptr) && whole_delay_)
+                                    changed = true;
                               continue;
                         }
                         fun->follow_undelayed(drive);
@@ -2019,16 +2072,17 @@ class intermodpath_bus final : public vvp_net_fun_t {
       vvp_net_t*net_;
       vvp_vector8_t output_;
       map<unsigned, vvp_net_t*> lanes_;
+      intermodpath_lane*whole_delay_ = nullptr;
       bool strength_;
 };
 
-void intermodpath_lane::deliver_scalar(vvp_scalar_t drive)
+void intermodpath_lane::deliver_scalar(vvp_scalar_t drive, bool publish)
 {
-      bus_.deliver(index_, drive);
+      bus_.deliver(index_, drive, publish);
 }
 
-bool vpip_direct_intermodpath_bit(vpiPortInfo*source, vpiPortInfo*receiver,
-                                  unsigned from, unsigned to, vpiHandle&result)
+bool vpip_direct_intermodpath(vpiPortInfo*source, vpiPortInfo*receiver,
+                              bool indexed, unsigned from, unsigned to, vpiHandle&result)
 {
       vvp_net_t*src = source->get_port();
       vvp_net_t*dst = receiver->get_port();
@@ -2036,7 +2090,7 @@ bool vpip_direct_intermodpath_bit(vpiPortInfo*source, vpiPortInfo*receiver,
             vvp_net_t*node = link->ptr();
             auto*bus = dynamic_cast<intermodpath_bus*>(node->fun);
             if (node != dst && !(bus && node->out_.ptr() == dst)) continue;
-            if (from != to || from >= static_cast<unsigned>(source->get_width())) {
+            if (indexed && (from != to || from >= static_cast<unsigned>(source->get_width()))) {
                   fprintf(stderr, "VPI error: INTERCONNECT bits at offsets %u and %u "
                                   "are not connected on this vector.\n", from, to);
                   return true;
@@ -2069,8 +2123,9 @@ bool vpip_direct_intermodpath_bit(vpiPortInfo*source, vpiPortInfo*receiver,
                   direct_intermodpath_buses.push_back(node);
 #endif
             }
-            vvp_net_t*lane = bus->lane(to);
-            auto*path = vpip_make_intermodpath(lane, source, receiver, true, from, true, to);
+            vvp_net_t*lane = bus->path(indexed, to);
+            if (!lane) return true;
+            auto*path = vpip_make_intermodpath(lane, source, receiver, indexed, from, indexed, to);
             path->intermodpath = static_cast<vvp_fun_intermodpath*>(lane->fun);
             result = path;
             return true;
