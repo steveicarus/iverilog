@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_queue_assign_same_elem.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+	"__comment"     : "same element type array copies and empty pattern",
+	"type"          : "CE"
+    }
+}
