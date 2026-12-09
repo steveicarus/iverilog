@@ -617,7 +617,7 @@ void vvp_vector4_t::copy_bits(const vvp_vector4_t&that)
 
       if (size_ == that.size_) {
 	    if (size_ > BITS_PER_WORD) {
-		  unsigned words = (size_+BITS_PER_WORD-1) / BITS_PER_WORD;
+		  unsigned words = words_for_bits_(size_);
 		  for (unsigned idx = 0 ;  idx < words ;  idx += 1)
 			abits_ptr_[idx] = that.abits_ptr_[idx];
 		  for (unsigned idx = 0 ;  idx < words ;  idx += 1)
@@ -701,7 +701,7 @@ void vvp_vector4_t::copy_bits(const vvp_vector4_t&that)
  */
 void vvp_vector4_t::copy_from_big_(const vvp_vector4_t&that)
 {
-      unsigned words = (size_+BITS_PER_WORD-1) / BITS_PER_WORD;
+      unsigned words = words_for_bits_(size_);
       abits_ptr_ = new unsigned long[2*words];
       bbits_ptr_ = abits_ptr_ + words;
 
@@ -720,7 +720,7 @@ void vvp_vector4_t::copy_inverted_from_(const vvp_vector4_t&that)
 {
       size_ = that.size_;
       if (size_ > BITS_PER_WORD) {
-	    unsigned words = (size_+BITS_PER_WORD-1) / BITS_PER_WORD;
+	    unsigned words = words_for_bits_(size_);
 	    abits_ptr_ = new unsigned long[2*words];
 	    bbits_ptr_ = abits_ptr_ + words;
 
@@ -750,7 +750,7 @@ void vvp_vector4_t::copy_inverted_from_(const vvp_vector4_t&that)
 void vvp_vector4_t::allocate_words_(unsigned long inita, unsigned long initb)
 {
       if (size_ > BITS_PER_WORD) {
-	    unsigned cnt = (size_ + BITS_PER_WORD - 1) / BITS_PER_WORD;
+	    unsigned cnt = words_for_bits_(size_);
 	    abits_ptr_ = new unsigned long[2*cnt];
 	    bbits_ptr_ = abits_ptr_ + cnt;
 	    for (unsigned idx = 0 ;  idx < cnt ;  idx += 1)
@@ -803,7 +803,7 @@ vvp_vector4_t::vvp_vector4_t(unsigned size__, double val)
       }
 
       unsigned nwords = (exponent-1) / BITS_PER_WORD;
-      unsigned my_words = (size_ + BITS_PER_WORD - 1) / BITS_PER_WORD - 1;
+      unsigned my_words = words_for_bits_(size_) - 1;
 
       fraction = ldexp(fraction, (exponent-1) % BITS_PER_WORD + 1);
 
@@ -963,7 +963,7 @@ void vvp_vector4_t::resize(unsigned newsize, vvp_bit4_t pad_bit)
       if (size_ == newsize)
 	    return;
 
-      unsigned cnt = (size_ + BITS_PER_WORD - 1) / BITS_PER_WORD;
+      unsigned cnt = words_for_bits_(size_);
       unsigned long word_pad_abits = 0;
       unsigned long word_pad_bbits = 0;
       switch (pad_bit) {
@@ -986,7 +986,7 @@ void vvp_vector4_t::resize(unsigned newsize, vvp_bit4_t pad_bit)
       }
 
       if (newsize > BITS_PER_WORD) {
-	    unsigned newcnt = (newsize + BITS_PER_WORD - 1) / BITS_PER_WORD;
+	    unsigned newcnt = words_for_bits_(newsize);
 	    if (newcnt == cnt) {
 		    // If the word count doesn't change, then there is
 		    // no need for re-allocation so we are done now.
@@ -1062,7 +1062,7 @@ void vvp_vector4_t::resize(unsigned newsize, vvp_bit4_t pad_bit)
 unsigned long* vvp_vector4_t::subarray(unsigned adr, unsigned wid, bool xz_to_0) const
 {
       const unsigned BIT2_PER_WORD = 8*sizeof(unsigned long);
-      unsigned awid = (wid + BIT2_PER_WORD - 1) / (BIT2_PER_WORD);
+      unsigned awid = words_for_bits_(wid);
       unsigned long*val = new unsigned long[awid];
 
       for (unsigned idx = 0 ;  idx < awid ;  idx += 1)
@@ -1645,7 +1645,7 @@ void vvp_vector4_t::mul(const vvp_vector4_t&that)
 	    return;
       }
 
-      const int cnt = (size_+BITS_PER_WORD-1) / BITS_PER_WORD;
+      const int cnt = words_for_bits_(size_);
 
       unsigned long mask;
       if (unsigned tail = size_%BITS_PER_WORD) {
@@ -1821,7 +1821,7 @@ void vvp_vector4_t::change_z2x()
       if (size_ <= BITS_PER_WORD) {
 	    abits_val_ |= bbits_val_;
       } else {
-	    unsigned words = (size_+BITS_PER_WORD-1) / BITS_PER_WORD;
+	    unsigned words = words_for_bits_(size_);
 	    for (unsigned idx = 0 ;  idx < words ;  idx += 1)
 		  abits_ptr_[idx] |= bbits_ptr_[idx];
       }
@@ -1845,7 +1845,7 @@ void vvp_vector4_t::fill_bits(vvp_bit4_t bit)
 	    abits_val_ = init_atable[bit];
 	    bbits_val_ = init_btable[bit];
       } else {
-	    unsigned words = (size_ + BITS_PER_WORD - 1) / BITS_PER_WORD;
+	    unsigned words = words_for_bits_(size_);
 	    for (unsigned idx = 0; idx < words; idx += 1) {
 		  abits_ptr_[idx] = init_atable[bit];
 		  bbits_ptr_[idx] = init_btable[bit];
@@ -1919,7 +1919,7 @@ vvp_bit4_t vvp_vector4_t::reduce_or() const
 	    if ((bbits_val_ & mask) != 0UL)
 		  return BIT4_X;
       } else {
-	    unsigned words = (size_ + BITS_PER_WORD - 1) / BITS_PER_WORD;
+	    unsigned words = words_for_bits_(size_);
 	    unsigned idx;
 	    for (idx = 0; idx < words - 1; idx += 1) {
 		  if ((abits_ptr_[idx] & ~bbits_ptr_[idx]) != 0UL)
@@ -1947,7 +1947,7 @@ vvp_bit4_t vvp_vector4_t::reduce_and() const
 	    if ((bbits_val_ & mask) != 0UL)
 		  return BIT4_X;
 	} else {
-	    unsigned words = (size_ + BITS_PER_WORD - 1) / BITS_PER_WORD;
+	    unsigned words = words_for_bits_(size_);
 	    unsigned idx;
 	    for (idx = 0; idx < words - 1; idx += 1) {
 		  if ((abits_ptr_[idx] | bbits_ptr_[idx]) != ~0UL)
@@ -1990,7 +1990,7 @@ vvp_bit4_t vvp_vector4_t::reduce_xor() const
 		  return BIT4_X;
 	    return parity(abits_val_ & mask) ? BIT4_1 : BIT4_0;
       } else {
-	    unsigned words = (size_ + BITS_PER_WORD - 1) / BITS_PER_WORD;
+	    unsigned words = words_for_bits_(size_);
 	    unsigned long val_a = 0UL;
 	    unsigned idx;
 	    for (idx = 0; idx < words - 1; idx += 1) {
@@ -2019,7 +2019,7 @@ vvp_vector4_t& vvp_vector4_t::operator &= (const vvp_vector4_t&that)
 	    abits_val_ = tmp1 & tmp2;
 	    bbits_val_ = (tmp1 & that.bbits_val_) | (tmp2 & bbits_val_);
       } else {
-	    unsigned words = (size_ + BITS_PER_WORD - 1) / BITS_PER_WORD;
+	    unsigned words = words_for_bits_(size_);
 	    for (unsigned idx = 0; idx < words ; idx += 1) {
 		  unsigned long tmp1 = abits_ptr_[idx] | bbits_ptr_[idx];
 		  unsigned long tmp2 = that.abits_ptr_[idx] |
@@ -2049,7 +2049,7 @@ vvp_vector4_t& vvp_vector4_t::operator |= (const vvp_vector4_t&that)
 	    abits_val_ = tmp;
 
       } else {
-	    unsigned words = (size_ + BITS_PER_WORD - 1) / BITS_PER_WORD;
+	    unsigned words = words_for_bits_(size_);
 	    for (unsigned idx = 0; idx < words ; idx += 1) {
 		  unsigned long tmp = abits_ptr_[idx] | bbits_ptr_[idx] |
 	                        that.abits_ptr_[idx] | that.bbits_ptr_[idx];
@@ -2077,7 +2077,7 @@ vvp_vector4_t& vvp_vector4_t::operator ^= (const vvp_vector4_t&that)
 	    bbits_val_ = bval;
 	    abits_val_ = (abits_val_ ^ that.abits_val_) | bval;
       } else {
-	    unsigned words = (size_ + BITS_PER_WORD - 1) / BITS_PER_WORD;
+	    unsigned words = words_for_bits_(size_);
 	    for (unsigned idx = 0; idx < words ; idx += 1) {
 		  unsigned long bval = bbits_ptr_[idx] | that.bbits_ptr_[idx];
 		  bbits_ptr_[idx] = bval;
@@ -2304,7 +2304,7 @@ void vvp_vector4array_t::set_word_(v4cell*cell, const vvp_vector4_t&that)
 	    return;
       }
 
-      unsigned cnt = (width_ + vvp_vector4_t::BITS_PER_WORD-1)/vvp_vector4_t::BITS_PER_WORD;
+      unsigned cnt = vvp_vector4_t::words_for_bits_(width_);
 
       if (cell->abits_ptr_ == 0) {
 	    cell->abits_ptr_ = new unsigned long[2*cnt];
@@ -2331,7 +2331,7 @@ vvp_vector4_t vvp_vector4array_t::get_word_(v4cell*cell) const
       if (cell->abits_ptr_ == 0)
 	    return res;
 
-      unsigned cnt = (width_ + vvp_vector4_t::BITS_PER_WORD-1)/vvp_vector4_t::BITS_PER_WORD;
+      unsigned cnt = vvp_vector4_t::words_for_bits_(width_);
 
       for (unsigned idx = 0 ; idx < cnt ; idx += 1)
 	    res.abits_ptr_[idx] = cell->abits_ptr_[idx];
@@ -2433,7 +2433,7 @@ void vvp_vector4array_aa::reset_instance(vvp_context_t context)
                   cell++;
 	    }
       } else {
-            unsigned cnt = (width_ + vvp_vector4_t::BITS_PER_WORD-1)/vvp_vector4_t::BITS_PER_WORD;
+            unsigned cnt = vvp_vector4_t::words_for_bits_(width_);
 	    for (unsigned idx = 0 ; idx < words_ ; idx += 1) {
 		  if (cell->abits_ptr_) {
                         for (unsigned n = 0 ; n < cnt ; n += 1) {
@@ -2488,7 +2488,7 @@ vvp_vector2_t::vvp_vector2_t(uint64_t v, unsigned wid)
 {
       wid_ = wid;
       const unsigned bits_per_word = 8 * sizeof(vec_[0]);
-      const unsigned words = (wid_ + bits_per_word-1) / bits_per_word;
+      const unsigned words = words_for_bits_(wid_);
 
       vec_ = new unsigned long[words];
       for (unsigned idx = 0 ; idx < words ; idx += 1) {
@@ -2500,8 +2500,7 @@ vvp_vector2_t::vvp_vector2_t(uint64_t v, unsigned wid)
 vvp_vector2_t::vvp_vector2_t(vvp_vector2_t::fill_t fill, unsigned wid)
 {
       wid_ = wid;
-      const unsigned bits_per_word = 8 * sizeof(vec_[0]);
-      const unsigned words = (wid_ + bits_per_word-1) / bits_per_word;
+      const unsigned words = words_for_bits_(wid_);
 
       vec_ = new unsigned long[words];
       for (unsigned idx = 0 ;  idx < words ;  idx += 1)
@@ -2511,7 +2510,7 @@ vvp_vector2_t::vvp_vector2_t(vvp_vector2_t::fill_t fill, unsigned wid)
 vvp_vector2_t::vvp_vector2_t(const vvp_vector2_t&that, unsigned base, unsigned wid)
 {
       wid_ = wid;
-      const unsigned words = (wid_ + BITS_PER_WORD-1) / BITS_PER_WORD;
+      const unsigned words = words_for_bits_(wid_);
 
       vec_ = new unsigned long[words];
 
@@ -2528,7 +2527,7 @@ vvp_vector2_t::vvp_vector2_t(const vvp_vector2_t&that, unsigned base, unsigned w
 void vvp_vector2_t::copy_from_that_(const vvp_vector4_t&that)
 {
       wid_ = that.size();
-      const unsigned words = (that.size() + BITS_PER_WORD-1) / BITS_PER_WORD;
+      const unsigned words = words_for_bits_(that.size());
 
       if (words == 0) {
 	    vec_ = 0;
@@ -2544,7 +2543,7 @@ void vvp_vector2_t::copy_from_that_(const vvp_vector4_t&that)
 void vvp_vector2_t::copy_from_that_(const vvp_vector2_t&that)
 {
       wid_ = that.wid_;
-      const unsigned words = (wid_ + BITS_PER_WORD-1) / BITS_PER_WORD;
+      const unsigned words = words_for_bits_(wid_);
 
       if (words == 0) {
 	    vec_ = 0;
@@ -2565,8 +2564,8 @@ vvp_vector2_t::vvp_vector2_t(const vvp_vector2_t&that, unsigned newsize)
 	    return;
       }
 
-      const unsigned words = (wid_ + BITS_PER_WORD-1) / BITS_PER_WORD;
-      const unsigned twords = (that.wid_ + BITS_PER_WORD-1) / BITS_PER_WORD;
+      const unsigned words = words_for_bits_(wid_);
+      const unsigned twords = words_for_bits_(that.wid_);
 
       vec_ = new unsigned long[words];
       for (unsigned idx = 0 ;  idx < words ;  idx += 1) {
@@ -2602,7 +2601,7 @@ vvp_vector2_t& vvp_vector2_t::operator <<= (unsigned int shift)
       if (wid_ == 0)
 	    return *this;
 
-      const unsigned words = (wid_ + BITS_PER_WORD-1) / BITS_PER_WORD;
+      const unsigned words = words_for_bits_(wid_);
 
 	// Number of words to shift
       const unsigned wshift = shift / BITS_PER_WORD;
@@ -2650,7 +2649,7 @@ vvp_vector2_t& vvp_vector2_t::operator >>= (unsigned shift)
       if (wid_ == 0)
 	    return *this;
 
-      const unsigned words = (wid_ + BITS_PER_WORD-1) / BITS_PER_WORD;
+      const unsigned words = words_for_bits_(wid_);
 
 	// Number of words to shift
       const unsigned wshift = shift / BITS_PER_WORD;
@@ -2713,7 +2712,7 @@ vvp_vector2_t& vvp_vector2_t::operator += (const vvp_vector2_t&that)
       if (wid_ == 0)
 	    return *this;
 
-      const unsigned words = (wid_ + BITS_PER_WORD-1) / BITS_PER_WORD;
+      const unsigned words = words_for_bits_(wid_);
 
       unsigned long carry = 0;
       for (unsigned idx = 0 ;  idx < words ;  idx += 1) {
@@ -2734,7 +2733,7 @@ vvp_vector2_t& vvp_vector2_t::operator -= (const vvp_vector2_t&that)
       if (wid_ == 0)
 	    return *this;
 
-      const unsigned words = (wid_ + BITS_PER_WORD-1) / BITS_PER_WORD;
+      const unsigned words = words_for_bits_(wid_);
 
       unsigned long carry = 1;
       for (unsigned idx = 0 ;  idx < words ;  idx += 1) {
@@ -2802,7 +2801,7 @@ bool vvp_vector2_t::is_NaN() const
 
 bool vvp_vector2_t::is_zero() const
 {
-      const unsigned words = (wid_ + BITS_PER_WORD-1) / BITS_PER_WORD;
+      const unsigned words = words_for_bits_(wid_);
 
       for (unsigned idx = 0; idx < words; idx += 1) {
 	    if (vec_[idx] == 0) continue;
@@ -2877,13 +2876,11 @@ static void multiply_long(unsigned long a, unsigned long b,
 
 vvp_vector2_t operator * (const vvp_vector2_t&a, const vvp_vector2_t&b)
 {
-      const unsigned bits_per_word = 8 * sizeof(a.vec_[0]);
-
 	// The compiler ensures that the two operands are of equal size.
       assert(a.size() == b.size());
       vvp_vector2_t r (0, a.size());
 
-      unsigned words = (r.wid_ + bits_per_word - 1) / bits_per_word;
+      unsigned words = vvp_vector2_t::words_for_bits_(r.wid_);
 
       for (unsigned bdx = 0 ;  bdx < words ;  bdx += 1) {
 	    unsigned long tmpb = b.vec_[bdx];
