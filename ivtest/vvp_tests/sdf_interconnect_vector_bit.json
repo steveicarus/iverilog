@@ -1,0 +1,5 @@
+{
+    "type": "normal",
+    "source": "sdf_interconnect_vector_bit.v",
+    "iverilog-args": ["-ginterconnect", "-gspecify"]
+}

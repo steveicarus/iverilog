@@ -636,6 +636,10 @@ extern struct __vpiInterModPath* vpip_make_intermodpath(
       bool port1_has_index, int port1_bit_index,
       bool port2_has_index, int port2_bit_index);
 extern vpiHandle vpip_make_intermodpath_iterator(void);
+/* True if the ports have a direct packed connection. An unconnected pair
+ * of bits on that connection is reported without changing the circuit. */
+extern bool vpip_direct_intermodpath_bit(vpiPortInfo*source, vpiPortInfo*receiver,
+                                         unsigned from, unsigned to, vpiHandle&result);
 
 /* Unconditional timing checks and their borrowed signal terminals. */
 class vvp_fun_tchk_width;

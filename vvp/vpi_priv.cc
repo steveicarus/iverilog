@@ -1818,6 +1818,12 @@ vpiHandle vpi_handle_multi(PLI_INT32 type,
 	    fprintf(stderr, "Error: functor of net2 must be"
 		    "vvp_fun_buft\n");
 	    return nullptr;
+      } else if (port1_has_index && port2_has_index &&
+          port1->get_direction() == vpiOutput && port2->get_direction() == vpiInput &&
+          port1->get_width() > 1 && port1->get_width() == port2->get_width()) {
+            vpiHandle result = nullptr;
+            if (vpip_direct_intermodpath_bit(port1, port2, port1_bit_index,
+                                             port2_bit_index, result)) return result;
       }
 
       const bool indexed = port1_has_index || port2_has_index;
