@@ -783,44 +783,44 @@ statement
                 { char* notifier = strdup($17);
                   delete[] $17;
                   compile_tchk_recrem($2, $3, $5, $7, $9, $11, $13, $15, notifier); }
-        | K_TCHK_RECREM T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' symbol ',' tchk_signed_real ',' tchk_signed_real ',' T_SYMBOL ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_NUMBER ';'
-                { compile_tchk_recrem($2, $3, $5, $7, $9, $11, $13, $15, $17,
-                                         $19, $21, $23, $25); }
         | K_TCHK_RECREM T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' symbol ',' tchk_signed_real ',' tchk_signed_real ',' T_SYMBOL ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_STRING ';'
                 { compile_tchk_recrem($2, $3, $5, $7, $9, $11, $13, $15, $17,
                                          $19, $21, $23, $25, $27, $29); }
-        | K_TCHK_RECREM T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' symbol ',' tchk_signed_real ',' tchk_signed_real ',' T_STRING ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_NUMBER ';'
-                { char* notifier = strdup($17);
-                  delete[] $17;
-                  compile_tchk_recrem($2, $3, $5, $7, $9, $11, $13, $15, notifier,
-                                         $19, $21, $23, $25); }
         | K_TCHK_RECREM T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' symbol ',' tchk_signed_real ',' tchk_signed_real ',' T_STRING ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_STRING ';'
                 { char* notifier = strdup($17);
                   delete[] $17;
                   compile_tchk_recrem($2, $3, $5, $7, $9, $11, $13, $15, notifier,
                                          $19, $21, $23, $25, $27, $29); }
+        | K_TCHK_RECREM T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' symbol ',' tchk_signed_real ',' tchk_signed_real ',' T_SYMBOL ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_NUMBER ';'
+                { compile_tchk_recrem($2, $3, $5, $7, $9, $11, $13, $15, $17,
+                                         $19, $21, $23, $25); }
+        | K_TCHK_RECREM T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' symbol ',' tchk_signed_real ',' tchk_signed_real ',' T_STRING ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_NUMBER ';'
+                { char* notifier = strdup($17);
+                  delete[] $17;
+                  compile_tchk_recrem($2, $3, $5, $7, $9, $11, $13, $15, notifier,
+                                         $19, $21, $23, $25); }
         | K_TCHK_SETUPHOLD T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' symbol ',' tchk_signed_real ',' tchk_signed_real ',' T_SYMBOL ';'
                 { compile_tchk_setuphold($2, $3, $5, $7, $9, $11, $13, $15, $17); }
         | K_TCHK_SETUPHOLD T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' symbol ',' tchk_signed_real ',' tchk_signed_real ',' T_STRING ';'
                 { char* notifier = strdup($17);
                   delete[] $17;
                   compile_tchk_setuphold($2, $3, $5, $7, $9, $11, $13, $15, notifier); }
-        | K_TCHK_SETUPHOLD T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' symbol ',' tchk_signed_real ',' tchk_signed_real ',' T_SYMBOL ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_NUMBER ';'
-                { compile_tchk_setuphold($2, $3, $5, $7, $9, $11, $13, $15, $17,
-                                         $19, $21, $23, $25); }
         | K_TCHK_SETUPHOLD T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' symbol ',' tchk_signed_real ',' tchk_signed_real ',' T_SYMBOL ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_STRING ';'
                 { compile_tchk_setuphold($2, $3, $5, $7, $9, $11, $13, $15, $17,
                                          $19, $21, $23, $25, $27, $29); }
-        | K_TCHK_SETUPHOLD T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' symbol ',' tchk_signed_real ',' tchk_signed_real ',' T_STRING ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_NUMBER ';'
-                { char* notifier = strdup($17);
-                  delete[] $17;
-                  compile_tchk_setuphold($2, $3, $5, $7, $9, $11, $13, $15, notifier,
-                                         $19, $21, $23, $25); }
         | K_TCHK_SETUPHOLD T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' symbol ',' tchk_signed_real ',' tchk_signed_real ',' T_STRING ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_STRING ';'
                 { char* notifier = strdup($17);
                   delete[] $17;
                   compile_tchk_setuphold($2, $3, $5, $7, $9, $11, $13, $15, notifier,
                                          $19, $21, $23, $25, $27, $29); }
+        | K_TCHK_SETUPHOLD T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' symbol ',' tchk_signed_real ',' tchk_signed_real ',' T_SYMBOL ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_NUMBER ';'
+                { compile_tchk_setuphold($2, $3, $5, $7, $9, $11, $13, $15, $17,
+                                         $19, $21, $23, $25); }
+        | K_TCHK_SETUPHOLD T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' symbol ',' tchk_signed_real ',' tchk_signed_real ',' T_STRING ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_NUMBER ';'
+                { char* notifier = strdup($17);
+                  delete[] $17;
+                  compile_tchk_setuphold($2, $3, $5, $7, $9, $11, $13, $15, notifier,
+                                         $19, $21, $23, $25); }
         | K_TCHK_SETUP T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' symbol ',' T_REAL ',' T_SYMBOL ';'
                 { compile_tchk_two_event(vpiSetup, $2, $3, $5, $7, $9, $11, $13, $15); }
         | K_TCHK_SETUP T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' symbol ',' T_REAL ',' T_STRING ';'
