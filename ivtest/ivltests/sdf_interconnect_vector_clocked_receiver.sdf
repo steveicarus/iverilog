@@ -1,0 +1,7 @@
+(DELAYFILE (SDFVERSION "3.0") (DIVIDER /) (TIMESCALE 1ps)
+ (CELL (CELLTYPE "clocked_source") (INSTANCE src)
+  (DELAY (ABSOLUTE
+   (COND read_en (IOPATH CLK Q[0] (13) (17)))
+   (COND read_en (IOPATH CLK Q[5] (9) (11))))))
+ (CELL (CELLTYPE "test") (INSTANCE)
+  (DELAY (ABSOLUTE (INTERCONNECT src/Q[0] peer/I[0] (5) (7))))))

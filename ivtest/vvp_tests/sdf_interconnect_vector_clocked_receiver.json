@@ -1,0 +1,5 @@
+{
+    "type": "normal",
+    "source": "sdf_interconnect_vector_clocked_receiver.v",
+    "iverilog-args": ["-gspecify", "-ginterconnect"]
+}
