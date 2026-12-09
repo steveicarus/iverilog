@@ -57,6 +57,8 @@ struct sdf_delval_list_s {
 struct port_with_edge_s {
       int vpi_edge;
       char*string_val;
+      bool selected;
+      int index;
 };
 
 /* Timing COND identity is separate from IOPATH condition expressions. */

@@ -2847,6 +2847,8 @@ void dll_target::setup_check(const NetSetup*check)
       obj->data_condition_kind = check->data_condition_kind();
       obj->reference_edge = check->reference_edge();
       obj->data_edge = check->data_edge();
+      obj->data_selected = check->data_selected;
+      obj->data_index = check->data_index;
       obj->limit = check->limit();
       obj->file = check->get_file();
       obj->lineno = check->get_lineno();
@@ -2875,6 +2877,8 @@ void dll_target::hold_check(const NetHold*check)
       obj->data_condition_kind = check->data_condition_kind();
       obj->reference_edge = check->reference_edge();
       obj->data_edge = check->data_edge();
+      obj->data_selected = check->data_selected;
+      obj->data_index = check->data_index;
       obj->limit = check->limit();
       obj->file = check->get_file();
       obj->lineno = check->get_lineno();

@@ -209,10 +209,10 @@ static void warn_timing_check_logical_not(const char* kind, int line)
 %type <delay> delval rvalue_opt rvalue rtriple signed_real_number_opt
 
 %type <int_val> edge_identifier cond_edge_start cond_edge_identifier
-%type <port_with_edge> scalar_tchk_port_spec
+%type <port_with_edge> scalar_tchk_port_spec local_tchk_terminal
 %type <path_port> path_port port_spec
 %destructor { free($$.name); } path_port port_spec
-%destructor { free($$.string_val); } scalar_tchk_port_spec
+%destructor { free($$.string_val); } scalar_tchk_port_spec local_tchk_terminal
 
 %type <delval_list> delval_list
 
@@ -576,13 +576,23 @@ tchk_def
   ;
 
 /* Retain raw escapes until the local-name/hierarchy check has run. */
-scalar_tchk_port_spec
+local_tchk_terminal
   : hierarchical_identifier
-      { $$.vpi_edge = vpiNoEdge; $$.string_val = local_condition_name($1); }
-  | cond_edge_start hierarchical_identifier ')'
-      { $$.vpi_edge = $1;
-        if ($1 == vpiNoEdge) { $$.string_val = 0; free($2); }
-        else $$.string_val = local_condition_name($2); }
+      { $$ = (struct port_with_edge_s){vpiNoEdge, local_condition_name($1), false, 0}; }
+  | hierarchical_identifier '[' INTEGER ']'
+      { if ($3 > INT_MAX) { free($1); vpi_printf("SDF ERROR: timing-check index out of range\n"); YYERROR; }
+        $$ = (struct port_with_edge_s){vpiNoEdge, local_condition_name($1), true, (int)$3}; }
+  | hierarchical_identifier '[' '-' INTEGER ']'
+      { if ($4 > (unsigned long)INT_MAX+1) { free($1); vpi_printf("SDF ERROR: timing-check index out of range\n"); YYERROR; }
+        int index = $4 ? -((int)($4-1))-1 : 0;
+        $$ = (struct port_with_edge_s){vpiNoEdge, local_condition_name($1), true, index}; }
+  ;
+
+scalar_tchk_port_spec
+  : local_tchk_terminal { $$ = $1; }
+  | cond_edge_start local_tchk_terminal ')'
+      { $$ = $2; $$.vpi_edge = $1;
+        if ($1 == vpiNoEdge) { free($$.string_val); $$.string_val = 0; } }
   ;
 
 scalar_port_tchk

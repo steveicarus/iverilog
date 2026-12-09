@@ -224,16 +224,18 @@ void vvp_fun_tchk_two_event::recv_vec4(vvp_net_ptr_t port,
                                        const vvp_vector4_t& value,
                                        vvp_context_t)
 {
-      assert(port.port() < 2 && value.size() == 1 && vpi_tchk);
+      assert(port.port() < 2 && vpi_tchk);
       unsigned index = port.port();
-      vvp_bit4_t next = value.value(0);
+      unsigned bit = index == 1 && data_bit_plus_one ? data_bit_plus_one - 1 : 0;
+      assert((index == 1 && data_bit_plus_one) ? bit < value.size() : value.size() == 1);
+      vvp_bit4_t next = value.value(bit);
       __vpiSignal* reference = dynamic_cast<__vpiSignal*>(vpi_tchk->reference_);
       __vpiSignal* data = dynamic_cast<__vpiSignal*>(vpi_tchk->data_);
-      assert(reference && data);
+      assert(reference && (data || data_bit_plus_one));
 
       // If both terminals name the same signal, one physical delivery supplies
       // both roles. Do not let the duplicate fanout callbacks choose their order.
-      if (reference->node == data->node) {
+      if (data && reference->node == data->node) {
             if (index != 0) return;
             bool ref_event = tchk_event_matches(reference_edge_, previous_[0], next);
             bool data_event = tchk_event_matches(data_edge_, previous_[0], next);

@@ -2632,6 +2632,7 @@ void compile_tchk_two_event(int kind, unsigned file_idx, unsigned lineno,
             kind, reference_edge, data_edge, limit_ticks,
             reference_condition_mode == 0 ? 0 : 1,
             data_condition_mode == 0 ? 0 : 1);
+      fun->data_bit_plus_one = data.idx;
       net->fun = fun;
       __vpiTchkTwoEvent* obj = new __vpiTchkTwoEvent(scope, file_idx, lineno, fun);
       obj->reference_condition_mode_ = reference_condition_mode;
@@ -2642,7 +2643,7 @@ void compile_tchk_two_event(int kind, unsigned file_idx, unsigned lineno,
       ++restricted_timing_sources[data.text];
       input_connect(net, 1, strdup(data.text));
       compile_vpi_lookup(&obj->reference_, reference.text);
-      compile_vpi_lookup(&obj->data_, data.text);
+      resolve_path_terminal(&obj->data_, data);
       if (*notifier) compile_vpi_lookup(&obj->notifier_, notifier);
       else free(notifier);
       if (reference_condition_label)

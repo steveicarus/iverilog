@@ -86,6 +86,7 @@ class vvp_fun_tchk_two_event : public vvp_net_fun_t {
                      vvp_context_t) override;
       __vpiTchkTwoEvent* vpi_tchk;
 
+      unsigned data_bit_plus_one = 0;
     private:
       int kind_;
       const char* name() const;

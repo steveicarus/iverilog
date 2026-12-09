@@ -1064,11 +1064,15 @@ class NetTwoEventCheck : public LineInfo {
 
 class NetSetup : public NetTwoEventCheck {
     public:
+      bool data_selected = false;
+      int data_index = 0;
       using NetTwoEventCheck::NetTwoEventCheck;
 };
 
 class NetHold : public NetTwoEventCheck {
     public:
+      bool data_selected = false;
+      int data_index = 0;
       using NetTwoEventCheck::NetTwoEventCheck;
 };
 

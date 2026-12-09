@@ -2016,6 +2016,8 @@ extern unsigned ivl_scope_setups(ivl_scope_t net);
 extern ivl_setup_t ivl_scope_setup(ivl_scope_t net, unsigned idx);
 extern ivl_scope_t ivl_setup_scope(ivl_setup_t check);
 extern ivl_signal_t ivl_setup_reference(ivl_setup_t check);
+/* Return nonzero and write the declared data index for a selected bit. */
+extern int ivl_setup_data_index(ivl_setup_t check, int*index);
 extern ivl_signal_t ivl_setup_data(ivl_setup_t check);
 extern ivl_signal_t ivl_setup_notifier(ivl_setup_t check);
 extern ivl_signal_t ivl_setup_data_condition(ivl_setup_t check);
@@ -2036,6 +2038,8 @@ extern unsigned ivl_scope_holds(ivl_scope_t net);
 extern ivl_hold_t ivl_scope_hold(ivl_scope_t net, unsigned idx);
 extern ivl_scope_t ivl_hold_scope(ivl_hold_t check);
 extern ivl_signal_t ivl_hold_reference(ivl_hold_t check);
+/* Return nonzero and write the declared data index for a selected bit. */
+extern int ivl_hold_data_index(ivl_hold_t check, int*index);
 extern ivl_signal_t ivl_hold_data(ivl_hold_t check);
 extern ivl_signal_t ivl_hold_notifier(ivl_hold_t check);
 extern ivl_signal_t ivl_hold_data_condition(ivl_hold_t check);

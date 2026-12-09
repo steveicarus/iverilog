@@ -2249,6 +2249,13 @@ extern "C" ivl_scope_t ivl_setup_scope(ivl_setup_t check)
 extern "C" ivl_signal_t ivl_setup_reference(ivl_setup_t check)
 { assert(check); return check->reference; }
 
+extern "C" int ivl_setup_data_index(ivl_setup_t check, int*index)
+{
+      if (!check->data_selected) return 0;
+      *index = check->data_index;
+      return 1;
+}
+
 extern "C" ivl_signal_t ivl_setup_data(ivl_setup_t check)
 { assert(check); return check->data; }
 
@@ -2293,6 +2300,13 @@ extern "C" ivl_scope_t ivl_hold_scope(ivl_hold_t check)
 
 extern "C" ivl_signal_t ivl_hold_reference(ivl_hold_t check)
 { assert(check); return check->reference; }
+
+extern "C" int ivl_hold_data_index(ivl_hold_t check, int*index)
+{
+      if (!check->data_selected) return 0;
+      *index = check->data_index;
+      return 1;
+}
 
 extern "C" ivl_signal_t ivl_hold_data(ivl_hold_t check)
 { assert(check); return check->data; }

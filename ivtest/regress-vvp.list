@@ -739,6 +739,7 @@ sdf_parse_progress		vvp_tests/sdf_parse_progress.json
 sdf_path_literal_brackets	vvp_tests/sdf_path_literal_brackets.json
 sdf_selected_bits	vvp_tests/sdf_selected_bits.json
 sdf_selected_condelse	vvp_tests/sdf_selected_condelse.json
+sdf_tchk_data_bit		vvp_tests/sdf_tchk_data_bit.json
 setup_cond_data_fail		vvp_tests/setup_cond_data_fail.json
 setup_cond_reference_fail	vvp_tests/setup_cond_reference_fail.json
 setup_hdl_boundaries		vvp_tests/setup_hdl_boundaries.json
