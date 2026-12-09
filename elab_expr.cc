@@ -10218,7 +10218,12 @@ NetEConst* PENumber::elaborate_expr(Design*, NetScope*,
 {
       ivl_assert(*this, value_);
       verinum val = *value_;
-      val.has_sign(signed_flag_);
+	// In strict mode an unsized literal is an integer-width constant
+	// and, like a sized one, takes the signedness of the expression.
+	// In lossless mode an unsized literal keeps its own signedness, as
+	// an unsized parameter does, so its value is not changed.
+      if (val.has_len() || gn_strict_expr_width_flag)
+            val.has_sign(signed_flag_);
       val = cast_to_width(val, expr_wid);
       NetEConst*tmp = new NetEConst(val);
       tmp->cast_signed(signed_flag_);

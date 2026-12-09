@@ -1,6 +1,8 @@
 // An unsized signed based literal is a 32-bit signed constant. When it is an
 // operand of an unsigned expression it is converted to unsigned and then
 // zero-extended, like a sized signed constant (IEEE 1800-2023 11.8.2).
+// This is the strict (-gstrict-expr-width) behaviour; in the default lossless
+// mode an unsized literal keeps its own signedness.
 
 module test;
 

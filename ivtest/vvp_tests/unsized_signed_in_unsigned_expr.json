@@ -1,4 +1,5 @@
 {
     "type"          : "normal",
-    "source"        : "unsized_signed_in_unsigned_expr.v"
+    "source"        : "unsized_signed_in_unsigned_expr.v",
+    "iverilog-args" : [ "-gstrict-expr-width" ]
 }
