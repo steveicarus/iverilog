@@ -1783,6 +1783,15 @@ vpiHandle vpi_handle_multi(PLI_INT32 type,
       vvp_net_t* net1 = port1->get_port();
       vvp_net_t* net2 = port2->get_port();
 
+      if (net1 && !net2 && port2->get_direction() == vpiInout &&
+          port2->get_width() == 1 && !port2_has_index) {
+	    vpiHandle scope = vpi_handle(vpiScope, ref2);
+	    fprintf(stderr, "Error: inout port %s.%s has no separate "
+		    "INTERCONNECT receiver.\n",
+		    vpi_get_str(vpiFullName, scope), port2_name.c_str());
+	    return nullptr;
+      }
+
       if (net1 == nullptr || net2 == nullptr) {
 	    fprintf(stderr, "Error: Could not find net. "
 		    "Did you run iverilog with '-ginterconnect'?\n");
