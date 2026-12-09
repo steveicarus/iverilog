@@ -1837,6 +1837,14 @@ static bool elaborate_vif_compare(const LineInfo&loc, Design*des,
       return true;
 }
 
+/* True for a whole unpacked array, which is not a scalar operand. */
+static bool is_whole_unpacked_array(const NetExpr*expr)
+{
+      if (expr == 0 || expr->net_type() == 0)
+	    return false;
+      return dynamic_cast<const netdarray_t*>(expr->net_type()) != 0;
+}
+
 NetExpr* PEBComp::elaborate_expr(Design*des, NetScope*scope,
 				 unsigned expr_wid, unsigned flags) const
 {
@@ -1883,6 +1891,17 @@ NetExpr* PEBComp::elaborate_expr(Design*des, NetScope*scope,
       }
 
       if ((lp == 0) || (rp == 0)) {
+	    delete lp;
+	    delete rp;
+	    return 0;
+      }
+
+      // Fixed-size arrays are diagnosed in PEIdent, but queues and
+      // dynamic arrays would reach the target and crash it.
+      if (is_whole_unpacked_array(lp) || is_whole_unpacked_array(rp)) {
+	    cerr << get_fileline() << ": sorry: comparison of unpacked arrays "
+	         << "is not yet supported." << endl;
+	    des->errors += 1;
 	    delete lp;
 	    delete rp;
 	    return 0;

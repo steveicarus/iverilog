@@ -1,0 +1,9 @@
+ivltests/sv_array_compare_fail.v:26: sorry: comparison of unpacked arrays is not yet supported.
+ivltests/sv_array_compare_fail.v:26: error: Unable to elaborate condition expression.
+ivltests/sv_array_compare_fail.v:28: sorry: comparison of unpacked arrays is not yet supported.
+ivltests/sv_array_compare_fail.v:28: error: Unable to elaborate condition expression.
+ivltests/sv_array_compare_fail.v:30: sorry: comparison of unpacked arrays is not yet supported.
+ivltests/sv_array_compare_fail.v:30: error: Unable to elaborate condition expression.
+ivltests/sv_array_compare_fail.v:32: sorry: comparison of unpacked arrays is not yet supported.
+ivltests/sv_array_compare_fail.v:32: error: Unable to elaborate condition expression.
+8 error(s) during elaboration.
