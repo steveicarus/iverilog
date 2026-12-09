@@ -2077,6 +2077,14 @@ void PGModule::elaborate_mod_(Design*des, const Module*rmod, NetScope*scope) con
 					   sig->vector_width());
 		  }
 
+	    } else if (ptype == NetNet::PREF) {
+
+		    /* Reference ports are not supported yet; the port
+		       declaration has already reported this. Skip the
+		       connection so the compiler does not assert on an
+		       unsupported port type. */
+		  continue;
+
 	    } else if (ptype == NetNet::PINOUT) {
 
 		    // For now, do not support unpacked array outputs.
