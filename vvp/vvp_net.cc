@@ -2811,6 +2811,27 @@ bool vvp_vector2_t::is_zero() const
       return true;
 }
 
+// Integer power with a negative exponent (IEEE 1364-2005, table 5-6).
+vvp_vector4_t pow_negative(const vvp_vector2_t&base, bool odd_exponent, unsigned wid)
+{
+      if (base.is_zero())
+	    return vvp_vector4_t(wid, BIT4_X);
+
+      // The runtime opcode carries the exponent's sign, not the base's.
+      // Keep the existing -1 case; compare +1 without narrowing the base.
+      int32_t value;
+      if (vector2_to_value(base, value, true) && value == -1) {
+	    if (odd_exponent)
+		  return vvp_vector4_t(wid, BIT4_1);
+      } else if (!(base == vvp_vector2_t(1U, 1))) {
+	    return vvp_vector4_t(wid, BIT4_0);
+      }
+
+      vvp_vector4_t result(wid, BIT4_0);
+      result.set_bit(0, BIT4_1);
+      return result;
+}
+
 /*
  * Basic idea from "Introduction to Programming using SML" by
  * Michael R. Hansen and Hans Rischel page 261 and "Seminumerical

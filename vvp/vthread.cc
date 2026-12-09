@@ -5580,29 +5580,8 @@ static bool of_POW_base(vthread_t thr, bool signed_flag)
 	    return true;
       }
 
-	// Is the exponent negative? If so, table 5-6 in IEEE1364-2005
-	// defines what value is returned.
       if (signed_flag && yv2.value(yv2.size()-1)) {
-	    int a_val;
-	    vvp_bit4_t pad = BIT4_0, lsb = BIT4_0;
-	    if (vector2_to_value(xv2, a_val, true)) {
-		  if (a_val == 0) {
-			pad = BIT4_X; lsb = BIT4_X;
-		  }
-		  if (a_val == 1) {
-			pad = BIT4_0; lsb = BIT4_1;
-		  }
-		  if (a_val == -1) {
-			if (yv2.value(0)) {
-			      pad = BIT4_1; lsb = BIT4_1;
-			} else {
-			      pad = BIT4_0; lsb = BIT4_1;
-			}
-		  }
-	    }
-	    vvp_vector4_t tmp (wid, pad);
-	    tmp.set_bit(0, lsb);
-	    thr->push_vec4(tmp);
+	    thr->push_vec4(pow_negative(xv2, yv2.value(0), wid));
 	    return true;
       }
 
