@@ -166,6 +166,7 @@ class modpath_delay_term;
 struct modpath_scalar_event;
 struct modpath_scalar_state;
 struct __vpiModPath;
+struct __vpiModPathTerm;
 
 class vvp_fun_modpath  : public vvp_net_fun_t, private vvp_gen_event_s {
 
@@ -173,7 +174,8 @@ class vvp_fun_modpath  : public vvp_net_fun_t, private vvp_gen_event_s {
       vvp_fun_modpath(vvp_net_t*net, unsigned width, __vpiModPath*path);
       ~vvp_fun_modpath() override;
 
-      void add_modpath_src(vvp_fun_modpath_src*that, bool ifnone);
+      void add_modpath_src(vvp_fun_modpath_src*that, bool ifnone,
+                           const __vpiModPathTerm*input);
 
       void recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
                      vvp_context_t) override;
@@ -223,6 +225,7 @@ class vvp_fun_modpath_src  : public vvp_net_fun_t {
       vvp_time64_t delay_[12];
 	// Used by vvp_fun_modpath to keep a list of modpath_src objects.
       vvp_fun_modpath_src*next_;
+      const __vpiModPathTerm*input_;
 
       vvp_time64_t wake_time_;
       bool condition_flag_;

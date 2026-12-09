@@ -2006,7 +2006,7 @@ extern ivl_scope_t ivl_path_scope(ivl_delaypath_t obj)
 
 extern ivl_signal_t ivl_path_scalar_source(ivl_delaypath_t path)
 {
-      return path->scalar_bitpath_source;
+      return path->scalar_source;
 }
 
 extern ivl_signal_t ivl_path_source_bit(ivl_delaypath_t path, int*index)
@@ -2448,6 +2448,12 @@ extern "C" ivl_tchk_cond_t ivl_recrem_data_condition_kind(ivl_recrem_t check)
 
 extern "C" int ivl_recrem_data_edge(ivl_recrem_t check)
 { assert(check); return check->data_edge; }
+
+extern "C" ivl_signal_t ivl_recrem_delayed_data(ivl_recrem_t check)
+{ assert(check); return check->delayed_data; }
+
+extern "C" ivl_signal_t ivl_recrem_delayed_reference(ivl_recrem_t check)
+{ assert(check); return check->delayed_reference; }
 
 extern "C" const char*ivl_recrem_file(ivl_recrem_t check)
 { assert(check); return check->file.str(); }

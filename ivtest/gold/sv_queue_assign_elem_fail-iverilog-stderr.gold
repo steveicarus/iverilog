@@ -1,0 +1,6 @@
+ivltests/sv_queue_assign_elem_fail.v:14: error: The expression 'bq.min()' cannot be implicitly cast to the target type.
+ivltests/sv_queue_assign_elem_fail.v:15: error: The expression 'bq.unique()' cannot be implicitly cast to the target type.
+ivltests/sv_queue_assign_elem_fail.v:16: error: The expression 'bq.find() with ((item)>('sd0))' cannot be implicitly cast to the target type.
+ivltests/sv_queue_assign_elem_fail.v:17: error: The expression 'bq.unique_index()' cannot be implicitly cast to the target type.
+ivltests/sv_queue_assign_elem_fail.v:19: error: The expression 'bd.min()' cannot be implicitly cast to the target type.
+5 error(s) during elaboration.

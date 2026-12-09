@@ -638,7 +638,7 @@ class NetDelaySrc  : public NetObj {
       std::string sdf_condition;
       std::string sdf_condition_text;
       NetNet* selected_source = nullptr;
-      NetNet* scalar_bitpath_source = nullptr;
+      std::vector<NetNet*> scalar_sources;
       bool dst_selected = false;
       int src_index = 0, dst_index = 0;
 
@@ -1098,6 +1098,8 @@ class NetRecRem : public NetTwoEventCheck {
                          data_edge, recovery_limit, reference_condition,
                          reference_condition_kind, data_condition,
                          data_condition_kind), removal_limit_(removal_limit) { }
+      NetNet*delayed_reference = nullptr;
+      NetNet*delayed_data = nullptr;
       double recovery_limit() const { return limit(); }
       double removal_limit() const { return removal_limit_; }
     private:

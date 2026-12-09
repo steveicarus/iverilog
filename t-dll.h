@@ -212,7 +212,7 @@ extern struct dll_target dll_target_obj;
 
 struct ivl_delaypath_s {
       ivl_signal_t selected_source;
-      ivl_signal_t scalar_bitpath_source;
+      ivl_signal_t scalar_source;
       bool dst_selected;
       int src_index, dst_index;
       std::string sdf_condition;
@@ -879,6 +879,7 @@ struct ivl_removal_s {
 
 /* Typed combined RECREM check, normalized reference/data roles. */
 struct ivl_recrem_s {
+      ivl_signal_t delayed_reference, delayed_data;
       ivl_scope_t scope;
       ivl_signal_t reference, data, notifier;
       ivl_signal_t reference_condition, data_condition;

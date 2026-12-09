@@ -314,12 +314,62 @@ vvp_fun_tchk_recrem::vvp_fun_tchk_recrem(int reference_edge, int data_edge,
       assert(reference_condition_value <= 1 && data_condition_value <= 1);
 }
 
+// After a clock shift c and a control shift a, the delivered REC/REM
+// window is (REC + c - a, REM + a - c). Choose an interior tick.
+bool vvp_fun_tchk_recrem::joint_shifts(vvp_time64_t&clock, vvp_time64_t&control) const
+{
+      if (negative_recovery == negative_removal) return false;
+      const vvp_time64_t magnitude = negative_recovery ? recovery_limit_ : removal_limit_;
+      if (magnitude == UINT64_MAX) return false;
+      const vvp_time64_t shift = magnitude + 1;
+      if ((negative_recovery ? removal_limit_ : recovery_limit_) <= shift) return false;
+      clock = negative_recovery ? shift : 0;
+      control = negative_removal ? shift : 0;
+      return true;
+}
+
+void vvp_fun_tchk_recrem::bind_joint(vvp_time64_t clock, vvp_time64_t control)
+{
+      clock_shift_ = clock;
+      control_shift_ = control;
+}
+
+void vvp_fun_tchk_recrem::approximate_signed()
+{
+      assert(vpi_tchk && vpi_tchk->file_idx_ < file_names.size());
+      const auto approximate = [&](const char*role, bool&negative, vvp_time64_t&limit) {
+            if (!negative) return;
+            vpi_printf("%s:%u: sorry: incompatible shared delays for negative %s on "
+                       "$recrem in %s; using zero.\n",
+                       file_names[vpi_tchk->file_idx_], vpi_tchk->lineno_, role,
+                       vpi_get_str(vpiFullName, vpi_tchk->scope_));
+            negative = false;
+            limit = 0;
+      };
+      approximate("RECOVERY", negative_recovery, recovery_limit_);
+      approximate("REMOVAL", negative_removal, removal_limit_);
+}
+
+vvp_time64_t vvp_fun_tchk_recrem::effective_recovery() const
+{
+      if (negative_recovery) return clock_shift_ - recovery_limit_;
+      return recovery_limit_ - control_shift_;
+}
+
+vvp_time64_t vvp_fun_tchk_recrem::effective_removal() const
+{
+      if (negative_removal) return control_shift_ - removal_limit_;
+      return removal_limit_ - clock_shift_;
+}
+
 void vvp_fun_tchk_recrem::recv_vec4(vvp_net_ptr_t port,
                                        const vvp_vector4_t& value,
                                        vvp_context_t)
 {
-      assert(port.port() < 2 && value.size() == 1 && vpi_tchk);
+      assert(port.port() < 4 && value.size() == 1 && vpi_tchk);
       unsigned index = port.port();
+      if ((index == 0 && control_shift_) || (index == 1 && clock_shift_)) return;
+      if (index >= 2) index -= 2;
       vvp_bit4_t next = value.value(0);
       __vpiSignal* reference = dynamic_cast<__vpiSignal*>(vpi_tchk->reference_);
       __vpiSignal* data = dynamic_cast<__vpiSignal*>(vpi_tchk->data_);
@@ -327,7 +377,7 @@ void vvp_fun_tchk_recrem::recv_vec4(vvp_net_ptr_t port,
 
       // As in the standalone checks, aliases name one physical delivery.
       // Combine both roles before notifying, not two duplicate fanout visits.
-      if (reference->node == data->node) {
+      if (!control_shift_ && !clock_shift_ && reference->node == data->node) {
             if (index != 0) return;
             bool ref_event = tchk_event_matches(reference_edge_, previous_[0], next);
             bool data_event = tchk_event_matches(data_edge_, previous_[0], next);
@@ -366,18 +416,20 @@ void vvp_fun_tchk_recrem::process_events(bool reference_event, bool data_event)
       // With two positive limits, simultaneous events violate in either
       // order. With a zero limit, use the corresponding standalone window:
       // recovery includes zero; removal excludes it. Both-zero never fails.
+      const auto recovery = effective_recovery();
+      const auto removal = effective_removal();
       bool recovery_violation = false;
       bool removal_violation = false;
       vvp_time64_t recovery_interval = 0, removal_interval = 0;
       if (data_event && have_reference_) {
             recovery_interval = now - reference_time_;
-            recovery_violation = recovery_interval < recovery_limit_;
+            recovery_violation = recovery_interval < recovery;
       }
       if (reference_event && have_data_) {
             removal_interval = now - data_time_;
-            bool include_zero = recovery_limit_ != 0 && removal_limit_ != 0;
+            bool include_zero = recovery != 0 && removal != 0;
             removal_violation = (include_zero || removal_interval != 0)
-                              && removal_interval < removal_limit_;
+                              && removal_interval < removal;
       }
       // A declaration produces one notification even when an aliased
       // delivery supplies both roles and violates both positive windows.
@@ -396,7 +448,7 @@ void vvp_fun_tchk_recrem::violation(vvp_time64_t now, bool recovery,
                  recovery ? "recovery" : "removal",
                  vpip_time_to_scaled_real(now, scope),
                  vpip_time_to_scaled_real(interval, scope),
-                 vpip_time_to_scaled_real(recovery ? recovery_limit_ : removal_limit_, scope),
+                 vpip_time_to_scaled_real(recovery ? effective_recovery() : effective_removal(), scope),
                  file_names[vpi_tchk->file_idx_], vpi_tchk->lineno_,
                  vpi_get_str(vpiFullName, scope));
       notify_timing_violation(vpi_tchk, vpi_tchk->notifier_);
@@ -441,6 +493,21 @@ const char* vvp_fun_tchk_delay::configure(vvp_fun_tchk_setuphold*changed,
                                    bool negative)
 {
       const char*refused = "incompatible or late signed SETUPHOLD update";
+      if (joint_recrem) {
+            // The RR and its functional clock keep their assigned transport.
+            // A cold replacement can use any window that fits those same
+            // offsets, without moving the sibling's events.
+            assert(changed && shift >= changed->reference_shift);
+            const auto relative = shift - changed->reference_shift;
+            if (!relative) return negative ? refused : nullptr;
+            if ((setup || hold) && (setup <= relative ||
+                (negative ? hold >= relative : hold > UINT64_MAX - relative)))
+                  return "replacement limits do not fit the shared SETUPHOLD data shift";
+            if (schedule_simtime() || transport_started_) return refused;
+            for (auto*check : checks)
+                  if (check->have_reference_) return refused;
+            return nullptr;
+      }
       vvp_time64_t next = 0;
       for (auto*check : checks) {
             const auto h = check == changed ? hold : check->hold_limit_;
@@ -506,6 +573,16 @@ bool vvp_fun_tchk_setuphold::accepts_reference_shift(vvp_time64_t shift) const
       return reference_limits_fit(shift, setup_limit_, negative_setup, hold_limit_);
 }
 
+bool vvp_fun_tchk_setuphold::joint_data_pair(const vvp_fun_tchk_setuphold& peer) const
+{
+      // Conditions and overlapping roles have already marked the data or
+      // clock stream as restricted. Preserve the original two open windows.
+      return data_transport == peer.data_transport && reference_edge_ == 1 &&
+             peer.reference_edge_ == 1 && data_edge_ != 0 && data_edge_ == -peer.data_edge_ &&
+             !negative_setup && !peer.negative_setup && setup_limit_ && peer.setup_limit_ &&
+             hold_limit_ && peer.hold_limit_;
+}
+
 void vvp_fun_tchk_setuphold::approximate_negative_setup()
 {
       if (!negative_setup) return;
@@ -534,7 +611,7 @@ bool vvp_fun_tchk_setuphold::approximate_qualified_hold()
 const char* vvp_fun_tchk_setuphold::configure(vvp_time64_t setup, vvp_time64_t hold,
                                       bool negative)
 {
-      if (reference_shift && (negative ||
+      if (!data_transport->joint_recrem && reference_shift && (negative ||
           !reference_limits_fit(reference_shift, setup, false, hold)))
             return "replacement limits do not fit the static SETUPHOLD reference shift";
       if (const char*error = data_transport->configure(this, setup, hold, negative))
@@ -620,14 +697,14 @@ void vvp_fun_tchk_setuphold::process_events(bool reference_event, bool data_even
       // standalone window; two zero limits therefore never violate.
       if (!setup_limit_ && !hold_limit_) return;
       vvp_time64_t setup, hold;
-      if (reference_shift) {
-            setup = negative_setup ? reference_shift - setup_limit_
-                                   : reference_shift + setup_limit_;
-            hold = hold_limit_ - reference_shift;
+      if (reference_shift > data_transport->shift) {
+            const auto relative = reference_shift - data_transport->shift;
+            setup = negative_setup ? relative - setup_limit_ : relative + setup_limit_;
+            hold = hold_limit_ - relative;
       } else {
-            setup = setup_limit_ - data_transport->shift;
-            hold = negative_hold ? data_transport->shift - hold_limit_
-                                 : data_transport->shift + hold_limit_;
+            const auto relative = data_transport->shift - reference_shift;
+            setup = setup_limit_ - relative;
+            hold = negative_hold ? relative - hold_limit_ : relative + hold_limit_;
       }
       bool setup_violation = false;
       bool hold_violation = false;
