@@ -1,0 +1,3 @@
+SDF ERROR: ivltests/sdf_interconnect_inout_load.sdf:3: Could not find intermodpath!
+left 20 40
+peer 20 40
