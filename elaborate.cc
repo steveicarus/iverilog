@@ -8545,7 +8545,7 @@ static void skip_conditioned_timing_check(Design*des, NetScope*scope,
                                           const pform_name_t*delayed_data)
 {
       cerr << loc.get_fileline() << ": warning: " << kind << " timestamp/timecheck"
-           << " conditions are not currently supported; skipping this timing check." << endl;
+           << " condition or limit is outside the supported scalar domain; skipping this timing check." << endl;
 
       auto copy_terminal = [&](const PTimingCheck::event_t&event,
                                const pform_name_t*dest, const char*role) {
@@ -8558,10 +8558,51 @@ static void skip_conditioned_timing_check(Design*des, NetScope*scope,
       copy_terminal(data, delayed_data, "data");
 }
 
+static bool optional_timing_gate(NetScope*scope, const PExpr*expr, NetTimingGate&gate)
+{
+      if (!expr) return true;
+      if (const auto*number = dynamic_cast<const PENumber*>(expr)) {
+            if (number->value().len() != 1) {
+                  long value;
+                  if (number->value().has_len() || !number->value().try_long(value) ||
+                      (value != 0 && value != 1)) return false;
+                  gate.literal = value ? '1' : '0';
+                  return true;
+            }
+            switch (number->value().get(0)) {
+                case verinum::V0: gate.literal = '0'; break;
+                case verinum::V1: gate.literal = '1'; break;
+                case verinum::Vx: gate.literal = 'x'; break;
+                case verinum::Vz: gate.literal = 'z'; break;
+            }
+            return true;
+      }
+      if (!dynamic_cast<const PEIdent*>(expr)) return false;
+      NetNet*signal;
+      ivl_tchk_cond_t kind;
+      if (!timing_check_condition(scope, expr, false, signal, kind)) return false;
+      gate.signal = NetERef(signal);
+      return true;
+}
+
+static bool optional_nonnegative_limit(Design*des, NetScope*scope, PExpr*expr)
+{
+      std::unique_ptr<NetExpr> e(elab_and_eval(des, scope, expr, -1, true, true));
+      if (auto*r = dynamic_cast<NetECReal*>(e.get())) return r->value().as_double() >= 0;
+      if (auto*b = dynamic_cast<NetEConst*>(e.get()))
+            return b->value().is_defined() && b->value().as_double() >= 0;
+      return false;
+}
+
 void PRecRem::elaborate(Design*des, NetScope*scope) const
 {
       if (gn_specify_blocks_flag) {
-            if (timestamp_cond_ || timecheck_cond_) {
+            NetTimingGate stamp, enable;
+            if ((timestamp_cond_ || timecheck_cond_) &&
+                (!optional_timing_gate(scope, timestamp_cond_.get(), stamp) ||
+                 !optional_timing_gate(scope, timecheck_cond_.get(), enable) ||
+                 !optional_nonnegative_limit(des, scope, setup_limit_.get()) ||
+                 !optional_nonnegative_limit(des, scope, hold_limit_.get()))) {
                   skip_conditioned_timing_check(des, scope, *this, "$recrem",
                         *reference_event_, delayed_reference_.get(),
                         *data_event_, delayed_data_.get());
@@ -8599,6 +8640,8 @@ void PRecRem::elaborate(Design*des, NetScope*scope) const
                   data, notifier, reference_edge, data_edge, recovery_limit, removal_limit,
                   reference_condition, reference_condition_kind,
                   data_condition, data_condition_kind));
+            check->timestamp_gate = stamp;
+            check->timecheck_gate = enable;
             const bool signed_pair = recovery_limit < 0 || removal_limit < 0;
             if (!timing_check_copy(des, scope, reference, delayed_reference_.get(),
                                    *this, "$recrem",
@@ -8676,7 +8719,12 @@ void PRecRem::elaborate(Design*des, NetScope*scope) const
 void PSetupHold::elaborate(Design*des, NetScope*scope) const
 {
       if (gn_specify_blocks_flag) {
-            if (timestamp_cond_ || timecheck_cond_) {
+            NetTimingGate stamp, enable;
+            if ((timestamp_cond_ || timecheck_cond_) &&
+                (!optional_timing_gate(scope, timestamp_cond_.get(), stamp) ||
+                 !optional_timing_gate(scope, timecheck_cond_.get(), enable) ||
+                 !optional_nonnegative_limit(des, scope, setup_limit_.get()) ||
+                 !optional_nonnegative_limit(des, scope, hold_limit_.get()))) {
                   skip_conditioned_timing_check(des, scope, *this, "$setuphold",
                         *reference_event_, delayed_reference_.get(),
                         *data_event_, delayed_data_.get());
@@ -8750,6 +8798,8 @@ void PSetupHold::elaborate(Design*des, NetScope*scope) const
                                    *this, "$setuphold", &check->delayed_reference) ||
                 !timing_check_copy(des, scope, data, delayed_data_.get(),
                                    *this, "$setuphold", &check->delayed_data)) return;
+            check->timestamp_gate = stamp;
+            check->timecheck_gate = enable;
             check->set_line(*this);
             scope->add_setuphold(std::move(check));
             return;

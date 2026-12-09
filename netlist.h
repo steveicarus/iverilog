@@ -1087,8 +1087,13 @@ class NetRemoval : public NetTwoEventCheck {
 };
 
 /* A combined check owns one notifier and two ordered limits. */
+struct NetTimingGate {
+      NetERef signal;
+      char literal = 0;
+};
 class NetRecRem : public NetTwoEventCheck {
     public:
+      NetTimingGate timestamp_gate, timecheck_gate;
       NetRecRem(NetScope*scope, NetNet*reference, NetNet*data,
                    NetNet*notifier, int reference_edge, int data_edge,
                    double recovery_limit, double removal_limit,
@@ -1109,6 +1114,7 @@ class NetRecRem : public NetTwoEventCheck {
 /* A combined check owns one notifier and two ordered limits. */
 class NetSetupHold : public NetTwoEventCheck {
     public:
+      NetTimingGate timestamp_gate, timecheck_gate;
       NetSetupHold(NetScope*scope, NetNet*reference, NetNet*data,
                    NetNet*notifier, int reference_edge, int data_edge,
                    double setup_limit, double hold_limit,

@@ -2969,6 +2969,12 @@ void dll_target::recrem_check(const NetRecRem*check)
       obj->removal_limit = check->removal_limit();
       obj->file = check->get_file();
       obj->lineno = check->get_lineno();
+      obj->timecheck_gate.signal = check->timecheck_gate.signal
+            ? find_signal(des_, check->timecheck_gate.signal.get()) : nullptr;
+      obj->timecheck_gate.literal = check->timecheck_gate.literal;
+      obj->timestamp_gate.signal = check->timestamp_gate.signal
+            ? find_signal(des_, check->timestamp_gate.signal.get()) : nullptr;
+      obj->timestamp_gate.literal = check->timestamp_gate.literal;
       obj->scope->recrems_.push_back(obj);
 }
 
@@ -3000,6 +3006,12 @@ void dll_target::setuphold_check(const NetSetupHold*check)
       obj->hold_limit = check->hold_limit();
       obj->file = check->get_file();
       obj->lineno = check->get_lineno();
+      obj->timecheck_gate.signal = check->timecheck_gate.signal
+            ? find_signal(des_, check->timecheck_gate.signal.get()) : nullptr;
+      obj->timecheck_gate.literal = check->timecheck_gate.literal;
+      obj->timestamp_gate.signal = check->timestamp_gate.signal
+            ? find_signal(des_, check->timestamp_gate.signal.get()) : nullptr;
+      obj->timestamp_gate.literal = check->timestamp_gate.literal;
       obj->scope->setupholds_.push_back(obj);
 }
 

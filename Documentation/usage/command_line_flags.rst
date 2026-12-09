@@ -152,9 +152,13 @@ These flags affect the general behavior of the compiler.
     In scalar ``$setuphold`` and ``$recrem`` declarations, a delayed terminal
     can be a local scalar net or a constant bit of a one-dimensional packed
     net. Declarations sharing a destination bit must use the same source.
-    Supplying the optional timestamp condition or timecheck condition produces a warning
-    and skips that check. Its named delayed terminals still drive the cell.
-    Other supported checks remain active and can be annotated.
+    Nonnegative scalar ``$setuphold`` and ``$recrem`` checks accept separate
+    optional timestamp and timecheck conditions. A local scalar or one-bit
+    literal equal to 1 enables the corresponding operation. The timestamp
+    condition records the event; the timecheck condition compares the event
+    with the opposite history. Named delayed terminals continue to drive the
+    cell when either condition is false. Other expressions and signed HDL
+    limits with optional conditions produce a warning and skip that check.
 
     A scalar ``$setuphold`` can use a negative HOLD declared in HDL or
     back-annotated from SDF at the start of simulation. When either event

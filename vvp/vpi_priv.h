@@ -765,6 +765,8 @@ class __vpiTchkRecRem : public __vpiHandle {
       vpiHandle reference_, data_, notifier_;
       vpiHandle reference_condition_, data_condition_;
       unsigned reference_condition_mode_, data_condition_mode_;
+      vpiHandle stamp_ = nullptr, enable_ = nullptr;
+      bool stamp_constant_ = true, enable_constant_ = true;
     private:
       __vpiScope* scope_;
       unsigned file_idx_, lineno_;
@@ -791,6 +793,8 @@ class __vpiTchkSetupHold : public __vpiHandle {
       vpiHandle reference_, data_, notifier_;
       vpiHandle reference_condition_, data_condition_;
       unsigned reference_condition_mode_, data_condition_mode_;
+      vpiHandle stamp_ = nullptr, enable_ = nullptr;
+      bool stamp_constant_ = true, enable_constant_ = true;
     private:
       __vpiScope* scope_;
       unsigned file_idx_, lineno_;

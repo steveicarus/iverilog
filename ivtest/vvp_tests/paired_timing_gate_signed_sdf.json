@@ -1,0 +1,13 @@
+{
+    "type": "normal",
+    "source": "paired_timing_gate_signed_sdf.v",
+    "iverilog-args": [
+        "-g2012",
+        "-gspecify",
+        "-s",
+        "tb"
+    ],
+    "vpi-sources": [
+        "vpi/setuphold_audit.c"
+    ]
+}
