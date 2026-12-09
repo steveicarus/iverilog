@@ -2086,6 +2086,13 @@ package_scope
       }
   ;
 
+/* The package scope ends before the argument/with expressions, which are
+   parsed in the caller's lexical scope. */
+package_scope_end
+  : /* empty */
+      { lex_in_package_scope(0); }
+  ;
+
   // Type identifiers with and without attached packed dimensions.
 ps_type_identifier /* IEEE1800-2017: A.9.3 */
   : IDENTIFIER
@@ -5297,12 +5304,30 @@ expr_primary
 	delete $2;
 	$$ = tmp;
       }
-  | package_scope hierarchy_identifier { lex_in_package_scope(0); } argument_list_parens
+  | package_scope hierarchy_identifier package_scope_end argument_list_parens
       { pform_scoped_name_t call_path($1, *$2);
 	auto tmp = new PECallFunction(call_path, *$4);
 	FILE_NAME(tmp, @2);
 	delete $2;
 	delete $4;
+	$$ = tmp;
+      }
+  | package_scope hierarchy_identifier package_scope_end argument_list_parens K_with '(' expression ')'
+      { pform_scoped_name_t call_path($1, *$2);
+	auto tmp = new PECallFunction(call_path, *$4);
+	FILE_NAME(tmp, @2);
+	tmp->set_with_clause($7);
+	delete $2;
+	delete $4;
+	$$ = tmp;
+      }
+  | package_scope hierarchy_identifier package_scope_end K_with '(' expression ')'
+      { std::vector<named_pexpr_t> empty;
+	pform_scoped_name_t call_path($1, *$2);
+	auto tmp = new PECallFunction(call_path, empty);
+	FILE_NAME(tmp, @2);
+	tmp->set_with_clause($6);
+	delete $2;
 	$$ = tmp;
       }
   | class_scope hierarchy_identifier argument_list_parens

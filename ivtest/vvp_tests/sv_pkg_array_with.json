@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_pkg_array_with.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+	"__comment"     : "SystemVerilog package arrays and with-clause methods",
+	"type"          : "CE"
+    }
+}
