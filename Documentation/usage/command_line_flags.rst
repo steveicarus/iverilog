@@ -234,6 +234,14 @@ These flags affect the general behavior of the compiler.
     asynchronous input, or if no such shift fits, VVP reports the
     zero approximation and preserves the surviving limit.
 
+    For a falling-clock pair of scalar ``$setuphold`` checks and a rising
+    asynchronous release, a static negative REMOVAL can instead delay the
+    named control alone. The clock, data and SETUPHOLD conditions retain
+    their own timing. WIDTH checks sharing the control measure the delivered
+    pulse and sample their own conditions at its edges. Clock WIDTH checks
+    continue to use the original clock. An incompatible timing role on
+    either input retains the zero approximation.
+
     Scaled-real VPI reads of the bound ``$recrem`` return its signed
     limits. Unsigned tick reads return zero for the negative component.
     Attempting to replace this bound pair through SDF or VPI reports an

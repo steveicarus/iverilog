@@ -1,0 +1,11 @@
+{
+    "type": "normal",
+    "source": "recrem_falling_control_width.v",
+    "iverilog-args": [
+        "-g2012",
+        "-gspecify",
+        "-s",
+        "tb",
+        "-DEXTRA_ROLE"
+    ]
+}

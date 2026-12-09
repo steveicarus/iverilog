@@ -168,7 +168,7 @@ class vvp_fun_tchk_setuphold : public vvp_net_fun_t {
       vvp_time64_t negative_setup_magnitude() const
       { return negative_setup ? setup_limit_ : 0; }
       bool accepts_reference_shift(vvp_time64_t shift) const;
-      bool joint_data_pair(const vvp_fun_tchk_setuphold& peer) const;
+      bool joint_data_pair(const vvp_fun_tchk_setuphold& peer, bool falling_clock) const;
       void approximate_negative_setup();
       vvp_fun_tchk_delay* data_transport = nullptr;
       const char* configure(vvp_time64_t setup, vvp_time64_t hold, bool negative);

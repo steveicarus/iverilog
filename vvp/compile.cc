@@ -1020,12 +1020,13 @@ static std::map<std::string,vvp_net_t*> timing_delays;
 // Count timing roles so a signed RECREM can distinguish its own connection
 // from another check observing the same clock or asynchronous input.
 static std::map<std::string, unsigned> restricted_timing_sources;
+static std::map<std::string, std::vector<vvp_net_t*> > width_sources;
 static std::map<std::string,std::vector<vvp_net_t*> > setuphold_references;
 
 struct signed_recrem_link {
       vvp_net_t *net, *control_stream, *clock_stream;
       std::string control, clock;
-      bool eligible;
+      bool eligible, falling_clock;
 };
 static std::vector<signed_recrem_link> signed_recrem_links;
 
@@ -1124,9 +1125,7 @@ static bool link_signed_recrem(const signed_recrem_link& link, const std::set<vp
       auto*rr = static_cast<vvp_fun_tchk_recrem*>(link.net->fun);
       vvp_time64_t clock = 0, control = 0;
       if (!rr->joint_shifts(clock, control)) return false;
-      if (restricted_timing_sources.at(link.clock) != 1 ||
-          restricted_timing_sources.at(link.control) != 1 ||
-          setuphold_references.count(link.control)) return false;
+      if (setuphold_references.count(link.control)) return false;
       auto group = setuphold_references.find(link.clock);
       if (group == setuphold_references.end() || group->second.size() != 2) return false;
       auto*first = static_cast<vvp_fun_tchk_setuphold*>(group->second[0]->fun);
@@ -1136,10 +1135,40 @@ static bool link_signed_recrem(const signed_recrem_link& link, const std::set<vp
       auto*data = first->data_transport;
       auto*clk = static_cast<vvp_fun_tchk_delay*>(link.clock_stream->fun);
       auto*async = static_cast<vvp_fun_tchk_delay*>(link.control_stream->fun);
-      if (!clk->checks.empty() || !async->checks.empty() || data->unsupported_consumer ||
-          data->checks.size() != 2 || !first->joint_data_pair(*other) ||
-          data->shift > UINT64_MAX - clock) return false;
+      if (!clk->checks.empty() || !async->checks.empty() || data->checks.size() != 2 ||
+          !first->joint_data_pair(*other, link.falling_clock)) return false;
 
+      if (link.falling_clock) {
+            // Only the asynchronous input moves. Leave both SH event roles and
+            // the clock WIDTH on their original paths. A control WIDTH measures
+            // the pulse seen at the delayed terminal and retains its condition.
+            if (clock || !control || clk->shift || async->shift ||
+                !clk->has_named_terminal || !async->has_named_terminal) return false;
+            const auto& control_widths = width_sources[link.control];
+            unsigned clock_roles = 1 + width_sources[link.clock].size();
+            for (auto*net : group->second) {
+                  auto*obj = static_cast<vvp_fun_tchk_setuphold*>(net->fun)->vpi_tchk;
+                  if (obj->reference_condition_ || obj->data_condition_) ++clock_roles;
+            }
+            if (restricted_timing_sources.at(link.clock) != clock_roles ||
+                restricted_timing_sources.at(link.control) != 1 + control_widths.size())
+                  return false;
+            auto*raw = vvp_net_lookup(link.control.c_str());
+            if (!raw) return false;
+            for (auto*net : control_widths) {
+                  const vvp_net_ptr_t terminal(net, 0);
+                  raw->unlink(terminal);
+                  link.control_stream->link(terminal);
+            }
+            async->shift = control;
+            rr->bind_joint(0, control);
+            link.control_stream->link(vvp_net_ptr_t(link.net, 2));
+            return true;
+      }
+
+      if (restricted_timing_sources.at(link.clock) != 1 ||
+          restricted_timing_sources.at(link.control) != 1 || data->unsupported_consumer ||
+          data->shift > UINT64_MAX - clock) return false;
       clk->shift = clock;
       async->shift = control;
       data->shift += clock;
@@ -1212,6 +1241,7 @@ void compile_cleanup(void)
       setuphold_references.clear();
       timing_delays.clear();
       restricted_timing_sources.clear();
+      width_sources.clear();
 
       if (verbose_flag) {
 	    fprintf(stderr, " ... Removing symbol tables\n");
@@ -2540,6 +2570,7 @@ void compile_tchk_width(unsigned file_idx, unsigned lineno, char* edge_nm,
       net->fun = fun;
       __vpiTchkWidth* obj = new __vpiTchkWidth(scope, file_idx, lineno, fun, condition_form);
       fun->vpi_tchk = obj;
+      width_sources[reference.text].push_back(net);
       ++restricted_timing_sources[reference.text];
       input_connect(net, 0, strdup(reference.text));
       compile_vpi_lookup(&obj->reference_, reference.text);
@@ -2726,10 +2757,11 @@ void compile_tchk_recrem(unsigned file_idx, unsigned lineno,
                   recovered == magnitude;
             // The source filename table follows the textual VVP records.
             // Issue a fallback diagnostic only after that table is loaded.
-            const bool eligible = exact && reference_edge == 1 && data_edge == 1 &&
+            const bool falling_clock = data_edge == -1 && fun->negative_removal;
+            const bool eligible = exact && reference_edge == 1 && (data_edge == 1 || falling_clock) &&
                                   !reference_condition_label && !data_condition_label;
             signed_recrem_links.push_back({net, timing_delay(reference.text),
-                  timing_delay(data.text), reference.text, data.text, eligible});
+                  timing_delay(data.text), reference.text, data.text, eligible, falling_clock});
       }
       ++restricted_timing_sources[reference.text];
       input_connect(net, 0, strdup(reference.text));

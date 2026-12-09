@@ -577,14 +577,13 @@ bool vvp_fun_tchk_setuphold::accepts_reference_shift(vvp_time64_t shift) const
       return reference_limits_fit(shift, setup_limit_, negative_setup, hold_limit_);
 }
 
-bool vvp_fun_tchk_setuphold::joint_data_pair(const vvp_fun_tchk_setuphold& peer) const
+bool vvp_fun_tchk_setuphold::joint_data_pair(const vvp_fun_tchk_setuphold& peer, bool falling_clock) const
 {
-      // Conditions and overlapping roles have already marked the data or
-      // clock stream as restricted. Preserve the original two open windows.
-      return data_transport == peer.data_transport && reference_edge_ == 1 &&
-             peer.reference_edge_ == 1 && data_edge_ != 0 && data_edge_ == -peer.data_edge_ &&
-             !negative_setup && !peer.negative_setup && setup_limit_ && peer.setup_limit_ &&
-             hold_limit_ && peer.hold_limit_;
+      const int clock_edge = falling_clock ? -1 : 1;
+      return data_transport == peer.data_transport && reference_edge_ == clock_edge &&
+             peer.reference_edge_ == clock_edge && data_edge_ != 0 && data_edge_ == -peer.data_edge_ &&
+             !negative_setup && !peer.negative_setup &&
+             (falling_clock || (setup_limit_ && peer.setup_limit_ && hold_limit_ && peer.hold_limit_));
 }
 
 void vvp_fun_tchk_setuphold::approximate_negative_setup()
