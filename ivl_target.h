@@ -2131,6 +2131,9 @@ extern ivl_period_t ivl_scope_period(ivl_scope_t net, unsigned idx);
 
 extern unsigned ivl_scope_mod_module_ports(ivl_scope_t net);
 extern const char *ivl_scope_mod_module_port_name(ivl_scope_t net, unsigned idx );
+/* Packed range of a simple module port. A port expression is numbered
+ * from its width minus one down to zero. */
+extern void ivl_scope_mod_module_port_range(ivl_scope_t net, unsigned idx, long*left, long*right);
 extern ivl_signal_port_t ivl_scope_mod_module_port_type(ivl_scope_t net, unsigned idx );
 extern unsigned ivl_scope_mod_module_port_width(ivl_scope_t net, unsigned idx );
 extern ivl_net_logic_t ivl_scope_mod_module_port_buffer(ivl_scope_t net, unsigned idx );

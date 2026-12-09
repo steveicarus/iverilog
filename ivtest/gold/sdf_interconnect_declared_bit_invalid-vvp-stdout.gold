@@ -1,0 +1,5 @@
+SDF ERROR: ivltests/sdf_interconnect_declared_bit_invalid.sdf:6: INTERCONNECT port src.Y has no bit [9].
+SDF ERROR: ivltests/sdf_interconnect_declared_bit_invalid.sdf:7: INTERCONNECT port sink.A has no bit [9].
+SDF ERROR: ivltests/sdf_interconnect_declared_bit_invalid.sdf:9: INTERCONNECT port src.Y has no bit [9].
+SDF ERROR: ivltests/sdf_interconnect_declared_bit_invalid.sdf:10: INTERCONNECT port sink.A has no bit [9].
+PASSED

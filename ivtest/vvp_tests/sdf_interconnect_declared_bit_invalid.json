@@ -1,0 +1,12 @@
+{
+    "type": "normal",
+    "source": "sdf_interconnect_declared_bit_invalid.v",
+    "iverilog-args": [
+        "-gspecify",
+        "-ginterconnect"
+    ],
+    "vpi-sources": [
+        "vpi/interconnect_increment_pair.c"
+    ],
+    "gold": "sdf_interconnect_declared_bit_invalid"
+}

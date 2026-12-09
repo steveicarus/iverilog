@@ -82,7 +82,7 @@ struct sdf_tchk_port_s {
 struct interconnect_port_s {
       char* name;
       bool has_index;
-      int index; // invalid if has_index is false
+      unsigned long index; // invalid if has_index is false
 };
 
 extern void sdf_select_instance(const char*celltype, const char*inst,

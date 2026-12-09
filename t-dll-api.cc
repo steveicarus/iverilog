@@ -2654,6 +2654,14 @@ extern "C" const char *ivl_scope_mod_module_port_name(ivl_scope_t net, unsigned 
       return net->module_ports_info[idx].name;
 }
 
+extern "C" void ivl_scope_mod_module_port_range(ivl_scope_t net, unsigned idx,
+                                                long*left, long*right)
+{
+      assert(net && idx < net->module_ports_info.size());
+      *left = net->module_ports_info[idx].left;
+      *right = net->module_ports_info[idx].right;
+}
+
 extern "C" ivl_signal_port_t ivl_scope_mod_module_port_type(ivl_scope_t net, unsigned idx )
 {
       assert(net);

@@ -1,0 +1,6 @@
+(DELAYFILE (SDFVERSION "3.0") (DIVIDER .) (TIMESCALE 1ps)
+ (CELL (CELLTYPE "top") (INSTANCE)
+  (DELAY (ABSOLUTE
+   (INTERCONNECT sender.q receiver.i[1] (17) (19))
+   (INTERCONNECT sender.q receiver.i[0] (9) (11))
+   (INTERCONNECT src.q[5] pick.i (5) (7))))))

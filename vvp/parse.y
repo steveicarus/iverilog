@@ -867,13 +867,13 @@ statement
 
   /* Port information for scopes... currently this is just meta-data for VPI queries */
 
-	| K_PORT_INFO T_NUMBER port_type T_NUMBER T_STRING T_SYMBOL ';'
+	| K_PORT_INFO T_NUMBER port_type T_NUMBER T_STRING word_dims T_SYMBOL ';'
 		{ compile_port_info( $2 /* port_index */, $3, $4 /* width */,
-		                     $5 /*&name */, $6 /* buffer */ ); }
+		                     $5, $7, $6.vec && $6.msb < $6.lsb, $6.vec ? $6.lsb : 0 ); }
 
-	| K_PORT_INFO T_NUMBER port_type T_NUMBER T_STRING ';'
+	| K_PORT_INFO T_NUMBER port_type T_NUMBER T_STRING word_dims ';'
 		{ compile_port_info( $2 /* port_index */, $3, $4 /* width */,
-		                     $5 /*&name */, nullptr /* buffer */ ); }
+		                     $5, nullptr, $6.vec && $6.msb < $6.lsb, $6.vec ? $6.lsb : 0 ); }
 
 	|         K_TIMESCALE T_NUMBER T_NUMBER';'
 		{ compile_timescale($2, $3); }

@@ -705,6 +705,7 @@ struct PortInfo
 {
     PortType::Enum  type;
     unsigned long   width;
+    long            left, right;
     perm_string     name;
     ivl_net_logic_t buffer;
 };
@@ -1505,7 +1506,7 @@ class NetScope : public Definitions, public Attrib {
       void add_module_port_info( unsigned idx,
                             perm_string name,  // May be "" for undeclared port
                             PortType::Enum type,
-                            unsigned long width );
+                            unsigned long width, const NetNet*formal = nullptr );
 
       PortInfo* get_module_port_info(unsigned idx);
 
