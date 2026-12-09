@@ -339,6 +339,16 @@ NetAssign_*PEIdent::elaborate_lval_var_(Design *des, NetScope *scope,
 						   lv, member_path);
       }
 
+      if (!member_path.empty() && reg->darray_type() &&
+	  dynamic_cast<const netclass_t*>(reg->darray_type()->element_type())) {
+	    cerr << get_fileline() << ": sorry: Member access through a dynamic array or queue element "
+			     "of class handles is not supported yet. Assign the element to "
+			     "a class variable first." << endl;
+	    des->errors += 1;
+	    delete lv;
+	    return nullptr;
+      }
+
 	// Past this point, we should have taken care of the cases
 	// where the name is a member/method of a struct/class.
 	// XXXX ivl_assert(*this, method_name.nil());

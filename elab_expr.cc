@@ -4576,6 +4576,17 @@ NetExpr* PECallFunction::elaborate_expr_(Design*des, NetScope*scope,
 
 	    // Maybe this is a method of an object? Give it a try.
 	    if (!search_results.path_tail.empty()) {
+		  const NetNet*net = search_results.net;
+		  if (net && net->darray_type() &&
+		      dynamic_cast<const netclass_t*>(net->darray_type()->element_type()) &&
+		      !search_results.path_head.back().index.empty()) {
+			cerr << get_fileline() << ": sorry: Member access through a "
+			     << "dynamic array or queue element of class handles is "
+			     << "not supported yet. Assign the element to a class "
+			     << "variable first." << endl;
+			des->errors += 1;
+			return 0;
+		  }
 		  NetExpr*tmp = elaborate_expr_method_(des, scope, search_results);
 		  if (tmp) {
 			if (debug_elaborate) {
@@ -7632,6 +7643,33 @@ NetExpr* PEIdent::elaborate_expr(Design*des, NetScope*scope,
 		  net_ctype = at;
       }
 
+	// A word of a dynamic array or queue of class handles.
+      if (const netdarray_t*darray = net->darray_type()) {
+	    if (dynamic_cast<const netclass_t*>(darray->element_type()) &&
+		net->unpacked_dimensions() == 0 && use_comp.index.size() == 1 &&
+		use_comp.index.back().sel == index_component_t::SEL_BIT &&
+		sr.path_tail.empty()) {
+		  if (!ntype->type_compatible(darray->element_type())) {
+			cerr << get_fileline() << ": error: the type of the "
+			     << "element '" << path_ << "' doesn't match the "
+			     << "context type." << endl;
+			des->errors += 1;
+			return 0;
+		  }
+		  NetExpr*mux = elab_and_eval(des, scope,
+					      use_comp.index.back().msb, -1,
+					      need_const);
+		  if (mux == 0)
+			return 0;
+		  NetESignal*sig = new NetESignal(net);
+		  sig->set_line(*this);
+		  NetESelect*res = new NetESelect(sig, mux, 0,
+						  darray->element_type());
+		  res->set_line(*this);
+		  return res;
+	    }
+      }
+
       ivl_type_t check_type = ntype;
       if (const netdarray_t*array_type = dynamic_cast<const netdarray_t*> (ntype)) {
             if (array_type->type_compatible(net_ctype) &&
@@ -8045,6 +8083,15 @@ NetExpr* PEIdent::elaborate_expr_(Design*des, NetScope*scope,
 						expr, {});
 	    }
 	    // FIXME: Need to check for an unpacked array and then handle the reduction methods.
+
+	    if (! sr.path_tail.empty() && sr.net->darray_type() &&
+		dynamic_cast<const netclass_t*>(sr.net->darray_type()->element_type())) {
+		  cerr << get_fileline() << ": sorry: Member access through a dynamic array or queue element "
+		       "of class handles is not supported yet. Assign the element to "
+		       "a class variable first." << endl;
+		  des->errors += 1;
+		  return 0;
+	    }
 
 	    if (! sr.path_tail.empty()) {
 		  cerr << get_fileline() << ": error: Variable "

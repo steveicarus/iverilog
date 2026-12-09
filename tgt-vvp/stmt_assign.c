@@ -1087,7 +1087,13 @@ static int show_stmt_assign_object(ivl_statement_t net)
       }
 
       int errors = draw_eval_object(rval);
-      if (ivl_signal_dimensions(sig) > 0) {
+      ivl_variable_type_t sig_type = ivl_signal_data_type(sig);
+      if ((sig_type == IVL_VT_DARRAY || sig_type == IVL_VT_QUEUE) &&
+	  ivl_lval_idx(lval)) {
+	      /* A word of a dynamic array or queue of class handles. */
+	    draw_eval_expr_into_integer(ivl_lval_idx(lval), 3);
+	    store_to_dynamic_array(sig, "obj");
+      } else if (ivl_signal_dimensions(sig) > 0) {
 	    int index = allocate_word();
 	    draw_eval_expr_into_integer(ivl_lval_idx(lval), index);
 	    fprintf(vvp_out, "    %%store/obja v%p, %d;\n", sig, index);
@@ -1157,6 +1163,13 @@ static int show_stmt_assign_darray_pattern(ivl_statement_t net)
 		  fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", idx);
 		  fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
 		  fprintf(vvp_out, "    %%store/dar/str v%p_0;\n", var);
+		  break;
+
+		case IVL_VT_CLASS:
+		  draw_eval_object(ivl_expr_parm(rval,idx));
+		  fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", idx);
+		  fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
+		  fprintf(vvp_out, "    %%store/dar/obj v%p_0;\n", var);
 		  break;
 
 		default:
@@ -1293,6 +1306,17 @@ static int show_stmt_assign_queue_pattern(ivl_signal_t var, ivl_expr_t rval,
 		  fprintf(vvp_out, "    %%store/qdar/str v%p_0, %d;\n", var, max_idx);
 		  break;
 
+		case IVL_VT_CLASS:
+		  draw_eval_object(ivl_expr_parm(rval,idx));
+		  if (idx >= max_elems) {
+			fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
+			break;
+		  }
+		  fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", idx);
+		  fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
+		  fprintf(vvp_out, "    %%store/qdar/obj v%p_0, %d;\n", var, max_idx);
+		  break;
+
 		default:
 		  fprintf(vvp_out, "; ERROR: show_stmt_assign_queue_pattern: "
 		                   "type_base=%d not implemented\n", ivl_type_base(element_type));
@@ -1361,6 +1385,8 @@ static int show_stmt_assign_queue(ivl_statement_t net)
 		  fprintf(vvp_out, "    %%store/qobj/r v%p_0, %d;\n", var, idx);
 	    else if (ivl_type_base(element_type) == IVL_VT_STRING)
 		  fprintf(vvp_out, "    %%store/qobj/str v%p_0, %d;\n", var, idx);
+	    else if (ivl_type_base(element_type) == IVL_VT_CLASS)
+		  fprintf(vvp_out, "    %%store/qobj/obj v%p_0, %d;\n", var, idx);
 	    else {
 		  assert(ivl_type_base(element_type) == IVL_VT_BOOL ||
 		         ivl_type_base(element_type) == IVL_VT_LOGIC);

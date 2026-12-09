@@ -174,7 +174,7 @@ class vvp_darray_object : public vvp_darray {
       void set_word(unsigned adr, const vvp_object_t&value) override;
       void get_word(unsigned adr, vvp_object_t&value) override;
       void shallow_copy(const vvp_object*obj) override;
-      //virtual vvp_object* duplicate(void) const;
+      vvp_object* duplicate(void) const override { return new vvp_darray_object(*this); }
 
     private:
       std::vector<vvp_object_t> array_;
@@ -203,6 +203,11 @@ class vvp_queue : public vvp_darray {
       virtual void insert(unsigned idx, const std::string&value, unsigned max_size);
       virtual void push_back(const std::string&value, unsigned max_size);
       virtual void push_front(const std::string&value, unsigned max_size);
+
+      virtual void set_word_max(unsigned adr, const vvp_object_t&value, unsigned max_size);
+      virtual void insert(unsigned idx, const vvp_object_t&value, unsigned max_size);
+      virtual void push_back(const vvp_object_t&value, unsigned max_size);
+      virtual void push_front(const vvp_object_t&value, unsigned max_size);
 
       virtual void pop_back(void) =0;
       virtual void pop_front(void)=0;
@@ -256,6 +261,33 @@ class vvp_queue_string : public vvp_queue {
 
     private:
       std::deque<std::string> queue;
+};
+
+/*
+ * A queue of class handles.
+ */
+class vvp_queue_object : public vvp_queue {
+
+    public:
+      size_t get_size(void) const override { return queue.size(); };
+      void copy_elems(vvp_object_t src, unsigned max_size) override;
+      void set_word_max(unsigned adr, const vvp_object_t&value, unsigned max_size) override;
+      void set_word(unsigned adr, const vvp_object_t&value) override;
+      void get_word(unsigned adr, vvp_object_t&value) override;
+      void insert(unsigned idx, const vvp_object_t&value, unsigned max_size) override;
+      void push_back(const vvp_object_t&value, unsigned max_size) override;
+      void push_front(const vvp_object_t&value, unsigned max_size) override;
+      void pop_back(void) override { queue.pop_back(); };
+      void pop_front(void) override { queue.pop_front(); };
+      void erase(unsigned idx) override;
+      void erase_tail(unsigned idx) override;
+      void reverse_elems(void) override;
+      void sort_elems(bool ascending) override;
+      void shuffle_elems(void) override;
+      vvp_object* duplicate(void) const override { return new vvp_queue_object(*this); }
+
+    private:
+      std::deque<vvp_object_t> queue;
 };
 
 class vvp_queue_vec4 : public vvp_queue {

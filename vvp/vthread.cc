@@ -456,6 +456,11 @@ void vthread_push(struct vthread_s*thr, const string&val)
       thr->push_str(val);
 }
 
+void vthread_push(struct vthread_s*thr, const vvp_object_t&val)
+{
+      thr->push_object(val);
+}
+
 void vthread_push(struct vthread_s*thr, const vvp_vector4_t&val)
 {
       thr->push_vec4(val);
@@ -673,6 +678,11 @@ inline static void pop_value(vthread_t thr, string&value, unsigned)
       value = thr->pop_str();
 }
 
+inline static void pop_value(vthread_t thr, vvp_object_t&value, unsigned)
+{
+      thr->pop_object(value);
+}
+
 inline static void pop_value(vthread_t thr, vvp_vector4_t&value, unsigned wid)
 {
       value = thr->pop_vec4();
@@ -685,6 +695,11 @@ inline static void pop_value(vthread_t thr, vvp_vector4_t&value, unsigned wid)
 inline static string get_queue_type(double&)
 {
       return "queue<real>";
+}
+
+inline static string get_queue_type(vvp_object_t&)
+{
+      return "queue<object>";
 }
 
 inline static string get_queue_type(string&)
@@ -703,6 +718,11 @@ inline static string get_queue_type(const vvp_vector4_t&value)
 inline static void print_queue_value(double value)
 {
       cerr << value;
+}
+
+inline static void print_queue_value(const vvp_object_t&)
+{
+      cerr << "The object";
 }
 
 inline static void print_queue_value(const string&value)
@@ -726,6 +746,11 @@ inline static void dq_default(double&value, unsigned)
 inline static void dq_default(string&value, unsigned)
 {
       value = "";
+}
+
+inline static void dq_default(vvp_object_t&value, unsigned)
+{
+      value = vvp_object_t();
 }
 
 inline static void dq_default(vvp_vector4_t&value, unsigned wid)
@@ -4654,6 +4679,14 @@ bool of_LOAD_DAR_STR(vthread_t thr, vvp_code_t cp)
 }
 
 /*
+ * %load/dar/obj <array-label>;
+ */
+bool of_LOAD_DAR_OBJ(vthread_t thr, vvp_code_t cp)
+{
+      return load_dar<vvp_object_t>(thr, cp);
+}
+
+/*
  * %load/dar/vec4 <array-label>;
  */
 bool of_LOAD_DAR_VEC4(vthread_t thr, vvp_code_t cp)
@@ -5397,6 +5430,8 @@ bool of_NEW_DARRAY(vthread_t thr, vvp_code_t cp)
 	    obj = new vvp_darray_real(size);
       } else if (strcmp(text,"S") == 0) {
 	    obj = new vvp_darray_string(size);
+      } else if (strcmp(text,"o") == 0) {
+	    obj = new vvp_darray_object(size);
       } else {
 	    cerr << get_fileline()
 	         << "Internal error: Unsupported dynamic array type: "
@@ -5918,6 +5953,14 @@ bool of_QINSERT_STR(vthread_t thr, vvp_code_t cp)
 }
 
 /*
+ * %qinsert/obj <var-label>, <max-idx>
+ */
+bool of_QINSERT_OBJ(vthread_t thr, vvp_code_t cp)
+{
+      return qinsert<vvp_object_t, vvp_queue_object>(thr, cp);
+}
+
+/*
  * %qinsert/v <var-label>
  */
 bool of_QINSERT_V(vthread_t thr, vvp_code_t cp)
@@ -6006,6 +6049,11 @@ inline void push_value(vthread_t thr, const string&value, unsigned)
       thr->push_str(value);
 }
 
+inline void push_value(vthread_t thr, const vvp_object_t&value, unsigned)
+{
+      thr->push_object(value);
+}
+
 inline void push_value(vthread_t thr, const vvp_vector4_t&value, unsigned wid)
 {
       assert(wid == value.size());
@@ -6068,6 +6116,14 @@ bool of_QPOP_B_STR(vthread_t thr, vvp_code_t cp)
 }
 
 /*
+ * %qpop/b/obj <var-label>
+ */
+bool of_QPOP_B_OBJ(vthread_t thr, vvp_code_t cp)
+{
+      return qpop_b<vvp_object_t, vvp_queue_object>(thr, cp);
+}
+
+/*
  * %qpop/b/v <var-label>
  */
 bool of_QPOP_B_V(vthread_t thr, vvp_code_t cp)
@@ -6103,6 +6159,14 @@ bool of_QPOP_F_REAL(vthread_t thr, vvp_code_t cp)
 bool of_QPOP_F_STR(vthread_t thr, vvp_code_t cp)
 {
       return qpop_f<string, vvp_queue_string>(thr, cp);
+}
+
+/*
+ * %qpop/f/obj <var-label>
+ */
+bool of_QPOP_F_OBJ(vthread_t thr, vvp_code_t cp)
+{
+      return qpop_f<vvp_object_t, vvp_queue_object>(thr, cp);
 }
 
 /*
@@ -6645,6 +6709,11 @@ inline static string get_darray_type(double&)
       return "darray<real>";
 }
 
+inline static string get_darray_type(vvp_object_t&)
+{
+      return "darray<object>";
+}
+
 inline static string get_darray_type(string&)
 {
       return "darray<string>";
@@ -6670,6 +6739,11 @@ inline static void dar_pop_value(vthread_t thr, double&value)
 inline static void dar_pop_value(vthread_t thr, string&value)
 {
       value = thr->pop_str();
+}
+
+inline static void dar_pop_value(vthread_t thr, vvp_object_t&value)
+{
+      thr->pop_object(value);
 }
 
 inline static void dar_pop_value(vthread_t thr, vvp_vector4_t&value)
@@ -6748,6 +6822,14 @@ bool of_STORE_DAR_R(vthread_t thr, vvp_code_t cp)
 bool of_STORE_DAR_STR(vthread_t thr, vvp_code_t cp)
 {
       return store_dar<string>(thr, cp);
+}
+
+/*
+ * %store/dar/obj <var>
+ */
+bool of_STORE_DAR_OBJ(vthread_t thr, vvp_code_t cp)
+{
+      return store_dar<vvp_object_t>(thr, cp);
 }
 
 /*
@@ -8314,6 +8396,14 @@ bool of_STORE_QB_STR(vthread_t thr, vvp_code_t cp)
 }
 
 /*
+ * %store/qb/obj <var-label>, <max-idx>
+ */
+bool of_STORE_QB_OBJ(vthread_t thr, vvp_code_t cp)
+{
+      return store_qb<vvp_object_t, vvp_queue_object>(thr, cp);
+}
+
+/*
  * %store/qb/v <var-label>, <max-idx>, <wid>
  */
 bool of_STORE_QB_V(vthread_t thr, vvp_code_t cp)
@@ -8372,6 +8462,14 @@ bool of_STORE_QDAR_R(vthread_t thr, vvp_code_t cp)
 bool of_STORE_QDAR_STR(vthread_t thr, vvp_code_t cp)
 {
       return store_qdar<string, vvp_queue_string>(thr, cp);
+}
+
+/*
+ * %store/qdar/obj <var>, idx
+ */
+bool of_STORE_QDAR_OBJ(vthread_t thr, vvp_code_t cp)
+{
+      return store_qdar<vvp_object_t, vvp_queue_object>(thr, cp);
 }
 
 /*
@@ -8450,6 +8548,14 @@ bool of_STORE_QF_STR(vthread_t thr, vvp_code_t cp)
 }
 
 /*
+ * %store/qf/obj <var-label>, <max-idx>
+ */
+bool of_STORE_QF_OBJ(vthread_t thr, vvp_code_t cp)
+{
+      return store_qf<vvp_object_t, vvp_queue_object>(thr, cp);
+}
+
+/*
  * %store/qb/v <var-label>, <max-idx>, <wid>
  */
 bool of_STORE_QF_V(vthread_t thr, vvp_code_t cp)
@@ -8489,6 +8595,11 @@ bool of_STORE_QOBJ_R(vthread_t thr, vvp_code_t cp)
 bool of_STORE_QOBJ_STR(vthread_t thr, vvp_code_t cp)
 {
       return store_qobj<string, vvp_queue_string>(thr, cp);
+}
+
+bool of_STORE_QOBJ_OBJ(vthread_t thr, vvp_code_t cp)
+{
+      return store_qobj<vvp_object_t, vvp_queue_object>(thr, cp);
 }
 
 bool of_STORE_QOBJ_V(vthread_t thr, vvp_code_t cp)

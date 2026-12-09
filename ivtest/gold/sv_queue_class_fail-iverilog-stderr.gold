@@ -1,0 +1,14 @@
+ivltests/sv_queue_class_fail.v:17: sorry: Class property d: dynamic arrays and queues of class handles are only supported as variables and static properties for now.
+ivltests/sv_queue_class_fail.v:16: sorry: Class property q: dynamic arrays and queues of class handles are only supported as variables and static properties for now.
+ivltests/sv_queue_class_fail.v:27: sorry: Member access through a dynamic array or queue element of class handles is not supported yet. Assign the element to a class variable first.
+ivltests/sv_queue_class_fail.v:28: sorry: Member access through a dynamic array or queue element of class handles is not supported yet. Assign the element to a class variable first.
+ivltests/sv_queue_class_fail.v:29: sorry: Member access through a dynamic array or queue element of class handles is not supported yet. Assign the element to a class variable first.
+ivltests/sv_queue_class_fail.v:30: sorry: Member access through a dynamic array or queue element of class handles is not supported yet. Assign the element to a class variable first.
+ivltests/sv_queue_class_fail.v:31: error: the type of the variable 'o' doesn't match the context type.
+ivltests/sv_queue_class_fail.v:31:      : variable type=class other{netvector_t:bool signed[31:0] w}
+ivltests/sv_queue_class_fail.v:31:      : context type=class base{netvector_t:bool signed[31:0] v}
+ivltests/sv_queue_class_fail.v:32: error: the type of the variable 'o' doesn't match the context type.
+ivltests/sv_queue_class_fail.v:32:      : variable type=class other{netvector_t:bool signed[31:0] w}
+ivltests/sv_queue_class_fail.v:32:      : context type=class base{netvector_t:bool signed[31:0] v}
+ivltests/sv_queue_class_fail.v:33: error: The expression ''sd5' cannot be implicitly cast to the target type.
+9 error(s) during elaboration.

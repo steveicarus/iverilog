@@ -1,0 +1,10 @@
+{
+    "type"          : "CE",
+    "source"        : "sv_queue_class_fail.v",
+    "iverilog-args" : [ "-g2005-sv" ],
+    "gold"          : "sv_queue_class_fail",
+    "vlog95" : {
+        "__comment"     : "Classes are not supported",
+        "type"          : "CE"
+    }
+}

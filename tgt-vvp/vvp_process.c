@@ -2001,6 +2001,12 @@ static int show_insert_method(ivl_statement_t net)
 	    fprintf(vvp_out, "    %%qinsert/str v%p_0, %d;\n",
 	            var, idx);
 	    break;
+	  case IVL_VT_CLASS:
+	    draw_eval_object(parm2);
+	    draw_eval_expr_into_integer(parm1, 3);
+	    fprintf(vvp_out, "    %%qinsert/obj v%p_0, %d;\n",
+	            var, idx);
+	    break;
 	  default:
 	    draw_eval_vec4(parm2);
 	    draw_eval_expr_into_integer(parm1, 3);
@@ -2090,6 +2096,11 @@ static int show_push_frontback_method(ivl_statement_t net, bool is_front)
 	  case IVL_VT_STRING:
 	    draw_eval_string(parm1);
 	    fprintf(vvp_out, "    %%store/%s/str v%p_0, %d;\n",
+	            type_code, var, idx);
+	    break;
+	  case IVL_VT_CLASS:
+	    draw_eval_object(parm1);
+	    fprintf(vvp_out, "    %%store/%s/obj v%p_0, %d;\n",
 	            type_code, var, idx);
 	    break;
 	  default:

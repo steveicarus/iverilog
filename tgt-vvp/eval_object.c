@@ -30,6 +30,9 @@ void darray_new(ivl_type_t element_type, unsigned size_reg)
       if ((type == IVL_VT_BOOL) || (type == IVL_VT_LOGIC)) {
 	    wid = ivl_type_packed_width(element_type);
 	    signed_char = ivl_type_signed(element_type) ? "s" : "";
+      } else if (type == IVL_VT_CLASS) {
+	    wid = 0;
+	    signed_char = "";
       } else {
 	      // REAL or STRING objects are not packable.
 	    assert(ivl_type_packed_dimensions(element_type) == 0);
@@ -56,6 +59,11 @@ void darray_new(ivl_type_t element_type, unsigned size_reg)
 	  case IVL_VT_LOGIC:
 	    fprintf(vvp_out, "    %%new/darray %u, \"%sv%d\";\n",
 	                     size_reg, signed_char, wid);
+	    break;
+
+	  case IVL_VT_CLASS:
+	    fprintf(vvp_out, "    %%new/darray %u, \"o\";\n",
+	                     size_reg);
 	    break;
 
 	  default:
@@ -333,6 +341,37 @@ static int eval_object_signal(ivl_expr_t expr)
       fprintf(vvp_out, "    %%load/obja v%p, %d;\n", sig, word_ix);
       clr_word(word_ix);
 
+      return 0;
+}
+
+/*
+ * Load a word of a dynamic array or queue of class handles.
+ */
+static int eval_object_darray_word(ivl_expr_t ex)
+{
+      ivl_expr_t sub = ivl_expr_oper1(ex);
+      if (ivl_expr_type(sub) != IVL_EX_SIGNAL) {
+	    fprintf(vvp_out, "; ERROR: eval_object_darray_word: Invalid sub-expression type %d\n",
+		    ivl_expr_type(sub));
+	    return 1;
+      }
+      ivl_signal_t sig = ivl_expr_signal(sub);
+      draw_eval_expr_into_integer(ivl_expr_oper2(ex), 3);
+      fprintf(vvp_out, "    %%load/dar/obj v%p_0;\n", sig);
+      return 0;
+}
+
+static int eval_object_queue_pop(ivl_expr_t ex)
+{
+      const char*fb = strcmp(ivl_expr_name(ex), "$ivl_queue_method$pop_back") == 0 ?
+		      "b" : "f";
+      ivl_expr_t arg = ivl_expr_parm(ex, 0);
+      if (ivl_expr_type(arg) != IVL_EX_SIGNAL) {
+	    fprintf(vvp_out, "; ERROR: eval_object_queue_pop: Invalid argument type %d\n",
+		    ivl_expr_type(arg));
+	    return 1;
+      }
+      fprintf(vvp_out, "    %%qpop/%s/obj v%p_0;\n", fb, ivl_expr_signal(arg));
       return 0;
 }
 
@@ -922,6 +961,13 @@ int draw_eval_object(ivl_expr_t ex)
 	  case IVL_EX_SHALLOWCOPY:
 	    return eval_object_shallowcopy(ex);
 
+	  case IVL_EX_SELECT:
+	    if (ivl_expr_value(ex) == IVL_VT_CLASS)
+		  return eval_object_darray_word(ex);
+	    fprintf(vvp_out, "; ERROR: draw_eval_object: Invalid select type %d\n",
+		    ivl_expr_value(ex));
+	    return 1;
+
 	  case IVL_EX_SIGNAL:
 	    return eval_object_signal(ex);
 
@@ -941,6 +987,10 @@ int draw_eval_object(ivl_expr_t ex)
 	    }
 	    if (strcmp(ivl_expr_name(ex), "$ivl_queue_method$slice") == 0)
 		  return eval_queue_slice(ex);
+	    if (ivl_expr_value(ex) == IVL_VT_CLASS &&
+		(strcmp(ivl_expr_name(ex), "$ivl_queue_method$pop_back") == 0 ||
+		 strcmp(ivl_expr_name(ex), "$ivl_queue_method$pop_front") == 0))
+		  return eval_object_queue_pop(ex);
 	    if (ivl_expr_value(ex) == IVL_VT_QUEUE ||
 		ivl_expr_value(ex) == IVL_VT_DARRAY) {
 		  if (eval_queue_method_unique(ex) == 0) return 0;
