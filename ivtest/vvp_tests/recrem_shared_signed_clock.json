@@ -1,0 +1,6 @@
+{
+    "type": "normal",
+    "source": "recrem_shared_signed_clock.v",
+    "iverilog-args": ["-g2012", "-gspecify", "-Ttyp", "-s", "tb"],
+    "vpi-sources": ["vpi/recrem_audit.c"]
+}

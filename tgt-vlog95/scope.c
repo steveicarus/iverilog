@@ -1071,6 +1071,29 @@ static void emit_optional_gate(ivl_timing_gate_t gate)
       else if (gate.literal) fprintf(vlog_out, "1'b%c", gate.literal);
 }
 
+static void emit_timing_outputs(ivl_signal_t notifier, ivl_timing_gate_t stamp,
+                                ivl_timing_gate_t enable, ivl_signal_t delayed_ref,
+                                ivl_signal_t delayed_data)
+{
+      const bool have_delayed = delayed_ref || delayed_data;
+      const bool emit_enable = enable.signal || enable.literal || have_delayed;
+      const bool emit_stamp = stamp.signal || stamp.literal || emit_enable;
+
+      if (!notifier && !emit_stamp) return;
+      fprintf(vlog_out, ", ");
+      if (notifier) emit_id(ivl_signal_basename(notifier));
+      if (emit_stamp) emit_optional_gate(stamp);
+      if (emit_enable) emit_optional_gate(enable);
+      if (have_delayed) {
+            fprintf(vlog_out, ", ");
+            if (delayed_ref) emit_id(ivl_signal_basename(delayed_ref));
+            if (delayed_data) {
+                  fprintf(vlog_out, ", ");
+                  emit_id(ivl_signal_basename(delayed_data));
+            }
+      }
+}
+
 static void emit_recrem_checks(ivl_scope_t scope)
 {
       unsigned idx;
@@ -1089,13 +1112,10 @@ static void emit_recrem_checks(ivl_scope_t scope)
                                 ivl_recrem_data_condition_kind(check));
             fprintf(vlog_out, ", %.17e, %.17e", ivl_recrem_recovery_limit(check),
                     ivl_recrem_removal_limit(check));
-            ivl_timing_gate_t stamp = ivl_recrem_timestamp_gate(check), enable = ivl_recrem_timecheck_gate(check);
-            if (notifier || stamp.signal || stamp.literal || enable.signal || enable.literal) {
-                  fprintf(vlog_out, ", ");
-                  if (notifier) emit_id(ivl_signal_basename(notifier));
-            }
-            if (stamp.signal || stamp.literal || enable.signal || enable.literal) emit_optional_gate(stamp);
-            if (enable.signal || enable.literal) emit_optional_gate(enable);
+            emit_timing_outputs(notifier, ivl_recrem_timestamp_gate(check),
+                                ivl_recrem_timecheck_gate(check),
+                                ivl_recrem_delayed_reference(check),
+                                ivl_recrem_delayed_data(check));
             fprintf(vlog_out, ");\n");
       }
 }
@@ -1118,25 +1138,10 @@ static void emit_setuphold_checks(ivl_scope_t scope)
                                 ivl_setuphold_data_condition_kind(check));
             fprintf(vlog_out, ", %.17e, %.17e", ivl_setuphold_setup_limit(check),
                     ivl_setuphold_hold_limit(check));
-            ivl_signal_t delayed_ref = ivl_setuphold_delayed_reference(check);
-            ivl_signal_t delayed_data = ivl_setuphold_delayed_data(check);
-            ivl_timing_gate_t stamp = ivl_setuphold_timestamp_gate(check), enable = ivl_setuphold_timecheck_gate(check);
-            if (notifier || delayed_ref || delayed_data || stamp.signal || stamp.literal || enable.signal || enable.literal) {
-                  fprintf(vlog_out, ", ");
-                  if (notifier) emit_id(ivl_signal_basename(notifier));
-            }
-            if (delayed_ref || delayed_data || stamp.signal || stamp.literal || enable.signal || enable.literal)
-                  emit_optional_gate(stamp);
-            if (delayed_ref || delayed_data || enable.signal || enable.literal)
-                  emit_optional_gate(enable);
-            if (delayed_ref || delayed_data) {
-                  fprintf(vlog_out, ", ");
-                  if (delayed_ref) emit_id(ivl_signal_basename(delayed_ref));
-                  if (delayed_data) {
-                        fprintf(vlog_out, ", ");
-                        emit_id(ivl_signal_basename(delayed_data));
-                  }
-            }
+            emit_timing_outputs(notifier, ivl_setuphold_timestamp_gate(check),
+                                ivl_setuphold_timecheck_gate(check),
+                                ivl_setuphold_delayed_reference(check),
+                                ivl_setuphold_delayed_data(check));
             fprintf(vlog_out, ");\n");
       }
 }

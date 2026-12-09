@@ -7964,9 +7964,7 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
                               des->errors += 1;
                               continue;
                         }
-                        if (scalar_edge) {
-                              path->scalar_bitpath_source = src_sig;
-                        } else {
+                        if (bit_pair) {
                               if (!module_path_bit(des, scope, *cur_src, src_sig, path->src_index))
                                     continue;
                               path->selected_source = src_sig;
@@ -7996,6 +7994,9 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
 			}
 		  }
 
+                  // Distinct module ports can share a driving nexus.
+                  if (cur_src->index.empty() && src_sig->vector_width() == 1)
+                        path->scalar_sources[idx] = src_sig;
 		  connect(src_sig->pin(0), path->pin(idx));
 		  idx += 1;
 	    }
@@ -8401,8 +8402,8 @@ public:
             connect(pin(1), source->pin(0));
             connect(pin(0), dest->pin(0));
       }
-      NetNet* timing_source() const override { return setuphold_source; }
-      NetNet*setuphold_source = nullptr;
+      NetNet* timing_source() const override { return transport_source; }
+      NetNet*transport_source = nullptr;
 };
 
 // A part-to-vector connection drives just this declared bit. Other bits
@@ -8464,7 +8465,7 @@ static NetNet* timing_check_bit_terminal(Design*des, NetScope*scope, NetNet*sour
 
 static bool timing_check_copy(Design*des, NetScope*scope, NetNet*source,
                               const pform_name_t*name, const LineInfo&loc,
-                              const char*kind, NetNet**setuphold_terminal = nullptr)
+                              const char*kind, NetNet**transport_terminal = nullptr)
 {
       if (!name) return true;
       NetNet*dest;
@@ -8484,9 +8485,9 @@ static bool timing_check_copy(Design*des, NetScope*scope, NetNet*source,
             auto*copy = dynamic_cast<NetTimingCheckCopy*>(pin->get_obj());
             if (!copy || pin != &copy->pin(0)) continue;
             if (copy->pin(1).is_linked(source->pin(0))) {
-                  if (setuphold_terminal) {
-                        copy->setuphold_source = source;
-                        *setuphold_terminal = dest;
+                  if (transport_terminal) {
+                        copy->transport_source = source;
+                        *transport_terminal = dest;
                   }
                   return true;
             }
@@ -8496,9 +8497,9 @@ static bool timing_check_copy(Design*des, NetScope*scope, NetNet*source,
             return false;
       }
       auto*copy = new NetTimingCheckCopy(scope, source, dest);
-      if (setuphold_terminal) {
-            copy->setuphold_source = source;
-            *setuphold_terminal = dest;
+      if (transport_terminal) {
+            copy->transport_source = source;
+            *transport_terminal = dest;
       }
       copy->set_line(loc);
       des->add_node(copy);
@@ -8595,21 +8596,30 @@ void PRecRem::elaborate(Design*des, NetScope*scope) const
                                                              *this, "$recrem", true)
                                         : nullptr;
             if (!reference || !data || (notifier_ && !notifier)) return;
+            // The signed path delivers both inputs to the check and the
+            // functional cell through its named scalar terminals.
+            const bool named_edges = delayed_reference_ && delayed_data_ &&
+                  reference_edge && data_edge && !reference_condition && !data_condition;
             double recovery_limit = 0.0, removal_limit = 0.0;
             if (!timing_check_constant(des, scope, setup_limit_.get(), *this,
-                                       "$recrem", "recovery limit", recovery_limit, true) ||
+                                       "$recrem", "recovery limit", recovery_limit, true,
+                                       named_edges) ||
                 !timing_check_constant(des, scope, hold_limit_.get(), *this,
-                                       "$recrem", "removal limit", removal_limit, true)) return;
-            if (!timing_check_copy(des, scope, reference, delayed_reference_.get(),
-                                   *this, "$recrem") ||
-                !timing_check_copy(des, scope, data, delayed_data_.get(),
-                                   *this, "$recrem")) return;
+                                       "$recrem", "removal limit", removal_limit, true,
+                                       named_edges)) return;
             std::unique_ptr<NetRecRem> check(new NetRecRem(scope, reference,
                   data, notifier, reference_edge, data_edge, recovery_limit, removal_limit,
                   reference_condition, reference_condition_kind,
                   data_condition, data_condition_kind));
             check->timestamp_gate = stamp;
             check->timecheck_gate = enable;
+            const bool signed_pair = recovery_limit < 0 || removal_limit < 0;
+            if (!timing_check_copy(des, scope, reference, delayed_reference_.get(),
+                                   *this, "$recrem",
+                                   signed_pair ? &check->delayed_reference : nullptr) ||
+                !timing_check_copy(des, scope, data, delayed_data_.get(),
+                                   *this, "$recrem",
+                                   signed_pair ? &check->delayed_data : nullptr)) return;
             check->set_line(*this);
             scope->add_recrem(std::move(check));
             return;

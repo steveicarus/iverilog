@@ -1,0 +1,10 @@
+work/vlog95.v:51: sorry: incompatible shared delays for negative RECOVERY on $recrem in tb; using zero.
+work/vlog95.v:52: sorry: incompatible shared delays for negative RECOVERY on $recrem in tb; using zero.
+RRC_OBJECT tb recrem a/posedge clk/negedge limit=0 ticks=0 limit=176 ticks=176 events=1
+RRC_OBJECT tb recrem b/posedge clk/posedge limit=0 ticks=0 limit=65 ticks=65 events=1
+Timing violation: $recrem removal at 51 (module units), interval=1 limit=176, work/vlog95.v:51, scope=tb
+RRC_VIOLATION 0 51
+Timing violation: $recrem removal at 52 (module units), interval=42 limit=65, work/vlog95.v:52, scope=tb
+RRC_VIOLATION 1 52
+RRC_COMPLETE objects=2 callbacks=2
+PASSED

@@ -2947,6 +2947,8 @@ void dll_target::recrem_check(const NetRecRem*check)
       }
 
       ivl_recrem_t obj = new ivl_recrem_s;
+      obj->delayed_reference = check->delayed_reference ? find_signal(des_, check->delayed_reference) : nullptr;
+      obj->delayed_data = check->delayed_data ? find_signal(des_, check->delayed_data) : nullptr;
       obj->scope = find_scope(des_, check->scope());
       obj->reference = find_signal(des_, check->reference());
       obj->data = find_signal(des_, check->data());
@@ -3057,8 +3059,8 @@ bool dll_target::signal_paths(const NetNet*net)
 		  obj->path[ptr].sdf_condition_text = src->sdf_condition_text;
 		  obj->path[ptr].conditional = src->is_condit();
 		  obj->path[ptr].parallel = src->is_parallel();
-                  obj->path[ptr].scalar_bitpath_source = src->scalar_bitpath_source
-                      ? find_signal(des_, src->scalar_bitpath_source) : nullptr;
+                  obj->path[ptr].scalar_source = src->scalar_sources[pin]
+                      ? find_signal(des_, src->scalar_sources[pin]) : nullptr;
                   obj->path[ptr].selected_source = src->selected_source
                       ? find_signal(des_, src->selected_source) : nullptr;
                   obj->path[ptr].dst_selected = src->dst_selected;

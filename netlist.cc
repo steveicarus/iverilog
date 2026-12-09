@@ -316,7 +316,7 @@ unsigned NetBus::find_link(const Link&that) const
 
 NetDelaySrc::NetDelaySrc(NetScope*s, perm_string n, unsigned npins,
                          bool condit_src, bool conditional, bool parallel)
-: NetObj(s, n, npins + (condit_src?1:0))
+: NetObj(s, n, npins + (condit_src?1:0)), scalar_sources(npins, nullptr)
 {
       condit_flag_ = false;
       conditional_ = conditional;
