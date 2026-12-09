@@ -2704,6 +2704,10 @@ int draw_scope(ivl_scope_t net, ivl_scope_t parent)
 		  fprintf( vvp_out, "    .port_info %u %s %u \"%s\"",
 		           idx, vvp_port_info_type_str(ptype), width,
 		           vvp_mangle_name(name) );
+                  long left, right;
+                  ivl_scope_mod_module_port_range(net, idx, &left, &right);
+                  if (right != 0 || left != (long)(width ? width-1 : 0))
+                        fprintf(vvp_out, ", %ld %ld", left, right);
 		  if (buffer) fprintf( vvp_out, " L_%p;\n", buffer);
 		  else fprintf( vvp_out, ";\n");
 	    }

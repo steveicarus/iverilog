@@ -450,7 +450,7 @@ class vpiPortInfo  : public __vpiHandle {
                     int vpi_direction,
                     unsigned width,
                     const char *name,
-                    char* buffer );
+                    char* buffer, bool ascending, int right );
       ~vpiPortInfo() override;
 
       int get_type_code(void) const override { return vpiPort; }
@@ -465,6 +465,7 @@ class vpiPortInfo  : public __vpiHandle {
       vvp_net_t* get_port(void) const { return ref_; }
       vpiHandle vpi_iterate(int code) override;
 
+      vpiHandle vpi_index(int idx) override;
       std::vector<vpiPortBitInfo*> port_bits_;
 
     private:
@@ -472,6 +473,8 @@ class vpiPortInfo  : public __vpiHandle {
       unsigned  index_;
       int       direction_;
       unsigned  width_;
+      bool ascending_;
+      int right_;
       const char *name_;
       vvp_net_t *ref_;
 };

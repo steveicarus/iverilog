@@ -509,7 +509,7 @@ del_def
   | '(' K_INTERCONNECT port_interconnect port_interconnect delval_list ')'
       { if (sdf_flag_inform) {
 	      vpi_printf("SDF INFO: %s:%d: INTERCONNECT with "
-	                 "port1 = %s index = %d, port2 = %s index = %d\n",
+	                 "port1 = %s index = %lu, port2 = %s index = %lu\n",
 	                 sdf_parse_path, @2.first_line, $3.name, $3.index, $4.name, $4.index);
 	}
 	sdf_interconnect_delays($3, $4, &$5, sdf_increment, @2.first_line);
@@ -716,9 +716,7 @@ port_interconnect
 	$$ = tmp;
       }
   | hierarchical_identifier '[' INTEGER ']'
-      { struct interconnect_port_s tmp = {$1, true, $3};
-	$$ = tmp;
-      }
+      { $$ = (struct interconnect_port_s){$1, true, $3}; }
   ;
 
 edge_identifier

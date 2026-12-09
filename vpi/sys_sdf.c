@@ -20,6 +20,7 @@
 # include  "sys_priv.h"
 # include  "sdf_priv.h"
 # include  <math.h>
+# include  <limits.h>
 # include  <stdlib.h>
 # include  <string.h>
 # include  <assert.h>
@@ -318,6 +319,18 @@ static void expand_interconnect_increment(const struct sdf_delval_list_s*in,
       }
 }
 
+static vpiHandle selected_interconnect_bit(vpiHandle port, struct interconnect_port_s endpoint,
+                                           const int sdf_lineno)
+{
+      if (!endpoint.has_index) return port;
+      vpiHandle bit = endpoint.index <= INT_MAX
+                    ? vpi_handle_by_index(port, (int)endpoint.index) : 0;
+      if (!bit)
+            vpi_printf("SDF ERROR: %s:%d: INTERCONNECT port %s has no bit [%lu].\n",
+                       sdf_fname, sdf_lineno, endpoint.name, endpoint.index);
+      return bit;
+}
+
 static void sdf_interconnect_delays_cell(struct interconnect_port_s port1, struct interconnect_port_s port2,
                              const struct sdf_delval_list_s*delval_list,
                              bool increment,
@@ -346,51 +359,9 @@ static void sdf_interconnect_delays_cell(struct interconnect_port_s port1, struc
 	    return;
       }
 
-	// Check whether we have a single bit of a port for port1
-      if (port1.has_index) {
-	    vpiHandle iter, vpi_port_bit;
-	    iter = vpi_iterate(vpiBit, port1_handle);
-
-	    if (!iter) {
-		  vpi_printf("SDF ERROR: %s:%d: Could not find vpiBit iterator for port1!\n", sdf_fname, sdf_lineno);
-		  return;
-	    }
-
-	    while ((vpi_port_bit = vpi_scan(iter))) {
-		  int bit = vpi_get(vpiBit, vpi_port_bit);
-
-		    // If we found the correct vpiPortBit, replace the port with it
-		  if (port1.index == bit) {
-			if (sdf_flag_inform) vpi_printf("SDF INFO: %s:%d: Substituting vpiPort with vpiPortBit for port1\n", sdf_fname, sdf_lineno);
-			port1_handle = vpi_port_bit;
-			vpi_release_handle(iter); // Free the iterator
-			break;
-		  }
-	    }
-      }
-
-	// Check whether we have a single bit of a port for port2
-      if (port2.has_index) {
-	    vpiHandle iter, vpi_port_bit;
-	    iter = vpi_iterate(vpiBit, port2_handle);
-
-	    if (!iter) {
-		  vpi_printf("SDF ERROR: %s:%d: Could not find vpiBit iterator for port2!\n", sdf_fname, sdf_lineno);
-		  return;
-	    }
-
-	    while ((vpi_port_bit = vpi_scan(iter))) {
-		  int bit = vpi_get(vpiBit, vpi_port_bit);
-
-		    // If we found the correct vpiPortBit, replace the port with it
-		  if (port2.index == bit) {
-			if (sdf_flag_inform) vpi_printf("SDF INFO: %s:%d: Substituting vpiPort with vpiPortBit for port2\n", sdf_fname, sdf_lineno);
-			port2_handle = vpi_port_bit;
-			vpi_release_handle(iter); // Free the iterator
-			break;
-		  }
-	    }
-      }
+      port1_handle = selected_interconnect_bit(port1_handle, port1, sdf_lineno);
+      port2_handle = selected_interconnect_bit(port2_handle, port2, sdf_lineno);
+      if (!port1_handle || !port2_handle) return;
 
       /* Keep endpoint/index validation even when there is nothing to update.
        * Do not create or rewrite a delay object for an all-null increment. */

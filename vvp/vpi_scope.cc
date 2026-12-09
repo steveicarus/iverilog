@@ -673,15 +673,24 @@ vpiPortInfo::vpiPortInfo( __vpiScope *parent,
               int vpi_direction,
               unsigned width,
               const char *name,
-              char* buffer) :
+              char* buffer, bool ascending, int right) :
       parent_(parent),
       index_(index),
       direction_(vpi_direction),
       width_(width),
+      ascending_(ascending), right_(right),
       name_(name)
 {
       if (buffer != nullptr) functor_ref_lookup(&ref_, buffer);
       else ref_ = nullptr;
+}
+
+vpiHandle vpiPortInfo::vpi_index(int idx)
+{
+      int64_t offset = (int64_t)idx - right_;
+      if (ascending_) offset = -offset;
+      if (offset < 0 || (uint64_t)offset >= port_bits_.size()) return nullptr;
+      return port_bits_[offset];
 }
 
 vpiPortInfo::~vpiPortInfo()
@@ -814,10 +823,10 @@ int vpiPortBitInfo::vpi_get(int code)
  * code-generators etc.  There are no actual nets corresponding to instances of module ports
  * as elaboration directly connects nets connected through module ports.
  */
-void compile_port_info( unsigned index, int vpi_direction, unsigned width, const char *name, char* buffer )
+void compile_port_info( unsigned index, int vpi_direction, unsigned width, const char *name, char* buffer, bool ascending, int right )
 {
       vpiPortInfo* obj = new vpiPortInfo( vpip_peek_current_scope(),
-                                          index, vpi_direction, width, name, buffer );
+                                          index, vpi_direction, width, name, buffer, ascending, right );
       vpip_attach_to_current_scope(obj);
 
 	// Create vpiPortBit objects
