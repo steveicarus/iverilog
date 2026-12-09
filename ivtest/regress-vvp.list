@@ -367,6 +367,7 @@ implicit_cast20			vvp_tests/implicit_cast20.json
 implicit_cast21			vvp_tests/implicit_cast21.json
 initial_null			vvp_tests/initial_null.json
 initial_null_verilog_fail	vvp_tests/initial_null_verilog_fail.json
+inout_static_part		vvp_tests/inout_static_part.json
 line_directive			vvp_tests/line_directive.json
 line_directive_long		vvp_tests/line_directive_long.json
 localparam_type			vvp_tests/localparam_type.json
