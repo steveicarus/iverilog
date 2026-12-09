@@ -592,11 +592,85 @@ static void emit_module_port_defs(ivl_scope_t scope)
       if (count) fprintf(vlog_out, "\n");
 }
 
+/* A static part of a parent wire can be passed directly to a child inout.
+ * Only elide the connecting switch if its narrow side is private to that
+ * connection. Other switches and parent-side users need an actual net. */
+static ivl_signal_t inout_part_wire(ivl_scope_t scope, ivl_switch_t sw)
+{
+      if (ivl_switch_type(sw) != IVL_SW_TRAN_VP ||
+          ivl_switch_scope(sw) != scope)
+            return 0;
+
+      ivl_nexus_t part = ivl_switch_b(sw);
+      unsigned has_port = 0;
+      for (unsigned idx = 0; idx < ivl_nexus_ptrs(part); idx += 1) {
+            ivl_nexus_ptr_t ptr = ivl_nexus_ptr(part, idx);
+            ivl_signal_t sig = ivl_nexus_ptr_sig(ptr);
+            if (sig) {
+                  if (ivl_signal_scope(sig) == scope && !ivl_signal_local(sig))
+                        return 0;
+                  if (ivl_scope_parent(ivl_signal_scope(sig)) == scope) {
+                        if (ivl_signal_port(sig) == IVL_SIP_INOUT)
+                              has_port = 1;
+                        else if (ivl_signal_port(sig) != IVL_SIP_NONE)
+                              return 0;
+                  }
+            }
+            ivl_switch_t other = ivl_nexus_ptr_switch(ptr);
+            ivl_net_logic_t logic = ivl_nexus_ptr_log(ptr);
+            ivl_lpm_t lpm = ivl_nexus_ptr_lpm(ptr);
+            ivl_net_const_t con = ivl_nexus_ptr_con(ptr);
+            if (ivl_nexus_ptr_branch(ptr) ||
+                (other && other != sw && ivl_switch_scope(other) == scope) ||
+                (logic && ivl_logic_scope(logic) == scope) ||
+                (lpm && ivl_lpm_scope(lpm) == scope) ||
+                (con && ivl_const_scope(con) == scope))
+                  return 0;
+      }
+      if (!has_port) return 0;
+
+      ivl_nexus_t bus = ivl_switch_a(sw);
+      for (unsigned idx = 0; idx < ivl_nexus_ptrs(bus); idx += 1) {
+            ivl_signal_t sig = ivl_nexus_ptr_sig(ivl_nexus_ptr(bus, idx));
+            if (sig && ivl_signal_scope(sig) == scope && !ivl_signal_local(sig) &&
+                !ivl_signal_dimensions(sig) && ivl_signal_packed_dimensions(sig) == 1 &&
+                ivl_signal_width(sig) == ivl_switch_width(sw))
+                  return sig;
+      }
+      return 0;
+}
+
+static unsigned emit_inout_part(ivl_scope_t scope, ivl_nexus_t part)
+{
+      for (unsigned idx = 0; idx < ivl_nexus_ptrs(part); idx += 1) {
+            ivl_switch_t sw = ivl_nexus_ptr_switch(ivl_nexus_ptr(part, idx));
+            if (!sw || ivl_switch_b(sw) != part) continue;
+            ivl_signal_t sig = inout_part_wire(scope, sw);
+            if (!sig) continue;
+            int left, right;
+            get_sig_msb_lsb(sig, &left, &right);
+            int step = left >= right ? 1 : -1;
+            int64_t first = right + step * (int64_t)ivl_switch_offset(sw);
+            unsigned width = ivl_switch_part(sw);
+            emit_id(ivl_signal_basename(sig));
+            if (width > 1)
+                  fprintf(vlog_out, "[%"PRId64":%"PRId64"]",
+                          first + step * ((int64_t)width - 1), first);
+            else
+                  fprintf(vlog_out, "[%"PRId64"]", first);
+            return 1;
+      }
+      return 0;
+}
+
 static void emit_module_call_expr(ivl_scope_t scope, unsigned idx)
 {
       unsigned word;
       ivl_nexus_t nex = ivl_scope_mod_port(scope, idx);
       ivl_signal_t port = get_port_from_nexus(scope, nex, &word);
+      if (ivl_signal_port(port) == IVL_SIP_INOUT &&
+          emit_inout_part(ivl_scope_parent(scope), ivl_signal_nex(port, word)))
+            return;
 	/* For an input port we need to emit the driving expression. */
       if (ivl_signal_port(port) == IVL_SIP_INPUT) {
 	    emit_nexus_port_driver_as_ca(ivl_scope_parent(scope),
@@ -1484,7 +1558,8 @@ int emit_scope(ivl_scope_t scope, const ivl_scope_t parent)
 	      /* Output any switch (logic) devices. */
 	    count = ivl_scope_switches(scope);
 	    for (idx = 0; idx < count; idx += 1) {
-		  emit_tran(scope, ivl_scope_switch(scope, idx));
+		  ivl_switch_t sw = ivl_scope_switch(scope, idx);
+                  if (!inout_part_wire(scope, sw)) emit_tran(scope, sw);
 	    }
       }
 
