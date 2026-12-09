@@ -17,10 +17,9 @@ integerOverflow:sys_random.c:591
 integerOverflow:sys_random.c:593
 
 // cppcheck is missing this is passed/used as part of the delay structure
-unreadVariable:sys_sdf.c:800
-unreadVariable:sys_sdf.c:801
-unreadVariable:sys_sdf.c:909
-unreadVariable:sys_sdf.c:910
+unreadVariable:sys_sdf.c:917
+unreadVariable:sys_sdf.c:918
+unreadVariable:sys_sdf.c:1043
 
 // Skip since table_model() is not complete.
 memleak:table_mod.c:225
@@ -44,7 +43,7 @@ constParameterCallback:sys_display.c:1585
 constParameterCallback:sys_display.c:2212
 constParameterCallback:sys_fileio.c:261
 constParameterCallback:sys_random.c:497
-constParameterCallback:sys_sdf.c:961
+constParameterCallback:sys_sdf.c:1235
 constParameterCallback:sys_time.c:25
 constParameterCallback:sys_time.c:81
 constParameterCallback:table_mod.c:663
@@ -62,7 +61,7 @@ constParameterCallback:vhdl_table.c:200
 
 // Unused functions.
 // sdf_warn_file_line()
-unusedFunction:sys_sdf.c:120
+unusedFunction:sys_sdf.c:158
 
 // This is not constant false/true.
 knownConditionTrueFalse:vhdl_textio.c:219

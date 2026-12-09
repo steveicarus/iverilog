@@ -6141,6 +6141,14 @@ NetProc* PEventStatement::elaborate_st(Design*des, NetScope*scope,
 		  des->errors += 1;
 		  vif_errors = true;
 	    }
+	    if (!ev && !member) {
+		  cerr << get_fileline() << ": internal error: No event or "
+		          "member found for virtual interface ("
+		       << ident->path() << ")." << endl;
+		  des->errors += 1;
+		  vif_errors = true;
+		  continue;
+	    }
 	    perm_string name = ev ? ev->name() : member->name();
 	    vif_argv.push_back(handle);
 	    vif_argv.push_back(new NetEConst(verinum(name.str())));
@@ -7740,11 +7748,11 @@ static std::string ordinary_path_condition_key(Design*des, NetScope*scope,
 }
 
 static bool constant_packed_bit(Design*des, NetScope*scope, const name_component_t&term,
-                                NetNet*net, int&index, const char*role = "module path")
+                                const NetNet*net, int&index, const char*role = "module path")
 {
       PExpr*select = term.index.front().msb;
       std::unique_ptr<NetExpr> expr(elab_and_eval(des, scope, select, -1, true));
-      auto val = dynamic_cast<NetEConst*>(expr.get());
+      const auto val = dynamic_cast<NetEConst*>(expr.get());
       long bit;
       if (!val || !val->value().try_long(bit) || net->packed_dimensions() != 1 ||
           net->unpacked_dimensions() || !net->sb_is_valid({}, bit) || (long)(int)bit != bit) {
@@ -8589,8 +8597,8 @@ static bool optional_timing_gate(NetScope*scope, const PExpr*expr, NetTimingGate
 static bool optional_nonnegative_limit(Design*des, NetScope*scope, PExpr*expr)
 {
       std::unique_ptr<NetExpr> e(elab_and_eval(des, scope, expr, -1, true, true));
-      if (auto*r = dynamic_cast<NetECReal*>(e.get())) return r->value().as_double() >= 0;
-      if (auto*b = dynamic_cast<NetEConst*>(e.get()))
+      if (const auto*r = dynamic_cast<NetECReal*>(e.get())) return r->value().as_double() >= 0;
+      if (const auto*b = dynamic_cast<NetEConst*>(e.get()))
             return b->value().is_defined() && b->value().as_double() >= 0;
       return false;
 }

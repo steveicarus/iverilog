@@ -561,7 +561,7 @@ static void emit_queue_with_on_match(enum queue_locator_with_mode_e mode,
 	    : (is_real ? "real" : (is_string ? "string" : "vec4"));
 
       if (!multi) {
-	    fprintf(vvp_out, "    %%queue/new_empty %u, \"%s\";\n",
+	    fprintf(vvp_out, "    %%queue/new_empty %d, \"%s\";\n",
 	            as_index ? 32 : elem_wid, empty_type);
       }
       if (as_index) {
@@ -684,7 +684,7 @@ static void emit_queue_with_finish(enum queue_locator_with_mode_e mode,
       }
       const char* empty_type = queue_with_as_index(mode) ? "vec4"
 	    : (is_real ? "real" : (is_string ? "string" : "vec4"));
-      fprintf(vvp_out, "    %%queue/new_empty %u, \"%s\";\n",
+      fprintf(vvp_out, "    %%queue/new_empty %d, \"%s\";\n",
               queue_with_as_index(mode) ? 32 : elem_wid, empty_type);
       if (is_prop) {
 	    fprintf(vvp_out, "    %%pop/obj 1, 1;\n");

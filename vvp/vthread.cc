@@ -7981,7 +7981,7 @@ bool of_QUEUE_SIZE(vthread_t thr, vvp_code_t cp)
 	    dynamic_cast<vvp_fun_signal_object*>(net->fun);
       assert(obj);
       vvp_object_t top = obj->get_object();
-      vvp_darray* src = top.peek<vvp_darray>();
+      const vvp_darray* src = top.peek<vvp_darray>();
       size_t sz = src ? src->get_size() : 0;
 
       vvp_vector4_t val(32, BIT4_0);
@@ -9405,10 +9405,10 @@ bool of_EVENT_VIF(vthread_t thr, vvp_code_t cp)
 {
       static std::map<std::pair<vvp_net_t*,unsigned>,vvp_net_t*> events;
 
-      uint32_t edge = 0;
+      uint32_t edg = 0;
       vvp_vector4_t edge_val = thr->pop_vec4();
-      vector4_to_value(edge_val, edge, false);
-      assert(edge < 4);
+      vector4_to_value(edge_val, edg, false);
+      assert(edg < 4);
 
       vif_member_s member;
       if (!vif_member(thr, cp, member)) {
@@ -9421,16 +9421,16 @@ bool of_EVENT_VIF(vthread_t thr, vvp_code_t cp)
 	    return true;
       }
 
-      vvp_net_t*&event = events[std::make_pair(member.net, (unsigned)edge)];
+      vvp_net_t*&event = events[std::make_pair(member.net, (unsigned)edg)];
       if (event == 0) {
 	    static const vvp_fun_edge::edge_t edges[] =
 		  { vvp_edge_none, vvp_edge_posedge, vvp_edge_negedge, vvp_edge_edge };
 
 	    event = new vvp_net_t;
-	    if (edge == 0)
+	    if (edg == 0)
 		  event->fun = new vvp_fun_anyedge_sa;
 	    else
-		  event->fun = new vvp_fun_edge_sa(edges[edge]);
+		  event->fun = new vvp_fun_edge_sa(edges[edg]);
 
 	      /* Give the new functor the current value of the member,
 		 so that it detects the next change. */

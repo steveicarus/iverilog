@@ -1667,7 +1667,7 @@ static bool is_interface_instance(Design*des, NetScope*scope, const PExpr*expr)
       symbol_search_results sr;
       symbol_search(id, des, scope, id->path(), id->lexical_pos(), &sr,
 		    SYMBOL_SEARCH_QUIET);
-      NetScope*inst = instance_of_name(id, sr);
+      const NetScope*inst = instance_of_name(id, sr);
       return inst && inst->is_interface();
 }
 
@@ -1772,8 +1772,8 @@ unsigned PEBComp::test_width(Design*des, NetScope*scope, width_mode_t&)
  */
 static bool elaborate_vif_compare(const LineInfo&loc, Design*des,
 				  NetScope*scope, char op,
-				  PExpr*left, unsigned l_wid,
-				  PExpr*right, unsigned r_wid,
+				  const PExpr*left, unsigned l_wid,
+				  const PExpr*right, unsigned r_wid,
 				  unsigned flags, NetExpr*&lp, NetExpr*&rp)
 {
       bool l_class = left->expr_type() == IVL_VT_CLASS;

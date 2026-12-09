@@ -744,10 +744,10 @@ void vvp_fun_modpath::scalar_request_(vvp_bit4_t value, vvp_time64_t delay,
 }
 
 vvp_fun_modpath::vvp_fun_modpath(vvp_net_t*net, unsigned width, __vpiModPath*path)
-: net_(net), scalar_(width == 1 ? new modpath_scalar_state(path) : 0),
+: net_(net), cur_vec4_(vvp_vector4_t(width, BIT4_X)),
+  scalar_(width == 1 ? new modpath_scalar_state(path) : 0),
   src_list_(0), ifnone_list_(0)
 {
-      cur_vec4_ = vvp_vector4_t(width, BIT4_X);
       schedule_init_propagate(net_, cur_vec4_);
 }
 
@@ -1943,9 +1943,9 @@ class intermodpath_bus final : public vvp_net_fun_t {
 #ifdef CHECK_WITH_VALGRIND
       ~intermodpath_bus() override
       {
-            for (const auto&lane : lanes_) {
-                  delete lane.second->fun;
-                  lane.second->fun = nullptr;
+            for (const auto&itm : lanes_) {
+                  delete itm.second->fun;
+                  itm.second->fun = nullptr;
             }
       }
 #endif
@@ -1989,13 +1989,13 @@ class intermodpath_bus final : public vvp_net_fun_t {
             assert(base <= output_.size() && value.size() <= output_.size() - base);
             strength_ = strength_ || strength;
             bool changed = false;
-            auto lane = lanes_.lower_bound(base);
+            auto itm = lanes_.lower_bound(base);
             for (unsigned off = 0; off < value.size(); ++off) {
                   const unsigned idx = base + off;
                   const vvp_scalar_t drive = value.value(off);
-                  if (lane != lanes_.end() && lane->first == idx) {
-                        auto*fun = static_cast<intermodpath_lane*>(lane->second->fun);
-                        ++lane;
+                  if (itm != lanes_.end() && itm->first == idx) {
+                        auto*fun = static_cast<intermodpath_lane*>(itm->second->fun);
+                        ++itm;
                         if (fun->timed()) {
                               fun->receive_scalar(drive);
                               continue;

@@ -1,7 +1,7 @@
 // We use guarded memory allocation routines, but cppcheck is not
 // noticing this so it is complaining we could return a NULL value.
-nullPointerOutOfMemory:logic_lpm.c:2148  // strdup @ 2145
-nullPointerOutOfMemory:logic_lpm.c:2252  // strdup @ 2249
+nullPointerOutOfMemory:logic_lpm.c:2164  // strdup @ 2145
+nullPointerOutOfMemory:logic_lpm.c:2268  // strdup @ 2249
 nullPointerOutOfMemory:misc.c:39         // malloc @   38
 nullPointerOutOfMemory:misc.c:44         // malloc @   38
 nullPointerOutOfMemory:misc.c:45         // malloc @   38
@@ -13,14 +13,14 @@ nullPointerOutOfMemory:numbers.c:365     // strdup @  359
 nullPointerOutOfMemory:numbers.c:393     // strdup @  359
 nullPointerOutOfMemory:scope.c:342       // malloc @  300
 nullPointerOutOfMemory:scope.c:343       // malloc @  300
-nullPointerOutOfMemory:scope.c:1261      // malloc @  990
-nullPointerOutOfMemory:scope.c:1262      // malloc @  990
-nullPointerOutOfMemory:scope.c:1263      // malloc @  990
+nullPointerOutOfMemory:scope.c:1374      // malloc @  990
+nullPointerOutOfMemory:scope.c:1375      // malloc @  990
+nullPointerOutOfMemory:scope.c:1376      // malloc @  990
 nullPointerOutOfMemory:stmt.c:867        // malloc @  775
 nullPointerOutOfMemory:stmt.c:868        // malloc @  775
 memleakOnRealloc:scope.c:175
-memleakOnRealloc:scope.c:1289
-memleakOnRealloc:scope.c:1335
+memleakOnRealloc:scope.c:1402
+memleakOnRealloc:scope.c:1448
 memleakOnRealloc:udp.c:245
 
 // These are the global access functions called from the compiler so they

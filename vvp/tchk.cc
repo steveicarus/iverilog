@@ -492,7 +492,7 @@ const char* vvp_fun_tchk_delay::configure_initial()
       return retry ? configure(nullptr, 0, 0, false) : error;
 }
 
-const char* vvp_fun_tchk_delay::configure(vvp_fun_tchk_setuphold*changed,
+const char* vvp_fun_tchk_delay::configure(const vvp_fun_tchk_setuphold*changed,
                                    vvp_time64_t setup, vvp_time64_t hold,
                                    bool negative)
 {
@@ -508,7 +508,7 @@ const char* vvp_fun_tchk_delay::configure(vvp_fun_tchk_setuphold*changed,
                 (negative ? hold >= relative : hold > UINT64_MAX - relative)))
                   return "replacement limits do not fit the shared SETUPHOLD data shift";
             if (schedule_simtime() || transport_started_) return refused;
-            for (auto*check : checks)
+            for (const auto*check : checks)
                   if (check->have_reference_) return refused;
             return nullptr;
       }
@@ -543,7 +543,7 @@ const char* vvp_fun_tchk_delay::configure(vvp_fun_tchk_setuphold*changed,
                   deliver_initial_value = true;
             }
             if (schedule_simtime() != 0 || transport_started_) return refused;
-            for (auto*check : checks)
+            for (const auto*check : checks)
                   if (check->have_reference_) return refused;
       }
       shift = next;
@@ -572,7 +572,7 @@ bool vvp_fun_tchk_setuphold::accepts_reference_shift(vvp_time64_t shift) const
 {
       // The reference-only representation leaves this data source unshifted,
       // including when it feeds a check on a different clock.
-      for (auto*peer : data_transport->checks)
+      for (const auto*peer : data_transport->checks)
             if (peer->negative_hold) return false;
       return reference_limits_fit(shift, setup_limit_, negative_setup, hold_limit_);
 }

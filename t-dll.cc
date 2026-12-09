@@ -833,7 +833,7 @@ bool dll_target::bufz(const NetBUFZ*net)
       struct ivl_net_logic_s *obj = new struct ivl_net_logic_s;
 
       assert(net->pin_count() == 2);
-      if (auto*source = net->timing_source()) obj->timing_source = find_signal(des_, source);
+      if (const auto*source = net->timing_source()) obj->timing_source = find_signal(des_, source);
 
       obj->type_ = net->transparent()? IVL_LO_BUFT : IVL_LO_BUFZ;
       obj->width_= net->width();

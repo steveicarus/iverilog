@@ -1062,7 +1062,7 @@ static void link_setuphold_references()
       for (const auto& group : setuphold_references) {
             vvp_time64_t magnitude = 0;
             for (auto*net : group.second) {
-                  auto*check = static_cast<vvp_fun_tchk_setuphold*>(net->fun);
+                  const auto*check = static_cast<vvp_fun_tchk_setuphold*>(net->fun);
                   magnitude = std::max(magnitude, check->negative_setup_magnitude());
             }
             if (!magnitude) continue;
@@ -1070,10 +1070,10 @@ static void link_setuphold_references()
             auto*stream_net = timing_delay(group.first.c_str());
             auto*stream = static_cast<vvp_fun_tchk_delay*>(stream_net->fun);
             const auto shift = magnitude + 1;
-            bool valid = shift && stream->checks.empty()
+            bool valid = stream->checks.empty()
                       && !restricted_timing_sources.count(group.first);
             for (auto*net : group.second) {
-                  auto*check = static_cast<vvp_fun_tchk_setuphold*>(net->fun);
+                  const auto*check = static_cast<vvp_fun_tchk_setuphold*>(net->fun);
                   if (!check->accepts_reference_shift(shift)) {
                         valid = false;
                         break;
@@ -1129,7 +1129,7 @@ static bool link_signed_recrem(const signed_recrem_link& link, const std::set<vp
       auto group = setuphold_references.find(link.clock);
       if (group == setuphold_references.end() || group->second.size() != 2) return false;
       auto*first = static_cast<vvp_fun_tchk_setuphold*>(group->second[0]->fun);
-      auto*other = static_cast<vvp_fun_tchk_setuphold*>(group->second[1]->fun);
+      const auto*other = static_cast<vvp_fun_tchk_setuphold*>(group->second[1]->fun);
       if (aliases.count(rr->vpi_tchk->reference_) || aliases.count(rr->vpi_tchk->data_) ||
           aliases.count(first->vpi_tchk->data_)) return false;
       auto*data = first->data_transport;
@@ -1147,7 +1147,7 @@ static bool link_signed_recrem(const signed_recrem_link& link, const std::set<vp
             const auto& control_widths = width_sources[link.control];
             unsigned clock_roles = 1 + width_sources[link.clock].size();
             for (auto*net : group->second) {
-                  auto*obj = static_cast<vvp_fun_tchk_setuphold*>(net->fun)->vpi_tchk;
+                  const auto*obj = static_cast<vvp_fun_tchk_setuphold*>(net->fun)->vpi_tchk;
                   if (obj->reference_condition_ || obj->data_condition_) ++clock_roles;
             }
             if (restricted_timing_sources.at(link.clock) != clock_roles ||

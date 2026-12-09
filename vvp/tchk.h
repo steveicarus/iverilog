@@ -144,7 +144,7 @@ class vvp_fun_tchk_delay : public vvp_net_fun_t {
       explicit vvp_fun_tchk_delay(vvp_net_t*output) : output_(output) { }
       void recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t& value,
                      vvp_context_t context) override;
-      const char* configure(vvp_fun_tchk_setuphold*changed, vvp_time64_t setup,
+      const char* configure(const vvp_fun_tchk_setuphold*changed, vvp_time64_t setup,
                      vvp_time64_t hold, bool negative);
       const char* configure_initial();
       std::vector<vvp_fun_tchk_setuphold*> checks;

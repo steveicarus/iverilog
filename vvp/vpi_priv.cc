@@ -1661,11 +1661,11 @@ struct interconnect_edge {
 
 /* Follow the selected bit through static slices and concatenations. Retain
  * the scalar edge feeding this receiver when a slice has several loads. */
-static interconnect_edge connection_to_port_bit(vvp_net_ptr_t edge, vvp_net_t*destination,
+static interconnect_edge connection_to_port_bit(vvp_net_ptr_t edg, vvp_net_t*destination,
                                                unsigned source_bit, unsigned destination_bit,
                                                interconnect_edge insertion)
 {
-      vvp_net_t*node = edge.ptr();
+      vvp_net_t*node = edg.ptr();
       if (node == destination)
             return source_bit == destination_bit ? insertion : interconnect_edge{};
 
@@ -1676,9 +1676,9 @@ static interconnect_edge connection_to_port_bit(vvp_net_ptr_t edge, vvp_net_t*de
                   return {};
             source_bit -= part->get_base();
       } else if (const auto*concat = dynamic_cast<const vvp_fun_concat*>(node->fun)) {
-            source_bit += concat->input_offset(edge.port());
+            source_bit += concat->input_offset(edg.port());
       } else if (const auto*concat8 = dynamic_cast<const vvp_fun_concat8*>(node->fun)) {
-            source_bit += concat8->input_offset(edge.port());
+            source_bit += concat8->input_offset(edg.port());
       } else {
             return {};
       }
