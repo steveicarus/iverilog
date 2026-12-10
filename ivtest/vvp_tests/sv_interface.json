@@ -1,5 +1,10 @@
 {
-    "type" : "NI",
+    "type" : "normal",
     "source" : "sv_interface.v",
-    "iverilog-args" : [ "-g2012" ]
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+	"type"          : "TE",
+	"iverilog-args" : [ "-pallowsigned=1" ]
+    }
+
 }

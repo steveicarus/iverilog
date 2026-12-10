@@ -1,0 +1,7 @@
+{
+    "type": "normal",
+    "source": "sdf_parse_progress.v",
+    "iverilog-args": ["-g2005", "-gspecify"],
+    "vpi-sources": ["vpi/sdf_parse_progress.c"],
+    "gold": "sdf_parse_progress"
+}

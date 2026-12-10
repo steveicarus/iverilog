@@ -1654,39 +1654,43 @@ tuple<bool, vvp_net_ptr_t, bool> check_connected_to_concat8_and_part_sa(vvp_net_
       return {false, vvp_net_ptr_t(nullptr, 0), false};
 }
 
-// Check if net2 is connected to current_net through a net of vvp_fun_concat8s
-// Return tuple {x1, x2, x3} with:
-// x1: True when cur and net2 are connected with concats and part_sas
-// x2: Ptr to previous node
-// x3: True when net is connected to output of x2
-tuple<bool, vvp_net_ptr_t, bool> check_connected_to_concat8(vvp_net_ptr_t cur, vvp_net_t* net2, vvp_net_ptr_t parent)
-{
-      vvp_net_ptr_t prev = vvp_net_ptr_t(nullptr, 0);
-	// For everything connected
-      while (cur.ptr()) {
-	      // Check if it's a concat8
-	    if (cur.ptr() == net2) {
-		  return {true, vvp_net_ptr_t(nullptr, 0), false};
-	    } else if (dynamic_cast<vvp_fun_concat8*>(cur.ptr()->fun) || dynamic_cast<vvp_fun_part_sa*>(cur.ptr()->fun) || dynamic_cast<vvp_fun_concat*>(cur.ptr()->fun)) {
-		  auto res = check_connected_to_concat8(cur.ptr()->out_, net2, cur);
-		  if (get<0>(res)) {
-			if (!get<1>(res).ptr() && dynamic_cast<vvp_fun_part_sa*>(parent.ptr()->fun)) {
-			      // `parent` is the last part_sa node in front of our destination
-			      // We want to place the intermod node here
-			      return {true, prev.ptr() ? prev : parent, prev.ptr() == nullptr};
-			}
-			return res;
-		  }
-	    }
+struct interconnect_edge {
+      vvp_net_t*driver;
+      vvp_net_ptr_t*link;
+};
 
-	      // Next net in linked list
-	    prev = cur;
-	    cur = cur.ptr()->port[cur.port()];
+/* Follow the selected bit through static slices and concatenations. Retain
+ * the scalar edge feeding this receiver when a slice has several loads. */
+static interconnect_edge connection_to_port_bit(vvp_net_ptr_t edg, vvp_net_t*destination,
+                                               unsigned source_bit, unsigned destination_bit,
+                                               interconnect_edge insertion)
+{
+      vvp_net_t*node = edg.ptr();
+      if (node == destination)
+            return source_bit == destination_bit ? insertion : interconnect_edge{};
+
+      const auto*part = dynamic_cast<const vvp_fun_part_sa*>(node->fun);
+      if (part) {
+            if (source_bit < part->get_base() ||
+                source_bit - part->get_base() >= part->get_wid())
+                  return {};
+            source_bit -= part->get_base();
+      } else if (const auto*concat = dynamic_cast<const vvp_fun_concat*>(node->fun)) {
+            source_bit += concat->input_offset(edg.port());
+      } else if (const auto*concat8 = dynamic_cast<const vvp_fun_concat8*>(node->fun)) {
+            source_bit += concat8->input_offset(edg.port());
+      } else {
+            return {};
       }
 
-	// net2 is not connected to this concat8
-      return {false, vvp_net_ptr_t(nullptr, 0), false};
+      for (vvp_net_ptr_t*link = &node->out_; link->ptr(); link = &link->ptr()->port[link->port()]) {
+            if (part && part->get_wid() == 1) insertion = {node, link};
+            auto match = connection_to_port_bit(*link, destination, source_bit, destination_bit, insertion);
+            if (match.link) return match;
+      }
+      return {};
 }
+
 
 // Used to get intermodpath for two ports
 vpiHandle vpi_handle_multi(PLI_INT32 type,
@@ -1783,6 +1787,15 @@ vpiHandle vpi_handle_multi(PLI_INT32 type,
       vvp_net_t* net1 = port1->get_port();
       vvp_net_t* net2 = port2->get_port();
 
+      if (net1 && !net2 && port2->get_direction() == vpiInout &&
+          port2->get_width() == 1 && !port2_has_index) {
+	    vpiHandle scope = vpi_handle(vpiScope, ref2);
+	    fprintf(stderr, "Error: inout port %s.%s has no separate "
+		    "INTERCONNECT receiver.\n",
+		    vpi_get_str(vpiFullName, scope), port2_name.c_str());
+	    return nullptr;
+      }
+
       if (net1 == nullptr || net2 == nullptr) {
 	    fprintf(stderr, "Error: Could not find net. "
 		    "Did you run iverilog with '-ginterconnect'?\n");
@@ -1805,105 +1818,55 @@ vpiHandle vpi_handle_multi(PLI_INT32 type,
 	    fprintf(stderr, "Error: functor of net2 must be"
 		    "vvp_fun_buft\n");
 	    return nullptr;
+      } else if (port1_has_index && port2_has_index &&
+          port1->get_direction() == vpiOutput && port2->get_direction() == vpiInput &&
+          port1->get_width() > 1 && port1->get_width() == port2->get_width()) {
+            vpiHandle result = nullptr;
+            if (vpip_direct_intermodpath_bit(port1, port2, port1_bit_index,
+                                             port2_bit_index, result)) return result;
       }
 
-	// If port1 is actually a port bit, we have to get to the correct vvp_fun_part
-	// after which we insert the intermodpath delay
-      if (port1_has_index) {
-	    vvp_net_ptr_t* net1_ptr = &net1->out_;
+      const bool indexed = port1_has_index || port2_has_index;
+      for (vvp_net_ptr_t*link = &net1->out_; link->ptr(); link = &link->ptr()->port[link->port()]) {
+            interconnect_edge insertion = {net1, link};
+            if (indexed) {
+                  insertion = connection_to_port_bit(*link, net2, port1_bit_index,
+                                                      port2_bit_index, insertion);
+                  if (!insertion.link) continue;
+            } else if (link->ptr() != net2) {
+                  bool connected, is_output;
+                  vvp_net_ptr_t previous;
+                  tie(connected, previous, is_output) =
+                        check_connected_to_concat8_and_part_sa(*link, net2, vvp_net_ptr_t(net1, 0));
+                  if (!connected) continue;
+                  if (is_output)
+                        insertion = {previous.ptr(), &previous.ptr()->out_};
+                  else if (previous.ptr())
+                        insertion.link = &previous.ptr()->port[previous.port()];
+            }
 
-	      // Search for part selects connected to port1
-	    vvp_net_t* current_net = net1_ptr->ptr();
+            vvp_net_ptr_t load = *insertion.link;
+            vvp_net_t*new_net = new vvp_net_t;
+            auto*obj = new vvp_fun_intermodpath(new_net, 1);
+            new_net->fun = obj;
+            new_net->out_ = load;
+            new_net->port[0] = load.ptr()->port[load.port()];
+            load.ptr()->port[load.port()] = vvp_net_ptr_t();
+            *insertion.link = vvp_net_ptr_t(new_net, 0);
 
-	    while (current_net) {
-		  const vvp_fun_part* part = dynamic_cast<vvp_fun_part*>(current_net->fun);
+            if (output_signal && !port2_has_index) {
+                  // Move the output's value filter from the annotated driver.
+                  // For an indexed source this may be a slice of the port.
+                  vvp_net_t*driver = indexed ? insertion.driver : net1;
+                  net2->fil = driver->fil;
+                  driver->fil = nullptr;
+                  output_signal->node = net2;
+            }
 
-		    // Its a part select!
-		  if (part) {
-			  // Is it the correct part select?
-			if (part->get_base() == (unsigned)port1_bit_index) {
-			      assert(part->get_wid() == 1);
-			      net1 = current_net; // Replace net1 as this is our new start point
-			      break;
-			}
-		  }
-
-		  current_net = current_net->port[0].ptr(); // BUFT has only one input, index 0
-	    }
-      }
-
-	// Iterate over all nodes connected to port1
-      vvp_net_ptr_t cur = net1->out_;
-      vvp_net_ptr_t prev = vvp_net_ptr_t(nullptr, 0);
-
-      while (cur.ptr()) {
-	      // Either port2 is directly connected to port1
-	      // Or in the second case port2 is indirectly connected
-	      // to port1 through a net of concat8s
-	    bool is_connected, is_output;
-	    vvp_net_ptr_t previous_node;
-	    tie(is_connected, previous_node, is_output) = port2_has_index
-		  ? check_connected_to_concat8(cur, net2, vvp_net_ptr_t(net1, 0))
-		  : check_connected_to_concat8_and_part_sa(cur, net2, vvp_net_ptr_t(net1, 0));
-	    if ( (!port2_has_index && cur.ptr() == net2) || is_connected ) {
-		  vvp_net_t*new_net = new vvp_net_t;
-
-		    // Create new node with intermodpath and connect port2 to it
-		  int width = 1; // TODO
-		  vvp_fun_intermodpath*obj = new vvp_fun_intermodpath(new_net, width);
-
-		  vvp_net_t* output_net = net1;
-		  if (is_connected) {
-			if (is_output) {
-			      output_net = previous_node.ptr(); // net2 is direct output of part_sa
-			      cur = output_net->out_;
-			      prev = vvp_net_ptr_t(nullptr, 0);
-			} else {
-			      prev = previous_node;
-			      if (prev.ptr()) {
-				    cur = prev.ptr()->port[prev.port()];
-			      }
-			}
-		  }
-
-		  new_net->fun = obj;
-		  new_net->out_ = cur;
-
-		    // Port2 is in the middle of the list
-		    // Insert intermodpath before port2 and keep everything else intact
-		  if (prev.ptr()) {
-			prev.ptr()->port[prev.port()] = vvp_net_ptr_t(new_net, 0); // Point to port 0 of vvp_fun_intermodpath
-			new_net->port[0] = cur.ptr()->port[cur.port()]; // Connect the next net in list
-			cur.ptr()->port[cur.port()] = vvp_net_ptr_t(nullptr, 0); // Only port2 is connected to intermodpath
-		    // Port2 is first in list
-		    // Insert intermodpath before port2 and keep everything else intact
-		  } else {
-			output_net->out_ = vvp_net_ptr_t(new_net, 0); // Point to port 0 of vvp_fun_intermodpath
-			new_net->port[0] = cur.ptr()->port[cur.port()]; //  Connect the next net in list
-			cur.ptr()->port[cur.port()] = vvp_net_ptr_t(nullptr, 0); // Only port2 is connected to intermodpath
-		  }
-
-		    // If both ports are vpiOutput and port2 is not a vector,
-		    // we have to reassign the __vpiSignal so that the delayed
-		    // values get dumped
-		  if (output_signal && !port2_has_index) {
-			net2->fil = net1->fil;
-			net1->fil = nullptr;
-			output_signal->node = net2;
-		  }
-
-		    // Create the VPI intermodpath object
-		  __vpiInterModPath* intermodpath = vpip_make_intermodpath(
-			new_net, port1, port2, port1_has_index, port1_bit_index,
-			port2_has_index, port2_bit_index);
-		  intermodpath->intermodpath = obj;
-
-		    // Finally done, return the intermodpath object
-		  return intermodpath;
-	    }
-
-	    prev = cur;
-	    cur = cur.ptr()->port[cur.port()]; // Next net in linked list
+            __vpiInterModPath*path = vpip_make_intermodpath(new_net, port1, port2,
+                        port1_has_index, port1_bit_index, port2_has_index, port2_bit_index);
+            path->intermodpath = obj;
+            return path;
       }
 
       fprintf(stderr, "VPI error: Could not insert intermodpath!\n");
@@ -2054,8 +2017,8 @@ extern "C" s_vpi_vecval vpip_calc_clog2(vpiHandle arg)
 	    unsigned wid = vpi_get(vpiSize, arg);
 	    vec4 = vvp_vector4_t(wid, BIT4_0);
 	    for (unsigned idx=0; idx < wid; idx += 1) {
-		PLI_INT32 aval = val.value.vector[idx/32].aval;
-		PLI_INT32 bval = val.value.vector[idx/32].bval;
+		PLI_UINT32 aval = val.value.vector[idx/32].aval;
+		PLI_UINT32 bval = val.value.vector[idx/32].bval;
 		aval >>= idx % 32;
 		bval >>= idx % 32;
 		int bitmask = (aval&1) | ((bval<<1)&2);

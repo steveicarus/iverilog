@@ -316,7 +316,7 @@ unsigned NetBus::find_link(const Link&that) const
 
 NetDelaySrc::NetDelaySrc(NetScope*s, perm_string n, unsigned npins,
                          bool condit_src, bool conditional, bool parallel)
-: NetObj(s, n, npins + (condit_src?1:0))
+: NetObj(s, n, npins + (condit_src?1:0)), scalar_sources(npins, nullptr)
 {
       condit_flag_ = false;
       conditional_ = conditional;
@@ -2395,8 +2395,8 @@ const NetEvent* NetEEvent::event() const
       return event_;
 }
 
-NetEScope::NetEScope(NetScope*s)
-: scope_(s)
+NetEScope::NetEScope(NetScope*s, ivl_type_t type)
+: NetExpr(type), scope_(s)
 {
 }
 
@@ -2906,6 +2906,30 @@ DelayType NetPDelay::delay_type(bool print_delay) const
 DelayType NetRepeat::delay_type(bool print_delay) const
 {
       return get_loop_delay_type(expr_.get(), statement_.get(), print_delay);
+}
+
+/*
+ * The wait for the event of a class object is a system task in the
+ * netlist (see PEventStatement::elaborate_st), but it is an event
+ * control, and the process waits in it.
+ */
+DelayType NetSTask::delay_type(bool print_delay) const
+{
+	// The wait for an event of a virtual interface member is an
+	// internal system task, and it always blocks.
+      if (strcmp(name_, "$ivl_vif$wait") == 0)
+	    return DEFINITE_DELAY;
+
+      if (strcmp(name(), "$ivl_class_event$wait") != 0)
+	    return NO_DELAY;
+
+      if (print_delay) {
+	    cerr << get_fileline() << ": error: an event control is not allowed "
+	            "in an always_comb, always_ff or always_latch process."
+	         << endl;
+      }
+
+      return DEFINITE_DELAY;
 }
 
 DelayType NetTaskDef::delay_type(bool print_delay) const
@@ -3431,6 +3455,15 @@ bool NetScope::check_synth(ivl_process_type_t pr_type,
 bool NetSTask::check_synth(ivl_process_type_t pr_type,
                            const NetScope* /* scope */) const
 {
+	// The event of a class object is waited for and triggered with
+	// system tasks. Report them as NetEvWait and NetEvTrig do.
+      if (strcmp(name(), "$ivl_class_event$wait") == 0)
+	    return false;
+      if (strcmp(name(), "$ivl_class_event$trigger") == 0) {
+	    print_synth_warning(this, "An event trigger", pr_type);
+	    return false;
+      }
+
       if (strcmp(name(), "$ivl_darray_method$delete") == 0 ||
           strcmp(name(), "$ivl_darray_method$reverse") == 0 ||
           strcmp(name(), "$ivl_darray_method$sort") == 0 ||
@@ -3438,6 +3471,14 @@ bool NetSTask::check_synth(ivl_process_type_t pr_type,
           strcmp(name(), "$ivl_darray_method$shuffle") == 0) {
 	    cerr << get_fileline() << ": warning: Dynamic array "
 	            "ordering/delete method cannot be synthesized "
+	         << get_process_type_as_string(pr_type) << endl;
+      } else if (strcmp(name(), "$ivl_vif$wait") == 0) {
+	    cerr << get_fileline() << ": warning: An event control on a "
+	            "virtual interface member cannot be synthesized "
+	         << get_process_type_as_string(pr_type) << endl;
+      } else if (strncmp(name(), "$ivl_vif$", 9) == 0) {
+	    cerr << get_fileline() << ": warning: A write through a "
+	            "virtual interface cannot be synthesized "
 	         << get_process_type_as_string(pr_type) << endl;
       } else {
 	    cerr << get_fileline() << ": warning: System task ("

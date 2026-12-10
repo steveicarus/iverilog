@@ -1,0 +1,2 @@
+ivltests/setuphold_negative_window_hdl.v:9: error: nonpositive $setuphold window in tb.reversed; using zero for HOLD.
+ivltests/setuphold_negative_window_hdl.v:9: error: nonpositive $setuphold window in tb.equal_limits; using zero for HOLD.

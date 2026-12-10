@@ -1,0 +1,15 @@
+{
+    "type": "normal",
+    "source": "setuphold_negative_window_sdf.v",
+    "iverilog-args": [
+        "-g2012",
+        "-gspecify",
+        "-Ttyp",
+        "-s",
+        "tb"
+    ],
+    "gold": "setuphold_negative_window_sdf",
+    "vpi-sources": [
+        "vpi/setuphold_audit.c"
+    ]
+}

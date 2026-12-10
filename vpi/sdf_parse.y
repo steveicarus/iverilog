@@ -1,5 +1,6 @@
 
 %{
+#include <limits.h>
 /*
  * Copyright (c) 1998-2026 Stephen Williams (steve@icarus.com)
  *
@@ -20,7 +21,6 @@
  */
 
 extern int sdflex(void);
-static void yyerror(const char*msg);
 # include  "vpi_user.h"
 # include  "sdf_parse_priv.h"
 # include  "sdf_priv.h"
@@ -29,9 +29,11 @@ static void yyerror(const char*msg);
 # include  <stdlib.h>
 # include  "ivl_alloc.h"
 
+static void yyerror(struct sdf_parse_progress*progress, const char*msg);
+
 /* Each delay block selects its INTERCONNECT update mode before its entries
    are reduced. A following ABSOLUTE block restores replacement semantics. */
-static bool interconnect_increment;
+bool sdf_increment;
 
 /* Decode a local name in place. Hierarchical names retain their escapes
    until sys_sdf.c splits them into individual components. */
@@ -159,6 +161,7 @@ static void warn_timing_check_logical_not(const char* kind, int line)
 %}
 
 %union {
+      struct sdf_path_port path_port;
       unsigned long int_val;
       double real_val;
       char*  string_val;
@@ -206,10 +209,14 @@ static void warn_timing_check_logical_not(const char* kind, int line)
 %type <delay> delval rvalue_opt rvalue rtriple signed_real_number_opt
 
 %type <int_val> edge_identifier cond_edge_start cond_edge_identifier
-%type <port_with_edge> port_edge port_spec scalar_tchk_port_spec
-%destructor { free($$.string_val); } scalar_tchk_port_spec
+%type <port_with_edge> scalar_tchk_port_spec local_tchk_terminal
+%type <path_port> path_port port_spec
+%destructor { free($$.name); } path_port port_spec
+%destructor { free($$.string_val); } scalar_tchk_port_spec local_tchk_terminal
 
 %type <delval_list> delval_list
+
+%parse-param {struct sdf_parse_progress*progress}
 
 %left K_LOR
 %left K_LAND
@@ -390,7 +397,8 @@ cell_list
 
 cell
   : '(' K_CELL celltype cell_instance
-      { sdf_select_instance($3, $4, @4.first_line); /* find the instance in the design */}
+      { progress->last_instance_line = @4.first_line;
+        sdf_select_instance($3, $4, @4.first_line); }
     timing_spec_list_opt
     ')'
       { free($3);
@@ -443,8 +451,8 @@ deltype_list
 deltype
   : '(' K_PATHPULSE input_output_path_opt rvalue rvalue_opt ')'
   | '(' K_PATHPULSEPERCENT input_output_path_opt rvalue rvalue_opt ')'
-  | '(' K_ABSOLUTE { interconnect_increment = false; } del_def_list ')'
-  | '(' K_INCREMENT { interconnect_increment = true; } del_def_list ')'
+  | '(' K_ABSOLUTE { sdf_increment = false; } del_def_list ')'
+  | '(' K_INCREMENT { sdf_increment = true; } del_def_list ')'
   | '(' error ')'
     { vpi_printf("SDF ERROR: %s:%d: Invalid/malformed delay type\n",
 	         sdf_parse_path, @1.first_line); }
@@ -456,41 +464,43 @@ del_def_list
   ;
 
 del_def
-  : '(' K_IOPATH port_spec port_instance delval_list ')'
-      { sdf_iopath_delays($3.vpi_edge, $3.string_val, $4, &$5, @2.first_line);
-	free($3.string_val);
-	free($4);
+  : '(' K_IOPATH port_spec path_port delval_list ')'
+      { sdf_cond_iopath_delays(NULL, false, $3, $4, &$5, @2.first_line);
+	free($3.name);
+	free($4.name);
       }
   | '(' K_IOPATH error ')'
       { vpi_printf("SDF ERROR: %s:%d: Invalid/malformed IOPATH\n",
 	           sdf_parse_path, @2.first_line); }
   | '(' K_COND conditional_port_expr
-    '(' K_IOPATH port_spec port_instance delval_list ')' ')'
+    '(' K_IOPATH port_spec path_port delval_list ')' ')'
       { if ($3.key)
-            sdf_cond_iopath_delays($3.key, $6.vpi_edge, $6.string_val, $7, &$8, @2.first_line);
+            sdf_cond_iopath_delays($3.key, false, $6, $7, &$8, @2.first_line);
         else if (sdf_flag_warning) vpi_printf("SDF WARNING: %s:%d: "
                                              "COND not supported.\n",
                                              sdf_parse_path, @2.first_line);
-        free($3.key); free($6.string_val); free($7);
+        free($3.key); free($6.name); free($7.name);
       }
   | '(' K_COND QSTRING conditional_port_expr
-    '(' K_IOPATH port_spec port_instance delval_list ')' ')'
+    '(' K_IOPATH port_spec path_port delval_list ')' ')'
       { if ($4.key)
-            sdf_cond_iopath_delays($4.key, $7.vpi_edge, $7.string_val, $8, &$9, @2.first_line);
+            sdf_cond_iopath_delays($4.key, false, $7, $8, &$9, @2.first_line);
         else if (sdf_flag_warning) vpi_printf("SDF WARNING: %s:%d: "
                                              "COND not supported.\n",
                                              sdf_parse_path, @2.first_line);
-        free($4.key); free($7.string_val); free($8); free($3);
+        free($4.key); free($7.name); free($8.name); free($3);
       }
   | '(' K_COND error ')'
       { vpi_printf("SDF ERROR: %s:%d: Invalid/malformed COND\n",
 	           sdf_parse_path, @2.first_line); }
-  | '(' K_CONDELSE '(' K_IOPATH port_spec port_instance delval_list ')' ')'
-      { if (sdf_flag_warning) vpi_printf("SDF WARNING: %s:%d: "
-	                                 "CONDELSE not supported.\n",
-	                                 sdf_parse_path, @2.first_line);
-	free($5.string_val);
-	free($6);
+  | '(' K_CONDELSE '(' K_IOPATH port_spec path_port delval_list ')' ')'
+      { if (sdf_increment)
+              vpi_printf("SDF WARNING: %s:%d: INCREMENT CONDELSE is not supported.\n",
+                         sdf_parse_path, @2.first_line);
+        else
+              sdf_cond_iopath_delays(0, true, $5, $6, &$7, @2.first_line);
+	free($5.name);
+	free($6.name);
       }
   | '(' K_CONDELSE error ')'
       { vpi_printf("SDF ERROR: %s:%d: Invalid/malformed CONDELSE\n",
@@ -499,10 +509,10 @@ del_def
   | '(' K_INTERCONNECT port_interconnect port_interconnect delval_list ')'
       { if (sdf_flag_inform) {
 	      vpi_printf("SDF INFO: %s:%d: INTERCONNECT with "
-	                 "port1 = %s index = %d, port2 = %s index = %d\n",
+	                 "port1 = %s index = %lu, port2 = %s index = %lu\n",
 	                 sdf_parse_path, @2.first_line, $3.name, $3.index, $4.name, $4.index);
 	}
-	sdf_interconnect_delays($3, $4, &$5, interconnect_increment, @2.first_line);
+	sdf_interconnect_delays($3, $4, &$5, sdf_increment, @2.first_line);
 	free($3.name);
 	free($4.name);
       }
@@ -566,13 +576,23 @@ tchk_def
   ;
 
 /* Retain raw escapes until the local-name/hierarchy check has run. */
-scalar_tchk_port_spec
+local_tchk_terminal
   : hierarchical_identifier
-      { $$.vpi_edge = vpiNoEdge; $$.string_val = local_condition_name($1); }
-  | cond_edge_start hierarchical_identifier ')'
-      { $$.vpi_edge = $1;
-        if ($1 == vpiNoEdge) { $$.string_val = 0; free($2); }
-        else $$.string_val = local_condition_name($2); }
+      { $$ = (struct port_with_edge_s){vpiNoEdge, local_condition_name($1), false, 0}; }
+  | hierarchical_identifier '[' INTEGER ']'
+      { if ($3 > INT_MAX) { free($1); vpi_printf("SDF ERROR: timing-check index out of range\n"); YYERROR; }
+        $$ = (struct port_with_edge_s){vpiNoEdge, local_condition_name($1), true, (int)$3}; }
+  | hierarchical_identifier '[' '-' INTEGER ']'
+      { if ($4 > (unsigned long)INT_MAX+1) { free($1); vpi_printf("SDF ERROR: timing-check index out of range\n"); YYERROR; }
+        int index = $4 ? -((int)($4-1))-1 : 0;
+        $$ = (struct port_with_edge_s){vpiNoEdge, local_condition_name($1), true, index}; }
+  ;
+
+scalar_tchk_port_spec
+  : local_tchk_terminal { $$ = $1; }
+  | cond_edge_start local_tchk_terminal ')'
+      { $$ = $2; $$.vpi_edge = $1;
+        if ($1 == vpiNoEdge) { free($$.string_val); $$.string_val = 0; } }
   ;
 
 scalar_port_tchk
@@ -662,9 +682,22 @@ input_output_path
   : port_instance port_instance
   ;
 
+path_port
+  : hierarchical_identifier
+      { $$ = (struct sdf_path_port){unescape_identifier($1), false, 0, vpiNoEdge}; }
+  | hierarchical_identifier '[' INTEGER ']'
+      { if ($3 > INT_MAX) { free($1); vpi_printf("SDF ERROR: IOPATH bit index out of range\n"); YYERROR; }
+        $$ = (struct sdf_path_port){unescape_identifier($1), true, (int)$3, vpiNoEdge}; }
+  | hierarchical_identifier '[' '-' INTEGER ']'
+      { if ($4 > (unsigned long)INT_MAX+1) { free($1); vpi_printf("SDF ERROR: IOPATH bit index out of range\n"); YYERROR; }
+        int index = $4 ? -((int)($4-1))-1 : 0;
+        $$ = (struct sdf_path_port){unescape_identifier($1), true, index, vpiNoEdge}; }
+  ;
+
 port_spec
-  : port_instance { $$.vpi_edge = vpiNoEdge; $$.string_val = $1; }
-  | port_edge     { $$ = $1; }
+  : path_port { $$ = $1; }
+  | '(' {start_edge_id(0);} edge_identifier {stop_edge_id();} path_port ')'
+      { $$ = $5; $$.edge = $3; }
   ;
 
 port_instance
@@ -683,14 +716,7 @@ port_interconnect
 	$$ = tmp;
       }
   | hierarchical_identifier '[' INTEGER ']'
-      { struct interconnect_port_s tmp = {$1, true, $3};
-	$$ = tmp;
-      }
-  ;
-
-port_edge
-  : '(' {start_edge_id(0);} edge_identifier {stop_edge_id();} port_instance ')'
-      { $$.vpi_edge = $3; $$.string_val = $5; }
+      { $$ = (struct interconnect_port_s){$1, true, $3}; }
   ;
 
 edge_identifier
@@ -812,7 +838,9 @@ signed_real_number
 
 %%
 
-void yyerror(const char*msg)
+void yyerror(struct sdf_parse_progress*progress, const char*msg)
 {
-      vpi_printf("SDF ERROR: %s: Too many errors: %s\n", sdf_parse_path, msg);
+      if (!progress->first_error_line)
+            progress->first_error_line = yylloc.first_line;
+      vpi_printf("SDF ERROR: %s:%d: %s\n", sdf_parse_path, yylloc.first_line, msg);
 }

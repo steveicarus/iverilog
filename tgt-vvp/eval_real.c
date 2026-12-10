@@ -316,6 +316,9 @@ static void draw_sfunc_real(ivl_expr_t expr)
 {
       unsigned parm_count = ivl_expr_parms(expr);
 
+      if (draw_vif_load(expr))
+	    return;
+
       if ((strcmp(ivl_expr_name(expr), "$ivl_uparr_method$sum_real") == 0 ||
            strcmp(ivl_expr_name(expr), "$ivl_uparr_method$product_real") == 0) &&
           parm_count == 1) {
@@ -324,9 +327,12 @@ static void draw_sfunc_real(ivl_expr_t expr)
 	                            ? "product"
 	                            : "sum";
 	    if (ivl_expr_type(arg) == IVL_EX_PROPERTY) {
-		  fprintf(stderr, "%s:%u: Sorry: No support for '%s' from a class.\n",
-		          ivl_expr_file(expr), ivl_expr_lineno(expr), op);
-		  vvp_errors += 1;
+		  ivl_signal_t clas = ivl_expr_signal(arg);
+		  unsigned pidx = ivl_expr_property_idx(arg);
+		  fprintf(vvp_out, "    %%load/obj v%p_0;\n", clas);
+		  fprintf(vvp_out, "    %%prop/obj %u, 0;\n", pidx);
+		  fprintf(vvp_out, "    %%pop/obj 1, 1;\n");
+		  fprintf(vvp_out, "    %%uparr/%s/obj/r;\n", op);
 		  return;
 	    }
 	    assert(ivl_expr_type(arg) == IVL_EX_SIGNAL);
@@ -538,6 +544,13 @@ void draw_eval_real(ivl_expr_t expr)
 	    break;
 
 	  case IVL_EX_SFUNC:
+	    /* Queue locator `with` on a real array is lowered in eval_object.c. */
+	    if (ivl_expr_parms(expr) == 4 &&
+		strncmp(ivl_expr_name(expr), "$ivl_queue_method$",
+			sizeof("$ivl_queue_method$") - 1) == 0 &&
+		strstr(ivl_expr_name(expr), "_with") != 0) {
+		  if (draw_queue_method_find_sfunc(expr) == 0) break;
+	    }
 	    if (strcmp(ivl_expr_name(expr), "$ivl_queue_method$pop_back")==0)
 		  real_ex_pop(expr);
 	    else if (strcmp(ivl_expr_name(expr), "$ivl_queue_method$pop_front")==0)

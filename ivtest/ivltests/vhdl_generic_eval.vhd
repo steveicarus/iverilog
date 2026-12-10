@@ -54,8 +54,8 @@ architecture test of test_eval_generic is
 
     component eval_generic is
     generic(
-          msb : integer range 1 to 7;
-          bit_select : integer range 0 to 7
+          msb : integer range 1 to 7 := 7;
+          bit_select : integer range 0 to 7 := 3
     );
     port(
             in_word : in std_logic_vector(msb downto 0);

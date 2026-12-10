@@ -40,12 +40,12 @@ Conditional specify paths
 -------------------------
 
 With ``-gspecify``, the generated specify paths retain the source condition
-identity used for SDF annotation of bare local scalar signals, a local scalar
-signal on the left of ``==`` with an explicitly sized unsigned one-bit 0 or 1
-on the right, and ordered
-``&&`` trees of those comparisons. Operand order and grouping are preserved;
-Boolean-equivalent conditions are not normalized. Use ``-gspecify`` again
-when compiling the generated Verilog to simulate these paths.
+used to match an SDF ``COND IOPATH``. The condition can be a bare local scalar
+signal or a comparison using ``==`` or ``===`` with the local scalar signal on
+the left and an explicitly sized unsigned one-bit 0 or 1 on the right.
+Comparisons can be combined with ``&&`` and ``||``. Matching preserves the
+operators, operand order and grouping. Use ``-gspecify`` again when compiling
+the generated Verilog to simulate these paths.
 
 Structures that cannot be converted to 1995 compatible Verilog
 --------------------------------------------------------------

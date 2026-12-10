@@ -1,5 +1,5 @@
 // Skip the use STL messages
-//useStlAlgorithm
+useStlAlgorithm
 
 // Skip all memory issues since they should be handled by ivl_alloc.h
 ctunullpointer
@@ -7,8 +7,9 @@ ctunullpointerOutOfMemory
 nullPointerArithmeticOutOfMemory
 nullPointerOutOfMemory
 
-// Skip strdup() not constant.
-//constVariablePointer:main.cc:400
+// cppcheck does not catch const auto
+constVariablePointer:compile.cc:1055
+constVariablePointer:compile.cc:1066
 
 // Only for conditional debugging
 knownConditionTrueFalse:lib_main.cc:283
@@ -16,11 +17,11 @@ knownConditionTrueFalse:lib_main.cc:283
 // For now these casts have to be used
 dangerousTypeCast:array_common.cc:188
 dangerousTypeCast:array_common.cc:201
-invalidPointerCast:class_type.cc:204
-invalidPointerCast:class_type.cc:327
-invalidPointerCast:class_type.cc:333
-invalidPointerCast:class_type.cc:339
-invalidPointerCast:class_type.cc:340
+invalidPointerCast:class_type.cc:205
+invalidPointerCast:class_type.cc:342
+invalidPointerCast:class_type.cc:348
+invalidPointerCast:class_type.cc:354
+invalidPointerCast:class_type.cc:355
 cstyleCast:ufunc.cc:80
 cstyleCast:vpi_priv.cc:229
 cstyleCast:vpi_scope.cc:610
@@ -30,16 +31,16 @@ invalidscanf:compile.cc:597
 invalidscanf:compile.cc:609
 
 // By convention we put statics at the top scope.
-variableScope:vpi_priv.cc:658
+variableScope:vpi_priv.cc:670
 
 // Changing this breaks the compile
-constParameterPointer:vthread.cc:430
+constParameterPointer:vthread.cc:437
 useInitializationList:delay.cc:748
-constParameterPointer:vpi_priv.cc:1154
+constParameterPointer:vpi_priv.cc:1166
 
 // Operator new/delete are static so cannot override
-duplInheritedMember:vvp_net.h:1483
-duplInheritedMember:vvp_net.h:1484
+duplInheritedMember:vvp_net.h:1492
+duplInheritedMember:vvp_net.h:1493
 duplInheritedMember:vvp_net_sig.h:253
 duplInheritedMember:vvp_net_sig.h:254
 duplInheritedMember:vvp_net_sig.h:319
@@ -63,21 +64,23 @@ duplInheritedMember:schedule.cc:250
 duplInheritedMember:schedule.cc:256
 duplInheritedMember:schedule.cc:287
 duplInheritedMember:schedule.cc:293
-duplInheritedMember:schedule.cc:320
-duplInheritedMember:schedule.cc:326
-duplInheritedMember:schedule.cc:393
-duplInheritedMember:schedule.cc:399
-duplInheritedMember:schedule.cc:484
-duplInheritedMember:schedule.cc:490
-duplInheritedMember:schedule.cc:525
-duplInheritedMember:schedule.cc:531
+duplInheritedMember:schedule.cc:329
+duplInheritedMember:schedule.cc:335
+duplInheritedMember:schedule.cc:360
+duplInheritedMember:schedule.cc:366
+duplInheritedMember:schedule.cc:433
+duplInheritedMember:schedule.cc:439
+duplInheritedMember:schedule.cc:524
+duplInheritedMember:schedule.cc:530
+duplInheritedMember:schedule.cc:565
+duplInheritedMember:schedule.cc:571
 
 // The derived class calls the base class routine and uses private inheritance
 duplInheritedMember:symbols.h:112
 
 // This is not always true
-duplicateValueTernary:class_type.cc:269
-knownConditionTrueFalse:class_type.cc:273
+duplicateValueTernary:class_type.cc:284
+knownConditionTrueFalse:class_type.cc:288
 
 // cppcheck is wrong this can be true or false
 knownConditionTrueFalse:vthread.cc:3823
@@ -94,28 +97,28 @@ knownConditionTrueFalse:vthread.cc:3571
 duplicateExpression:vpi_signal.cc:1219
 
 // cppcheck does not relize this is deleted[] in the called routine
-leakNoVarFunctionCall:compile.cc:549
+leakNoVarFunctionCall:compile.cc:582
 
 // Yes, these are not currently initialized in the constructor
 // All are added after __vpiSysTaskCall is built
-uninitMemberVar:vpi_priv.h:1159
+uninitMemberVar:vpi_priv.h:1173
 // All are added after __vpiSignal is built
 uninitMemberVar:vpi_priv.h:401
 // run_run_ptr is added after the event is built
 uninitMemberVar:delay.h:79
 // The array values are added after it is allocated
-noConstructor:vpi_priv.h:969
+noConstructor:vpi_priv.h:983
 // The enum values are added after this is built
 uninitMemberVar:enum_type.cc:55
 // The names for the enum values are added after allocation
 uninitMemberVar:enum_type.cc:101
 // The thread values get assigned after being created
-uninitMemberVar:vthread.cc:323
+uninitMemberVar:vthread.cc:330
 // The mod path has the values added after creation
-uninitMemberVar:delay.cc:1260
-uninitMemberVar:delay.cc:1307
+uninitMemberVar:delay.cc:1266
+uninitMemberVar:delay.cc:1313
 // The intermod path has the values added after creation
-uninitMemberVar:delay.cc:1842
+uninitMemberVar:delay.cc:1872
 // The island values are set after creation
 uninitDerivedMemberVar:island_tran.cc:60
 // The cb_data is set after creation
@@ -136,7 +139,7 @@ uninitMemberVar:vpi_tasks.cc:41
 noConstructor:vpi_tasks.cc:158
 
 // We check memory usage using valgrind.
-unsafeClassCanLeak:vpi_priv.h:941
+unsafeClassCanLeak:vpi_priv.h:955
 unsafeClassCanLeak:permaheap.h:47
 
 // Index calculation
@@ -144,8 +147,7 @@ thisSubtraction:vpi_priv.h:439
 thisSubtraction:array_common.h:91
 
 // The interface is from the standard.
-constParameterCallback:vpi_priv.cc:1154
-constParameterPointer:vpi_priv.cc:1143
+constParameterCallback:vpi_priv.cc:1166
 constParameterPointer:vpi_mcd.cc:158
 
 // This is the standard class interface.
@@ -157,13 +159,13 @@ knownConditionTrueFalse:vpi_modules.cc:118
 redundantAssignment:vpi_modules.cc:117
 
 // cppcheck does not undestand the format types match
-invalidScanfArgType_int:compile.cc:694
-invalidScanfArgType_int:compile.cc:700
-invalidScanfArgType_int:compile.cc:706
-invalidScanfArgType_int:vthread.cc:5102
-invalidScanfArgType_int:vthread.cc:5105
-invalidScanfArgType_int:vthread.cc:5108
-invalidScanfArgType_int:vthread.cc:5111
+invalidScanfArgType_int:compile.cc:759
+invalidScanfArgType_int:compile.cc:765
+invalidScanfArgType_int:compile.cc:771
+invalidScanfArgType_int:vthread.cc:5384
+invalidScanfArgType_int:vthread.cc:5387
+invalidScanfArgType_int:vthread.cc:5390
+invalidScanfArgType_int:vthread.cc:5393
 
 // The new() operator is always used to allocate space for this class and
 // pool is defined there.
@@ -217,11 +219,11 @@ unusedFunction:vpi_priv.cc:1505
 // alias_word()
 unusedFunction:array.cc:882
 // count_force4_pool()
-unusedFunction:schedule.cc:404
+unusedFunction:schedule.cc:444
 // call_scope()
 unusedFunction:ufunc.h:62
 // get_bit()
-unusedFunction:vpi_priv.h:486
+unusedFunction:vpi_priv.h:489
 // copy_bits()
 unusedFunction:vvp_net.cc:615
 // mov()
@@ -231,9 +233,9 @@ unusedFunction:vvp_net.cc:1753
 // as_string()
 unusedFunction:vvp_net.cc:1856
 // fully_featured_resolv_()
-unusedFunction:vvp_net.cc:3690
+unusedFunction:vvp_net.cc:3687
 // words()
-unusedFunction:vvp_net.h:602
+unusedFunction:vvp_net.h:608
 // force_vec8()
 unusedFunction:vvp_net_sig.cc:130
 

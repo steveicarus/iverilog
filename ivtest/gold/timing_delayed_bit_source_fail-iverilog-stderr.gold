@@ -1,0 +1,2 @@
+ivltests/timing_delayed_bit_reject.v:12: error: $setuphold delayed terminal dd[5] used for different source signals.
+1 error(s) during elaboration.

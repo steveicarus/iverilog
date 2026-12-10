@@ -157,12 +157,17 @@ void PGAssign::elaborate(Design*des, NetScope*scope) const
 	    return;
       }
 
+      unsigned errors = des->errors;
       NetNet*rval = rval_expr->synthesize(des, scope, rval_expr);
 
       if (rval == 0) {
-	    cerr << get_fileline() << ": internal error: "
-		 << "Failed to synthesize expression: " << *rval_expr << endl;
-	    des->errors += 1;
+	      // The synthesis may have reported the error already.
+	    if (des->errors == errors) {
+		  cerr << get_fileline() << ": internal error: "
+		       << "Failed to synthesize expression: " << *rval_expr << endl;
+		  des->errors += 1;
+	    }
+	    delete rval_expr;
 	    return;
       }
 
@@ -1885,7 +1890,8 @@ void PGModule::elaborate_mod_(Design*des, const Module*rmod, NetScope*scope) con
 			prt_vector_width += port_width;
 			ptype = PortType::merged(netnet->port_type(), ptype);
 		  }
-		  inst_scope->add_module_port_info(idx, port_name, ptype, prt_vector_width );
+		  inst_scope->add_module_port_info(idx, port_name, ptype, prt_vector_width,
+                                                mport.size() == 1 ? prts[inst] : nullptr);
 	    }
 
 	      // If I find that the port is unconnected inside the
@@ -2014,11 +2020,14 @@ void PGModule::elaborate_mod_(Design*des, const Module*rmod, NetScope*scope) con
 			     << "Elaborating INPUT port expression: " << *tmp_expr << endl;
 		  }
 
+		  unsigned synth_errors = des->errors;
 		  sig = tmp_expr->synthesize(des, scope, tmp_expr);
 		  if (sig == 0) {
-			cerr << pins[idx]->get_fileline()
-			     << ": internal error: Port expression "
-			     << "too complicated for elaboration." << endl;
+			  // The synthesis may have reported the error.
+			if (des->errors == synth_errors)
+			      cerr << pins[idx]->get_fileline()
+				   << ": internal error: Port expression "
+				   << "too complicated for elaboration." << endl;
 			continue;
 		  }
 
@@ -2075,6 +2084,14 @@ void PGModule::elaborate_mod_(Design*des, const Module*rmod, NetScope*scope) con
 			sig = cast_to_int2(des, scope, sig,
 					   sig->vector_width());
 		  }
+
+	    } else if (ptype == NetNet::PREF) {
+
+		    /* Reference ports are not supported yet; the port
+		       declaration has already reported this. Skip the
+		       connection so the compiler does not assert on an
+		       unsupported port type. */
+		  continue;
 
 	    } else if (ptype == NetNet::PINOUT) {
 
@@ -2822,6 +2839,114 @@ NetAssign_* PAssign_::elaborate_lval(Design*des, NetScope*scope) const
       return lval_->elaborate_lval(des, scope, false, false, is_init_);
 }
 
+static NetExpr*elaborate_delay_expr(PExpr*expr, Design*des, NetScope*scope);
+
+/*
+ * Test if the l-value is a member of an interface that is accessed
+ * through a virtual interface, and if it is, elaborate the assignment.
+ * The instance is selected by the handle at run time, so the code
+ * generator gets this as a call of an internal task with the handle,
+ * the member name, the value, the offset of the part of the member that
+ * is written, and the delay, if any. A compound assignment writes the
+ * result of the operation on the member. The proc is nil if there are
+ * errors.
+ */
+bool PAssign_::elaborate_vif_(Design*des, NetScope*scope, bool nb, char op,
+			      NetProc*&proc) const
+{
+      proc = nullptr;
+
+      const PEIdent*ident = dynamic_cast<const PEIdent*>(lval_);
+      NetExpr*handle;
+      NetNet*member;
+      if (!ident || !ident->elaborate_vif_member(des, scope, handle, member))
+	    return false;
+      if (!handle)
+	    return true;
+
+      if (member->type() != NetNet::REG) {
+	    cerr << get_fileline() << ": error: " << member->name()
+		 << " is not a variable, so it cannot be assigned through"
+		 << " a virtual interface." << endl;
+	    des->errors += 1;
+	    delete handle;
+	    return true;
+      }
+
+      if (event_ || count_) {
+	    cerr << get_fileline() << ": sorry: Event controls in"
+		 << " assignments through a virtual interface are not"
+		 << " supported." << endl;
+	    des->errors += 1;
+	    delete handle;
+	    return true;
+      }
+
+      if (nb && member->data_type() == IVL_VT_STRING) {
+	    cerr << get_fileline() << ": sorry: Nonblocking assignments to"
+		 << " string members through a virtual interface are not"
+		 << " supported." << endl;
+	    des->errors += 1;
+	    delete handle;
+	    return true;
+      }
+
+      NetExpr*offset = nullptr;
+      unsigned wid = member->vector_width();
+      if (!ident->elaborate_vif_lval_select(des, scope, member, offset, wid)) {
+	    delete handle;
+	    return true;
+      }
+      ivl_type_t rv_type = offset ? nullptr : member->net_type();
+	// A real or string member has no offset. The code generator
+	// uses that to tell a string literal from a vector value.
+      if (!offset && type_is_vectorable(member->data_type()))
+	    offset = new NetEConst(verinum((uint64_t)0, 32));
+      else if (!offset)
+	    offset = new NetENull;
+
+      NetExpr*rv;
+      if (op) {
+	    PExpr*tmp;
+	    if (op == 'l' || op == 'r' || op == 'R')
+		  tmp = new PEBShift(op, lval_, rval_);
+	    else
+		  tmp = new PEBinary(op, lval_, rval_);
+	    tmp->set_line(*this);
+	    rv = elaborate_rval_expr(des, scope, rv_type, member->data_type(),
+				     wid, tmp, is_constant_);
+	    delete tmp;
+      } else {
+	    rv = elaborate_rval_(des, scope, rv_type, member->data_type(), wid);
+      }
+
+      NetExpr*delay = nullptr;
+      if (rv && delay_) {
+	    delay = elaborate_delay_expr(delay_, des, scope);
+	    if (!delay) {
+		  delete rv;
+		  rv = nullptr;
+	    }
+      }
+      if (!rv) {
+	    delete handle;
+	    delete offset;
+	    return true;
+      }
+      if (nb && !delay)
+	    delay = new NetEConst(verinum((uint64_t)0, 64));
+
+      vector<NetExpr*> argv = { handle,
+	    new NetEConst(verinum(member->name().str())), rv, offset };
+      if (delay)
+	    argv.push_back(delay);
+      NetSTask*sys = new NetSTask(nb ? "$ivl_vif$assign" : "$ivl_vif$store",
+				  IVL_SFUNC_AS_TASK_IGNORE, argv);
+      sys->set_line(*this);
+      proc = sys;
+      return true;
+}
+
 NetExpr* PAssign_::elaborate_rval_(Design*des, NetScope*scope,
 				   ivl_type_t net_type) const
 {
@@ -3042,6 +3167,10 @@ static bool lval_not_program_variable(const NetAssign_*lv)
 NetProc* PAssign::elaborate(Design*des, NetScope*scope) const
 {
       ivl_assert(*this, scope);
+
+      NetProc*vif_proc;
+      if (elaborate_vif_(des, scope, false, op_, vif_proc))
+	    return vif_proc;
 
 	/* If this is a compressed assignment, then handle the
 	   elaboration in a specialized function. */
@@ -3281,6 +3410,12 @@ NetProc* PAssignNB::elaborate(Design*des, NetScope*scope) const
 	    return 0;
       }
 
+	// The variable that a write through a virtual interface assigns
+	// is the member of the instance, even if the handle is automatic.
+      NetProc*vif_proc;
+      if (elaborate_vif_(des, scope, true, 0, vif_proc))
+	    return vif_proc;
+
       if (scope->is_auto() && lval()->has_aa_term(des, scope)) {
 	    cerr << get_fileline() << ": error: automatically allocated "
                     "variables may not be assigned values using non-blocking "
@@ -3313,6 +3448,19 @@ NetProc* PAssignNB::elaborate(Design*des, NetScope*scope) const
       }
 
       const auto lval_info = get_lval_info(lv);
+
+	// A class handle can be scheduled into a variable, but not yet
+	// into a class property or an element of an array.
+      if (lval_info.type == IVL_VT_CLASS &&
+	  (lv->word() || lv->nest() || lv->get_property_idx() >= 0)) {
+	    cerr << get_fileline() << ": sorry: Non-blocking assignment of "
+		    "a class handle to a class property or an array element "
+		    "is not supported." << endl;
+	    des->errors += 1;
+	    delete lv;
+	    return 0;
+      }
+
       NetExpr*rv = elaborate_rval_(des, scope, lv->net_type(),
 				   lval_info.type, lval_info.width);
       if (rv == 0) return 0;
@@ -3354,7 +3502,13 @@ NetProc* PAssignNB::elaborate(Design*des, NetScope*scope) const
 		  return 0;
 	    }
 	    event = dynamic_cast<NetEvWait*>(st) ;
-	    ivl_assert(*this, event);
+	    if (event == 0) {
+		  cerr << get_fileline() << ": sorry: The event of a class "
+			"object is not supported in the event control of a "
+			"non-blocking assignment." << endl;
+		  des->errors += 1;
+		  return 0;
+	    }
 
 	      // Some constant values are special.
 	    if (const NetEConst*ce = dynamic_cast<NetEConst*>(count)) {
@@ -3932,8 +4086,37 @@ NetProc* PContinue::elaborate(Design*des, NetScope*) const
       return res;
 }
 
+/*
+ * Test if the expression is a member of an interface that is accessed
+ * through a virtual interface.
+ */
+static bool is_vif_member_expr(Design*des, NetScope*scope, const PExpr*expr)
+{
+      const PEIdent*ident = dynamic_cast<const PEIdent*>(expr);
+      if (!ident || ident->path().size() < 2)
+	    return false;
+      symbol_search_results sr;
+      symbol_search(ident, des, scope, ident->path(), ident->lexical_pos(),
+		    &sr, SYMBOL_SEARCH_QUIET);
+      return is_vif_member_path(sr);
+}
+
 NetProc* PCallTask::elaborate(Design*des, NetScope*scope) const
 {
+      if (path_.size() > 1 && peek_tail_name(path_)[0] != '$') {
+	    symbol_search_results sr;
+	    symbol_search(this, des, scope, path_, lexical_pos(), &sr,
+			  SYMBOL_SEARCH_QUIET);
+	    if (is_vif_member_path(sr)) {
+		  cerr << get_fileline() << ": sorry: Calling a "
+		       << (void_cast_ ? "function" : "task") << " through a"
+		       << " virtual interface is not supported (" << path_ << ")."
+		       << endl;
+		  des->errors += 1;
+		  return 0;
+	    }
+      }
+
       if (peek_tail_name(path_)[0] == '$') {
 	    if (void_cast_)
 		  return elaborate_non_void_function_(des, scope, path_.name);
@@ -5182,7 +5365,13 @@ NetProc* PCallTask::elaborate_build_call_(Design*des, NetScope*scope,
 		 message. Note that the elaborate_lval method already
 		 printed a detailed message for the latter case. */
 	    NetAssign_*lv = 0;
-	    if (args[parms_idx]) {
+	    if (args[parms_idx] && is_vif_member_expr(des, scope, args[parms_idx])) {
+		  cerr << args[parms_idx]->get_fileline() << ": sorry: A member"
+		       << " of a virtual interface cannot be passed to an output"
+		       << " or inout argument of a task (" << *args[parms_idx]
+		       << ")." << endl;
+		  des->errors += 1;
+	    } else if (args[parms_idx]) {
 		  lv = args[parms_idx]->elaborate_lval(des, scope, false, false);
 		  if (lv == 0) {
 			cerr << args[parms_idx]->get_fileline() << ": error: "
@@ -5687,6 +5876,104 @@ static bool check_event_select(Design*des, const name_component_t&name)
 }
 
 /*
+ * An event that is a property of a class is not a NetEvent, because
+ * each object has an event of its own. It is an object that the class
+ * object holds, and a trigger or an event control gets at it with an
+ * expression: the class object, which may be the implied "this",
+ * followed by the property.
+ *
+ * Test if the search turned up an event of a class, and return false
+ * if not. Otherwise set either eve, for a static event, which is a
+ * NetEvent in the scope of the class, or expr, the expression that
+ * reads the event from its object. If the reference can not be
+ * elaborated, then the error is reported and both are left nil.
+ */
+static bool test_class_event(Design*des, const NetScope*scope,
+			     const LineInfo&loc,
+			     const symbol_search_results&sr,
+			     NetEvent*&eve, NetExpr*&expr)
+{
+      eve = nullptr;
+      expr = nullptr;
+
+      if (sr.net == nullptr || sr.path_tail.empty())
+	    return false;
+
+	// Follow the names through the class objects to the last one.
+      const netclass_t*class_type = dynamic_cast<const netclass_t*>(sr.type);
+      int pidx = -1;
+      for (auto cur = sr.path_tail.begin() ; cur != sr.path_tail.end() ; ++ cur) {
+	    if (pidx >= 0)
+		  class_type = dynamic_cast<const netclass_t*>
+			(class_type->get_prop_type(pidx));
+	    if (class_type == nullptr)
+		  return false;
+
+	    pidx = class_type->property_idx_from_name(cur->name);
+	    if (pidx < 0)
+		  return false;
+      }
+
+      if (! dynamic_cast<const netevent_t*>(class_type->get_prop_type(pidx)))
+	    return false;
+
+      const name_component_t&name = sr.path_tail.back();
+      if (!check_event_select(des, name))
+	    return true;
+
+      property_qualifier_t qual = class_type->get_prop_qual(pidx);
+      if (qual.test_local() && ! class_type->test_scope_is_method(scope)) {
+	    cerr << loc.get_fileline() << ": error: "
+		 << "Local property " << name.name
+		 << " is not accessible in this context."
+		 << " (scope=" << scope_path(scope) << ")" << endl;
+	    des->errors += 1;
+	    return true;
+      }
+
+      if (qual.test_static()) {
+	    eve = class_type->find_static_event(name.name);
+	    ivl_assert(loc, eve);
+	    return true;
+      }
+
+      if (sr.path_tail.size() > 1) {
+	    cerr << loc.get_fileline() << ": sorry: "
+		 << "Nested member path not yet supported for class properties."
+		 << endl;
+	    des->errors += 1;
+	    return true;
+      }
+
+      if (sr.net->unpacked_dimensions() > 0) {
+	    cerr << loc.get_fileline() << ": sorry: "
+		 << "The event " << name.name << " of an object in the array "
+		 << sr.net->name() << " is not supported." << endl;
+	    des->errors += 1;
+	    return true;
+      }
+
+      NetEProperty*tmp = new NetEProperty(sr.net, pidx, nullptr);
+      tmp->set_line(loc);
+      expr = tmp;
+      return true;
+}
+
+/*
+ * The trigger and the wait for the event of a class object are system
+ * tasks, as the methods of queues are. The code generator replaces
+ * them with the instructions that do the work.
+ */
+static NetSTask* make_class_event_task(const LineInfo&loc, const char*name,
+				       NetExpr*expr)
+{
+      vector<NetExpr*> argv (1, expr);
+      NetSTask*tmp = new NetSTask(name, IVL_SFUNC_AS_TASK_IGNORE, argv);
+      tmp->set_line(loc);
+      return tmp;
+}
+
+/*
  * An event statement is an event delay of some sort, attached to a
  * statement. Some Verilog examples are:
  *
@@ -5787,6 +6074,21 @@ static bool ref_port_in_nexus_set(const NexusSet*set)
       return false;
 }
 
+/*
+ * The members of a virtual interface are selected at run time, so there
+ * is no nexus to wait for. All that is in the set is the handle.
+ */
+static bool vif_in_nexus_set(const NexusSet*set)
+{
+      for (size_t idx = 0 ; idx < set->size() ; idx += 1) {
+	    Nexus*nex = const_cast<NexusSet*>(set)->at(idx).lnk.nexus();
+	    const NetNet*sig = nex->pick_any_net();
+	    if (sig && dynamic_cast<const netvirtual_interface_t*>(sig->net_type()))
+		  return true;
+      }
+      return false;
+}
+
 static void sorry_ref_port_event(Design*des, const LineInfo&loc)
 {
       cerr << loc.get_fileline() << ": sorry: "
@@ -5811,6 +6113,139 @@ NetProc* PEventStatement::elaborate_st(Design*des, NetScope*scope,
 	            "have event statements." << endl;
 	    des->errors += 1;
 	    return 0;
+      }
+
+	/* The events of members of interfaces that are accessed through
+	   virtual interfaces are selected by the handles at run time. A
+	   list of them is passed to the code generator as a call of an
+	   internal task with the handle, the member name and the edge
+	   (the PEEvent::edge_t) of each event. */
+      vector<NetExpr*> vif_argv;
+      unsigned vif_count = 0;
+      bool vif_errors = false;
+      for (const PEEvent*cur : expr_) {
+	    const PEIdent*ident = dynamic_cast<const PEIdent*>(cur->expr());
+	    NetExpr*handle;
+	    NetNet*member;
+	    NetEvent*ev;
+	    if (!ident || !ident->elaborate_vif_member(des, scope, handle,
+						       member, &ev))
+		  continue;
+	    vif_count += 1;
+	    if (!handle) {
+		  vif_errors = true;
+		  continue;
+	    }
+	    if (!ident->path().back().index.empty()) {
+		  cerr << get_fileline() << ": sorry: An event on a select of"
+		       << " a member of a virtual interface is not supported ("
+		       << ident->path() << ")." << endl;
+		  des->errors += 1;
+		  vif_errors = true;
+	    } else if (ev && cur->type() != PEEvent::ANYEDGE) {
+		  cerr << get_fileline() << ": error: An edge cannot be used"
+		       << " with a named event (" << ident->path() << ")."
+		       << endl;
+		  des->errors += 1;
+		  vif_errors = true;
+	    } else if (member && cur->type() != PEEvent::ANYEDGE &&
+		       (member->data_type() == IVL_VT_REAL ||
+			member->data_type() == IVL_VT_STRING)) {
+		  cerr << get_fileline() << ": error: An edge cannot be"
+		       << " used with a real or string member of a virtual"
+		       << " interface (" << ident->path() << ")." << endl;
+		  des->errors += 1;
+		  vif_errors = true;
+	    }
+	    if (!ev && !member) {
+		  cerr << get_fileline() << ": internal error: No event or "
+		          "member found for virtual interface ("
+		       << ident->path() << ")." << endl;
+		  des->errors += 1;
+		  vif_errors = true;
+		  continue;
+	    }
+	    perm_string name = ev ? ev->name() : member->name();
+	    vif_argv.push_back(handle);
+	    vif_argv.push_back(new NetEConst(verinum(name.str())));
+	    vif_argv.push_back(new NetEConst(verinum((uint64_t)cur->type(), 32)));
+      }
+
+      if (vif_count) {
+	    if (vif_count != expr_.size()) {
+		  cerr << get_fileline() << ": sorry: A list of events that"
+		       << " has members of virtual interfaces and other events"
+		       << " is not supported." << endl;
+		  des->errors += 1;
+		  vif_errors = true;
+	    }
+	    if (vif_errors) {
+		  for (NetExpr*cur : vif_argv)
+			delete cur;
+		  delete enet;
+		  return 0;
+	    }
+
+	    NetSTask*sys = new NetSTask("$ivl_vif$wait",
+					IVL_SFUNC_AS_TASK_IGNORE, vif_argv);
+	    sys->set_line(*this);
+	    NetBlock*blk = new NetBlock(NetBlock::SEQU, 0);
+	    blk->set_line(*this);
+	    blk->append(sys);
+	    if (enet)
+		  blk->append(enet);
+	    return blk;
+      }
+
+	/* The event of a class object is not a NetEvent. The wait for
+	   it is a statement of its own, that goes in front of the
+	   statement that the event control guards. */
+
+      for (unsigned idx = 0 ;  idx < expr_.size() ;  idx += 1) {
+	    const PEIdent*id = dynamic_cast<PEIdent*>(expr_[idx]->expr());
+	    if (id == 0)
+		  continue;
+
+	    symbol_search_results sr;
+	    symbol_search(this, des, scope, id->path(), id->lexical_pos(), &sr);
+
+	    NetEvent*eve;
+	    NetExpr*obj_event;
+	    if (!test_class_event(des, scope, *this, sr, eve, obj_event))
+		  continue;
+
+	      // A static event is a named event, and is handled below.
+	    if (eve)
+		  continue;
+
+	    if (obj_event == 0)
+		  return 0;
+
+	    if (expr_[idx]->type() != PEEvent::ANYEDGE) {
+		  cerr << get_fileline() << ": error: An edge can not be "
+			"used with a named event ("
+		       << id->path().back().name << ")." << endl;
+		  des->errors += 1;
+		  delete obj_event;
+		  return 0;
+	    }
+
+	    if (expr_.size() > 1) {
+		  cerr << get_fileline() << ": sorry: The event of a class "
+			"object (" << id->path() << ") is not supported in "
+			"a list of events." << endl;
+		  des->errors += 1;
+		  delete obj_event;
+		  return 0;
+	    }
+
+	    NetBlock*blk = new NetBlock(NetBlock::SEQU, 0);
+	    blk->set_line(*this);
+	    blk->append(make_class_event_task(*this, "$ivl_class_event$wait",
+					      obj_event));
+	    if (enet)
+		  blk->append(enet);
+	    return blk;
       }
 
 	/* Create a single NetEvent and NetEvWait. Then, create a
@@ -5852,6 +6287,11 @@ NetProc* PEventStatement::elaborate_st(Design*des, NetScope*scope,
 	    }
 	    if (ref_port_in_nexus_set(nset))
 		  sorry_ref_port_event(des, *this);
+	    if (vif_in_nexus_set(nset)) {
+		  cerr << get_fileline() << ": sorry: An implicit event control"
+		       << " that uses a virtual interface is not supported." << endl;
+		  des->errors += 1;
+	    }
 
 	    if (nset->size() == 0) {
                   if (always_sens_) return wa;
@@ -5925,9 +6365,17 @@ cerr << endl;
 		  symbol_search_results sr;
 		  symbol_search(this, des, scope, id->path(), id->lexical_pos(), &sr);
 
-		  if (sr.scope && sr.eve) {
+		    /* The named event may be a static event of a
+		       class, that is found through an object. */
+		  NetEvent*eve = sr.scope ? sr.eve : 0;
+		  NetExpr*obj_event = 0;
+		  if (eve == 0)
+			test_class_event(des, scope, *this, sr, eve, obj_event);
+		  ivl_assert(*this, obj_event == 0);
+
+		  if (eve) {
 			if (!check_event_select(des, id->path().back())) continue;
-			wa->add_event(sr.eve);
+			wa->add_event(eve);
 			  /* You can not look for the posedge or negedge of
 			   * an event. */
 			if (expr_[idx]->type() != PEEvent::ANYEDGE) {
@@ -5947,7 +6395,7 @@ cerr << endl;
 				    ivl_assert(*this, 0);
 			      }
 			      cerr << " can not be used with a named event ("
-			           << sr.eve->name() << ")." << endl;
+			           << eve->name() << ")." << endl;
                               des->errors += 1;
 			}
 			continue;
@@ -5969,7 +6417,20 @@ cerr << endl;
                   }
             }
 
+	      // An event expression that reads members through virtual
+	      // interfaces would need to be evaluated at run time.
+	    std::vector<NetESFunc*> vif_loads;
+	    PEIdent::vif_loads = &vif_loads;
 	    NetExpr*tmp = elab_and_eval(des, scope, expr_[idx]->expr(), -1);
+	    PEIdent::vif_loads = nullptr;
+	    if (tmp && !vif_loads.empty()) {
+		  cerr << get_fileline() << ": sorry: An event expression that"
+		       << " reads members of virtual interfaces is not supported ("
+		       << *expr_[idx]->expr() << ")." << endl;
+		  des->errors += 1;
+		  delete tmp;
+		  continue;
+	    }
 	    if (tmp == 0) {
 		  cerr << get_fileline() << ": error: "
 			  "Failed to evaluate event expression '"
@@ -6112,8 +6573,11 @@ NetProc* PEventStatement::elaborate_wait(Design*des, NetScope*scope,
 
       PExpr::width_mode_t mode = PExpr::SIZED;
       pe->test_width(des, scope, mode);
+      std::vector<NetESFunc*> vif_loads;
+      PEIdent::vif_loads = &vif_loads;
       NetExpr*expr = pe->elaborate_expr(des, scope, pe->expr_width(),
                                         PExpr::NO_FLAGS);
+      PEIdent::vif_loads = nullptr;
       if (expr == 0) {
 	    cerr << get_fileline() << ": error: Unable to elaborate"
 		  " wait condition expression." << endl;
@@ -6171,6 +6635,48 @@ NetProc* PEventStatement::elaborate_wait(Design*des, NetScope*scope,
       expr = new NetEBComp('N', expr, new NetEConst(verinum(verinum::V1)));
       expr->set_line(*pe);
       eval_expr(expr);
+
+	/* The members that are read through virtual interfaces are selected
+	   by the handles at run time, so the loop waits for a change of any
+	   of them, and then tests the condition again. */
+      if (!vif_loads.empty()) {
+	    NexusSet*nset = expr->nex_input();
+	    bool mixed = false;
+	    for (size_t idx = 0 ; nset && idx < nset->size() ; idx += 1) {
+		  const NetNet*sig = nset->at(idx).lnk.nexus()->pick_any_net();
+		  if (!sig || sig->data_type() != IVL_VT_CLASS)
+			mixed = true;
+	    }
+	    delete nset;
+	    if (mixed) {
+		  cerr << get_fileline() << ": sorry: A wait condition that reads"
+		       << " members of virtual interfaces and other variables is"
+		       << " not supported." << endl;
+		  des->errors += 1;
+		  delete expr;
+		  delete enet;
+		  return 0;
+	    }
+
+	    vector<NetExpr*> argv;
+	    for (const NetESFunc*load : vif_loads) {
+		  argv.push_back(load->parm(0)->dup_expr());
+		  argv.push_back(load->parm(1)->dup_expr());
+		  argv.push_back(new NetEConst(verinum((uint64_t)PEEvent::ANYEDGE, 32)));
+	    }
+	    NetSTask*sys = new NetSTask("$ivl_vif$wait", IVL_SFUNC_AS_TASK_IGNORE, argv);
+	    sys->set_line(*this);
+	    NetWhile*loop = new NetWhile(expr, sys);
+	    loop->set_line(*this);
+	    if (enet == 0)
+		  return loop;
+
+	    NetBlock*block = new NetBlock(NetBlock::SEQU, 0);
+	    block->append(loop);
+	    block->append(enet);
+	    block->set_line(*this);
+	    return block;
+      }
 
       NetEvent*wait_event = new NetEvent(scope->local_symbol());
       wait_event->set_line(*this);
@@ -6875,10 +7381,12 @@ NetProc* PReturn::elaborate(Design*des, NetScope*scope) const
 
       ivl_assert(*this, target->type() == NetScope::FUNC);
 
-      if (target->func_def()->is_void()) {
+      if (target->func_def()->is_void() || target->is_constructor()) {
 	    if (expr_) {
 		  cerr << get_fileline() << ": error: "
-		       << "A value can't be returned from a void function." << endl;
+		       << "A value can't be returned from a "
+		       << (target->is_constructor() ? "constructor." : "void function.")
+		       << endl;
 		  des->errors += 1;
 		  return 0;
 	    }
@@ -7012,7 +7520,28 @@ NetProc* PTrigger::elaborate(Design*des, NetScope*scope) const
       if (!sr.require_non_type(this, des, "as a named event"))
 	    return nullptr;
 
-      if (!sr.eve) {
+      if (!sr.eve && is_vif_member_path(sr)) {
+	    cerr << get_fileline() << ": sorry: Triggering a named event"
+	         << " through a virtual interface is not supported ("
+	         << event_ << ")." << endl;
+	    des->errors += 1;
+	    return 0;
+      }
+
+	// The event may be a property of a class. Then it is either
+	// the event of an object, or a static event, which is a named
+	// event in the scope of the class.
+      NetEvent*eve = sr.eve;
+      NetExpr*obj_event = nullptr;
+      if (!eve && test_class_event(des, scope, *this, sr, eve, obj_event)) {
+	    if (obj_event)
+		  return make_class_event_task(*this, "$ivl_class_event$trigger",
+					       obj_event);
+	    if (!eve)
+		  return nullptr;
+      }
+
+      if (!eve) {
 	    cerr << get_fileline() << ": error:  <" << event_ << ">"
 		 << " is not a named event." << endl;
 	    des->errors += 1;
@@ -7021,7 +7550,7 @@ NetProc* PTrigger::elaborate(Design*des, NetScope*scope) const
 
       if (!check_event_select(des, event_.back())) return nullptr;
 
-      NetEvTrig*trig = new NetEvTrig(sr.eve);
+      NetEvTrig*trig = new NetEvTrig(eve);
       trig->set_line(*this);
       return trig;
 }
@@ -7045,7 +7574,23 @@ NetProc* PNBTrigger::elaborate(Design*des, NetScope*scope) const
       if (!sr.require_non_type(this, des, "as a named event"))
 	    return nullptr;
 
-      if (sr.eve == 0) {
+	// See PTrigger::elaborate() about the events of classes.
+      NetEvent*eve = sr.eve;
+      NetExpr*obj_event = nullptr;
+      if (!eve && test_class_event(des, scope, *this, sr, eve, obj_event)) {
+	    if (obj_event) {
+		  cerr << get_fileline() << ": sorry: ->> is not supported "
+			"for the event of a class object (" << event_
+		       << ")." << endl;
+		  des->errors += 1;
+		  delete obj_event;
+		  return nullptr;
+	    }
+	    if (!eve)
+		  return nullptr;
+      }
+
+      if (eve == 0) {
 	    cerr << get_fileline() << ": error:  <" << event_ << ">"
 		 << " is not a named event." << endl;
 	    des->errors += 1;
@@ -7056,7 +7601,7 @@ NetProc* PNBTrigger::elaborate(Design*des, NetScope*scope) const
 
       NetExpr*dly = 0;
       if (dly_) dly = elab_and_eval(des, scope, dly_, -1);
-      NetEvNBTrig*trig = new NetEvNBTrig(sr.eve, dly);
+      NetEvNBTrig*trig = new NetEvNBTrig(eve, dly);
       trig->set_line(*this);
       return trig;
 }
@@ -7218,6 +7763,23 @@ static std::string ordinary_path_condition_key(Design*des, NetScope*scope,
       return {};
 }
 
+static bool constant_packed_bit(Design*des, NetScope*scope, const name_component_t&term,
+                                const NetNet*net, int&index, const char*role = "module path")
+{
+      PExpr*select = term.index.front().msb;
+      std::unique_ptr<NetExpr> expr(elab_and_eval(des, scope, select, -1, true));
+      const auto val = dynamic_cast<NetEConst*>(expr.get());
+      long bit;
+      if (!val || !val->value().try_long(bit) || net->packed_dimensions() != 1 ||
+          net->unpacked_dimensions() || !net->sb_is_valid({}, bit) || (long)(int)bit != bit) {
+            cerr << select->get_fileline() << ": error: Expected an in-range constant " << role << " bit." << endl;
+            des->errors += 1;
+            return false;
+      }
+      index = bit;
+      return true;
+}
+
 void PSpecPath::elaborate(Design*des, NetScope*scope) const
 {
       uint64_t delay_value[12];
@@ -7293,10 +7855,10 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
 	     * with multiple sources/destinations if all the paths are only a
 	     * single bit wide (a scalar or a one bit vector). */
 	    bool all_single = true;
-	    typedef std::vector<perm_string>::const_iterator str_vec_iter;
+	    typedef std::vector<name_component_t>::const_iterator str_vec_iter;
 	    for (str_vec_iter cur = src.begin();
 		 ( cur != src.end() && all_single); ++ cur) {
-		  const NetNet *psig = scope->find_signal(*cur);
+		  const NetNet *psig = scope->find_signal(cur->name);
 		    /* We will report a missing signal as invalid later. For
 		     * now assume it's a single bit. */
 		  if (psig == 0) continue;
@@ -7304,7 +7866,7 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
 	    }
 	    for (str_vec_iter cur = dst.begin();
 		 ( cur != dst.end() && all_single); ++ cur) {
-		  const NetNet *psig = scope->find_signal(*cur);
+		  const NetNet *psig = scope->find_signal(cur->name);
 		    /* The same as above for source paths. */
 		  if (psig == 0) continue;
 		  if (psig->vector_width() != 1) all_single = false;
@@ -7319,7 +7881,7 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
       }
 
 	/* Create all the various paths from the path specifier. */
-      typedef std::vector<perm_string>::const_iterator str_vector_iter;
+      typedef std::vector<name_component_t>::const_iterator str_vector_iter;
       for (str_vector_iter cur = dst.begin()
 		 ; cur != dst.end() ; ++ cur ) {
 
@@ -7332,7 +7894,7 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
 		  cerr << " from ";
 	    }
 
-	    NetNet*dst_sig = scope->find_signal(*cur);
+	    NetNet*dst_sig = scope->find_signal(cur->name);
 	    if (dst_sig == 0) {
 		  cerr << get_fileline() << ": error: No wire '"
 		       << *cur << "' in this module." << endl;
@@ -7340,7 +7902,10 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
 		  continue;
 	    }
 
-	    unsigned long dst_wid = dst_sig->vector_width();
+	    int dst_index = 0;
+            if (!cur->index.empty() && !constant_packed_bit(des, scope, *cur, dst_sig, dst_index))
+                  continue;
+            unsigned long dst_wid = cur->index.empty() ? dst_sig->vector_width() : 1;
 
 	    if (dst_sig->port_type() != NetNet::POUTPUT
 		&& dst_sig->port_type() != NetNet::PINOUT) {
@@ -7354,6 +7919,8 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
 					       src.size(), condit_sig,
 					       conditional, !full_flag_);
 	    path->set_line(*this);
+            path->dst_selected = !cur->index.empty();
+            path->dst_index = dst_index;
 	    path->sdf_condition = ordinary_path_condition_key(des, scope, condition,
 						path->sdf_condition_text);
 
@@ -7395,7 +7962,7 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
 	    unsigned idx = 0;
 	    for (str_vector_iter cur_src = src.begin()
 		       ; cur_src != src.end() ; ++ cur_src ) {
-		  NetNet*src_sig = scope->find_signal(*cur_src);
+		  NetNet*src_sig = scope->find_signal(cur_src->name);
 		  if (src_sig == 0) {
 			cerr << get_fileline() << ": error: No wire '"
 			     << *cur_src << "' in this module." << endl;
@@ -7408,7 +7975,28 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
 			cerr << src_sig->name();
 		  }
 
-		  if ( (src_sig->port_type() != NetNet::PINPUT)
+		  if (!cur_src->index.empty() || path->dst_selected) {
+                        const auto*expr = dynamic_cast<const PENumber*>(data_source_expression);
+                        const bool scalar_edge = cur_src->index.empty() &&
+                              src_sig->vector_width() == 1 && edge && !polarity_ &&
+                              expr && expr->value().len() == 1 &&
+                              expr->value().get(0) == verinum::Vx;
+                        const bool bit_pair = !cur_src->index.empty() &&
+                              !edge && !data_source_expression;
+                        if (full_flag_ || src.size() != 1 || dst.size() != 1 ||
+                            !path->dst_selected || !(scalar_edge || bit_pair)) {
+                              cerr << get_fileline() << ": sorry: unsupported selected module path." << endl;
+                              des->errors += 1;
+                              continue;
+                        }
+                        if (bit_pair) {
+                              if (!constant_packed_bit(des, scope, *cur_src, src_sig, path->src_index))
+                                    continue;
+                              path->selected_source = src_sig;
+                        }
+                  }
+
+                  if ( (src_sig->port_type() != NetNet::PINPUT)
 		    && (src_sig->port_type() != NetNet::PINOUT) ) {
 
 			cerr << get_fileline() << ": error: Path source "
@@ -7420,7 +8008,7 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
 		    // For a parallel connection the source and destination
 		    // must be the same width.
 		  if (! full_flag_) {
-			unsigned long src_wid = src_sig->vector_width();
+			unsigned long src_wid = cur_src->index.empty() ? src_sig->vector_width() : 1;
 			if (src_wid != dst_wid) {
 			      cerr << get_fileline() << ": error: For a "
 			              "parallel connection the "
@@ -7431,6 +8019,9 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
 			}
 		  }
 
+                  // Distinct module ports can share a driving nexus.
+                  if (cur_src->index.empty() && src_sig->vector_width() == 1)
+                        path->scalar_sources[idx] = src_sig;
 		  connect(src_sig->pin(0), path->pin(idx));
 		  idx += 1;
 	    }
@@ -7449,7 +8040,8 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
  * Keep them real until the runtime applies the module precision. */
 static bool timing_check_constant(Design*des, NetScope*scope, PExpr*expr,
                                   const LineInfo&loc, const char*kind,
-                                  const char*which, double&value, bool combined = false)
+                                  const char*which, double&value, bool combined = false,
+                                  bool retain_negative = false)
 {
       // Timing-check limits may use specparams. Require a constant without
       // treating this timing context as a non-annotatable parameter use.
@@ -7471,7 +8063,7 @@ static bool timing_check_constant(Design*des, NetScope*scope, PExpr*expr,
 	    des->errors += 1;
 	    return false;
       }
-      if (value < 0.0) {
+      if (value < 0.0 && !retain_negative) {
             cerr << loc.get_fileline() << ": sorry: negative " << kind << " "
                  << which << " in " << scope_path(scope) << " is not currently supported; using zero." << endl;
             value = 0.0;
@@ -7697,6 +8289,27 @@ static bool timing_check_event(Design*des, NetScope*scope, const LineInfo&loc,
       return true;
 }
 
+// A bit-selected standalone data event retains the vector and the HDL index.
+static NetNet* standalone_data_port(Design*des, NetScope*scope,
+                                   const pform_name_t&name, const LineInfo&loc,
+                                   const char*kind, bool&selected, int&index)
+{
+      if (name.size() != 1 || name.front().index.size() != 1 ||
+          name.front().index.front().sel != index_component_t::SEL_BIT)
+            return timing_check_signal(des, scope, name, loc, kind, false, "data");
+      NetNet*net = scope->find_signal(name.front().name);
+      if (!net || net->packed_dimensions() != 1 || net->unpacked_dimensions() ||
+          (net->data_type() != IVL_VT_LOGIC && net->data_type() != IVL_VT_BOOL)) {
+            cerr << loc.get_fileline() << ": error: " << kind
+                 << " data bit requires a local packed logic or bit vector." << endl;
+            des->errors += 1;
+            return nullptr;
+      }
+      if (!constant_packed_bit(des, scope, name.front(), net, index, "timing-check data")) return nullptr;
+      selected = true;
+      return net;
+}
+
 void PSetup::elaborate(Design*des, NetScope*scope) const
 {
       if (!gn_specify_blocks_flag) return;
@@ -7711,8 +8324,10 @@ void PSetup::elaborate(Design*des, NetScope*scope) const
             return;
       NetNet*reference = timing_check_signal(des, scope, reference_->name,
                                              *this, "$setup", false);
-      NetNet*data = timing_check_signal(des, scope, data_->name,
-                                        *this, "$setup", false, "data");
+      bool selected = false;
+      int data_index = 0;
+      NetNet*data = standalone_data_port(des, scope, data_->name, *this,
+                                       "$setup", selected, data_index);
       NetNet*notifier = notifier_ ? timing_check_signal(des, scope, *notifier_,
                                                        *this, "$setup", true)
                                   : nullptr;
@@ -7725,6 +8340,8 @@ void PSetup::elaborate(Design*des, NetScope*scope) const
                                           limit, reference_condition,
                                           reference_condition_kind,
                                           data_condition, data_condition_kind));
+      check->data_selected = selected;
+      check->data_index = data_index;
       check->set_line(*this);
       scope->add_setup(std::move(check));
 }
@@ -7743,8 +8360,10 @@ void PHold::elaborate(Design*des, NetScope*scope) const
             return;
       NetNet*reference = timing_check_signal(des, scope, reference_->name,
                                              *this, "$hold", false);
-      NetNet*data = timing_check_signal(des, scope, data_->name,
-                                        *this, "$hold", false, "data");
+      bool selected = false;
+      int data_index = 0;
+      NetNet*data = standalone_data_port(des, scope, data_->name, *this,
+                                       "$hold", selected, data_index);
       NetNet*notifier = notifier_ ? timing_check_signal(des, scope, *notifier_,
                                                        *this, "$hold", true)
                                   : nullptr;
@@ -7757,6 +8376,8 @@ void PHold::elaborate(Design*des, NetScope*scope) const
                                           limit, reference_condition,
                                           reference_condition_kind,
                                           data_condition, data_condition_kind));
+      check->data_selected = selected;
+      check->data_index = data_index;
       check->set_line(*this);
       scope->add_hold(std::move(check));
 }
@@ -7835,15 +8456,77 @@ public:
             connect(pin(1), source->pin(0));
             connect(pin(0), dest->pin(0));
       }
+      NetNet* timing_source() const override { return transport_source; }
+      NetNet*transport_source = nullptr;
 };
+
+// A part-to-vector connection drives just this declared bit. Other bits
+// may have independent timing-check copies or ordinary net drivers.
+class NetTimingCheckBitCopy : public NetPartSelect {
+public:
+      NetTimingCheckBitCopy(NetNet*source, NetNet*dest, unsigned bit,
+                            NetNet*terminal)
+      : NetPartSelect(dest, bit, 1, NetPartSelect::PV),
+        raw_source(source), scalar_terminal(terminal)
+      {
+            connect(pin(0), terminal->pin(0));
+      }
+      NetNet*const raw_source;
+      NetNet*const scalar_terminal;
+};
+
+static NetNet* timing_check_bit_terminal(Design*des, NetScope*scope, NetNet*source,
+                                        const name_component_t&term, const LineInfo&loc,
+                                        const char*kind)
+{
+      NetNet*dest = scope->find_signal(term.name);
+      long index;
+      std::unique_ptr<NetExpr> expr;
+      if (term.index.size() == 1 && term.index.front().sel == index_component_t::SEL_BIT)
+            expr.reset(elab_and_eval(des, scope, term.index.front().msb, -1, true));
+      const auto*constant = dynamic_cast<const NetEConst*>(expr.get());
+      if (!dest || dest->type() == NetNet::REG || dest->packed_dimensions() != 1 ||
+          dest->unpacked_dimensions() || (dest->data_type() != IVL_VT_LOGIC &&
+          dest->data_type() != IVL_VT_BOOL) || !constant ||
+          !constant->value().try_long(index) || !dest->sb_is_valid({}, index)) {
+            cerr << loc.get_fileline() << ": error: " << kind
+                 << " delayed terminal bit must select an in-range constant bit of a local packed net." << endl;
+            des->errors += 1;
+            return nullptr;
+      }
+      unsigned bit = dest->sb_to_idx({}, index);
+      for (const Link*link = dest->pin(0).nexus()->first_nlink(); link;
+           link = link->next_nlink()) {
+            const auto*copy = dynamic_cast<const NetTimingCheckBitCopy*>(link->get_obj());
+            if (!copy || link != &copy->pin(1) || copy->base() != bit) continue;
+            if (copy->raw_source->pin(0).nexus() == source->pin(0).nexus())
+                  return copy->scalar_terminal;
+            cerr << loc.get_fileline() << ": error: " << kind << " delayed terminal "
+                 << term.name << "[" << index << "] used for different source signals." << endl;
+            des->errors += 1;
+            return nullptr;
+      }
+      // Use the same scalar delay driver as a named scalar terminal. The
+      // part-to-vector connection carries its delivered value to this bit.
+      NetNet*terminal = new NetNet(scope, scope->local_symbol(), NetNet::WIRE,
+                                   &netvector_t::scalar_logic);
+      terminal->set_line(loc);
+      auto*copy = new NetTimingCheckBitCopy(source, dest, bit, terminal);
+      copy->set_line(loc);
+      des->add_node(copy);
+      return terminal;
+}
 
 static bool timing_check_copy(Design*des, NetScope*scope, NetNet*source,
                               const pform_name_t*name, const LineInfo&loc,
-                              const char*kind)
+                              const char*kind, NetNet**transport_terminal = nullptr)
 {
       if (!name) return true;
-      NetNet*dest = timing_check_signal(des, scope, *name, loc, kind,
-                                       false, "delayed terminal");
+      NetNet*dest;
+      if (name->size() == 1 && !name->front().index.empty())
+            dest = timing_check_bit_terminal(des, scope, source, name->front(), loc, kind);
+      else
+            dest = timing_check_signal(des, scope, *name, loc, kind, false, "delayed terminal");
       if (!dest) return false;
       if (dest->type() == NetNet::REG || dest == source) {
             cerr << loc.get_fileline() << ": error: " << kind
@@ -7851,17 +8534,27 @@ static bool timing_check_copy(Design*des, NetScope*scope, NetNet*source,
             des->errors += 1;
             return false;
       }
-      for (const Link*pin = dest->pin(0).nexus()->first_nlink(); pin;
+      for (Link*pin = dest->pin(0).nexus()->first_nlink(); pin;
            pin = pin->next_nlink()) {
-            const auto*copy = dynamic_cast<const NetTimingCheckCopy*>(pin->get_obj());
+            auto*copy = dynamic_cast<NetTimingCheckCopy*>(pin->get_obj());
             if (!copy || pin != &copy->pin(0)) continue;
-            if (copy->pin(1).is_linked(source->pin(0))) return true;
+            if (copy->pin(1).is_linked(source->pin(0))) {
+                  if (transport_terminal) {
+                        copy->transport_source = source;
+                        *transport_terminal = dest;
+                  }
+                  return true;
+            }
             cerr << loc.get_fileline() << ": error: " << kind << " delayed terminal "
                  << *name << " used for different source signals." << endl;
             des->errors += 1;
             return false;
       }
       auto*copy = new NetTimingCheckCopy(scope, source, dest);
+      if (transport_terminal) {
+            copy->transport_source = source;
+            *transport_terminal = dest;
+      }
       copy->set_line(loc);
       des->add_node(copy);
       return true;
@@ -7877,7 +8570,7 @@ static void skip_conditioned_timing_check(Design*des, NetScope*scope,
                                           const pform_name_t*delayed_data)
 {
       cerr << loc.get_fileline() << ": warning: " << kind << " timestamp/timecheck"
-           << " conditions are not currently supported; skipping this timing check." << endl;
+           << " condition or limit is outside the supported scalar domain; skipping this timing check." << endl;
 
       auto copy_terminal = [&](const PTimingCheck::event_t&event,
                                const pform_name_t*dest, const char*role) {
@@ -7890,10 +8583,51 @@ static void skip_conditioned_timing_check(Design*des, NetScope*scope,
       copy_terminal(data, delayed_data, "data");
 }
 
+static bool optional_timing_gate(NetScope*scope, const PExpr*expr, NetTimingGate&gate)
+{
+      if (!expr) return true;
+      if (const auto*number = dynamic_cast<const PENumber*>(expr)) {
+            if (number->value().len() != 1) {
+                  long value;
+                  if (number->value().has_len() || !number->value().try_long(value) ||
+                      (value != 0 && value != 1)) return false;
+                  gate.literal = value ? '1' : '0';
+                  return true;
+            }
+            switch (number->value().get(0)) {
+                case verinum::V0: gate.literal = '0'; break;
+                case verinum::V1: gate.literal = '1'; break;
+                case verinum::Vx: gate.literal = 'x'; break;
+                case verinum::Vz: gate.literal = 'z'; break;
+            }
+            return true;
+      }
+      if (!dynamic_cast<const PEIdent*>(expr)) return false;
+      NetNet*signal;
+      ivl_tchk_cond_t kind;
+      if (!timing_check_condition(scope, expr, false, signal, kind)) return false;
+      gate.signal = NetERef(signal);
+      return true;
+}
+
+static bool optional_nonnegative_limit(Design*des, NetScope*scope, PExpr*expr)
+{
+      std::unique_ptr<NetExpr> e(elab_and_eval(des, scope, expr, -1, true, true));
+      if (const auto*r = dynamic_cast<NetECReal*>(e.get())) return r->value().as_double() >= 0;
+      if (const auto*b = dynamic_cast<NetEConst*>(e.get()))
+            return b->value().is_defined() && b->value().as_double() >= 0;
+      return false;
+}
+
 void PRecRem::elaborate(Design*des, NetScope*scope) const
 {
       if (gn_specify_blocks_flag) {
-            if (timestamp_cond_ || timecheck_cond_) {
+            NetTimingGate stamp, enable;
+            if ((timestamp_cond_ || timecheck_cond_) &&
+                (!optional_timing_gate(scope, timestamp_cond_.get(), stamp) ||
+                 !optional_timing_gate(scope, timecheck_cond_.get(), enable) ||
+                 !optional_nonnegative_limit(des, scope, setup_limit_.get()) ||
+                 !optional_nonnegative_limit(des, scope, hold_limit_.get()))) {
                   skip_conditioned_timing_check(des, scope, *this, "$recrem",
                         *reference_event_, delayed_reference_.get(),
                         *data_event_, delayed_data_.get());
@@ -7916,19 +8650,30 @@ void PRecRem::elaborate(Design*des, NetScope*scope) const
                                                              *this, "$recrem", true)
                                         : nullptr;
             if (!reference || !data || (notifier_ && !notifier)) return;
+            // The signed path delivers both inputs to the check and the
+            // functional cell through its named scalar terminals.
+            const bool named_edges = delayed_reference_ && delayed_data_ &&
+                  reference_edge && data_edge && !reference_condition && !data_condition;
             double recovery_limit = 0.0, removal_limit = 0.0;
             if (!timing_check_constant(des, scope, setup_limit_.get(), *this,
-                                       "$recrem", "recovery limit", recovery_limit, true) ||
+                                       "$recrem", "recovery limit", recovery_limit, true,
+                                       named_edges) ||
                 !timing_check_constant(des, scope, hold_limit_.get(), *this,
-                                       "$recrem", "removal limit", removal_limit, true)) return;
-            if (!timing_check_copy(des, scope, reference, delayed_reference_.get(),
-                                   *this, "$recrem") ||
-                !timing_check_copy(des, scope, data, delayed_data_.get(),
-                                   *this, "$recrem")) return;
+                                       "$recrem", "removal limit", removal_limit, true,
+                                       named_edges)) return;
             std::unique_ptr<NetRecRem> check(new NetRecRem(scope, reference,
                   data, notifier, reference_edge, data_edge, recovery_limit, removal_limit,
                   reference_condition, reference_condition_kind,
                   data_condition, data_condition_kind));
+            check->timestamp_gate = stamp;
+            check->timecheck_gate = enable;
+            const bool signed_pair = recovery_limit < 0 || removal_limit < 0;
+            if (!timing_check_copy(des, scope, reference, delayed_reference_.get(),
+                                   *this, "$recrem",
+                                   signed_pair ? &check->delayed_reference : nullptr) ||
+                !timing_check_copy(des, scope, data, delayed_data_.get(),
+                                   *this, "$recrem",
+                                   signed_pair ? &check->delayed_data : nullptr)) return;
             check->set_line(*this);
             scope->add_recrem(std::move(check));
             return;
@@ -7999,7 +8744,12 @@ void PRecRem::elaborate(Design*des, NetScope*scope) const
 void PSetupHold::elaborate(Design*des, NetScope*scope) const
 {
       if (gn_specify_blocks_flag) {
-            if (timestamp_cond_ || timecheck_cond_) {
+            NetTimingGate stamp, enable;
+            if ((timestamp_cond_ || timecheck_cond_) &&
+                (!optional_timing_gate(scope, timestamp_cond_.get(), stamp) ||
+                 !optional_timing_gate(scope, timecheck_cond_.get(), enable) ||
+                 !optional_nonnegative_limit(des, scope, setup_limit_.get()) ||
+                 !optional_nonnegative_limit(des, scope, hold_limit_.get()))) {
                   skip_conditioned_timing_check(des, scope, *this, "$setuphold",
                         *reference_event_, delayed_reference_.get(),
                         *data_event_, delayed_data_.get());
@@ -8023,18 +8773,58 @@ void PSetupHold::elaborate(Design*des, NetScope*scope) const
                                         : nullptr;
             if (!reference || !data || (notifier_ && !notifier)) return;
             double setup_limit = 0.0, hold_limit = 0.0;
+            const bool unconditional = !reference_condition && !data_condition;
             if (!timing_check_constant(des, scope, setup_limit_.get(), *this,
-                                       "$setuphold", "setup limit", setup_limit, true) ||
+                                       "$setuphold", "setup limit", setup_limit, true,
+                                       unconditional) ||
                 !timing_check_constant(des, scope, hold_limit_.get(), *this,
-                                       "$setuphold", "hold limit", hold_limit, true)) return;
-            if (!timing_check_copy(des, scope, reference, delayed_reference_.get(),
-                                   *this, "$setuphold") ||
-                !timing_check_copy(des, scope, data, delayed_data_.get(),
-                                   *this, "$setuphold")) return;
+                                       "$setuphold", "hold limit", hold_limit, true, true)) return;
+            // Limits round in the cell; pin events can arrive on the finer
+            // simulation grid. Recover the negative component of an invalid pair.
+            const double scale = std::pow(10.0, scope->time_unit() - scope->time_precision());
+            double setup = std::floor(std::fabs(setup_limit) * scale + 0.5);
+            const double hold = std::floor(std::fabs(hold_limit) * scale + 0.5);
+            // Do not turn an unrepresentable negative magnitude into a valid zero.
+            const long double global_scale = std::pow(10.0L, scope->time_precision() - des->get_precision());
+            if (hold_limit < 0.0 && hold * global_scale >= std::ldexp(1.0L, 64)) {
+                  cerr << get_fileline() << ": error: unrepresentable $setuphold HOLD in "
+                       << scope_path(scope) << "." << endl;
+                  des->errors += 1;
+                  return;
+            }
+            if (setup_limit < 0.0 && (hold_limit <= 0.0 || setup >= hold)) {
+                  cerr << get_fileline() << ": sorry: negative $setuphold setup limit in "
+                       << scope_path(scope) << " is not currently supported; using zero." << endl;
+                  setup_limit = 0.0;
+                  setup = 0.0;
+            }
+            if (hold_limit < 0.0 && hold != 0 && setup <= hold) {
+                  cerr << get_fileline() << ": error: nonpositive $setuphold window in "
+                       << scope_path(scope) << "; using zero for HOLD." << endl;
+                  hold_limit = 0.0;
+            } else if (hold_limit < 0.0 && (reference_condition || data_condition) &&
+                       (!reference_edge || !data_edge)) {
+                  cerr << get_fileline() << ": sorry: negative $setuphold hold limit in "
+                       << scope_path(scope) << " is not currently supported; using zero." << endl;
+                  hold_limit = 0.0;
+            }
+            if ((setup == 0 && (hold == 0 || hold_limit == 0.0)) ||
+                (hold_limit < 0.0 && hold != 0 && setup - hold == 1 &&
+                 scope->time_precision() == des->get_precision())) {
+                  cerr << get_fileline() << ": warning: $setuphold window in "
+                       << scope_path(scope) << " contains no simulation tick; "
+                       << "these limits cannot trigger a violation." << endl;
+            }
             std::unique_ptr<NetSetupHold> check(new NetSetupHold(scope, reference,
                   data, notifier, reference_edge, data_edge, setup_limit, hold_limit,
                   reference_condition, reference_condition_kind,
                   data_condition, data_condition_kind));
+            if (!timing_check_copy(des, scope, reference, delayed_reference_.get(),
+                                   *this, "$setuphold", &check->delayed_reference) ||
+                !timing_check_copy(des, scope, data, delayed_data_.get(),
+                                   *this, "$setuphold", &check->delayed_data)) return;
+            check->timestamp_gate = stamp;
+            check->timecheck_gate = enable;
             check->set_line(*this);
             scope->add_setuphold(std::move(check));
             return;
@@ -8321,12 +9111,10 @@ static void check_extern_types(Design*des, NetScope*class_scope,
 			       const perm_string&cname, perm_string name,
 			       const PClass::extern_method_t&proto)
 {
-      if (!proto.defined || name == "new")
-	    return;
+      if (!proto.defined) return;
 
       NetScope*method = class_scope->child(hname_t(name));
-      if (method == 0)
-	    return;
+      if (method == nullptr) return;
 
       const string where = proto.get_fileline();
       const char*what = proto.is_task? "task" : "function";
@@ -8353,8 +9141,7 @@ static void check_extern_types(Design*des, NetScope*class_scope,
 	    }
       }
 
-      if (proto.is_task)
-	    return;
+      if (proto.is_task || method->is_constructor()) return;
 
       ivl_type_t rtype;
       if (proto.ret_type == 0)
@@ -8817,6 +9604,24 @@ static ostream& operator<< (ostream&o, ivl_process_type_t t)
       return o;
 }
 
+/*
+ * If this statement waits for members of virtual interfaces and then
+ * runs a statement, return that statement.
+ */
+static const NetProc* vif_wait_statement(const NetProc*proc)
+{
+      const NetBlock*blk = dynamic_cast<const NetBlock*>(proc);
+      if (!blk || blk->type() != NetBlock::SEQU)
+	    return nullptr;
+      const NetSTask*task = dynamic_cast<const NetSTask*>(blk->proc_first());
+      if (!task || strcmp(task->name(), "$ivl_vif$wait") != 0)
+	    return nullptr;
+      const NetProc*next = blk->proc_next(task);
+      if (!next || blk->proc_next(next))
+	    return nullptr;
+      return next;
+}
+
 bool Design::check_proc_delay() const
 {
       bool result = false;
@@ -8850,7 +9655,17 @@ bool Design::check_proc_delay() const
 	        (pr->type() == IVL_PR_ALWAYS_FF) ||
 	        (pr->type() == IVL_PR_ALWAYS_LATCH)) {
 		  const NetEvWait *wait = dynamic_cast<const NetEvWait*> (pr->statement());
-		  if (! wait) {
+		  const NetProc *vif_stmt = (pr->type() == IVL_PR_ALWAYS_FF)
+			? vif_wait_statement(pr->statement()) : nullptr;
+		  if (vif_stmt) {
+			if (vif_stmt->delay_type(true) != NO_DELAY) {
+			      cerr << pr->get_fileline() << ": error: there must "
+			              "only be a single event control and no "
+			              "blocking delays in an always_ff process."
+			           << endl;
+			      result = true;
+			}
+		  } else if (! wait) {
 			  // The always_comb/latch processes have an event
 			  // control added automatically by the compiler.
 			ivl_assert(*pr, pr->type() == IVL_PR_ALWAYS_FF);
@@ -9410,11 +10225,13 @@ Design* elaborate(list<perm_string>roots)
 	    for (unsigned idx = 0; idx < rmod->port_count(); idx += 1) {
 		  vector<PEIdent*> mport = rmod->get_port(idx);
                   unsigned int prt_vector_width = 0;
+                  const NetNet*formal = nullptr;
                   PortType::Enum ptype = PortType::PIMPLICIT;
 		  for (unsigned pin = 0; pin < mport.size(); pin += 1) {
 			  // This really does more than we need and adds extra
 			  // stuff to the design that should be cleaned later.
 			const NetNet *netnet = mport[pin]->elaborate_subport(des, scope);
+                        if (mport.size() == 1) formal = netnet;
 			if (netnet != 0) {
 			  // Elaboration may actually fail with
 			  // erroneous input source
@@ -9427,7 +10244,7 @@ Design* elaborate(list<perm_string>roots)
                                 << ": adding module port "
                                 << rmod->get_port_name(idx) << endl;
                      }
-		  scope->add_module_port_info(idx, rmod->get_port_name(idx), ptype, prt_vector_width );
+		  scope->add_module_port_info(idx, rmod->get_port_name(idx), ptype, prt_vector_width, formal);
 	    }
       }
 

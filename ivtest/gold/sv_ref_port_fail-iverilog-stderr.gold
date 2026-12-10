@@ -1,0 +1,2 @@
+ivltests/sv_ref_port_fail.v:4: sorry: Reference ports not supported yet.
+1 error(s) during elaboration.

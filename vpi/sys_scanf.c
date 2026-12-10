@@ -1023,7 +1023,7 @@ static int scan_format(vpiHandle callh, struct byte_source*src, vpiHandle argv,
 {
       s_vpi_value val;
       vpiHandle item;
-      PLI_INT32 len, words, idx, mask;
+      PLI_INT32 len, words, mask;
 
       char *fmt, *fmtp;
       int rc = 0;
@@ -1044,7 +1044,7 @@ static int scan_format(vpiHandle callh, struct byte_source*src, vpiHandle argv,
       vpi_get_value(item, &val);
       if (val.format == vpiVectorVal) {
 	      /* Check the full words for an undefined bit. */
-	    for (idx = 0; idx < words; idx += 1) {
+	    for (PLI_INT32 idx = 0; idx < words; idx += 1) {
 		  if (val.value.vector[idx].bval) {
 			match = 0;
 			rc = EOF;

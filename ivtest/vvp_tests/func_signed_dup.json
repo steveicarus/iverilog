@@ -1,0 +1,9 @@
+{
+    "type"   : "normal",
+    "source" : "func_signed_dup.v",
+    "vlog95" : {
+	"__comment"	: "Automatic functions are not supported by vlog95.",
+	"type"		: "CE",
+	"iverilog-args"	: [ "-pallowsigned=1" ]
+    }
+}

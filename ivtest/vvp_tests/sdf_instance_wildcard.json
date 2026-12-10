@@ -1,0 +1,14 @@
+{
+    "type": "normal",
+    "source": "sdf_instance_wildcard.v",
+    "iverilog-args": [
+        "-gspecify",
+        "-ginterconnect",
+        "-s",
+        "tb"
+    ],
+    "vpi-sources": [
+        "vpi/sdf_instance_wildcard.c"
+    ],
+    "gold": "sdf_instance_wildcard"
+}

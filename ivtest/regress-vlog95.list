@@ -289,6 +289,7 @@ br_ml20180309b		CE,-g2009		ivltests
 ivlh_textio		CE,-g2005-sv		ivltests
 plus_arg_string		CE,-g2009		ivltests
 sformatf		CE,-g2009		ivltests
+sscanf_string_fmt	CE,-g2009		ivltests
 string_compare		CE,-g2005-sv		ivltests
 string_events		CE,-g2009		ivltests
 string_index		CE,-g2005-sv		ivltests
@@ -726,8 +727,6 @@ signed_part		CE,-pallowsigned=1	ivltests
 
 # Currently no support for tran_VP (inout ports and tranif gates).
 bitsel10		CE			ivltests  # Also uses a logic bufif0
-br918c			CE			ivltests  # Also uses a logic pullup
-br965			CE			ivltests
 br_gh127b		CE			ivltests
 br_gh127c		CE			ivltests
 br_gh127e		CE			ivltests
@@ -739,17 +738,12 @@ br_gh356b		CE,-gspecify		ivltests
 br_gh1178b		CE			ivltests
 countdrivers3		CE			ivltests  # also uses a logic bufif1
 inout			TE			ivltests  # Duplicate names
-inout2			CE			ivltests
 inout3			CE			ivltests
-inout4			CE			ivltests
-pr1444055		CE			ivltests
 pr1478121		CE			ivltests
-pr2219441		CE			ivltests
 pr3296466a		CE			ivltests
 pr3296466b		CE			ivltests  # Also some nexus problems.
 pr3296466d		CE			ivltests
 rise_fall_delay3	CE			ivltests  # Uses tranif1 gates
-tri2			CE			ivltests
 
 # The Icarus compiler does not support arrayed UDP instance. These are
 # created in the synthesis process.

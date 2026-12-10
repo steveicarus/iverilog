@@ -42,6 +42,14 @@ static bool vec4_lt_unsigned(const vvp_vector4_t&a, const vvp_vector4_t&b)
       return gt == BIT4_1;
 }
 
+static bool vec4_lt_signed(const vvp_vector4_t&a, const vvp_vector4_t&b)
+{
+      if (a.eeq(b)) return false;
+      vvp_bit4_t gt = compare_gtge_signed(b, a, BIT4_1);
+      if (gt == BIT4_X) return false;
+      return gt == BIT4_1;
+}
+
 } // namespace
 
 vvp_darray::~vvp_darray()
@@ -58,6 +66,11 @@ void vvp_darray::sort_elems(bool /*ascending*/)
 {
       cerr << "XXXX sort_elems() not implemented for "
            << typeid(*this).name() << endl;
+}
+
+void vvp_darray::sort_elems_signed(bool ascending)
+{
+      sort_elems(ascending);
 }
 
 void vvp_darray::shuffle_elems(void)
@@ -299,6 +312,18 @@ void vvp_darray_vec4::sort_elems(bool ascending)
 	    std::sort(array_.begin(), array_.end(),
 		      [](const vvp_vector4_t&a, const vvp_vector4_t&b) {
 			    return vec4_lt_unsigned(b, a);
+		      });
+      }
+}
+
+void vvp_darray_vec4::sort_elems_signed(bool ascending)
+{
+      if (ascending) {
+	    std::sort(array_.begin(), array_.end(), vec4_lt_signed);
+      } else {
+	    std::sort(array_.begin(), array_.end(),
+		      [](const vvp_vector4_t&a, const vvp_vector4_t&b) {
+			    return vec4_lt_signed(b, a);
 		      });
       }
 }
@@ -997,6 +1022,7 @@ void vvp_queue_vec4::copy_elems(vvp_object_t src, unsigned max_size)
 
 void vvp_queue_vec4::set_word_max(unsigned adr, const vvp_vector4_t&value, unsigned max_size)
 {
+      assert(value.size() == word_wid_);
       if (adr == queue.size())
 	    if (!max_size || (queue.size() < max_size))
 		  queue.push_back(value);
@@ -1011,6 +1037,7 @@ void vvp_queue_vec4::set_word_max(unsigned adr, const vvp_vector4_t&value, unsig
 
 void vvp_queue_vec4::set_word(unsigned adr, const vvp_vector4_t&value)
 {
+      assert(value.size() == word_wid_);
       if (adr < queue.size())
 	    queue[adr] = value;
       else
@@ -1022,14 +1049,23 @@ void vvp_queue_vec4::set_word(unsigned adr, const vvp_vector4_t&value)
 
 void vvp_queue_vec4::get_word(unsigned adr, vvp_vector4_t&value)
 {
-      if (adr >= queue.size())
-	    value = vvp_vector4_t(queue[0].size());
-      else
-	    value = queue[adr];
+	/*
+	 * Return an undefined value of the element width for an out of
+	 * range address. An empty queue has no element to take the width
+	 * from, hence the saved element width is used.
+	 */
+      if (adr >= queue.size()) {
+	    value = vvp_vector4_t(word_wid_, BIT4_X);
+	    return;
+      }
+      value = queue[adr];
+      assert(value.size() == word_wid_);
 }
 
 void vvp_queue_vec4::insert(unsigned idx, const vvp_vector4_t&value, unsigned max_size)
 {
+      assert(value.size() == word_wid_);
+
 	// Inserting past the end of the queue
       if (idx > queue.size())
 	    cerr << get_fileline()
@@ -1059,6 +1095,7 @@ void vvp_queue_vec4::insert(unsigned idx, const vvp_vector4_t&value, unsigned ma
 
 void vvp_queue_vec4::push_back(const vvp_vector4_t&value, unsigned max_size)
 {
+      assert(value.size() == word_wid_);
       if (!max_size || (queue.size() < max_size))
 	    queue.push_back(value);
       else
@@ -1070,6 +1107,7 @@ void vvp_queue_vec4::push_back(const vvp_vector4_t&value, unsigned max_size)
 
 void vvp_queue_vec4::push_front(const vvp_vector4_t&value, unsigned max_size)
 {
+      assert(value.size() == word_wid_);
       if (max_size && (queue.size() == max_size)) {
 	    cerr << get_fileline()
 	         << "Warning: push_front(" << value << ") removed "
@@ -1106,6 +1144,18 @@ void vvp_queue_vec4::sort_elems(bool ascending)
 	    std::sort(queue.begin(), queue.end(),
 		      [](const vvp_vector4_t&a, const vvp_vector4_t&b) {
 			    return vec4_lt_unsigned(b, a);
+		      });
+      }
+}
+
+void vvp_queue_vec4::sort_elems_signed(bool ascending)
+{
+      if (ascending) {
+	    std::sort(queue.begin(), queue.end(), vec4_lt_signed);
+      } else {
+	    std::sort(queue.begin(), queue.end(),
+		      [](const vvp_vector4_t&a, const vvp_vector4_t&b) {
+			    return vec4_lt_signed(b, a);
 		      });
       }
 }

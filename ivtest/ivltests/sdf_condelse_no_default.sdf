@@ -1,0 +1,5 @@
+(DELAYFILE (SDFVERSION "3.0") (TIMESCALE 1ps)
+ (CELL (CELLTYPE "plain") (INSTANCE)
+  (DELAY (ABSOLUTE (CONDELSE (IOPATH A Z (19)))
+                   (CONDELSE (IOPATH A Z () ()))
+                   (IOPATH A T (29))))))

@@ -688,7 +688,7 @@ void NetScope::add_module_port_net(NetNet*subport)
 
 
 void NetScope::add_module_port_info( unsigned idx, perm_string name, PortType::Enum ptype,
-                                unsigned long width )
+                                unsigned long width, const NetNet*formal )
 {
       ivl_assert(*this, type_ == MODULE);
       ivl_assert(*this, ports_.size() > idx);
@@ -696,6 +696,14 @@ void NetScope::add_module_port_info( unsigned idx, perm_string name, PortType::E
       info.name = name;
       info.type = ptype;
       info.width = width;
+      info.left = width ? width-1 : 0;
+      info.right = 0;
+      if (formal && formal->name() == name && !formal->unpacked_dimensions() &&
+          formal->packed_dims().size() == 1) {
+            const netrange_t&range = formal->packed_dims().front();
+            info.left = range.get_msb();
+            info.right = range.get_lsb();
+      }
       info.buffer = nullptr;
 }
 
@@ -761,6 +769,14 @@ bool NetScope::time_from_timescale() const
 perm_string NetScope::basename() const
 {
       return name_.peek_name();
+}
+
+bool NetScope::is_constructor() const
+{
+      if (type_ != FUNC || up_ == nullptr || up_->type() != CLASS) return false;
+
+      perm_string name = basename();
+      return name == "new" || name == "new@";
 }
 
 void NetScope::add_event(NetEvent*ev)
@@ -1009,6 +1025,31 @@ const NetScope* NetScope::child_byname(perm_string name) const
 	    return cur->second;
 
       return 0;
+}
+
+NetScope* NetScope::find_virtual_interface(perm_string name)
+{
+      NetScope*res = nullptr;
+      if (is_interface_ && module_name() == name) {
+	    is_virtual_interface_ = true;
+	      // The type of the virtual interface has the default parameter
+	      // values, so its members are looked up in an instance that does
+	      // not override any of them.
+	    bool overridden = false;
+	    for (const auto&cur : parameters) {
+		  if (!cur.second.local_flag && cur.second.val_scope != this)
+			overridden = true;
+	    }
+	    if (!overridden)
+		  res = this;
+      }
+
+      for (const auto&cur : children_) {
+	    if (NetScope*tmp = cur.second->find_virtual_interface(name))
+		  res = tmp;
+      }
+
+      return res;
 }
 
 

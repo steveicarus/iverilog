@@ -297,6 +297,46 @@ void assign_real_event_s::operator delete(void*dptr)
 
 unsigned long count_assign_real_pool(void) { return assignr_heap.pool; }
 
+/*
+ * A non-blocking assignment of an object (class handle) to a variable.
+ * The event keeps a reference to the object until it runs.
+ */
+struct assign_object_event_s  : public event_s {
+      vvp_net_ptr_t ptr;
+      vvp_object_t val;
+      void run_run(void) override;
+      void single_step_display(void) override;
+
+      static void* operator new(size_t);
+      static void operator delete(void*);
+};
+
+void assign_object_event_s::run_run(void)
+{
+      count_assign_events += 1;
+      vvp_send_object(ptr, val, 0);
+}
+
+void assign_object_event_s::single_step_display(void)
+{
+      cerr << "assign_object_event: Propagate val="
+	   << (val.test_nil() ? "null" : "<object>") << endl;
+}
+
+static const size_t ASSIGNO_CHUNK_COUNT = 8192 / sizeof(struct assign_object_event_s);
+static slab_t<sizeof(assign_object_event_s),ASSIGNO_CHUNK_COUNT> assigno_heap;
+
+inline void* assign_object_event_s::operator new (size_t size)
+{
+      assert(size == sizeof(assign_object_event_s));
+      return assigno_heap.alloc_slab();
+}
+
+void assign_object_event_s::operator delete(void*dptr)
+{
+      assigno_heap.free_slab(dptr);
+}
+
 struct assign_array_word_s  : public event_s {
       vvp_array_t mem;
       unsigned adr;
@@ -948,6 +988,16 @@ void schedule_assign_array_word(vvp_array_t mem,
       schedule_event_(cur, delay, SEQ_NBASSIGN);
 }
 
+void schedule_assign_object(vvp_net_ptr_t ptr,
+			    const vvp_object_t&val,
+			    vvp_time64_t delay)
+{
+      struct assign_object_event_s*cur = new struct assign_object_event_s;
+      cur->ptr = ptr;
+      cur->val = val;
+      schedule_event_(cur, delay, SEQ_NBASSIGN);
+}
+
 void schedule_set_vector(vvp_net_ptr_t ptr, const vvp_vector4_t&bit)
 {
       struct assign_vector4_event_s*cur = new struct assign_vector4_event_s(bit);
@@ -1299,6 +1349,7 @@ void schedule_delete(void)
       assign4_heap.delete_pool();
       assign8_heap.delete_pool();
       assignr_heap.delete_pool();
+      assigno_heap.delete_pool();
       array_w_heap.delete_pool();
       array_r_w_heap.delete_pool();
       generic_event_heap.delete_pool();

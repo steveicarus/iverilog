@@ -429,24 +429,24 @@ void vvp_arith_mult::recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
 {
       dispatch_operand_(ptr, bit);
 
-      if (wid_ > 8 * sizeof(int64_t)) {
+      if (wid_ > 8 * sizeof(uint64_t)) {
 	    wide_(ptr);
 	    return ;
       }
 
-      int64_t a;
+      uint64_t a;
       if (! vector4_to_value(op_a_, a, false, true)) {
 	    ptr.ptr()->send_vec4(x_val_, 0);
 	    return;
       }
 
-      int64_t b;
+      uint64_t b;
       if (! vector4_to_value(op_b_, b, false, true)) {
 	    ptr.ptr()->send_vec4(x_val_, 0);
 	    return;
       }
 
-      int64_t val = a * b;
+      uint64_t val = a * b;
       assert(wid_ <= 8*sizeof(val));
 
       vvp_vector4_t vval (wid_);
@@ -655,12 +655,7 @@ vvp_cmp_eqx::vvp_cmp_eqx(unsigned wid)
 {
 }
 
-/*
- * Compare Vector a and Vector b. If in any bit position the a and b
- * bits are known and different, then the result is 0. Otherwise, if
- * there are X/Z bits anywhere in A or B, the result is X. Finally,
- * the result is 1.
- */
+// For casex, X and Z bits in either operand are wildcards.
 void vvp_cmp_eqx::recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
                            vvp_context_t)
 {
@@ -679,11 +674,7 @@ void vvp_cmp_eqx::recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
 	    vvp_bit4_t a = op_a_.value(idx);
 	    vvp_bit4_t b = op_b_.value(idx);
 
-	    if (b == BIT4_X)
-		  continue;
-	    if (b == BIT4_Z)
-		  continue;
-	    if (a != b) {
+	    if (a != b && !bit4_is_xz(a) && !bit4_is_xz(b)) {
 		  res.set_bit(0, BIT4_0);
 		  break;
 	    }
@@ -698,6 +689,7 @@ vvp_cmp_eqz::vvp_cmp_eqz(unsigned wid)
 {
 }
 
+// For casez, Z bits in either operand are wildcards.
 void vvp_cmp_eqz::recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
                            vvp_context_t)
 {
@@ -716,9 +708,7 @@ void vvp_cmp_eqz::recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
 	    vvp_bit4_t a = op_a_.value(idx);
 	    vvp_bit4_t b = op_b_.value(idx);
 
-	    if (b == BIT4_Z)
-		  continue;
-	    if (a != b) {
+	    if (a != b && a != BIT4_Z && b != BIT4_Z) {
 		  res.set_bit(0, BIT4_0);
 		  break;
 	    }

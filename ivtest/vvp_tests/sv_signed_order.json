@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_signed_order.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+	"__comment"     : "signed queue/darray sort, rsort, min and max",
+	"type"          : "CE"
+    }
+}

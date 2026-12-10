@@ -94,6 +94,7 @@ ivl_hold_data
 ivl_hold_data_condition
 ivl_hold_data_condition_kind
 ivl_hold_data_edge
+ivl_hold_data_index
 ivl_hold_file
 ivl_hold_limit
 ivl_hold_lineno
@@ -121,6 +122,7 @@ ivl_logic_name
 ivl_logic_pin
 ivl_logic_pins
 ivl_logic_scope
+ivl_logic_timing_source
 ivl_logic_type
 ivl_logic_udp
 ivl_logic_width
@@ -202,10 +204,13 @@ ivl_path_condit
 ivl_path_condition_key
 ivl_path_condition_text
 ivl_path_delay
+ivl_path_destination_index
 ivl_path_is_condit
 ivl_path_is_parallel
+ivl_path_scalar_source
 ivl_path_scope
 ivl_path_source
+ivl_path_source_bit
 ivl_path_source_negedge
 ivl_path_source_posedge
 
@@ -246,6 +251,8 @@ ivl_recrem_data
 ivl_recrem_data_condition
 ivl_recrem_data_condition_kind
 ivl_recrem_data_edge
+ivl_recrem_delayed_data
+ivl_recrem_delayed_reference
 ivl_recrem_file
 ivl_recrem_lineno
 ivl_recrem_notifier
@@ -256,6 +263,8 @@ ivl_recrem_reference_condition_kind
 ivl_recrem_reference_edge
 ivl_recrem_removal_limit
 ivl_recrem_scope
+ivl_recrem_timecheck_gate
+ivl_recrem_timestamp_gate
 
 ivl_removal_data
 ivl_removal_data_condition
@@ -301,6 +310,7 @@ ivl_scope_lpms
 ivl_scope_lpm
 ivl_scope_mod_module_ports
 ivl_scope_mod_module_port_name
+ivl_scope_mod_module_port_range
 ivl_scope_mod_module_port_type
 ivl_scope_mod_module_port_width
 ivl_scope_mod_module_port_buffer
@@ -339,6 +349,7 @@ ivl_setup_data
 ivl_setup_data_condition
 ivl_setup_data_condition_kind
 ivl_setup_data_edge
+ivl_setup_data_index
 ivl_setup_file
 ivl_setup_limit
 ivl_setup_lineno
@@ -353,6 +364,8 @@ ivl_setuphold_data
 ivl_setuphold_data_condition
 ivl_setuphold_data_condition_kind
 ivl_setuphold_data_edge
+ivl_setuphold_delayed_data
+ivl_setuphold_delayed_reference
 ivl_setuphold_file
 ivl_setuphold_hold_limit
 ivl_setuphold_lineno
@@ -363,10 +376,14 @@ ivl_setuphold_reference_condition_kind
 ivl_setuphold_reference_edge
 ivl_setuphold_scope
 ivl_setuphold_setup_limit
+ivl_setuphold_timecheck_gate
+ivl_setuphold_timestamp_gate
 
 ivl_signal_array_addr_swapped
 ivl_signal_array_base
 ivl_signal_array_count
+ivl_signal_array_lsb
+ivl_signal_array_msb
 ivl_signal_attr
 ivl_signal_attr_cnt
 ivl_signal_attr_val

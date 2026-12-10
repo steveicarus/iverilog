@@ -326,7 +326,7 @@ int __vpiStringParam::vpi_get(int code)
 char*__vpiStringParam::vpi_get_str(int code)
 {
       if (code == vpiFile) {
-	    return simple_set_rbuf_str(file_names[file_idx_]);
+	    return simple_set_rbuf_str(file_name_by_idx(file_idx_));
       }
 
       return generic_get_str(code, scope_, basename_, NULL);
@@ -442,6 +442,20 @@ vpiHandle vpip_make_binary_const(unsigned wid, const char*bits)
       return obj;
 }
 
+/*
+ * Make an unsigned VPI constant that has every bit set to the same
+ * 4-value bit. Callers that only want a fill value don't need to spell
+ * it out as a vector string.
+ */
+vpiHandle vpip_make_binary_const(unsigned wid, vvp_bit4_t val)
+{
+      struct __vpiBinaryConst*obj = new __vpiBinaryConst;
+
+      obj->bits = vvp_vector4_t(wid, val);
+
+      return obj;
+}
+
 vvp_vector4_t vector4_from_text(const char*bits, unsigned wid)
 {
       vvp_vector4_t res (wid);
@@ -527,7 +541,7 @@ int __vpiBinaryParam::vpi_get(int code)
 char*__vpiBinaryParam::vpi_get_str(int code)
 {
       if (code == vpiFile)
-	    return simple_set_rbuf_str(file_names[file_idx_]);
+	    return simple_set_rbuf_str(file_name_by_idx(file_idx_));
 
       return generic_get_str(code, scope_, basename_, NULL);
 }
@@ -759,7 +773,7 @@ int __vpiRealParam::vpi_get(int code)
 char* __vpiRealParam::vpi_get_str(int code)
 {
       if (code == vpiFile)
-            return simple_set_rbuf_str(file_names[file_idx_]);
+            return simple_set_rbuf_str(file_name_by_idx(file_idx_));
 
       return generic_get_str(code, scope_, basename_, NULL);
 }

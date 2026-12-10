@@ -1,0 +1,9 @@
+{
+    "type": "normal",
+    "source": "sdf_path_literal_brackets.v",
+    "iverilog-args": [
+        "-gspecify",
+        "-s",
+        "tb"
+    ]
+}

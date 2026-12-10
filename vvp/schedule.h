@@ -63,6 +63,10 @@ extern void schedule_assign_array_word(vvp_array_t mem,
 				       double val,
 				       vvp_time64_t delay);
 
+extern void schedule_assign_object(vvp_net_ptr_t ptr,
+				   const vvp_object_t&val,
+				   vvp_time64_t delay);
+
 /*
  * Create an event to force the output of a net.
  */

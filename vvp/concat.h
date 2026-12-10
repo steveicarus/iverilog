@@ -1,7 +1,7 @@
 #ifndef IVL_concat_H
 #define IVL_concat_H
 /*
- * Copyright (c) 2004-2025 Stephen Williams (steve@icarus.com)
+ * Copyright (c) 2004-2026 Stephen Williams (steve@icarus.com)
  *
  *    This source code is free software; you can redistribute it
  *    and/or modify it in source code form under the terms of the GNU
@@ -32,12 +32,20 @@
  * output vector) can be worked out. The input vectors must match the
  * expected width.
  */
+inline unsigned concat_input_offset(const unsigned widths[4], unsigned port)
+{
+      unsigned offset = 0;
+      for (unsigned idx = 0; idx < port; ++idx) offset += widths[idx];
+      return offset;
+}
+
 class vvp_fun_concat  : public vvp_net_fun_t, protected vvp_gen_event_s  {
 
     public:
       vvp_fun_concat(unsigned w0, unsigned w1,
 		     unsigned w2, unsigned w3);
       ~vvp_fun_concat() override;
+      unsigned input_offset(unsigned port) const { return concat_input_offset(wid_, port); }
 
       void recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
                      vvp_context_t context) final;
@@ -58,6 +66,7 @@ class vvp_fun_concat8  : public vvp_net_fun_t, protected vvp_gen_event_s {
       vvp_fun_concat8(unsigned w0, unsigned w1,
 		     unsigned w2, unsigned w3);
       ~vvp_fun_concat8() override;
+      unsigned input_offset(unsigned port) const { return concat_input_offset(wid_, port); }
 
       void recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
                      vvp_context_t context) final;

@@ -1,0 +1,10 @@
+(DELAYFILE (SDFVERSION "3.0") (TIMESCALE 1ps)
+  (CELL (CELLTYPE "qualified_ff") (INSTANCE recovered) (TIMINGCHECK
+    (SETUPHOLD (posedge D) (COND EN (posedge C)) (20) (-4))
+    (SETUP (posedge D) (COND EN (posedge C)) (3))))
+  (CELL (CELLTYPE "qualified_ff") (INSTANCE restored) (TIMINGCHECK
+    (SETUPHOLD (posedge D) (COND EN (posedge C)) (20) (-4))
+    (SETUP (posedge D) (COND EN (posedge C)) (3))
+    (SETUPHOLD (posedge D) (COND EN (posedge C)) (25) (-6))))
+  (CELL (CELLTYPE "qualified_ff") (INSTANCE held) (TIMINGCHECK
+    (SETUPHOLD (posedge D) (COND EN (posedge C)) (20) (-4)))))

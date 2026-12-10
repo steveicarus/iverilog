@@ -466,6 +466,54 @@ static int show_stmt_assign_nb_real(ivl_statement_t net)
       return 0;
 }
 
+/*
+ * A non-blocking assignment to a class handle variable. The handle is
+ * evaluated now and stored into the variable when the assignment
+ * matures.
+ */
+static int show_stmt_assign_nb_object(ivl_statement_t net)
+{
+      ivl_lval_t lval = ivl_stmt_lval(net, 0);
+      ivl_signal_t sig = ivl_lval_sig(lval);
+      ivl_expr_t del = ivl_stmt_delay_expr(net);
+      uint64_t delay = 0;
+      int errors;
+
+      assert(ivl_stmt_lvals(net) == 1);
+      assert(sig && ivl_signal_dimensions(sig) == 0);
+      assert(ivl_lval_property_idx(lval) < 0);
+
+      if (del && (ivl_expr_type(del) == IVL_EX_DELAY)) {
+	    assert(number_is_immediate(del, 64, 0));
+	    delay = ivl_expr_delay_val(del);
+	    del = 0;
+      }
+
+      errors = draw_eval_object(ivl_stmt_rval(net));
+
+      if (ivl_stmt_nevent(net)) {
+	    fprintf(vvp_out, "    %%assign/obj/e v%p_0;\n", sig);
+      } else if (del || delay > UINT64_C(0xffffffff)) {
+	      /* The %assign/obj can only take a 32 bit constant delay.
+	         Anything else goes through an index register. */
+	    int delay_index = allocate_word();
+	    if (del) {
+		  draw_eval_expr_into_integer(del, delay_index);
+	    } else {
+		  fprintf(vvp_out, "    %%ix/load %d, %lu, %lu;\n", delay_index,
+		          (unsigned long)(delay % UINT64_C(0x100000000)),
+		          (unsigned long)(delay / UINT64_C(0x100000000)));
+	    }
+	    fprintf(vvp_out, "    %%assign/obj/d v%p_0, %d;\n", sig, delay_index);
+	    clr_word(delay_index);
+      } else {
+	    fprintf(vvp_out, "    %%assign/obj v%p_0, %lu;\n", sig,
+	            (unsigned long)delay);
+      }
+
+      return errors;
+}
+
 static int show_stmt_assign_nb(ivl_statement_t net)
 {
       ivl_lval_t lval;
@@ -527,6 +575,9 @@ static int show_stmt_assign_nb(ivl_statement_t net)
 
 	/* Detect special cases that are handled elsewhere. */
       lval = ivl_stmt_lval(net,0);
+      if (ivl_lval_data_type(lval) == IVL_VT_CLASS)
+	    return show_stmt_assign_nb_object(net);
+
       if ((sig = ivl_lval_sig(lval))) {
 	    switch (ivl_signal_data_type(sig)) {
 		case IVL_VT_REAL:
@@ -1819,6 +1870,20 @@ static int show_reverse_method(ivl_statement_t net)
       return 0;
 }
 
+/* True when the queue/darray element type is a signed vector. */
+static int queue_element_is_signed(ivl_type_t arr_type)
+{
+      ivl_variable_type_t bt = ivl_type_base(arr_type);
+      if (bt != IVL_VT_QUEUE && bt != IVL_VT_DARRAY) return 0;
+
+      ivl_type_t elem = ivl_type_element(arr_type);
+      if (elem == 0) return 0;
+
+      bt = ivl_type_base(elem);
+      if (bt != IVL_VT_BOOL && bt != IVL_VT_LOGIC) return 0;
+      return ivl_type_signed(elem);
+}
+
 static int show_array_order_method(ivl_statement_t net, const char*descr,
 				   const char*op_signal, const char*op_prop)
 {
@@ -1826,6 +1891,10 @@ static int show_array_order_method(ivl_statement_t net, const char*descr,
 
       unsigned parm_count = ivl_stmt_parm_count(net);
       if (parm_count != 1) return 1;
+
+      /* sort/rsort order signed elements by their signed value. */
+      int sorted = (strncmp(op_signal, "%sort", 5) == 0 ||
+		    strncmp(op_signal, "%rsort", 6) == 0);
 
       ivl_expr_t parm = ivl_stmt_parm(net, 0);
       if (ivl_expr_type(parm) == IVL_EX_PROPERTY) {
@@ -1836,15 +1905,17 @@ static int show_array_order_method(ivl_statement_t net, const char*descr,
 	    ivl_variable_type_t bt = ivl_type_base(arr_type);
 	    if (bt != IVL_VT_QUEUE && bt != IVL_VT_DARRAY) return 1;
 
+	    int is_signed = sorted && queue_element_is_signed(arr_type);
 	    fprintf(vvp_out, "    %%load/obj v%p_0;\n", clas);
-	    fprintf(vvp_out, "    %s %u;\n", op_prop, pidx);
+	    fprintf(vvp_out, "    %s%s %u;\n", op_prop, is_signed ? "/s" : "", pidx);
 	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
 	    return 0;
       }
 
       assert(ivl_expr_type(parm) == IVL_EX_SIGNAL);
       ivl_signal_t var = ivl_expr_signal(parm);
-      fprintf(vvp_out, "    %s v%p_0;\n", op_signal, var);
+      int is_signed = sorted && queue_element_is_signed(ivl_signal_net_type(var));
+      fprintf(vvp_out, "    %s%s v%p_0;\n", op_signal, is_signed ? "/s" : "", var);
       return 0;
 }
 
@@ -2042,9 +2113,156 @@ static int show_ref_bind(ivl_statement_t net)
       return rc;
 }
 
+/*
+ * Accesses to the members of an interface through a virtual interface
+ * handle. The instruction operands are the member name and the file
+ * and line of the access, for the run time error on a null handle.
+ */
+static void show_vif_operands(const char*opcode, ivl_expr_t name,
+			      const char*file, unsigned lineno)
+{
+      fprintf(vvp_out, "    %%%s \"%s\", %u, %u;\n", opcode,
+	      ivl_expr_string(name), ivl_file_table_index(file), lineno);
+}
+
+/*
+ * Read a member: $ivl_vif$load(<handle>, <member>). The value is pushed
+ * onto the stack of the member's type.
+ */
+int draw_vif_load(ivl_expr_t expr)
+{
+      if (strcmp(ivl_expr_name(expr), "$ivl_vif$load") != 0)
+	    return 0;
+
+      draw_eval_object(ivl_expr_parm(expr, 0));
+      show_vif_operands("load/vif", ivl_expr_parm(expr, 1),
+			ivl_expr_file(expr), ivl_expr_lineno(expr));
+      return 1;
+}
+
+/*
+ * The delay of a nonblocking write is a 64 bit value on the vector
+ * stack.
+ */
+static void draw_vif_delay(ivl_expr_t delay)
+{
+      if (ivl_expr_value(delay) == IVL_VT_REAL) {
+	    draw_eval_real(delay);
+	    fprintf(vvp_out, "    %%cvt/vr 64;\n");
+      } else {
+	    draw_eval_vec4(delay);
+	    if (ivl_expr_width(delay) != 64)
+		  fprintf(vvp_out, "    %%pad/u 64;\n");
+      }
+}
+
+/*
+ * Write a member:
+ *   $ivl_vif$store(<handle>, <member>, <value>, <offset> [, <delay>])
+ *   $ivl_vif$assign(<handle>, <member>, <value>, <offset>, <delay>)
+ * The offset is the canonical offset of the part of a vector member
+ * that is written, and null for a real or string member. A blocking
+ * write with a delay evaluates the value and the offset, then waits.
+ * The handle is evaluated last.
+ *
+ * Wait for members:
+ *   $ivl_vif$wait(<handle>, <member>, <edge> {, <handle>, <member>, <edge>})
+ * The edge is 0 for any change, 1 for posedge, 2 for negedge and 3 for
+ * edge.
+ */
+static int show_vif_access(ivl_statement_t net)
+{
+      const char*stmt_name = ivl_stmt_name(net);
+      const char*file = ivl_stmt_file(net);
+      unsigned lineno = ivl_stmt_lineno(net);
+      unsigned nparms = ivl_stmt_parm_count(net);
+
+      show_stmt_file_line(net, "Virtual interface member access.");
+
+      if (strcmp(stmt_name, "$ivl_vif$wait") == 0) {
+	    for (unsigned idx = 0 ; idx + 2 < nparms ; idx += 3) {
+		  draw_eval_object(ivl_stmt_parm(net, idx));
+		  draw_eval_vec4(ivl_stmt_parm(net, idx+2));
+		  show_vif_operands("event/vif", ivl_stmt_parm(net, idx+1),
+				    file, lineno);
+	    }
+	    fprintf(vvp_out, "    %%wait/vif;\n");
+	    return 0;
+      }
+
+	/* A real or string member has a null offset. */
+      ivl_expr_t value = ivl_stmt_parm(net, 2);
+      ivl_expr_t offset = ivl_stmt_parm(net, 3);
+      if (ivl_expr_type(offset) != IVL_EX_NULL) {
+	    draw_eval_vec4(value);
+	    draw_eval_vec4(offset);
+      } else if (ivl_expr_value(value) == IVL_VT_REAL) {
+	    draw_eval_real(value);
+      } else {
+	    draw_eval_string(value);
+      }
+
+      if (strcmp(stmt_name, "$ivl_vif$assign") == 0) {
+	    draw_vif_delay(ivl_stmt_parm(net, 4));
+	    draw_eval_object(ivl_stmt_parm(net, 0));
+	    show_vif_operands("assign/vif", ivl_stmt_parm(net, 1), file, lineno);
+	    return 0;
+      }
+
+      if (nparms > 4) {
+	    int use_idx = allocate_word();
+	    draw_expr_into_idx(ivl_stmt_parm(net, 4), use_idx);
+	    fprintf(vvp_out, "    %%delayx %d;\n", use_idx);
+	    clr_word(use_idx);
+      }
+
+      draw_eval_object(ivl_stmt_parm(net, 0));
+      show_vif_operands("store/vif", ivl_stmt_parm(net, 1), file, lineno);
+      return 0;
+}
+
+/*
+ * The event of a class object is a property of the object. Put the
+ * object on the object stack and either trigger its event, or wait for
+ * it. The thread that waits keeps the event on its stack until it wakes
+ * up.
+ */
+static int show_class_event(ivl_statement_t net, bool is_wait)
+{
+      show_stmt_file_line(net, is_wait ? "Wait for the event of an object."
+				       : "Trigger the event of an object.");
+
+      if (ivl_stmt_parm_count(net) != 1)
+	    return 1;
+
+      ivl_expr_t parm = ivl_stmt_parm(net, 0);
+      assert(ivl_expr_type(parm) == IVL_EX_PROPERTY);
+      assert(ivl_expr_value(parm) == IVL_VT_EVENT);
+
+      fprintf(vvp_out, "    %%load/obj v%p_0;\n", ivl_expr_signal(parm));
+
+      if (is_wait) {
+	    fprintf(vvp_out, "    %%wait/obj %d;\n", ivl_expr_property_idx(parm));
+	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
+      } else {
+	    fprintf(vvp_out, "    %%event/obj %d;\n", ivl_expr_property_idx(parm));
+      }
+
+      return 0;
+}
+
 static int show_system_task_call(ivl_statement_t net)
 {
       const char*stmt_name = ivl_stmt_name(net);
+
+      if (strncmp(stmt_name,"$ivl_vif$",9) == 0)
+	    return show_vif_access(net);
+
+      if (strcmp(stmt_name,"$ivl_class_event$trigger") == 0)
+	    return show_class_event(net, false);
+
+      if (strcmp(stmt_name,"$ivl_class_event$wait") == 0)
+	    return show_class_event(net, true);
 
       if (strcmp(stmt_name,"$ivl_ref_bind") == 0)
 	    return show_ref_bind(net);

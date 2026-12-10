@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_and_or_xor_with.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+	"__comment"     : "SystemVerilog reduction methods and/or/xor with a with clause",
+	"type"          : "CE"
+    }
+}

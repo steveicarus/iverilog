@@ -1,0 +1,12 @@
+{
+    "type"          : "EF",
+    "source"        : "sv_vif_null.v",
+    "iverilog-args" : [ "-g2012" ],
+    "gold"          : "sv_vif_null",
+    "vlog95" : {
+        "__comment"     : "Virtual interfaces are not translated",
+        "type"          : "CE",
+        "iverilog-args" : [ "-pallowsigned=1" ],
+	"gold"          : ""
+    }
+}

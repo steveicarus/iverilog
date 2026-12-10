@@ -1,0 +1,10 @@
+{
+    "type": "normal",
+    "source": "sdf_condelse_no_default.v",
+    "iverilog-args": [
+        "-gspecify",
+        "-s",
+        "tb"
+    ],
+    "gold": "sdf_condelse_no_default"
+}

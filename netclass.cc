@@ -236,6 +236,18 @@ NetNet* netclass_t::find_static_property(perm_string name) const
       return nullptr;
 }
 
+NetEvent* netclass_t::find_static_event(perm_string name) const
+{
+      NetEvent *eve = class_scope_->find_event(name);
+      if (eve)
+	    return eve;
+
+      if (super_)
+	    return super_->find_static_event(name);
+
+      return nullptr;
+}
+
 bool netclass_t::test_scope_is_method(const NetScope*scope) const
 {
       while (scope && scope != class_scope_) {

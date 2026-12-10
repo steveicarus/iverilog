@@ -1,0 +1,5 @@
+ivltests/br_gh1848b.v:11: sorry: Non-blocking assignment of a class handle to a class property or an array element is not supported.
+ivltests/br_gh1848b.v:11: Unable to elaborate statement in task $unit.H.set at ivltests/br_gh1848b.v:10.
+ivltests/br_gh1848b.v:23: sorry: Non-blocking assignment of a class handle to a class property or an array element is not supported.
+ivltests/br_gh1848b.v:24: sorry: Non-blocking assignment of a class handle to a class property or an array element is not supported.
+3 error(s) during elaboration.

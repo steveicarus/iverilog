@@ -719,37 +719,38 @@ static void add_vpi_call_error(vpi_call_error_type type, const char *name,
 void print_vpi_call_errors()
 {
       for (unsigned idx = 0; idx < vpi_call_error_num; idx += 1) {
+	    const char*file = file_name_by_idx(vpi_call_error_lst[idx].file_idx);
 	    switch (vpi_call_error_lst[idx].type) {
 		case VPI_CALL_NO_DEF:
 		  fprintf(stderr, "%s:%d: Error: System task/function %s() is "
 		                  "not defined by any module.\n",
-		                  file_names[vpi_call_error_lst[idx].file_idx],
+		                  file,
 		                  (int)vpi_call_error_lst[idx].lineno,
 		                  vpi_call_error_lst[idx].name);
 		  break;
 		case VPI_CALL_TASK_AS_FUNC:
 		  fprintf(stderr, "%s:%d: Error: %s() is a system task, it "
 			          "cannot be called as a function.\n",
-		                  file_names[vpi_call_error_lst[idx].file_idx],
+		                  file,
 		                  (int)vpi_call_error_lst[idx].lineno,
 		                  vpi_call_error_lst[idx].name);
 		  break;
 		case VPI_CALL_FUNC_AS_TASK:
 		  fprintf(stderr, "%s:%d: Error: %s() is a system function, it "
 			          "cannot be called as a task.\n",
-		                  file_names[vpi_call_error_lst[idx].file_idx],
+		                  file,
 		                  (int)vpi_call_error_lst[idx].lineno,
 		                  vpi_call_error_lst[idx].name);
 		  break;
 		case VPI_CALL_FUNC_AS_TASK_WARN:
                  fprintf(stderr, "%s:%d: Warning: Calling system function "
                                  "%s() as a task.\n",
-		                  file_names[vpi_call_error_lst[idx].file_idx],
+		                  file,
 		                  (int)vpi_call_error_lst[idx].lineno,
 		                  vpi_call_error_lst[idx].name);
                  fprintf(stderr, "%s:%d:          The functions return "
                                  "value will be ignored.\n",
-                                 file_names[vpi_call_error_lst[idx].file_idx],
+                                 file,
                                  (int)vpi_call_error_lst[idx].lineno);
 		  break;
 	    }

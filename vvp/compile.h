@@ -34,6 +34,20 @@
 extern std::vector<const char*> file_names;
 
 /*
+ * Look up a file name by its index. The index is read from the input
+ * file, so it may be out of range. Fall back to the "N/A" entry in
+ * that case, which is also what the code generator emits when it has
+ * no file information.
+ */
+inline const char* file_name_by_idx(unsigned idx)
+{
+      if (idx < file_names.size())
+	    return file_names[idx];
+
+      return "N/A";
+}
+
+/*
  * The functions described here are the compile time support
  * functions. Various bits of the compile process are taken care of
  * here. What is called when is mostly controlled by the parser.
@@ -231,10 +245,10 @@ extern void compile_latch(char*label, unsigned width,
 			  struct symb_s arg_d,
 			  struct symb_s arg_e);
 
-extern void compile_enum2_type(char*label, long width, bool signed_flag,
-			      std::list<struct enum_name_s>*names);
-extern void compile_enum4_type(char*label, long width, bool signed_flag,
-			      std::list<struct enum_name_s>*names);
+extern void compile_enum2state_type(char*label, long width, bool signed_flag,
+                                    std::list<struct enum_name_s>*names);
+extern void compile_enum4state_type(char*label, long width, bool signed_flag,
+                                    std::list<struct enum_name_s>*names);
 
 struct __vpiModPath;
 extern __vpiModPath* compile_modpath(char*label,
@@ -529,7 +543,7 @@ extern void compile_var_queue(char*label, char*name, unsigned size);
  * nets connected through module ports.
  */
 
-extern void compile_port_info( unsigned index, int vpi_port_type, unsigned width, const char *name, char* buffer );
+extern void compile_port_info( unsigned index, int vpi_port_type, unsigned width, const char *name, char* buffer, bool ascending, int right );
 
 
 /*
@@ -583,9 +597,11 @@ extern void compile_tchk_recrem(unsigned file_idx, unsigned lineno,
                                    char* reference_condition = nullptr,
                                    uint64_t reference_condition_value = 1,
                                    char* data_condition = nullptr,
-                                   uint64_t data_condition_value = 1);
+                                   uint64_t data_condition_value = 1,
+                                   char* stamp = nullptr, char* enable = nullptr);
 
 // SETUPHOLD records preserve reference/data and setup/hold order.
+extern void compile_tchk_delay(char*label, struct symb_s source);
 extern void compile_tchk_setuphold(unsigned file_idx, unsigned lineno,
                                    char* reference_edge_text, struct symb_s reference,
                                    char* data_edge_text, struct symb_s data,
@@ -594,7 +610,8 @@ extern void compile_tchk_setuphold(unsigned file_idx, unsigned lineno,
                                    char* reference_condition = nullptr,
                                    uint64_t reference_condition_value = 1,
                                    char* data_condition = nullptr,
-                                   uint64_t data_condition_value = 1);
+                                   uint64_t data_condition_value = 1,
+                                   char* stamp = nullptr, char* enable = nullptr);
 
 // Standalone checks use normalized reference/data order.
 extern void compile_tchk_two_event(int kind, unsigned file_idx, unsigned lineno,

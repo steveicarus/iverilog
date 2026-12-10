@@ -1,0 +1,6 @@
+{
+    "type": "normal",
+    "source": "recrem_signed_window_recovery.v",
+    "iverilog-args": ["-g2012", "-gspecify", "-Ttyp", "-s", "tb"],
+    "vpi-sources": ["vpi/recrem_audit.c"]
+}

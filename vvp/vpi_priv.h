@@ -450,7 +450,7 @@ class vpiPortInfo  : public __vpiHandle {
                     int vpi_direction,
                     unsigned width,
                     const char *name,
-                    char* buffer );
+                    char* buffer, bool ascending, int right );
       ~vpiPortInfo() override;
 
       int get_type_code(void) const override { return vpiPort; }
@@ -465,6 +465,7 @@ class vpiPortInfo  : public __vpiHandle {
       vvp_net_t* get_port(void) const { return ref_; }
       vpiHandle vpi_iterate(int code) override;
 
+      vpiHandle vpi_index(int idx) override;
       std::vector<vpiPortBitInfo*> port_bits_;
 
     private:
@@ -472,6 +473,8 @@ class vpiPortInfo  : public __vpiHandle {
       unsigned  index_;
       int       direction_;
       unsigned  width_;
+      bool ascending_;
+      int right_;
       const char *name_;
       vvp_net_t *ref_;
 };
@@ -529,6 +532,7 @@ struct __vpiModPathTerm : public __vpiHandle {
 
 struct __vpiModPathSrc : public __vpiHandle {
       __vpiModPathSrc();
+      bool ifnone = false;
       std::string sdf_condition;
       int get_type_code(void) const override;
       int vpi_get(int code) override;
@@ -632,6 +636,10 @@ extern struct __vpiInterModPath* vpip_make_intermodpath(
       bool port1_has_index, int port1_bit_index,
       bool port2_has_index, int port2_bit_index);
 extern vpiHandle vpip_make_intermodpath_iterator(void);
+/* True if the ports have a direct packed connection. An unconnected pair
+ * of bits on that connection is reported without changing the circuit. */
+extern bool vpip_direct_intermodpath_bit(vpiPortInfo*source, vpiPortInfo*receiver,
+                                         unsigned from, unsigned to, vpiHandle&result);
 
 /* Unconditional timing checks and their borrowed signal terminals. */
 class vvp_fun_tchk_width;
@@ -764,6 +772,8 @@ class __vpiTchkRecRem : public __vpiHandle {
       vpiHandle reference_, data_, notifier_;
       vpiHandle reference_condition_, data_condition_;
       unsigned reference_condition_mode_, data_condition_mode_;
+      vpiHandle stamp_ = nullptr, enable_ = nullptr;
+      bool stamp_constant_ = true, enable_constant_ = true;
     private:
       __vpiScope* scope_;
       unsigned file_idx_, lineno_;
@@ -790,6 +800,8 @@ class __vpiTchkSetupHold : public __vpiHandle {
       vpiHandle reference_, data_, notifier_;
       vpiHandle reference_condition_, data_condition_;
       unsigned reference_condition_mode_, data_condition_mode_;
+      vpiHandle stamp_ = nullptr, enable_ = nullptr;
+      bool stamp_constant_ = true, enable_constant_ = true;
     private:
       __vpiScope* scope_;
       unsigned file_idx_, lineno_;
@@ -817,6 +829,7 @@ class __vpiNamedEvent : public __vpiHandle {
 
       int get_type_code(void) const override;
       __vpiScope*get_scope(void) const { return scope_; }
+      const char*get_name(void) const { return name_; }
       int vpi_get(int code) override;
       char* vpi_get_str(int code) override;
       vpiHandle vpi_put_value(p_vpi_value val, int flags) override;
@@ -893,6 +906,7 @@ class __vpiBaseVar : public __vpiHandle {
 #endif
 
       inline vvp_net_t* get_net() const { return net_; }
+      inline const char* get_name() const { return name_; }
 
     protected:
       __vpiScope* scope_;
@@ -1193,6 +1207,7 @@ struct __vpiBinaryConst : public __vpiHandle {
 };
 
 vpiHandle vpip_make_binary_const(unsigned wid, const char*bits);
+vpiHandle vpip_make_binary_const(unsigned wid, vvp_bit4_t val);
 vpiHandle vpip_make_binary_param(const char*name, const vvp_vector4_t&bits,
 				 bool signed_flag, bool local_flag,
 				 long file_idx, long lineno);

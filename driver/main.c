@@ -410,11 +410,19 @@ static int t_preprocess_only(void)
       }
 
       if (rc != 0) {
+#ifdef __MINGW32__  /* MinGW just returns the exit status, so return it! */
+	    if (rc > 0) {
+		  fprintf(stderr, "errors preprocessing Verilog program.\n");
+		  free(cmd);
+		  return rc;
+	    }
+#else
 	    if (WIFEXITED(rc)) {
 		  fprintf(stderr, "errors preprocessing Verilog program.\n");
 		  free(cmd);
 		  return WEXITSTATUS(rc);
 	    }
+#endif
 
 	    fprintf(stderr, "Command signaled: %s\n", cmd);
 	    free(cmd);

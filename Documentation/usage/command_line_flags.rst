@@ -137,9 +137,10 @@ These flags affect the general behavior of the compiler.
     unconditional lists equivalent to ``posedge`` or ``negedge``. VVP runs
     these checks and vlog95 emits them. The stub target displays WIDTH for
     debugging. SDF annotation refusals are reported as
-    diagnostics and do not necessarily change the process exit code. Hot
-    reannotation and general four-state timing-check behavior are not qualified
-    by these finite implementations.
+    diagnostics and do not necessarily change the process exit code.
+    Changing a WIDTH or PERIOD limit through SDF between the two edges
+    of a measurement has not been verified.
+    General four-state timing-check behavior remains unverified.
 
     VVP also implements local scalar ``$setup``, ``$hold``, ``$setuphold``,
     ``$recovery``, ``$removal`` and ``$recrem`` checks with finite nonnegative
@@ -148,18 +149,110 @@ These flags affect the general behavior of the compiler.
     ``&&&`` qualifier: a bare signal, ``signal === 1'b0``, or
     ``signal === 1'b1``.
 
-    In scalar ``$setuphold`` and ``$recrem`` declarations, optional delayed
-    reference and data terminals receive zero-delay copies. Supplying the
-    optional timestamp condition or timecheck condition produces a warning
-    and skips that check. The delayed terminals still drive the cell.
-    Other supported checks remain active and can be annotated.
-    Signed combined timing checks are
-    approximate: a negative HDL limit, or a negative SDF component applied
-    to a combined check, is diagnosed and treated as zero. Standalone checks
-    require nonnegative HDL limits. A negative SDF limit on a matching
-    standalone check reports an SDF error and sets its limit to zero. An
-    unmatched SDF timing check reports an SDF error and annotation continues
-    with the next record.
+    In scalar ``$setuphold`` and ``$recrem`` declarations, a delayed terminal
+    can be a local scalar net or a constant bit of a one-dimensional packed
+    net. Declarations sharing a destination bit must use the same source.
+    Nonnegative scalar ``$setuphold`` and ``$recrem`` checks accept separate
+    optional timestamp and timecheck conditions. A local scalar or one-bit
+    literal equal to 1 enables the corresponding operation. The timestamp
+    condition records the event; the timecheck condition compares the event
+    with the opposite history. Named delayed terminals continue to drive the
+    cell when either condition is false. Other expressions and signed HDL
+    limits with optional conditions produce a warning and skip that check.
+
+    A scalar ``$setuphold`` can use a negative HOLD declared in HDL or
+    back-annotated from SDF at the start of simulation. When either event
+    has an ``&&&`` qualifier, both events must specify a posedge or negedge.
+    Each qualifier is sampled on its own event:
+    the reference at the original clock and the data at delayed delivery.
+    Changes to a qualifier do not cancel the functional data transfer.
+    Checks on the same local data source share one delayed-data
+    stream in that instance. The reference stays at its original time. VVP
+    quantizes the limits to the module precision, then shifts the data by
+    the largest negative HOLD magnitude plus one global simulation tick.
+    Every enabled participant must admit that shift with positive remaining
+    SETUP. Diagnostics measure intervals on the delivered signals.
+    Scaled-real VPI reads return the signed HOLD and unsigned tick reads
+    return zero for that component.
+
+    When the rounded HOLD is negative and its magnitude is at least SETUP,
+    HDL elaboration and SDF annotation report an error and use zero for HOLD.
+    A partial SDF entry is checked with the retained value of the other
+    component. For example, replacing SETUP in 120/-60 ps with 50 ps
+    requests 50/0 ps. A 0/0 check cannot trigger a violation.
+    For a signed window, the endpoints are excluded. Its ability to trigger
+    depends on the global simulation precision after the limits have been
+    rounded at the cell precision. If just one global tick separates the
+    endpoints, no event fits strictly inside. VVP currently cannot choose
+    an interior tick for the delayed data in that case.
+
+    Apply the signed limits at simulation time zero, before any participating
+    check sees a selected reference edge. To change the shift, apply the
+    limits before a named delayed-data terminal delivers a non-X value or
+    queues a transition. With implicit delayed data, VVP can still deliver one
+    time-zero binary initialization at the new shift if its earlier value
+    has populated only the internal timing history. For separate SDF
+    entries that start from HDL 0/0, apply the
+    positive SETUP before the negative HOLD, or supply both in a single
+    SETUPHOLD entry. A negative HOLD of at least one tick applied first
+    gives a negative window at SETUP zero, so both limits stay at zero.
+    When several checks on a shared data signal start with small positive
+    limits, set each participating SETUP to a feasible value before writing
+    negative HOLDs. Each write uses the other checks' current limits.
+    A write that cannot configure
+    the shared stream reports a diagnostic and
+    preserves that object's previous limits. Other timing roles on the
+    raw data source can preclude a shift.
+
+    For static HDL with negative SETUP, unconditional scalar ``$setuphold``
+    checks on the same local reference can share a delayed clock. Its delay
+    is the largest quantized negative SETUP magnitude plus one global tick.
+    Data stays at its original time. For a clock delay *r*, each active
+    check must admit the limits ``SETUP + r`` and ``HOLD - r`` with both
+    positive. A peer with just one zero limit retains its original event
+    ordering. If the checks or other timing roles on that clock preclude
+    a shared delay, VVP reports the zero-SETUP approximation and keeps the
+    original clock. When the rounded negative SETUP magnitude reaches or
+    exceeds HOLD, elaboration retains the zero-SETUP approximation.
+    Scaled-real VPI reads preserve the signed SETUP.
+    Unsigned tick reads give zero for that component.
+
+    SDF and VPI cannot replace a statically bound negative SETUP. Other
+    declarations on the clock can receive nonnegative replacements
+    compatible with its delay.
+
+    A scalar asynchronous flip-flop can also use a static HDL
+    ``$recrem`` with one negative limit. The supported connection has two
+    unconditional ``$setuphold`` checks on opposite data edges of one
+    signal, a rising clock shared with the ``$recrem``, and a rising
+    asynchronous release. The ``$recrem`` must name both delayed terminals.
+    For negative recovery, VVP delays the clock and adds the same shift to
+    the delayed data. For negative removal it delays the asynchronous
+    control. The functional cell can sample these same delayed terminals.
+    The static group must admit strictly positive check windows in the
+    delivered coordinates. If another check occupies the clock or the
+    asynchronous input, or if no such shift fits, VVP reports the
+    zero approximation and preserves the surviving limit.
+
+    For a falling-clock pair of scalar ``$setuphold`` checks and a rising
+    asynchronous release, a static negative REMOVAL can instead delay the
+    named control alone. The clock, data and SETUPHOLD conditions retain
+    their own timing. WIDTH checks sharing the control measure the delivered
+    pulse and sample their own conditions at its edges. Clock WIDTH checks
+    continue to use the original clock. An incompatible timing role on
+    either input retains the zero approximation.
+
+    Scaled-real VPI reads of the bound ``$recrem`` return its signed
+    limits. Unsigned tick reads return zero for the negative component.
+    Attempting to replace this bound pair through SDF or VPI reports an
+    error and preserves the previous values. On an ordinary combined
+    object, a negative SETUP or negative RECOVERY/REMOVAL supplied by SDF
+    still receives a diagnostic and a zero approximation. Standalone checks require nonnegative
+    HDL limits. If a negative SDF limit matches a ``$setup``, ``$hold``,
+    ``$recovery`` or ``$removal`` check, the annotator reports an SDF error and
+    sets the limit to zero. For WIDTH and PERIOD, it reports an SDF error
+    and retains the previous limit. An unmatched SDF timing check reports
+    an SDF error and annotation continues with the next record.
 
   * std-include/no-std-include
 

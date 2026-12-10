@@ -1,0 +1,13 @@
+{
+    "type": "normal",
+    "source": "sdf_condelse.v",
+    "iverilog-args": [
+        "-gspecify",
+        "-s",
+        "tb"
+    ],
+    "vpi-sources": [
+        "vpi/sdf_condelse.c"
+    ],
+    "gold": "sdf_condelse"
+}

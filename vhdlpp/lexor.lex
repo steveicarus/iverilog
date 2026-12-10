@@ -60,7 +60,7 @@ static char* escape_apostrophe_and_dup(const char* text);
 
 static double make_double_from_based(char* text);
 static int64_t make_long_from_based(char* text);
-static char* make_bitstring_literal(const char*text);
+static char* make_bitstring_literal(const char*text, const YYLTYPE&loc);
 
 static int64_t lpow(int64_t left, int64_t right);
 static unsigned short short_from_hex_char(char ch);
@@ -185,7 +185,7 @@ time			{integer}{W}*([fFpPnNuUmM]?[sS])
 }
 
 {integer}?[sSuU]?[xXbBoOdD]\"[^\"]+\" {
-      yylval.text = make_bitstring_literal(yytext);
+      yylval.text = make_bitstring_literal(yytext, yylloc);
       return BITSTRING_LITERAL;
 }
 
@@ -462,7 +462,7 @@ static char*make_bitstring_hex(int width_prefix, bool sflag, bool,
 			       const char*src)
 {
       int src_len = strlen(src);
-      if (width_prefix <= 0)
+      if (width_prefix < 0)
 	    width_prefix = 4*src_len;
 
       char*res = new char[width_prefix+1];
@@ -527,7 +527,7 @@ static char*make_bitstring_dec(int, bool, bool, const char*)
       return 0;
 }
 
-static char* make_bitstring_literal(const char*text)
+static char* make_bitstring_literal(const char*text, const YYLTYPE&loc)
 {
       int width_prefix = -1;
       const char*cp = text;
@@ -545,6 +545,17 @@ static char* make_bitstring_literal(const char*text)
           --len;
 	    }
       } else {
+	    width_prefix = -1;
+      }
+
+	// A length of zero asks for a null bit string value. VHDL-2008
+	// 15.8 only allows that if every character removed from the
+	// expanded string is a '0', and nothing downstream of here can
+	// represent a null bit vector anyhow, so reject the literal and
+	// carry on with the natural width.
+      if (width_prefix == 0) {
+	    errormsg(loc, "A bit string literal with a length of zero (%s)"
+		     " is not supported.\n", text);
 	    width_prefix = -1;
       }
 

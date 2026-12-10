@@ -5,7 +5,7 @@
 
 %{
 /*
- * Copyright (c) 2007-2019 Stephen Williams (steve@icarus.com)
+ * Copyright (c) 2007-2026 Stephen Williams (steve@icarus.com)
  *
  *    This source code is free software; you can redistribute it
  *    and/or modify it in source code form under the terms of the GNU
@@ -26,6 +26,7 @@
 # include  "sdf_priv.h"
 # include  "sdf_parse_priv.h"
 # include  "sdf_parse.h"
+# include  "vpi_user.h"
 # include  <stdlib.h>
 # include  <string.h>
 # include  <strings.h>
@@ -87,7 +88,11 @@ static int yywrap(void)
       return REAL_NUMBER;
 }
 
-([a-zA-Z_]|(\\[^ \t\b\f\r\n]))([a-zA-Z0-9$_]|(\\[^ \t\b\f\r\n]))* {
+  /* An escaped character must be printable (IEEE 1800-2023 section 5.6.1), so
+     a backslash followed by a control character is not an identifier and is
+     reported as a syntax error. A NUL byte used to match here, and it then
+     terminated the copied identifier and left a trailing backslash behind. */
+([a-zA-Z_]|(\\[^\000-\040\177]))([a-zA-Z0-9$_]|(\\[^\000-\040\177]))* {
       return lookup_keyword(yytext);
 }
 
@@ -217,9 +222,10 @@ static void destroy_sdf_lexor(void)
 # endif
 }
 
-extern int sdfparse(void);
 void sdf_process_file(FILE*fd, const char*path)
 {
+      struct sdf_parse_progress progress = {0, 0};
+      int status;
       yyrestart(fd);
       sdflloc.first_line = 1;
       sdflloc.first_column = 1;
@@ -227,7 +233,16 @@ void sdf_process_file(FILE*fd, const char*path)
       sdflloc.last_column = 1;
 
       sdf_parse_path = path;
-      sdfparse();
+      status = sdfparse(&progress);
+      if (status || progress.first_error_line) {
+            vpi_printf("SDF ERROR: %s: %s. Earlier annotation updates remain in effect.",
+                       path, status ? "SDF parsing stopped" : "SDF parsed with syntax errors");
+            if (progress.first_error_line)
+                  vpi_printf(" First parser error at line %d.", progress.first_error_line);
+            if (progress.last_instance_line)
+                  vpi_printf(" Last INSTANCE processed at line %d.", progress.last_instance_line);
+            vpi_printf("\n");
+      }
       destroy_sdf_lexor();
       sdf_parse_path = 0;
 }

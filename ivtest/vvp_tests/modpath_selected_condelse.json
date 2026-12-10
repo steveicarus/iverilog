@@ -1,0 +1,5 @@
+{
+    "type": "normal",
+    "source": "modpath_selected_condelse.v",
+    "iverilog-args": ["-gspecify", "-s", "tb"]
+}

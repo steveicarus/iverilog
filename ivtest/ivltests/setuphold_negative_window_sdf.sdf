@@ -1,0 +1,17 @@
+(DELAYFILE (SDFVERSION "3.0") (TIMESCALE 1ps)
+  (CELL (CELLTYPE "cell_ff") (INSTANCE full) (TIMINGCHECK
+    (SETUPHOLD (posedge D) (posedge C) (50) (-60))))
+  (CELL (CELLTYPE "cell_ff") (INSTANCE partial_setup) (TIMINGCHECK
+    (SETUPHOLD (posedge D) (posedge C) (120) (-60))
+    (SETUP (posedge D) (posedge C) (50))))
+  (CELL (CELLTYPE "cell_ff") (INSTANCE partial_hold) (TIMINGCHECK
+    (SETUP (posedge D) (posedge C) (70))
+    (HOLD (posedge D) (posedge C) (-80))))
+  (CELL (CELLTYPE "cell_ff") (INSTANCE valid) (TIMINGCHECK
+    (SETUPHOLD (posedge D) (posedge C) (120) (-60))
+    (SETUP (posedge D) (posedge C) (50))
+    (SETUP (posedge D) (posedge C) (130))))
+  (CELL (CELLTYPE "cell_ff") (INSTANCE equal_limits) (TIMINGCHECK
+    (SETUPHOLD (posedge D) (posedge C) (50) (-50))))
+  (CELL (CELLTYPE "cell_ff") (INSTANCE zero_limits) (TIMINGCHECK
+    (SETUPHOLD (posedge D) (posedge C) (0) (0)))))

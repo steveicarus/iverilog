@@ -395,9 +395,12 @@ void __vpiTchkRecRem::vpi_get_delays(p_vpi_delay delays)
       vvp_time64_t values[2] = {fun_->recovery_limit_, fun_->removal_limit_};
       for (unsigned idx = 0; idx < 2; idx += 1) {
             delays->da[idx].type = delays->time_type;
+            const bool negative = idx == 0 ? fun_->negative_recovery : fun_->negative_removal;
             if (delays->time_type == vpiScaledRealTime) {
                   delays->da[idx].real = vpip_time_to_scaled_real(values[idx], scope_);
+                  if (negative) delays->da[idx].real *= -1.0;
             } else if (delays->time_type == vpiSimTime) {
+                  if (negative) values[idx] = 0;
                   delays->da[idx].high = values[idx] >> 32;
                   delays->da[idx].low = values[idx] & 0xffffffff;
             }
@@ -408,6 +411,11 @@ void __vpiTchkRecRem::vpi_put_delays(p_vpi_delay delays)
 {
       if (!delays || delays->no_of_delays != 2 || !delays->da ||
           delays->mtm_flag || delays->append_flag || delays->pulsere_flag) return;
+      if (fun_->negative_recovery || fun_->negative_removal) {
+            vpi_printf("VPI ERROR: cannot reannotate a statically signed RECREM in %s\n",
+                       scope_->vpi_get_str(vpiFullName));
+            return;
+      }
       vvp_time64_t values[2];
       for (unsigned idx = 0; idx < 2; idx += 1) {
             if (delays->time_type == vpiScaledRealTime) {
@@ -481,9 +489,12 @@ void __vpiTchkSetupHold::vpi_get_delays(p_vpi_delay delays)
       vvp_time64_t values[2] = {fun_->setup_limit_, fun_->hold_limit_};
       for (unsigned idx = 0; idx < 2; idx += 1) {
             delays->da[idx].type = delays->time_type;
+            const bool negative = idx == 0 ? fun_->negative_setup : fun_->negative_hold;
             if (delays->time_type == vpiScaledRealTime) {
                   delays->da[idx].real = vpip_time_to_scaled_real(values[idx], scope_);
+                  if (negative) delays->da[idx].real *= -1.0;
             } else if (delays->time_type == vpiSimTime) {
+                  if (negative) values[idx] = 0;
                   delays->da[idx].high = values[idx] >> 32;
                   delays->da[idx].low = values[idx] & 0xffffffff;
             }
@@ -494,10 +505,23 @@ void __vpiTchkSetupHold::vpi_put_delays(p_vpi_delay delays)
 {
       if (!delays || delays->no_of_delays != 2 || !delays->da ||
           delays->mtm_flag || delays->append_flag || delays->pulsere_flag) return;
+      // Replacing this static negative limit can require a different clock
+      // delay for every sibling declaration and named terminal.
+      if (fun_->negative_setup) {
+            vpi_printf("VPI ERROR: cannot reannotate a static negative SETUP in %s\n",
+                       scope_->vpi_get_str(vpiFullName));
+            return;
+      }
       vvp_time64_t values[2];
+      bool negative = false;
       for (unsigned idx = 0; idx < 2; idx += 1) {
             if (delays->time_type == vpiScaledRealTime) {
-                  if (!vpip_tchk_delay_to_ticks(delays->da[idx].real, scope_, values[idx])) {
+                  double value = delays->da[idx].real;
+                  if (idx == 1 && value < 0) {
+                        negative = true;
+                        value = -value;
+                  }
+                  if (!vpip_tchk_delay_to_ticks(value, scope_, values[idx])) {
                         vpi_printf("VPI ERROR: invalid SETUPHOLD %s limit\n",
                                    idx == 0 ? "setup" : "hold");
                         return;
@@ -508,6 +532,14 @@ void __vpiTchkSetupHold::vpi_put_delays(p_vpi_delay delays)
             } else return;
       }
       // Validate both slots before writing either one.
-      fun_->setup_limit_ = values[0];
-      fun_->hold_limit_ = values[1];
+      if (negative && values[1]) {
+            vvp_time64_t recovered = 0;
+            if (!vpip_tchk_delay_to_ticks(vpip_time_to_scaled_real(values[1], scope_),
+                                          scope_, recovered) || recovered != values[1]) {
+                  vpi_printf("VPI ERROR: negative HOLD cannot be read back exactly\n");
+                  return;
+            }
+      }
+      if (const char*error = fun_->configure(values[0], values[1], negative && values[1] != 0))
+            vpi_printf("VPI ERROR: %s\n", error);
 }

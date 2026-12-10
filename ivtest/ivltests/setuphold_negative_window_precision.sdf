@@ -1,0 +1,6 @@
+(DELAYFILE (SDFVERSION "3.0") (TIMESCALE 1ps)
+  (CELL (CELLTYPE "precision_ff") (INSTANCE u) (TIMINGCHECK
+    (SETUPHOLD (posedge D) (posedge C) (64) (-54))))
+  (CELL (CELLTYPE "precision_ff") (INSTANCE rounded) (TIMINGCHECK
+    (SETUPHOLD (posedge D) (posedge C) (120) (-60))
+    (SETUP (posedge D) (posedge C) (64)))))

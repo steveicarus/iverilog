@@ -637,6 +637,10 @@ class NetDelaySrc  : public NetObj {
       bool is_parallel() const;
       std::string sdf_condition;
       std::string sdf_condition_text;
+      NetNet* selected_source = nullptr;
+      std::vector<NetNet*> scalar_sources;
+      bool dst_selected = false;
+      int src_index = 0, dst_index = 0;
 
       void dump(std::ostream&, unsigned ind) const;
 
@@ -701,6 +705,7 @@ struct PortInfo
 {
     PortType::Enum  type;
     unsigned long   width;
+    long            left, right;
     perm_string     name;
     ivl_net_logic_t buffer;
 };
@@ -1060,11 +1065,15 @@ class NetTwoEventCheck : public LineInfo {
 
 class NetSetup : public NetTwoEventCheck {
     public:
+      bool data_selected = false;
+      int data_index = 0;
       using NetTwoEventCheck::NetTwoEventCheck;
 };
 
 class NetHold : public NetTwoEventCheck {
     public:
+      bool data_selected = false;
+      int data_index = 0;
       using NetTwoEventCheck::NetTwoEventCheck;
 };
 
@@ -1079,8 +1088,13 @@ class NetRemoval : public NetTwoEventCheck {
 };
 
 /* A combined check owns one notifier and two ordered limits. */
+struct NetTimingGate {
+      NetERef signal;
+      char literal = 0;
+};
 class NetRecRem : public NetTwoEventCheck {
     public:
+      NetTimingGate timestamp_gate, timecheck_gate;
       NetRecRem(NetScope*scope, NetNet*reference, NetNet*data,
                    NetNet*notifier, int reference_edge, int data_edge,
                    double recovery_limit, double removal_limit,
@@ -1090,6 +1104,8 @@ class NetRecRem : public NetTwoEventCheck {
                          data_edge, recovery_limit, reference_condition,
                          reference_condition_kind, data_condition,
                          data_condition_kind), removal_limit_(removal_limit) { }
+      NetNet*delayed_reference = nullptr;
+      NetNet*delayed_data = nullptr;
       double recovery_limit() const { return limit(); }
       double removal_limit() const { return removal_limit_; }
     private:
@@ -1099,6 +1115,7 @@ class NetRecRem : public NetTwoEventCheck {
 /* A combined check owns one notifier and two ordered limits. */
 class NetSetupHold : public NetTwoEventCheck {
     public:
+      NetTimingGate timestamp_gate, timecheck_gate;
       NetSetupHold(NetScope*scope, NetNet*reference, NetNet*data,
                    NetNet*notifier, int reference_edge, int data_edge,
                    double setup_limit, double hold_limit,
@@ -1108,6 +1125,8 @@ class NetSetupHold : public NetTwoEventCheck {
                          data_edge, setup_limit, reference_condition,
                          reference_condition_kind, data_condition,
                          data_condition_kind), hold_limit_(hold_limit) { }
+      NetNet*delayed_reference = nullptr;
+      NetNet*delayed_data = nullptr;
       double setup_limit() const { return limit(); }
       double hold_limit() const { return hold_limit_; }
     private:
@@ -1377,6 +1396,14 @@ class NetScope : public Definitions, public Attrib {
 	// useful for some elaboration error checking.
       const NetScope* child_byname(perm_string name) const;
 
+	// Look in this scope and below for the instances of the named
+	// interface, and mark them as the possible values of a virtual
+	// interface. Return one of the instances, or nil.
+      NetScope* find_virtual_interface(perm_string name);
+	// The members of this interface instance can be accessed
+	// through a virtual interface, so they must be kept.
+      inline bool is_virtual_interface() const { return is_virtual_interface_; }
+
 	// Nested modules have slightly different scope search rules.
       inline bool nested_module() const { return nested_module_; }
 	// Program blocks and interfaces have elaboration constraints.
@@ -1385,6 +1412,9 @@ class NetScope : public Definitions, public Attrib {
       inline bool is_unit() const { return is_unit_; }
       inline TYPE type() const { return type_; }
       void print_type(std::ostream&) const;
+
+	// True for explicit constructors and generated class initializers.
+      bool is_constructor() const;
 
 	// This provides a link to the variable initialization process
 	// for use when evaluating a constant function. Note this is
@@ -1486,7 +1516,7 @@ class NetScope : public Definitions, public Attrib {
       void add_module_port_info( unsigned idx,
                             perm_string name,  // May be "" for undeclared port
                             PortType::Enum type,
-                            unsigned long width );
+                            unsigned long width, const NetNet*formal = nullptr );
 
       PortInfo* get_module_port_info(unsigned idx);
 
@@ -1646,6 +1676,7 @@ class NetScope : public Definitions, public Attrib {
       bool program_block_;
 	// True if the scope is an interface
       bool is_interface_;
+      bool is_virtual_interface_ = false;
 	// True if the scope is a compilation unit
       bool is_unit_;
 
@@ -2750,6 +2781,7 @@ class NetBUFZ  : public NetNode {
     public:
       explicit NetBUFZ(NetScope*s, perm_string n, unsigned wid, bool transp, int port_info_index = -1);
       ~NetBUFZ() override;
+      virtual NetNet* timing_source() const { return nullptr; }
 
       unsigned width() const;
       bool transparent() const { return transparent_; }
@@ -2779,7 +2811,9 @@ class NetBUFZ  : public NetNode {
  *
  *     0   -- Output (always returns 0 or 1)
  *     1   -- Input
- *     2   -- Input (wildcard input for EQX and EQZ variants)
+ *     2   -- Input
+ *
+ * XEQ and ZEQ match wildcards in either input.
  */
 class NetCaseCmp  : public NetNode {
 
@@ -4261,6 +4295,7 @@ class NetSTask  : public NetProc {
       virtual void nex_output(NexusSet&) override;
       virtual bool emit_proc(struct target_t*) const override;
       virtual void dump(std::ostream&, unsigned ind) const override;
+      virtual DelayType delay_type(bool print_delay=false) const override;
       virtual bool check_synth(ivl_process_type_t pr_type, const NetScope*scope) const override;
       virtual bool evaluate_function(const LineInfo&loc,
                                      std::map<perm_string,LocalVar>&ctx) const override;
@@ -5053,7 +5088,7 @@ class NetEProperty : public NetExpr {
 class NetEScope  : public NetExpr {
 
     public:
-      explicit NetEScope(NetScope*);
+      explicit NetEScope(NetScope*, ivl_type_t type =nullptr);
       ~NetEScope() override;
 
       const NetScope* scope() const;

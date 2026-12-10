@@ -833,6 +833,7 @@ bool dll_target::bufz(const NetBUFZ*net)
       struct ivl_net_logic_s *obj = new struct ivl_net_logic_s;
 
       assert(net->pin_count() == 2);
+      if (const auto*source = net->timing_source()) obj->timing_source = find_signal(des_, source);
 
       obj->type_ = net->transparent()? IVL_LO_BUFT : IVL_LO_BUFZ;
       obj->width_= net->width();
@@ -2597,6 +2598,7 @@ void dll_target::signal(const NetNet*net)
       obj->discipline = net->get_discipline();
 
       obj->array_dimensions_ = net->unpacked_dimensions();
+      obj->unpacked_dims = net->unpacked_dims();
 
       switch (net->port_type()) {
 
@@ -2712,8 +2714,11 @@ void dll_target::signal(const NetNet*net)
 	    }
 	    obj->array_words = net->unpacked_count();
       } else {
-	      // The back-end API doesn't yet support multi-dimension
-	      // unpacked arrays, so just report the canonical dimensions.
+	      // The array base and address swap are only reported for
+	      // one dimensional unpacked arrays. For a multi-dimension
+	      // array just report the canonical dimensions; the bounds
+	      // of each dimension are available to the back-end through
+	      // ivl_signal_array_msb() and ivl_signal_array_lsb().
 	    obj->array_base = 0;
 	      // For a queue we pass the maximum queue size as the array words.
 	    if (obj->net_type->base_type() == IVL_VT_QUEUE) {
@@ -2842,6 +2847,8 @@ void dll_target::setup_check(const NetSetup*check)
       obj->data_condition_kind = check->data_condition_kind();
       obj->reference_edge = check->reference_edge();
       obj->data_edge = check->data_edge();
+      obj->data_selected = check->data_selected;
+      obj->data_index = check->data_index;
       obj->limit = check->limit();
       obj->file = check->get_file();
       obj->lineno = check->get_lineno();
@@ -2870,6 +2877,8 @@ void dll_target::hold_check(const NetHold*check)
       obj->data_condition_kind = check->data_condition_kind();
       obj->reference_edge = check->reference_edge();
       obj->data_edge = check->data_edge();
+      obj->data_selected = check->data_selected;
+      obj->data_index = check->data_index;
       obj->limit = check->limit();
       obj->file = check->get_file();
       obj->lineno = check->get_lineno();
@@ -2942,6 +2951,8 @@ void dll_target::recrem_check(const NetRecRem*check)
       }
 
       ivl_recrem_t obj = new ivl_recrem_s;
+      obj->delayed_reference = check->delayed_reference ? find_signal(des_, check->delayed_reference) : nullptr;
+      obj->delayed_data = check->delayed_data ? find_signal(des_, check->delayed_data) : nullptr;
       obj->scope = find_scope(des_, check->scope());
       obj->reference = find_signal(des_, check->reference());
       obj->data = find_signal(des_, check->data());
@@ -2958,6 +2969,12 @@ void dll_target::recrem_check(const NetRecRem*check)
       obj->removal_limit = check->removal_limit();
       obj->file = check->get_file();
       obj->lineno = check->get_lineno();
+      obj->timecheck_gate.signal = check->timecheck_gate.signal
+            ? find_signal(des_, check->timecheck_gate.signal.get()) : nullptr;
+      obj->timecheck_gate.literal = check->timecheck_gate.literal;
+      obj->timestamp_gate.signal = check->timestamp_gate.signal
+            ? find_signal(des_, check->timestamp_gate.signal.get()) : nullptr;
+      obj->timestamp_gate.literal = check->timestamp_gate.literal;
       obj->scope->recrems_.push_back(obj);
 }
 
@@ -2971,6 +2988,8 @@ void dll_target::setuphold_check(const NetSetupHold*check)
       }
 
       ivl_setuphold_t obj = new ivl_setuphold_s;
+      obj->delayed_reference = check->delayed_reference ? find_signal(des_, check->delayed_reference) : nullptr;
+      obj->delayed_data = check->delayed_data ? find_signal(des_, check->delayed_data) : nullptr;
       obj->scope = find_scope(des_, check->scope());
       obj->reference = find_signal(des_, check->reference());
       obj->data = find_signal(des_, check->data());
@@ -2987,6 +3006,12 @@ void dll_target::setuphold_check(const NetSetupHold*check)
       obj->hold_limit = check->hold_limit();
       obj->file = check->get_file();
       obj->lineno = check->get_lineno();
+      obj->timecheck_gate.signal = check->timecheck_gate.signal
+            ? find_signal(des_, check->timecheck_gate.signal.get()) : nullptr;
+      obj->timecheck_gate.literal = check->timecheck_gate.literal;
+      obj->timestamp_gate.signal = check->timestamp_gate.signal
+            ? find_signal(des_, check->timestamp_gate.signal.get()) : nullptr;
+      obj->timestamp_gate.literal = check->timestamp_gate.literal;
       obj->scope->setupholds_.push_back(obj);
 }
 
@@ -3038,6 +3063,13 @@ bool dll_target::signal_paths(const NetNet*net)
 		  obj->path[ptr].sdf_condition_text = src->sdf_condition_text;
 		  obj->path[ptr].conditional = src->is_condit();
 		  obj->path[ptr].parallel = src->is_parallel();
+                  obj->path[ptr].scalar_source = src->scalar_sources[pin]
+                      ? find_signal(des_, src->scalar_sources[pin]) : nullptr;
+                  obj->path[ptr].selected_source = src->selected_source
+                      ? find_signal(des_, src->selected_source) : nullptr;
+                  obj->path[ptr].dst_selected = src->dst_selected;
+                  obj->path[ptr].src_index = src->src_index;
+                  obj->path[ptr].dst_index = src->dst_index;
 		  obj->path[ptr].posedge = src->is_posedge();
 		  obj->path[ptr].negedge = src->is_negedge();
 		  for (unsigned pe = 0 ;  pe < 12 ;  pe += 1) {

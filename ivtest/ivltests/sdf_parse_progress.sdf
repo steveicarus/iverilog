@@ -1,0 +1,8 @@
+(DELAYFILE (SDFVERSION "3.0") (TIMESCALE 1ps)
+  (CELL (CELLTYPE "progress_cell") (INSTANCE first)
+    (DELAY (ABSOLUTE (IOPATH A Y (11) (13)))))
+  (CELL (CELLTYPE "progress_cell") (INSTANCE middle)
+    (DELAY (ABSOLUTE (IOPATH A Y (17) (19))))
+    (TIMINGCHECK (HOLD (posedge A[) (posedge A) (7))))
+  (CELL (CELLTYPE "progress_cell") (INSTANCE last_cell)
+    (DELAY (ABSOLUTE (IOPATH A Y (23) (29))))))

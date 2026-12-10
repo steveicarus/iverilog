@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_str_real_find_with.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+	"__comment"     : "SystemVerilog string/real find with expression",
+	"type"          : "CE"
+    }
+}

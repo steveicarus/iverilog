@@ -1,0 +1,6 @@
+(DELAYFILE (SDFVERSION "3.0") (TIMESCALE 1ps)
+ (CELL (CELLTYPE "write_ff") (INSTANCE u)
+  (TIMINGCHECK
+   (HOLD (posedge d) (posedge clk) (-40:-40:-40))
+   (SETUPHOLD (negedge d) (posedge clk) (198:198:198) (55:55:55))
+   (HOLD (posedge d) (posedge clk) (-44:-44:-44)))))
