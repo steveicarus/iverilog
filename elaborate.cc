@@ -3108,15 +3108,6 @@ NetProc* PAssign::elaborate_compressed_(Design*des, NetScope*scope) const
       NetAssign_*lv = elaborate_lval(des, scope);
       if (!lv) return nullptr;
 
-      if (is_darray_prop_element_(lv)) {
-	    cerr << get_fileline() << ": sorry: Assignment operators on "
-		    "elements of queue/dynamic array properties are not "
-		    "supported." << endl;
-	    des->errors += 1;
-	    delete lv;
-	    return 0;
-      }
-
       const auto lval_info = get_lval_info(lv);
 
 	// Unsigned arithmetic right shifts use the logical shift opcode.
