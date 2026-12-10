@@ -1639,6 +1639,10 @@ static void macro_finish_arg(void)
 
     check_for_max_args();
 
+    /* macro_add_to_arg() doesn't reserve the byte that holds the
+       terminating nul, so make sure there is room for it here. */
+    def_buf_grow_to_fit(0);
+
     offs = def_argo[def_argc-1] + def_argl[def_argc-1] + 1;
     head = &def_buf[offs];
     tail = &def_buf[def_buf_size - def_buf_free];
