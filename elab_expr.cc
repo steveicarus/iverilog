@@ -125,7 +125,12 @@ static NetExpr* elab_queue_locator_with_predicate(
       index_net->local_flag(true);
 
       NetExpr* pred = 0;
-      if (method_suffix == "sum" || method_suffix == "product" ||
+      if (method_suffix == "unique" || method_suffix == "unique_index") {
+	    /* The expression is the uniqueness key: keep its own width and
+	       four-state value, so X and Z form their own groups. */
+	    pred = elab_and_eval(des, ws, with_expr, -1, false, false,
+				 IVL_VT_NO_TYPE);
+      } else if (method_suffix == "sum" || method_suffix == "product" ||
 	  method_suffix == "and" || method_suffix == "or" ||
 	  method_suffix == "xor") {
 	    if (is_real) {

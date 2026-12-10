@@ -33,7 +33,7 @@ module test;
     r = C::q.find_index() with (item == 7);
     `CHK(r.size == 2 && r[0] == 1 && r[1] == 4);
     r = C::q.unique() with (item > 3);
-    `CHK(r.size == 3 && r[0] == 4 && r[2] == 5);
+    `CHK(r.size == 2 && r[0] == 4 && r[1] == 2);
 
     r = C::d.find() with (item > 3);
     `CHK(r.size == 4 && r[0] == 4 && r[3] == 7);

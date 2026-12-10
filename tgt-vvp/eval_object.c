@@ -536,7 +536,8 @@ static int queue_with_expr_value(enum queue_locator_with_mode_e mode)
 {
       return mode == UPARR_WITH_SUM || mode == UPARR_WITH_PRODUCT ||
 	     mode == UPARR_WITH_AND || mode == UPARR_WITH_OR ||
-	     mode == UPARR_WITH_XOR;
+	     mode == UPARR_WITH_XOR ||
+	     mode == QUEUE_WITH_UNIQUE || mode == QUEUE_WITH_UNIQUE_INDEX;
 }
 
 static int queue_with_as_index(enum queue_locator_with_mode_e mode)
@@ -618,16 +619,27 @@ static void emit_queue_with_step_index(int reverse, int i_reg, unsigned lab_top)
 
 static void emit_queue_with_finish(enum queue_locator_with_mode_e mode,
 				   int is_prop, unsigned elem_wid,
-				   int is_real, int is_string, int item_signed)
+				   int is_real, int is_string, int item_signed,
+				   ivl_expr_t qarg, unsigned src_elem_wid,
+				   int key_is_real)
 {
       const char* tcode = is_real ? "r" : (is_string ? "s" : "v");
       if (mode == QUEUE_WITH_UNIQUE || mode == QUEUE_WITH_UNIQUE_INDEX) {
+	    /* The temporary queue holds the with-expression values. Group by
+	       key value and keep the first element of each group. */
 	    if (mode == QUEUE_WITH_UNIQUE_INDEX) {
-		  /* The temp queue holds 32 bit indices, always vec4. */
-		  fprintf(vvp_out, "    %%queue/unique/obj/v 32;\n");
+		  if (key_is_real) {
+			fprintf(vvp_out, "    %%queue/unique/index/obj/r;\n");
+		  } else {
+			fprintf(vvp_out, "    %%queue/unique/index/obj/v %u;\n",
+				elem_wid);
+		  }
+	    } else if (is_prop) {
+		  fprintf(vvp_out, "    %%queue/unique/with/prop/v %u, %u, %u;\n",
+			  ivl_expr_property_idx(qarg), src_elem_wid, elem_wid);
 	    } else {
-		  fprintf(vvp_out, "    %%queue/unique/obj/%s %u;\n", tcode,
-			  elem_wid);
+		  fprintf(vvp_out, "    %%queue/unique/with/v v%p_0, %u, %u;\n",
+			  ivl_expr_signal(qarg), src_elem_wid, elem_wid);
 	    }
 	    if (is_prop) {
 		  fprintf(vvp_out, "    %%pop/obj 1, 1;\n");
@@ -718,14 +730,29 @@ static int eval_queue_method_find_with(ivl_expr_t expr)
       if ((int) mode < 0) return 1;
       if (is_string && (mode == UPARR_WITH_SUM || mode == UPARR_WITH_PRODUCT))
 	    return 1;
+      int is_unique = (mode == QUEUE_WITH_UNIQUE ||
+		       mode == QUEUE_WITH_UNIQUE_INDEX);
+      /* unique* groups by the expression value, so the temporary queue holds
+	 keys whose type comes from the expression, not from the element. */
+      int key_is_real = is_unique && ivl_expr_value(pred) == IVL_VT_REAL;
+      int key_is_string = is_unique && ivl_expr_value(pred) == IVL_VT_STRING;
       unsigned val_wid = elem_wid;
       if (queue_with_expr_value(mode) && !is_real && !is_string)
 	    val_wid = ivl_expr_width(pred);
+      if (is_unique)
+	    val_wid = ivl_expr_width(pred);
       unsigned word_wid = (is_real || is_string) ? 0 : val_wid;
+      if (is_unique)
+	    word_wid = (is_real || is_string) ? 0 : elem_wid;
       unsigned empty_wid = queue_with_as_index(mode) ? 32
 	    : ((is_real || is_string) ? 0 : val_wid);
       const char* empty_type = queue_with_as_index(mode) ? "vec4"
 	    : (is_real ? "real" : (is_string ? "string" : "vec4"));
+      if (is_unique) {
+	    empty_wid = (key_is_real || key_is_string) ? 0 : val_wid;
+	    empty_type = key_is_real ? "real"
+		  : (key_is_string ? "string" : "vec4");
+      }
 
       int i_reg = allocate_word();
       int n_reg = allocate_word();
@@ -787,12 +814,16 @@ static int eval_queue_method_find_with(ivl_expr_t expr)
       fprintf(vvp_out, "    %%store/vec4 v%p_0, 0, 32;\n", idx_sig);
 
       if (queue_with_expr_value(mode)) {
-	    if (is_real) {
+	    int val_real = is_unique ? key_is_real : is_real;
+	    unsigned append_wid = word_wid;
+	    if (is_unique)
+		  append_wid = (key_is_real || key_is_string) ? 0 : val_wid;
+	    if (val_real) {
 		  draw_eval_real(pred);
 	    } else {
 		  draw_eval_vec4(pred);
 	    }
-	    fprintf(vvp_out, "    %%queue/append_word %u;\n", word_wid);
+	    fprintf(vvp_out, "    %%queue/append_word %u;\n", append_wid);
 	    fprintf(vvp_out, "    %%jmp T_%u.%u;\n", thread_count, lab_nom);
       } else {
 	    int pf = draw_eval_condition(pred);
@@ -814,13 +845,13 @@ static int eval_queue_method_find_with(ivl_expr_t expr)
 	    fprintf(vvp_out, "T_%u.%u ; loop end (prop)\n", thread_count,
 		    lab_loop_end);
 	    emit_queue_with_finish(mode, 1, val_wid, is_real, is_string,
-				   item_signed);
+				   item_signed, qarg, elem_wid, key_is_real);
 	    fprintf(vvp_out, "T_%u.%u ; with end (prop)\n", thread_count, lab_end);
       } else {
 	    fprintf(vvp_out, "T_%u.%u ; loop end (var)\n", thread_count,
 		    lab_loop_end);
 	    emit_queue_with_finish(mode, 0, val_wid, is_real, is_string,
-				   item_signed);
+				   item_signed, qarg, elem_wid, key_is_real);
 	    fprintf(vvp_out, "T_%u.%u ; with end (var)\n", thread_count, lab_end);
       }
 
