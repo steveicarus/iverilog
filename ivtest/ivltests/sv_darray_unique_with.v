@@ -10,22 +10,17 @@ module top;
   int r[$];
 
   initial begin
+    // The with expression is the uniqueness key: item > 2 has the values
+    // 1 and 0, so one element per value, first occurrence first.
     r = a.unique() with (item > 2);
-    `CHK(r.size == 5);
+    `CHK(r.size == 2);
     `CHK(r[0] == 4);
-    `CHK(r[1] == 7);
-    `CHK(r[2] == 5);
-    `CHK(r[3] == 6);
-    `CHK(r[4] == 3);
+    `CHK(r[1] == 2);
 
     r = a.unique_index() with (item > 2);
-    `CHK(r.size == 6);
+    `CHK(r.size == 2);
     `CHK(r[0] == 0);
-    `CHK(r[1] == 1);
-    `CHK(r[2] == 3);
-    `CHK(r[3] == 4);
-    `CHK(r[4] == 6);
-    `CHK(r[5] == 7);
+    `CHK(r[1] == 2);
 
     if (!failed)
       $display("PASSED");
