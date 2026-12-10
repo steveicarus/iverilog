@@ -199,6 +199,8 @@ br_gh1898c			vvp_tests/br_gh1898c.json
 br_gh1898d			vvp_tests/br_gh1898d.json
 br_gh1898e			vvp_tests/br_gh1898e.json
 br_gh1898g			vvp_tests/br_gh1898g.json
+br_gh1922			vvp_tests/br_gh1922.json
+br_gh1922b			vvp_tests/br_gh1922b.json
 ca_func2			vvp_tests/ca_func2.json
 ca_time_real			vvp_tests/ca_time_real.json
 case1				vvp_tests/case1.json
