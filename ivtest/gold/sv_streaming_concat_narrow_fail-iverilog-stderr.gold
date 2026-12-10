@@ -1,0 +1,2 @@
+ivltests/sv_streaming_concat_narrow_fail.v:11: error: The streaming concatenation has 96 bits, which is more than the 32 bits of the target.
+1 error(s) during elaboration.

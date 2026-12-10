@@ -436,6 +436,14 @@ void PEConcat::dump(ostream&out) const
       if (repeat_) out << "}";
 }
 
+void PEStreamingConcat::dump(ostream&out) const
+{
+      out << "{" << (reverse_ ? "<<" : ">>");
+      if (slice_)
+	    out << " " << *slice_ << " ";
+      out << "{" << parms_ << "}}";
+}
+
 void PECallFunction::dump(ostream &out) const
 {
       if (peek_chain_prefix()) {

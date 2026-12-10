@@ -4884,6 +4884,9 @@ class NetEConcat  : public NetExpr {
       unsigned repeat() const { return repeat_; }
       unsigned nparms() const { return parms_.size() ; }
       NetExpr* parm(unsigned idx) const { return parms_[idx]; }
+	// Take an operand out. The concatenation no longer owns it.
+      NetExpr* take_parm(unsigned idx)
+      { NetExpr*tmp = parms_[idx]; parms_[idx] = nullptr; return tmp; }
 
       virtual ivl_variable_type_t expr_type() const override;
       virtual NexusSet* nex_input(bool rem_out = true, bool always_sens = false,
