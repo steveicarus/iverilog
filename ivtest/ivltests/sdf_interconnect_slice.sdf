@@ -1,0 +1,5 @@
+(DELAYFILE (SDFVERSION "3.0") (DIVIDER .) (TIMESCALE 1ps)
+  (CELL (CELLTYPE "top") (INSTANCE)
+    (DELAY (ABSOLUTE
+      (INTERCONNECT a.src.Q[2] a.left.I[1] (5) (7))
+      (INTERCONNECT b.src.Q[2] b.peer.I[1] (5) (7))))))

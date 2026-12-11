@@ -636,8 +636,8 @@ extern struct __vpiInterModPath* vpip_make_intermodpath(
       bool port1_has_index, int port1_bit_index,
       bool port2_has_index, int port2_bit_index);
 extern vpiHandle vpip_make_intermodpath_iterator(void);
-/* True if the ports have a direct packed connection. An unconnected pair
- * of bits on that connection is reported without changing the circuit. */
+/* Handle a direct packed connection or an indexed connection through one
+ * static part select. Report disconnected bit pairs before inserting a delay. */
 extern bool vpip_direct_intermodpath(vpiPortInfo*source, vpiPortInfo*receiver,
                                      bool indexed, unsigned from, unsigned to, vpiHandle&result);
 

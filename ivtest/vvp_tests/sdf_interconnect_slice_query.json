@@ -1,0 +1,13 @@
+{
+    "type": "normal",
+    "source": "sdf_interconnect_slice_query.v",
+    "iverilog-args": [
+        "-ginterconnect",
+        "-gspecify",
+        "-s",
+        "top"
+    ],
+    "vpi-sources": [
+        "vpi/vector_query.c"
+    ]
+}
