@@ -7256,7 +7256,7 @@ void PFunction::elaborate(Design*des, NetScope*scope) const
 	      // statements and the original statement.
 	    NetBlock*blk = dynamic_cast<NetBlock*> (st);
 	    if ((blk == 0) && (var_inits.size() > 0)) {
-		  blk = new NetBlock(NetBlock::SEQU, scope);
+		  blk = new NetBlock(NetBlock::SEQU, 0);
 		  blk->set_line(*this);
 		  blk->append(st);
 		  st = blk;
@@ -7495,7 +7495,7 @@ void PTask::elaborate(Design*des, NetScope*task) const
 	      // statements and the original statement.
 	    NetBlock*blk = dynamic_cast<NetBlock*> (st);
 	    if ((blk == 0) && (var_inits.size() > 0)) {
-		  blk = new NetBlock(NetBlock::SEQU, task);
+		  blk = new NetBlock(NetBlock::SEQU, 0);
 		  blk->set_line(*this);
 		  blk->append(st);
 		  st = blk;
