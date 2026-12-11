@@ -1425,6 +1425,7 @@ sv_streaming_concat_operand_fail	vvp_tests/sv_streaming_concat_operand_fail.json
 sv_streaming_concat_slice_fail	vvp_tests/sv_streaming_concat_slice_fail.json
 sv_streaming_concat_split_fail	vvp_tests/sv_streaming_concat_split_fail.json
 sv_string_atox			vvp_tests/sv_string_atox.json
+sv_string_putc			vvp_tests/sv_string_putc.json
 sv_string_atox_err		vvp_tests/sv_string_atox_err.json
 sv_string_char_assign_op	vvp_tests/sv_string_char_assign_op.json
 sv_string_getc			vvp_tests/sv_string_getc.json
