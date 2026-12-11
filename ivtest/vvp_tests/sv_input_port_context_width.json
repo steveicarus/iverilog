@@ -1,0 +1,5 @@
+{
+    "type" : "normal",
+    "source" : "sv_input_port_context_width.v",
+    "iverilog-args" : [ "-g2012" ]
+}
