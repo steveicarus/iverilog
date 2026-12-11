@@ -1776,6 +1776,14 @@ class_item /* IEEE1800-2005: A.1.8 */
   | K_const class_item_qualifier_opt list_of_variable_decl_assignments_with_type ';'
       { pform_class_property(@1, $2 | property_qualifier_t::make_const(), $3.type, $3.decl_assignments); }
 
+  | property_qualifier_list K_const K_static_opt list_of_variable_decl_assignments_with_type ';'
+      { if ($1.test_rand() || $1.test_randc())
+          yyerror(@2, "error: Class property cannot be both random and const.");
+        property_qualifier_t qual = $1 | property_qualifier_t::make_const();
+        if ($3) qual = qual | property_qualifier_t::make_static();
+        pform_class_property(@2, qual, $4.type, $4.decl_assignments);
+      }
+
   | virtual_interface_type list_of_variable_decl_assignments ';'
       { pform_class_property(@1, property_qualifier_t::make_none(), $1, $2); }
 
