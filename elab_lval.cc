@@ -1036,7 +1036,7 @@ bool PEIdent::elaborate_lval_net_idx_(Design*des,
 			const netrange_t&rng = packed.back();
 			if (((rng.get_msb() < rng.get_lsb()) &&
 			     use_sel == index_component_t::SEL_IDX_UP) ||
-			    ((rng.get_msb() > rng.get_lsb()) &&
+			    ((rng.get_msb() >= rng.get_lsb()) &&
 			     use_sel == index_component_t::SEL_IDX_DO)) {
 			      offset = -wid + 1;
 			}
