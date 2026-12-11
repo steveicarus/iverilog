@@ -9954,7 +9954,7 @@ NetExpr* PEIdent::elaborate_expr_net_idx_up_do_(Design*des, NetScope*scope,
 		        long offset = 0;
 		          // We want the last range, which is where we work.
 		        const netrange_t&rng = packed.back();
-		        if ((rng.get_msb() > rng.get_lsb()) ^ up) {
+		        if ((rng.get_msb() >= rng.get_lsb()) ^ up) {
 			      offset = -wid + 1;
 		        }
 		        rel_base = net->sig()->sb_to_idx(prefix_indices, msv) + offset;

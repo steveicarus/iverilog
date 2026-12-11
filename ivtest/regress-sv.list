@@ -360,6 +360,7 @@ ibit_test		normal,-g2005-sv	ivltests
 ibyte_test		normal,-g2005-sv	ivltests
 iint_test		normal,-g2005-sv	ivltests
 ilongint_test		normal,-g2005-sv	ivltests
+indexed_part_select_single_bit	normal,-g2012	ivltests
 implicit_cast1		normal,-g2009		ivltests
 implicit_cast2		normal,-g2009		ivltests
 implicit_cast3		normal,-g2009		ivltests
