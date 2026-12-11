@@ -18,6 +18,7 @@
  */
 
 #include "delay.h"
+#include "part.h"
 #include "schedule.h"
 #include "vpi_priv.h"
 #include "vvp_net_sig.h"
@@ -2081,16 +2082,18 @@ void intermodpath_lane::deliver_scalar(vvp_scalar_t drive, bool publish)
       bus_.deliver(index_, drive, publish);
 }
 
-bool vpip_direct_intermodpath(vpiPortInfo*source, vpiPortInfo*receiver,
-                              bool indexed, unsigned from, unsigned to, vpiHandle&result)
+static bool intermodpath_receiver_path(vvp_net_t*driver, unsigned base,
+                                      vpiPortInfo*source, vpiPortInfo*receiver,
+                                      bool indexed, unsigned from, unsigned to, vpiHandle&result)
 {
-      vvp_net_t*src = source->get_port();
       vvp_net_t*dst = receiver->get_port();
-      for (vvp_net_ptr_t*link = &src->out_; link->ptr(); link = &link->ptr()->port[link->port()]) {
+      for (vvp_net_ptr_t*link = &driver->out_; link->ptr(); link = &link->ptr()->port[link->port()]) {
             vvp_net_t*node = link->ptr();
             auto*bus = dynamic_cast<intermodpath_bus*>(node->fun);
             if (node != dst && !(bus && node->out_.ptr() == dst)) continue;
-            if (indexed && (from != to || from >= static_cast<unsigned>(source->get_width()))) {
+            if (indexed && (from < base || from - base != to ||
+                from >= static_cast<unsigned>(source->get_width()) ||
+                to >= static_cast<unsigned>(receiver->get_width()))) {
                   fprintf(stderr, "VPI error: INTERCONNECT bits at offsets %u and %u "
                                   "are not connected on this vector.\n", from, to);
                   return true;
@@ -2098,7 +2101,7 @@ bool vpip_direct_intermodpath(vpiPortInfo*source, vpiPortInfo*receiver,
             if (!bus) {
                   // Seed from the current drive. Do not replay a transition
                   // or use a forced receiver value when inserting the delay.
-                  const auto*drive = dynamic_cast<vvp_signal_value*>(src->fil);
+                  const auto*drive = dynamic_cast<vvp_signal_value*>(driver->fil);
                   if (!drive) {
                         const auto*wire = dynamic_cast<vvp_wire_base*>(dst->fil);
                         if (wire) {
@@ -2107,9 +2110,9 @@ bool vpip_direct_intermodpath(vpiPortInfo*source, vpiPortInfo*receiver,
                                     if (wire->is_forced(idx)) { drive = nullptr; break; }
                         }
                   }
-                  if (!drive || drive->value_size() != static_cast<unsigned>(source->get_width())) {
+                  if (!drive || drive->value_size() != static_cast<unsigned>(receiver->get_width())) {
                         fprintf(stderr, "VPI error: Cannot recover the current drive of "
-                                        "the direct vector INTERCONNECT.\n");
+                                        "the vector INTERCONNECT receiver.\n");
                         return true;
                   }
                   node = new vvp_net_t;
@@ -2129,6 +2132,28 @@ bool vpip_direct_intermodpath(vpiPortInfo*source, vpiPortInfo*receiver,
             path->intermodpath = static_cast<vvp_fun_intermodpath*>(lane->fun);
             result = path;
             return true;
+      }
+      return false;
+}
+
+bool vpip_direct_intermodpath(vpiPortInfo*source, vpiPortInfo*receiver,
+                              bool indexed, unsigned from, unsigned to, vpiHandle&result)
+{
+      vvp_net_t*src = source->get_port();
+      if (source->get_width() == receiver->get_width() &&
+          intermodpath_receiver_path(src, 0, source, receiver, indexed, from, to, result))
+            return true;
+
+      if (!indexed) return false;
+
+      // Insert on the receiver side of a static slice. Its output is a
+      // complete receiver word and may also drive other receivers.
+      for (vvp_net_ptr_t edge = src->out_; edge.ptr(); edge = edge.ptr()->port[edge.port()]) {
+            const auto*part = dynamic_cast<const vvp_fun_part_sa*>(edge.ptr()->fun);
+            if (part && part->get_wid() == static_cast<unsigned>(receiver->get_width()) &&
+                intermodpath_receiver_path(edge.ptr(), part->get_base(), source, receiver,
+                                          indexed, from, to, result))
+                  return true;
       }
       return false;
 }
