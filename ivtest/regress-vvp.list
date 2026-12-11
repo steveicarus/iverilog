@@ -1092,6 +1092,7 @@ sv_class_static_handle_method	vvp_tests/sv_class_static_handle_method.json
 sv_class_method_arg_fail	vvp_tests/sv_class_method_arg_fail.json
 sv_class_static_queue_darray	vvp_tests/sv_class_static_queue_darray.json
 sv_class_task_expr_fail		vvp_tests/sv_class_task_expr_fail.json
+sv_class_whole_prop_scalar_fail		vvp_tests/sv_class_whole_prop_scalar_fail.json
 sv_const1			vvp_tests/sv_const1.json
 sv_const2			vvp_tests/sv_const2.json
 sv_const3			vvp_tests/sv_const3.json

@@ -1,0 +1,6 @@
+ivltests/sv_class_whole_prop_scalar_fail.v:15: sorry: a whole queue or dynamic array property cannot be used as a scalar value.
+ivltests/sv_class_whole_prop_scalar_fail.v:16: sorry: a whole queue or dynamic array property cannot be used as a scalar value.
+ivltests/sv_class_whole_prop_scalar_fail.v:17: sorry: a whole queue or dynamic array property cannot be used as a scalar value.
+ivltests/sv_class_whole_prop_scalar_fail.v:18: sorry: a whole queue or dynamic array property cannot be used as a scalar value.
+ivltests/sv_class_whole_prop_scalar_fail.v:19: sorry: a whole queue or dynamic array property cannot be used as a scalar value.
+error: Code generation had 5 error(s).
