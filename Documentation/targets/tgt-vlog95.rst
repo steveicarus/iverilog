@@ -41,7 +41,8 @@ Conditional specify paths
 
 With ``-gspecify``, the generated specify paths retain the source condition
 used to match an SDF ``COND IOPATH``. The condition can be a bare local scalar
-signal or a comparison using ``==`` or ``===`` with the local scalar signal on
+signal, the bitwise complement of that signal, or a comparison using
+``==`` or ``===`` with the local scalar signal on
 the left and an explicitly sized unsigned one-bit 0 or 1 on the right.
 Comparisons can be combined with ``&&`` and ``||``. Matching preserves the
 operators, operand order and grouping. Use ``-gspecify`` again when compiling

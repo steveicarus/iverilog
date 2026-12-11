@@ -1,0 +1,8 @@
+(DELAYFILE (SDFVERSION "3.0") (TIMESCALE 1ns)
+ (CELL (CELLTYPE "probe") (INSTANCE x) (DELAY (ABSOLUTE
+  (COND b (IOPATH a y (0.21) (0.54)))
+  (COND ~b (IOPATH a y (0.27) (0.34)))
+  (COND a (IOPATH b y (0.42) (0.44)))
+  (CONDELSE (IOPATH b y (0.37) (0.45))))))
+ (CELL (CELLTYPE "follower") (INSTANCE left) (DELAY (ABSOLUTE
+  (IOPATH a y (0.61) (0.69))))))
