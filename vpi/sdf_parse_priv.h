@@ -35,6 +35,7 @@ struct sdf_parse_progress {
 enum sdf_cond_kind {
       SDF_COND_UNSUPPORTED,
       SDF_COND_NAME,
+      SDF_COND_INVERTED_NAME,
       SDF_COND_CONSTANT,
       SDF_COND_EXPRESSION
 };

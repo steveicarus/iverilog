@@ -221,6 +221,7 @@ static void warn_timing_check_logical_not(const char* kind, int line)
 %left K_LOR
 %left K_LAND
 %left K_EQ K_NE K_CEQ K_CNE
+%precedence '~'
 
 %%
 
@@ -653,6 +654,18 @@ conditional_port_expr
   | scalar_constant
       { $$.kind = SDF_COND_CONSTANT; $$.key = 0; $$.value = $1; }
   | '(' conditional_port_expr ')' { $$ = $2; }
+  | '~' conditional_port_expr
+      { $$.kind = SDF_COND_UNSUPPORTED; $$.key = 0; $$.value = 0;
+        if ($2.kind == SDF_COND_NAME) {
+              size_t len = strlen($2.key);
+              if (len <= (size_t)-1 - 3 && ($$.key = malloc(len + 3))) {
+                    memcpy($$.key, " ~", 2);
+                    memcpy($$.key + 2, $2.key, len + 1);
+                    $$.kind = SDF_COND_INVERTED_NAME;
+              }
+        }
+        free($2.key);
+      }
   | conditional_port_expr K_LAND conditional_port_expr { $$ = condition_binary('a', $1, $3); }
   | conditional_port_expr K_LOR conditional_port_expr { $$ = condition_binary('o', $1, $3); }
   | conditional_port_expr K_EQ conditional_port_expr { $$ = condition_binary('e', $1, $3); }

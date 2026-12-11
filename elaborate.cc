@@ -7691,7 +7691,7 @@ bool PProcess::elaborate(Design*des, NetScope*scope) const
 
 static std::string ordinary_path_condition_name(Design*des, NetScope*scope,
                                                const PExpr*expr,
-                                               bool comparison = false)
+                                               bool require_scalar_declaration = false)
 {
       const PEIdent*id = dynamic_cast<const PEIdent*>(expr);
       if (!id || id->path().is_scoped() || id->path().name.size() != 1
@@ -7701,18 +7701,26 @@ static std::string ordinary_path_condition_name(Design*des, NetScope*scope,
           || sig->unpacked_dimensions()) return {};
       if (sig->data_type() != IVL_VT_LOGIC && sig->data_type() != IVL_VT_BOOL)
             return {};
-      if (comparison && sig->packed_dimensions()) return {};
+      if (require_scalar_declaration && sig->packed_dimensions()) return {};
       return sig->name().str();
 }
 
 // Preserve source condition identity, not its optimized condition nexus.
-// Bare names keep the existing encoding. Expression keys start with a space,
-// which cannot occur in a Verilog identifier, and use typed, length-delimited
-// leaves and ordered binary trees. The SDF parser constructs the same keys.
+// Bare names are their own keys. A leading space distinguishes a source
+// expression from an identifier, including an escaped name starting with ~.
+// Comparison and logical keys preserve operand lengths and grouping. The SDF
+// parser constructs the same keys.
 static std::string ordinary_path_condition_key(Design*des, NetScope*scope,
                                               const PExpr*expr,
-                                              std::string&text)
+                                              std::string&text, bool top = true)
 {
+      if (const auto*unary = dynamic_cast<const PEUnary*>(expr)) {
+            if (!top || unary->get_op() != '~') return {};
+            std::string name = ordinary_path_condition_name(des, scope, unary->get_expr(), true);
+            if (name.empty()) return {};
+            text = "~\\" + name + " ";
+            return " ~" + name;
+      }
       const PEBinary*binary = dynamic_cast<const PEBinary*>(expr);
       if (!binary) {
             std::string name = ordinary_path_condition_name(des, scope, expr);
@@ -7740,9 +7748,9 @@ static std::string ordinary_path_condition_key(Design*des, NetScope*scope,
       if (binary->peek_opcode() == 'a' || binary->peek_opcode() == 'o') {
             std::string left_text, right_text;
             std::string left = ordinary_path_condition_key(des, scope,
-                                              binary->peek_left(), left_text);
+                                              binary->peek_left(), left_text, false);
             std::string right = ordinary_path_condition_key(des, scope,
-                                              binary->peek_right(), right_text);
+                                              binary->peek_right(), right_text, false);
             // Logical leaves must be comparisons, not bare names or constants.
             if (left.empty() || right.empty()
                 || left[0] != ' ' || right[0] != ' ') return {};
