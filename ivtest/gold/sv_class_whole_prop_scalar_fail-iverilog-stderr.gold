@@ -1,0 +1,9 @@
+ivltests/sv_class_whole_prop_scalar_fail.v:14: error: a whole unpacked array cannot be used as a condition.
+ivltests/sv_class_whole_prop_scalar_fail.v:14:      : use .size() or a reduction method to get a scalar value.
+ivltests/sv_class_whole_prop_scalar_fail.v:15: error: a whole unpacked array cannot be used as a condition.
+ivltests/sv_class_whole_prop_scalar_fail.v:15:      : use .size() or a reduction method to get a scalar value.
+ivltests/sv_class_whole_prop_scalar_fail.v:16: error: a whole unpacked array cannot be used as a repeat count.
+ivltests/sv_class_whole_prop_scalar_fail.v:16:      : use .size() or a reduction method to get a scalar value.
+ivltests/sv_class_whole_prop_scalar_fail.v:17: error: a whole unpacked array cannot be used as a case expression.
+ivltests/sv_class_whole_prop_scalar_fail.v:17:      : use .size() or a reduction method to get a scalar value.
+4 error(s) during elaboration.

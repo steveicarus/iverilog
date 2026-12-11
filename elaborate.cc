@@ -3827,6 +3827,16 @@ NetProc* PCase::elaborate(Design*des, NetScope*scope) const
 	    return 0;
       }
 
+      if (is_whole_unpacked_array_expr(expr)) {
+	    cerr << get_fileline() << ": error: a whole unpacked array "
+		    "cannot be used as a case expression." << endl;
+	    cerr << get_fileline() << ":      : use .size() or a "
+		    "reduction method to get a scalar value." << endl;
+	    des->errors += 1;
+	    delete expr;
+	    return 0;
+      }
+
 	/* Count the items in the case statement. Note that there may
 	   be some cases that have multiple guards. Count each as a
 	   separate item. */
@@ -4034,7 +4044,7 @@ NetProc* PCondit::elaborate(Design*des, NetScope*scope) const
       }
 
 	// Make sure the condition expression evaluates to a condition.
-      expr = condition_reduce(expr);
+      expr = condition_reduce(des, expr);
 
 	// Well, I actually need to generate code to handle the
 	// conditional, so elaborate.
@@ -5849,7 +5859,7 @@ NetProc* PDoWhile::elaborate(Design*des, NetScope*scope) const
 	    delete sub;
 	    return 0;
       }
-      ce = condition_reduce(ce);
+      ce = condition_reduce(des, ce);
       NetDoWhile*loop = new NetDoWhile(ce, sub);
       loop->set_line(*this);
       return loop;
@@ -6576,7 +6586,7 @@ NetProc* PEventStatement::elaborate_wait(Design*des, NetScope*scope,
 	    return 0;
       }
 
-      expr = condition_reduce(expr);
+      expr = condition_reduce(des, expr);
 
 	/* precalculate as much as possible of the wait expression. */
       eval_expr(expr);
@@ -7176,7 +7186,7 @@ NetProc* PForStatement::elaborate(Design*des, NetScope*scope) const
       // have a consistent input.
       ivl_assert(*this, sig || !initial_expr);
 
-      ce = condition_reduce(ce);
+      ce = condition_reduce(des, ce);
       NetForLoop*loop = new NetForLoop(sig, initial_expr, ce, sub, step);
       loop->set_line(*this);
       return loop;
@@ -7292,6 +7302,15 @@ NetProc* PRepeat::elaborate(Design*des, NetScope*scope) const
 	    cerr << get_fileline() << ": Unable to elaborate"
 		  " repeat expression." << endl;
 	    des->errors += 1;
+	    return 0;
+      }
+      if (is_whole_unpacked_array_expr(expr)) {
+	    cerr << get_fileline() << ": error: a whole unpacked array "
+		    "cannot be used as a repeat count." << endl;
+	    cerr << get_fileline() << ":      : use .size() or a "
+		    "reduction method to get a scalar value." << endl;
+	    des->errors += 1;
+	    delete expr;
 	    return 0;
       }
 	// If the expression is real, convert to an integer. 64 bits
@@ -7613,7 +7632,7 @@ NetProc* PWhile::elaborate(Design*des, NetScope*scope) const
 	    delete sub;
 	    return 0;
       }
-      ce = condition_reduce(ce);
+      ce = condition_reduce(des, ce);
       NetWhile*loop = new NetWhile(ce, sub);
       loop->set_line(*this);
       return loop;

@@ -21,6 +21,7 @@
 
 # include  <cstdlib>
 # include  <climits>
+# include  "netdarray.h"
 # include  "netlist.h"
 # include  "netclass.h"
 # include  "netparray.h"
@@ -860,6 +861,64 @@ NetExpr* condition_reduce(NetExpr*expr)
       cmp->cast_signed(false);
 
       return cmp;
+}
+
+/*
+ * True for an expression that denotes a whole unpacked array, including a
+ * class property whose type is a queue, dynamic array or fixed-size array.
+ */
+bool is_whole_unpacked_array_expr(const NetExpr*expr)
+{
+      if (expr == 0)
+	    return false;
+
+      if (const NetEProperty*prop = dynamic_cast<const NetEProperty*>(expr)) {
+	    if (prop->get_index() != 0)
+		  return false;
+	    const NetNet*sig = prop->get_sig();
+	    if (sig == 0)
+		  return false;
+	    const netclass_t*ctype =
+		  dynamic_cast<const netclass_t*>(sig->net_type());
+	    if (ctype == 0)
+		  return false;
+	    ivl_type_t ptype = ctype->get_prop_type(prop->property_idx());
+	    if (ptype == 0)
+		  return false;
+	    if (dynamic_cast<const netsarray_t*>(ptype))
+		  return true;
+	    ivl_variable_type_t base = ptype->base_type();
+	    return base == IVL_VT_QUEUE || base == IVL_VT_DARRAY;
+      }
+
+      if (const NetESignal*esig = dynamic_cast<const NetESignal*>(expr)) {
+	    if (esig->word_index() == 0 && esig->sig()->array_type())
+		  return true;
+      }
+
+      ivl_type_t ntype = expr->net_type();
+      if (ntype == 0)
+	    return false;
+      return dynamic_cast<const netdarray_t*>(ntype) != 0;
+}
+
+/*
+ * A condition needs a scalar value. A whole unpacked array has none, so
+ * report it here instead of letting the target read it as a vector.
+ */
+NetExpr*condition_reduce(Design*des, NetExpr*expr)
+{
+      if (is_whole_unpacked_array_expr(expr)) {
+	    cerr << expr->get_fileline() << ": error: a whole unpacked array "
+		    "cannot be used as a condition." << endl;
+	    cerr << expr->get_fileline() << ":      : use .size() or a "
+		    "reduction method to get a scalar value." << endl;
+	    des->errors += 1;
+	    delete expr;
+	    verinum vres (verinum::V0, 1, true);
+	    return new NetEConst(vres);
+      }
+      return condition_reduce(expr);
 }
 
 NetExpr* elab_and_eval(Design*des, NetScope*scope, PExpr*pe,

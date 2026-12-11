@@ -6478,9 +6478,27 @@ NetExpr* PEConcat::elaborate_expr(Design*des, NetScope*scope,
 		    // are element_type expressions.
 		  ivl_type_t elem_type = array_type->element_type();
 		  vector<NetExpr*> elem_exprs (parms_.size());
+		  bool elem_errors = false;
 		  for (size_t idx = 0 ; idx < parms_.size() ; idx += 1) {
 			NetExpr*tmp = parms_[idx]->elaborate_expr(des, scope, elem_type, flags);
+			if (tmp && is_whole_unpacked_array_expr(tmp)) {
+			      cerr << get_fileline() << ": sorry: an unpacked "
+				      "array item in a queue or dynamic array "
+				      "concatenation is not supported yet."
+				   << endl;
+			      des->errors += 1;
+			      delete tmp;
+			      tmp = 0;
+			}
+			if (tmp == 0)
+			      elem_errors = true;
 			elem_exprs[idx] = tmp;
+		  }
+
+		  if (elem_errors) {
+			for (size_t idx = 0 ; idx < elem_exprs.size() ; idx += 1)
+			      delete elem_exprs[idx];
+			return 0;
 		  }
 
 		  NetEArrayPattern*res = new NetEArrayPattern(array_type, elem_exprs);
@@ -10923,7 +10941,7 @@ NetExpr*PETernary::elaborate_expr(Design*des, NetScope*scope,
 	    return 0;
 
 	/* Make sure the condition expression reduces to a single bit. */
-      con = condition_reduce(con);
+      con = condition_reduce(des, con);
 
 	// Verilog doesn't say that we must do short circuit evaluation
 	// of ternary expressions, but it doesn't disallow it.
