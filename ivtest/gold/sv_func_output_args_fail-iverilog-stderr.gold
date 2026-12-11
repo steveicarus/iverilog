@@ -1,0 +1,12 @@
+ivltests/sv_func_output_args_fail.v:39: sorry: Passing the ref argument `r` on to the output argument `o` of a function is not supported yet.
+ivltests/sv_func_output_args_fail.v:39: Unable to elaborate statement in task test.t at ivltests/sv_func_output_args_fail.v:38.
+ivltests/sv_func_output_args_fail.v:42: error: The function f has an output or inout argument, so it can not be called in a continuous assignment or event expression.
+ivltests/sv_func_output_args_fail.v:44: error: The actual argument for the output argument `o` must be a variable, but `w` is a net.
+ivltests/sv_func_output_args_fail.v:45: error: The actual argument for the output argument `o` must be a variable, not 'sd5.
+ivltests/sv_func_output_args_fail.v:46: sorry: The actual argument wide['sd31:'sd0] for the output argument `o` of a function is a bit select, part select or class property, which is not supported yet.
+ivltests/sv_func_output_args_fail.v:47: sorry: The actual argument c.p for the output argument `o` of a function is a bit select, part select or class property, which is not supported yet.
+ivltests/sv_func_output_args_fail.v:48: error: `k` can not be passed to the output argument `o`, it is not assignable.
+ivltests/sv_func_output_args_fail.v:49: error: Passing ev to the output argument `o` requires an explicit cast.
+ivltests/sv_func_output_args_fail.v:51: error: Passing v to the inout argument `o` requires an explicit cast.
+ivltests/sv_func_output_args_fail.v:52: sorry: The actual argument v does not have the same type as the output argument `o`. Converting between them is not supported yet.
+10 error(s) during elaboration.

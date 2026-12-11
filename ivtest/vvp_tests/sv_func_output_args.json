@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_func_output_args.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+        "__comment" : "Classes and functions with outputs are not supported",
+        "type"      : "CE"
+    }
+}

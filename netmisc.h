@@ -494,6 +494,16 @@ extern NetExpr* elaborate_rval_expr(Design *des, NetScope *scope,
 extern NetExpr* elaborate_ref_argument(Design*des, NetScope*scope,
 				       const NetNet*formal, PExpr*expr);
 
+/*
+ * Elaborate the actual argument <expr> of a function call for the
+ * output or inout formal <formal>. The result is a NetESignal for the
+ * variable or array word that the value of the formal is copied to
+ * when the function returns, or nil after reporting an error. (See
+ * elab_expr.cc)
+ */
+extern NetExpr* elaborate_output_argument(Design*des, NetScope*scope,
+					  const NetNet*formal, PExpr*expr);
+
 extern bool evaluate_range(Design*des, NetScope*scope, const LineInfo*li,
                            const pform_range_t&range,
                            long&index_l, long&index_r);

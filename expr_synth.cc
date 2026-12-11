@@ -1610,6 +1610,22 @@ NetNet* NetEUFunc::synthesize(Design*des, NetScope*scope, NetExpr*root)
 {
       vector<NetNet*> eparms (parms_.size());
 
+	/* IEEE 1800-2023 13.4: A function with output or inout arguments
+	   can not be called in a continuous assignment or an event
+	   expression. */
+      const NetFuncDef*fdef = func_->func_def();
+      for (unsigned idx = 0; idx < fdef->port_count(); idx += 1) {
+	    NetNet::PortType ptype = fdef->port(idx)->port_type();
+	    if (ptype == NetNet::POUTPUT || ptype == NetNet::PINOUT) {
+		  cerr << get_fileline() << ": error: The function "
+		       << func_->basename() << " has an output or inout "
+		       << "argument, so it can not be called in a "
+		       << "continuous assignment or event expression." << endl;
+		  des->errors += 1;
+		  return 0;
+	    }
+      }
+
         /* Synthesize the arguments. */
       bool errors = false;
       for (unsigned idx = 0; idx < eparms.size(); idx += 1) {

@@ -681,6 +681,131 @@ NetExpr* elaborate_ref_argument(Design*des, NetScope*scope,
 }
 
 /*
+ * The value of an output or inout formal of a function is copied to the
+ * actual argument when the function returns, so the actual must be a
+ * variable that can be written from the middle of an expression. A
+ * plain variable and a word of an unpacked array are supported.
+ */
+NetExpr* elaborate_output_argument(Design*des, NetScope*scope,
+				   const NetNet*formal, PExpr*expr)
+{
+      const char*dir = formal->port_type() == NetNet::PINOUT ? "inout"
+							       : "output";
+
+      if (formal->unpacked_dimensions() > 0) {
+	    cerr << expr->get_fileline() << ": sorry: Unpacked array "
+		 << dir << " arguments of functions (`" << formal->name()
+		 << "`) are not supported yet." << endl;
+	    des->errors += 1;
+	    return 0;
+      }
+
+      NetExpr*res = elab_sys_task_arg(des, scope, formal->name(), 0, expr);
+      if (res == 0)
+	    return 0;
+
+      const NetESignal*esig = dynamic_cast<const NetESignal*>(res);
+      if (esig == 0) {
+	    const NetESignal*sel_sig = 0;
+	    if (const NetESelect*esel = dynamic_cast<NetESelect*>(res))
+		  sel_sig = dynamic_cast<const NetESignal*>(esel->sub_expr());
+	    if ((sel_sig && sel_sig->sig()->type() == NetNet::REG) ||
+		dynamic_cast<NetEProperty*>(res)) {
+		  cerr << expr->get_fileline() << ": sorry: The actual "
+		       << "argument " << *expr << " for the " << dir
+		       << " argument `" << formal->name() << "` of a "
+		       << "function is a bit select, part select or class "
+		       << "property, which is not supported yet." << endl;
+	    } else {
+		  cerr << expr->get_fileline() << ": error: The actual "
+		       << "argument for the " << dir << " argument `"
+		       << formal->name() << "` must be a variable, not "
+		       << *expr << "." << endl;
+	    }
+	    des->errors += 1;
+	    delete res;
+	    return 0;
+      }
+
+      const NetNet*sig = esig->sig();
+      if (sig->type() != NetNet::REG) {
+	    cerr << expr->get_fileline() << ": error: The actual argument "
+		 << "for the " << dir << " argument `" << formal->name()
+		 << "` must be a variable, but `" << sig->name()
+		 << "` is a net." << endl;
+	    des->errors += 1;
+	    delete res;
+	    return 0;
+      }
+
+      if (sig->port_type() == NetNet::PREF) {
+	    cerr << expr->get_fileline() << ": sorry: Passing the ref "
+		 << "argument `" << sig->name() << "` on to the " << dir
+		 << " argument `" << formal->name() << "` of a function is "
+		 << "not supported yet." << endl;
+	    des->errors += 1;
+	    delete res;
+	    return 0;
+      }
+
+      if (sig->unpacked_dimensions() > 0 && esig->word_index() == 0) {
+	    cerr << expr->get_fileline() << ": sorry: Passing the unpacked "
+		 << "array `" << sig->name() << "` to the " << dir
+		 << " argument `" << formal->name() << "` of a function is "
+		 << "not supported yet." << endl;
+	    des->errors += 1;
+	    delete res;
+	    return 0;
+      }
+
+      if (sig->get_const() || sig->name() == perm_string::literal(THIS_TOKEN)) {
+	    cerr << expr->get_fileline() << ": error: `" << sig->name()
+		 << "` can not be passed to the " << dir << " argument `"
+		 << formal->name() << "`, it is not assignable." << endl;
+	    des->errors += 1;
+	    delete res;
+	    return 0;
+      }
+
+	/* The value is converted like in an assignment, which tgt-vvp
+	   does for the vector types. Other types must match. */
+      ivl_variable_type_t ftype = formal->net_type()->base_type();
+      ivl_variable_type_t atype = res->net_type() ? res->net_type()->base_type()
+						 : res->expr_type();
+      bool fvec = ftype == IVL_VT_BOOL || ftype == IVL_VT_LOGIC;
+      bool avec = atype == IVL_VT_BOOL || atype == IVL_VT_LOGIC;
+      if (fvec != avec || (!fvec && ftype != atype) ||
+	  ((ftype == IVL_VT_CLASS || ftype == IVL_VT_DARRAY ||
+	    ftype == IVL_VT_QUEUE) &&
+	   !formal->net_type()->type_equivalent(res->net_type()))) {
+	    cerr << expr->get_fileline() << ": sorry: The actual argument "
+		 << *expr << " does not have the same type as the " << dir
+		 << " argument `" << formal->name() << "`. Converting "
+		 << "between them is not supported yet." << endl;
+	    des->errors += 1;
+	    delete res;
+	    return 0;
+      }
+
+	/* An enum variable can only be assigned a value of the same enum
+	   type, and an inout argument also assigns the actual to the
+	   formal. */
+      const netenum_t*fenum = dynamic_cast<const netenum_t*>(formal->net_type());
+      const netenum_t*aenum = res->enumeration();
+      if ((aenum && !(fenum && aenum->matches(fenum))) ||
+	  (fenum && !aenum && formal->port_type() == NetNet::PINOUT)) {
+	    cerr << expr->get_fileline() << ": error: Passing " << *expr
+		 << " to the " << dir << " argument `" << formal->name()
+		 << "` requires an explicit cast." << endl;
+	    des->errors += 1;
+	    delete res;
+	    return 0;
+      }
+
+      return res;
+}
+
+/*
  * If the mode is UPSIZE, make sure the final expression width is at
  * least integer_width, but return the calculated lossless width to
  * the caller.
@@ -4913,6 +5038,10 @@ unsigned PECallFunction::elaborate_arguments_(Design*des, NetScope*scope,
 		  if (formal->port_type() == NetNet::PREF)
 			parms[pidx] = elaborate_ref_argument(des, scope,
 							     formal, tmp);
+		  else if (formal->port_type() == NetNet::POUTPUT ||
+			   formal->port_type() == NetNet::PINOUT)
+			parms[pidx] = elaborate_output_argument(des, scope,
+								formal, tmp);
 		  else
 			parms[pidx] = elaborate_rval_expr(des, scope, ctype,
 							  tmp, need_const);
@@ -10458,6 +10587,13 @@ NetExpr* PENewClass::elaborate_expr_constructor_(Design*des, NetScope*scope,
 			parms[idx] = elaborate_ref_argument(des, scope,
 							    def->port(idx),
 							    args[idx - 1]);
+			continue;
+		  }
+		  if (def->port(idx)->port_type() == NetNet::POUTPUT ||
+		      def->port(idx)->port_type() == NetNet::PINOUT) {
+			parms[idx] = elaborate_output_argument(des, scope,
+							       def->port(idx),
+							       args[idx - 1]);
 			continue;
 		  }
 		  parms[idx] = elaborate_rval_expr(des, scope,

@@ -915,8 +915,16 @@ void PTaskFunc::elaborate_sig_ports_(Design*des, NetScope*scope,
 	    ports[idx] = tmp;
 	    port_names[idx] = port_name;
 	    pdefs[idx] = tmp_def;
-	    if (scope->type()==NetScope::FUNC && tmp->port_type()!=NetNet::PINPUT &&
-	        tmp->port_type()!=NetNet::PREF) {
+	    if (scope->type()==NetScope::FUNC && gn_system_verilog() &&
+		(tmp->port_type()==NetNet::POUTPUT ||
+		 tmp->port_type()==NetNet::PINOUT)) {
+		    /* A function with an output or inout argument writes
+		       to a variable of the caller, so it can not be a
+		       constant function. */
+		  scope->is_const_func(false);
+	    } else if (scope->type()==NetScope::FUNC &&
+		       tmp->port_type()!=NetNet::PINPUT &&
+		       tmp->port_type()!=NetNet::PREF) {
 		  cerr << tmp->get_fileline() << ": error: "
 		       << "Function " << scope_path(scope)
 		       << " port " << port_name
