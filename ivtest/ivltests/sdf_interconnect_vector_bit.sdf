@@ -1,0 +1,5 @@
+(DELAYFILE (SDFVERSION "3.0") (DIVIDER /) (TIMESCALE 1ps)
+ (CELL (CELLTYPE "test") (INSTANCE)
+  (DELAY (ABSOLUTE
+   (INTERCONNECT src/Q[1] left/I[1] (5) (7))
+  ))))

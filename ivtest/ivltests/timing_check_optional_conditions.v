@@ -9,11 +9,11 @@ module ff(input CLK, D, RESET_B, stamp, check_en,
     if (!dreset_b) Q <= 0;
     else Q <= dd;
   specify
-    $setuphold(posedge CLK, posedge D, 10, 10, n_sh, stamp,, dclk, dd);
-    $setuphold(posedge CLK, negedge D, 10, 10, n_sh,, check_en, dclk, dd);
-    $recrem(posedge RESET_B, posedge CLK, 10, 10, n_rr, stamp,, dreset_b, dclk);
-    $recrem(posedge RESET_B, negedge CLK, 10, 10, n_rr,, check_en, dreset_b, dclk);
-    $recrem(posedge RESET_B, posedge CLK, 10, 10, n_rr, stamp, check_en, dreset_b, dclk);
+    $setuphold(posedge CLK, posedge D, 10, 10, n_sh, (stamp & check_en),, dclk, dd);
+    $setuphold(posedge CLK, negedge D, 10, 10, n_sh,, (stamp | check_en), dclk, dd);
+    $recrem(posedge RESET_B, posedge CLK, 10, 10, n_rr, (stamp & check_en),, dreset_b, dclk);
+    $recrem(posedge RESET_B, negedge CLK, 10, 10, n_rr,, (stamp | check_en), dreset_b, dclk);
+    $recrem(posedge RESET_B, posedge CLK, 10, 10, n_rr, (stamp & check_en), (stamp | check_en), dreset_b, dclk);
     $setup(posedge D, posedge CLK, 10, n_setup);
   endspecify
 endmodule

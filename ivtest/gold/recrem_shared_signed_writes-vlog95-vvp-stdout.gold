@@ -1,0 +1,12 @@
+VPI ERROR: replacement limits do not fit the shared SETUPHOLD data shift
+SDF ERROR: ivltests/recrem_shared_signed_writes.sdf:6: SETUPHOLD limit update did not take effect in tb.u.
+VPI ERROR: incompatible or late signed SETUPHOLD update
+SDF ERROR: ivltests/recrem_shared_signed_writes_late.sdf:3: SETUPHOLD limit update did not take effect in tb.u.
+RRC_OBJECT tb.u setuphold clk/posedge d/posedge limit=261 ticks=261 limit=-40 ticks=0 events=1
+RRC_OBJECT tb.u setuphold clk/posedge d/negedge limit=198 ticks=198 limit=55 ticks=55 events=0
+RRC_OBJECT tb.u recrem a/posedge clk/posedge limit=-1 ticks=0 limit=176 ticks=176 events=0
+Timing violation: $setuphold hold at 1004 (module units), interval=2 limit=4, work/vlog95.v:82, scope=tb.u
+RRC_VIOLATION 0 1004
+RRC_COMPLETE objects=3 callbacks=1
+PASSED
+work/vlog95.v:44: $finish called at 1005 (1ps)

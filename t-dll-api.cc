@@ -2006,7 +2006,7 @@ extern ivl_scope_t ivl_path_scope(ivl_delaypath_t obj)
 
 extern ivl_signal_t ivl_path_scalar_source(ivl_delaypath_t path)
 {
-      return path->scalar_bitpath_source;
+      return path->scalar_source;
 }
 
 extern ivl_signal_t ivl_path_source_bit(ivl_delaypath_t path, int*index)
@@ -2249,6 +2249,13 @@ extern "C" ivl_scope_t ivl_setup_scope(ivl_setup_t check)
 extern "C" ivl_signal_t ivl_setup_reference(ivl_setup_t check)
 { assert(check); return check->reference; }
 
+extern "C" int ivl_setup_data_index(ivl_setup_t check, int*index)
+{
+      if (!check->data_selected) return 0;
+      *index = check->data_index;
+      return 1;
+}
+
 extern "C" ivl_signal_t ivl_setup_data(ivl_setup_t check)
 { assert(check); return check->data; }
 
@@ -2293,6 +2300,13 @@ extern "C" ivl_scope_t ivl_hold_scope(ivl_hold_t check)
 
 extern "C" ivl_signal_t ivl_hold_reference(ivl_hold_t check)
 { assert(check); return check->reference; }
+
+extern "C" int ivl_hold_data_index(ivl_hold_t check, int*index)
+{
+      if (!check->data_selected) return 0;
+      *index = check->data_index;
+      return 1;
+}
 
 extern "C" ivl_signal_t ivl_hold_data(ivl_hold_t check)
 { assert(check); return check->data; }
@@ -2435,11 +2449,23 @@ extern "C" ivl_tchk_cond_t ivl_recrem_data_condition_kind(ivl_recrem_t check)
 extern "C" int ivl_recrem_data_edge(ivl_recrem_t check)
 { assert(check); return check->data_edge; }
 
+extern "C" ivl_signal_t ivl_recrem_delayed_data(ivl_recrem_t check)
+{ assert(check); return check->delayed_data; }
+
+extern "C" ivl_signal_t ivl_recrem_delayed_reference(ivl_recrem_t check)
+{ assert(check); return check->delayed_reference; }
+
 extern "C" const char*ivl_recrem_file(ivl_recrem_t check)
 { assert(check); return check->file.str(); }
 
 extern "C" unsigned ivl_recrem_lineno(ivl_recrem_t check)
 { assert(check); return check->lineno; }
+
+extern "C" ivl_timing_gate_t ivl_recrem_timecheck_gate(ivl_recrem_t check)
+{ return check->timecheck_gate; }
+
+extern "C" ivl_timing_gate_t ivl_recrem_timestamp_gate(ivl_recrem_t check)
+{ return check->timestamp_gate; }
 
 extern "C" ivl_signal_t ivl_recrem_notifier(ivl_recrem_t check)
 { assert(check); return check->notifier; }
@@ -2648,6 +2674,14 @@ extern "C" const char *ivl_scope_mod_module_port_name(ivl_scope_t net, unsigned 
       return net->module_ports_info[idx].name;
 }
 
+extern "C" void ivl_scope_mod_module_port_range(ivl_scope_t net, unsigned idx,
+                                                long*left, long*right)
+{
+      assert(net && idx < net->module_ports_info.size());
+      *left = net->module_ports_info[idx].left;
+      *right = net->module_ports_info[idx].right;
+}
+
 extern "C" ivl_signal_port_t ivl_scope_mod_module_port_type(ivl_scope_t net, unsigned idx )
 {
       assert(net);
@@ -2796,6 +2830,12 @@ extern "C" double ivl_setuphold_hold_limit(ivl_setuphold_t check)
 
 extern "C" unsigned ivl_setuphold_lineno(ivl_setuphold_t check)
 { assert(check); return check->lineno; }
+
+extern "C" ivl_timing_gate_t ivl_setuphold_timecheck_gate(ivl_setuphold_t check)
+{ return check->timecheck_gate; }
+
+extern "C" ivl_timing_gate_t ivl_setuphold_timestamp_gate(ivl_setuphold_t check)
+{ return check->timestamp_gate; }
 
 extern "C" ivl_signal_t ivl_setuphold_notifier(ivl_setuphold_t check)
 { assert(check); return check->notifier; }

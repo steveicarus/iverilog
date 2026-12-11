@@ -2472,12 +2472,15 @@ static void draw_two_event_conditions(ivl_signal_t reference,
 static void draw_setup_in_scope(ivl_setup_t check)
 {
       ivl_signal_t notifier = ivl_setup_notifier(check);
-      fprintf(vvp_out, "    .tchk_setup %u %u, \"%s\", v%p_0, \"%s\", v%p_0, %.17e, ",
+      fprintf(vvp_out, "    .tchk_setup %u %u, \"%s\", v%p_0, \"%s\", v%p_0",
               ivl_file_table_index(ivl_setup_file(check)), ivl_setup_lineno(check),
               two_event_edge(ivl_setup_reference_edge(check)),
               ivl_setup_reference(check),
-              two_event_edge(ivl_setup_data_edge(check)), ivl_setup_data(check),
-              ivl_setup_limit(check));
+              two_event_edge(ivl_setup_data_edge(check)), ivl_setup_data(check));
+      int bit;
+      if (ivl_setup_data_index(check, &bit))
+            fprintf(vvp_out, "[%u]", (unsigned)abs(bit - ivl_signal_packed_lsb(ivl_setup_data(check), 0)));
+      fprintf(vvp_out, ", %.17e, ", ivl_setup_limit(check));
       if (notifier) fprintf(vvp_out, "v%p_0", notifier);
       else fprintf(vvp_out, "\"\"");
       draw_two_event_conditions(ivl_setup_reference_condition(check),
@@ -2490,12 +2493,15 @@ static void draw_setup_in_scope(ivl_setup_t check)
 static void draw_hold_in_scope(ivl_hold_t check)
 {
       ivl_signal_t notifier = ivl_hold_notifier(check);
-      fprintf(vvp_out, "    .tchk_hold %u %u, \"%s\", v%p_0, \"%s\", v%p_0, %.17e, ",
+      fprintf(vvp_out, "    .tchk_hold %u %u, \"%s\", v%p_0, \"%s\", v%p_0",
               ivl_file_table_index(ivl_hold_file(check)), ivl_hold_lineno(check),
               two_event_edge(ivl_hold_reference_edge(check)),
               ivl_hold_reference(check),
-              two_event_edge(ivl_hold_data_edge(check)), ivl_hold_data(check),
-              ivl_hold_limit(check));
+              two_event_edge(ivl_hold_data_edge(check)), ivl_hold_data(check));
+      int bit;
+      if (ivl_hold_data_index(check, &bit))
+            fprintf(vvp_out, "[%u]", (unsigned)abs(bit - ivl_signal_packed_lsb(ivl_hold_data(check), 0)));
+      fprintf(vvp_out, ", %.17e, ", ivl_hold_limit(check));
       if (notifier) fprintf(vvp_out, "v%p_0", notifier);
       else fprintf(vvp_out, "\"\"");
       draw_two_event_conditions(ivl_hold_reference_condition(check),
@@ -2541,6 +2547,13 @@ static void draw_removal_in_scope(ivl_removal_t check)
       fprintf(vvp_out, ";\n");
 }
 
+static void draw_optional_gate(ivl_timing_gate_t gate)
+{
+      if (gate.signal) fprintf(vvp_out, ", \"v%p_0\"", gate.signal);
+      else if (gate.literal) fprintf(vvp_out, ", \"%c\"", gate.literal);
+      else fprintf(vvp_out, ", \"\"");
+}
+
 static void draw_recrem_in_scope(ivl_recrem_t check)
 {
       ivl_signal_t notifier = ivl_recrem_notifier(check);
@@ -2556,6 +2569,13 @@ static void draw_recrem_in_scope(ivl_recrem_t check)
                                 ivl_recrem_reference_condition_kind(check),
                                 ivl_recrem_data_condition(check),
                                 ivl_recrem_data_condition_kind(check));
+      ivl_timing_gate_t stamp = ivl_recrem_timestamp_gate(check), enable = ivl_recrem_timecheck_gate(check);
+      if (stamp.signal || stamp.literal || enable.signal || enable.literal) {
+            if (!ivl_recrem_reference_condition(check) && !ivl_recrem_data_condition(check))
+                  fprintf(vvp_out, ", \"\", 1, \"\", 1");
+            draw_optional_gate(stamp);
+            draw_optional_gate(enable);
+      }
       fprintf(vvp_out, ";\n");
 }
 
@@ -2574,6 +2594,13 @@ static void draw_setuphold_in_scope(ivl_setuphold_t check)
                                 ivl_setuphold_reference_condition_kind(check),
                                 ivl_setuphold_data_condition(check),
                                 ivl_setuphold_data_condition_kind(check));
+      ivl_timing_gate_t stamp = ivl_setuphold_timestamp_gate(check), enable = ivl_setuphold_timecheck_gate(check);
+      if (stamp.signal || stamp.literal || enable.signal || enable.literal) {
+            if (!ivl_setuphold_reference_condition(check) && !ivl_setuphold_data_condition(check))
+                  fprintf(vvp_out, ", \"\", 1, \"\", 1");
+            draw_optional_gate(stamp);
+            draw_optional_gate(enable);
+      }
       fprintf(vvp_out, ";\n");
 }
 
@@ -2677,6 +2704,10 @@ int draw_scope(ivl_scope_t net, ivl_scope_t parent)
 		  fprintf( vvp_out, "    .port_info %u %s %u \"%s\"",
 		           idx, vvp_port_info_type_str(ptype), width,
 		           vvp_mangle_name(name) );
+                  long left, right;
+                  ivl_scope_mod_module_port_range(net, idx, &left, &right);
+                  if (right != 0 || left != (long)(width ? width-1 : 0))
+                        fprintf(vvp_out, ", %ld %ld", left, right);
 		  if (buffer) fprintf( vvp_out, " L_%p;\n", buffer);
 		  else fprintf( vvp_out, ";\n");
 	    }

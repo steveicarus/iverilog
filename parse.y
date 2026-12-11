@@ -1363,7 +1363,7 @@ Module::port_t *module_declare_interface_port(const YYLTYPE&loc, char *type,
 %token K_timer K_transition K_units K_white_noise K_wreal
 %token K_zi_nd K_zi_np K_zi_zd K_zi_zp
 
-%type <flag>    from_exclude
+%type <flag>    from_exclude stream_operator
 %type <number>  number pos_neg_number
 %type <flag>    signing unsigned_signed_opt signed_unsigned_opt
 %type <flag>    import_export union_soft_opt
@@ -2084,6 +2084,13 @@ package_scope
       { lex_in_package_scope($1);
         $$ = $1;
       }
+  ;
+
+/* The package scope ends before the argument/with expressions, which are
+   parsed in the caller's lexical scope. */
+package_scope_end
+  : /* empty */
+      { lex_in_package_scope(0); }
   ;
 
   // Type identifiers with and without attached packed dimensions.
@@ -3346,29 +3353,28 @@ statement_or_null /* IEEE1800-2005: A.6.4 */
       }
   ;
 
-stream_expression
-  : expression
-  ;
-
-stream_expression_list
-  : stream_expression_list ',' stream_expression
-  | stream_expression
-  ;
-
 stream_operator
-  : K_LS
-  | K_RS
+  : K_LS { $$ = true; }
+  | K_RS { $$ = false; }
   ;
+
+  /* The optional slice size is a constant expression or a type. The
+     elaborator sorts that out. */
 
 streaming_concatenation /* IEEE1800-2005: A.8.1 */
-  : '{' stream_operator '{' stream_expression_list '}' '}'
-      { /* streaming concatenation is a SystemVerilog thing. */
-	if (pform_requires_sv(@2, "Streaming concatenation")) {
-	      yyerror(@2, "sorry: Streaming concatenation not supported.");
-	      $$ = 0;
-	} else {
-	      $$ = 0;
-	}
+  : '{' stream_operator '{' expression_list_proper '}' '}'
+      { PEStreamingConcat*tmp = new PEStreamingConcat($2, nullptr, *$4);
+	FILE_NAME(tmp, @1);
+	delete $4;
+	pform_requires_sv(@1, "Streaming concatenation");
+	$$ = tmp;
+      }
+  | '{' stream_operator expression '{' expression_list_proper '}' '}'
+      { PEStreamingConcat*tmp = new PEStreamingConcat($2, $3, *$5);
+	FILE_NAME(tmp, @1);
+	delete $5;
+	pform_requires_sv(@1, "Streaming concatenation");
+	$$ = tmp;
       }
   ;
 
@@ -5297,12 +5303,30 @@ expr_primary
 	delete $2;
 	$$ = tmp;
       }
-  | package_scope hierarchy_identifier { lex_in_package_scope(0); } argument_list_parens
+  | package_scope hierarchy_identifier package_scope_end argument_list_parens
       { pform_scoped_name_t call_path($1, *$2);
 	auto tmp = new PECallFunction(call_path, *$4);
 	FILE_NAME(tmp, @2);
 	delete $2;
 	delete $4;
+	$$ = tmp;
+      }
+  | package_scope hierarchy_identifier package_scope_end argument_list_parens K_with '(' expression ')'
+      { pform_scoped_name_t call_path($1, *$2);
+	auto tmp = new PECallFunction(call_path, *$4);
+	FILE_NAME(tmp, @2);
+	tmp->set_with_clause($7);
+	delete $2;
+	delete $4;
+	$$ = tmp;
+      }
+  | package_scope hierarchy_identifier package_scope_end K_with '(' expression ')'
+      { std::vector<named_pexpr_t> empty;
+	pform_scoped_name_t call_path($1, *$2);
+	auto tmp = new PECallFunction(call_path, empty);
+	FILE_NAME(tmp, @2);
+	tmp->set_with_clause($6);
+	delete $2;
 	$$ = tmp;
       }
   | class_scope hierarchy_identifier argument_list_parens
@@ -6098,6 +6122,7 @@ lpvalue
 
   | streaming_concatenation
       { yyerror(@1, "sorry: Streaming concatenation not supported in l-values.");
+	delete $1;
 	$$ = 0;
       }
   ;

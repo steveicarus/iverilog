@@ -1,0 +1,8 @@
+{
+    "type": "normal",
+    "gold": "recrem_shared_signed_fallback",
+    "vlog95": {"gold": "recrem_shared_signed_fallback-vlog95"},
+    "source": "recrem_shared_signed_fallback.v",
+    "iverilog-args": ["-g2012", "-gspecify", "-Ttyp", "-s", "tb"],
+    "vpi-sources": ["vpi/recrem_audit.c"]
+}

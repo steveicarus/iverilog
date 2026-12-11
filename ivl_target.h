@@ -203,6 +203,9 @@ typedef struct ivl_removal_s    *ivl_removal_t;
 typedef struct ivl_scope_s    *ivl_scope_t;
 typedef struct ivl_setuphold_s *ivl_setuphold_t;
 typedef struct ivl_signal_s   *ivl_signal_t;
+/* Optional combined-check condition: either a local scalar, a literal
+ * ('0','1','x','z'), or absent (null signal and zero literal). */
+typedef struct { ivl_signal_t signal; char literal; } ivl_timing_gate_t;
 typedef struct ivl_port_info_s*ivl_port_info_t;
 typedef struct ivl_switch_s   *ivl_switch_t;
 typedef struct ivl_memory_s   *ivl_memory_t; //XXXX __attribute__((deprecated));
@@ -588,7 +591,7 @@ extern ivl_island_t ivl_branch_island(ivl_branch_t obj);
  *    These functions return true if the source is edge sensitive.
  */
 extern ivl_scope_t ivl_path_scope(ivl_delaypath_t obj);
-/* Declared scalar port for a parallel path to a selected destination. */
+/* Declared input port of a path from a whole scalar signal, or null. */
 extern ivl_signal_t ivl_path_scalar_source(ivl_delaypath_t path);
 /* For a selected source, return its declared port and write its HDL index.
  * For a whole source return null. The source nexus may alias several ports. */
@@ -2016,6 +2019,8 @@ extern unsigned ivl_scope_setups(ivl_scope_t net);
 extern ivl_setup_t ivl_scope_setup(ivl_scope_t net, unsigned idx);
 extern ivl_scope_t ivl_setup_scope(ivl_setup_t check);
 extern ivl_signal_t ivl_setup_reference(ivl_setup_t check);
+/* Return nonzero and write the declared data index for a selected bit. */
+extern int ivl_setup_data_index(ivl_setup_t check, int*index);
 extern ivl_signal_t ivl_setup_data(ivl_setup_t check);
 extern ivl_signal_t ivl_setup_notifier(ivl_setup_t check);
 extern ivl_signal_t ivl_setup_data_condition(ivl_setup_t check);
@@ -2036,6 +2041,8 @@ extern unsigned ivl_scope_holds(ivl_scope_t net);
 extern ivl_hold_t ivl_scope_hold(ivl_scope_t net, unsigned idx);
 extern ivl_scope_t ivl_hold_scope(ivl_hold_t check);
 extern ivl_signal_t ivl_hold_reference(ivl_hold_t check);
+/* Return nonzero and write the declared data index for a selected bit. */
+extern int ivl_hold_data_index(ivl_hold_t check, int*index);
 extern ivl_signal_t ivl_hold_data(ivl_hold_t check);
 extern ivl_signal_t ivl_hold_notifier(ivl_hold_t check);
 extern ivl_signal_t ivl_hold_data_condition(ivl_hold_t check);
@@ -2096,6 +2103,9 @@ extern ivl_signal_t ivl_recrem_data(ivl_recrem_t check);
 extern ivl_signal_t ivl_recrem_data_condition(ivl_recrem_t check);
 extern ivl_tchk_cond_t ivl_recrem_data_condition_kind(ivl_recrem_t check);
 extern int ivl_recrem_data_edge(ivl_recrem_t check);
+/* Named outputs owned by a signed combined check. */
+extern ivl_signal_t ivl_recrem_delayed_data(ivl_recrem_t check);
+extern ivl_signal_t ivl_recrem_delayed_reference(ivl_recrem_t check);
 extern const char*ivl_recrem_file(ivl_recrem_t check);
 extern unsigned ivl_recrem_lineno(ivl_recrem_t check);
 extern ivl_signal_t ivl_recrem_notifier(ivl_recrem_t check);
@@ -2106,6 +2116,8 @@ extern ivl_tchk_cond_t ivl_recrem_reference_condition_kind(ivl_recrem_t check);
 extern int ivl_recrem_reference_edge(ivl_recrem_t check);
 extern double ivl_recrem_removal_limit(ivl_recrem_t check);
 extern ivl_scope_t ivl_recrem_scope(ivl_recrem_t check);
+extern ivl_timing_gate_t ivl_recrem_timecheck_gate(ivl_recrem_t check);
+extern ivl_timing_gate_t ivl_recrem_timestamp_gate(ivl_recrem_t check);
 
 extern unsigned     ivl_scope_events(ivl_scope_t net);
 extern ivl_event_t  ivl_scope_event(ivl_scope_t net, unsigned idx);
@@ -2128,6 +2140,9 @@ extern ivl_period_t ivl_scope_period(ivl_scope_t net, unsigned idx);
 
 extern unsigned ivl_scope_mod_module_ports(ivl_scope_t net);
 extern const char *ivl_scope_mod_module_port_name(ivl_scope_t net, unsigned idx );
+/* Packed range of a simple module port. A port expression is numbered
+ * from its width minus one down to zero. */
+extern void ivl_scope_mod_module_port_range(ivl_scope_t net, unsigned idx, long*left, long*right);
 extern ivl_signal_port_t ivl_scope_mod_module_port_type(ivl_scope_t net, unsigned idx );
 extern unsigned ivl_scope_mod_module_port_width(ivl_scope_t net, unsigned idx );
 extern ivl_net_logic_t ivl_scope_mod_module_port_buffer(ivl_scope_t net, unsigned idx );
@@ -2172,6 +2187,8 @@ extern ivl_tchk_cond_t ivl_setuphold_reference_condition_kind(ivl_setuphold_t ch
 extern int ivl_setuphold_reference_edge(ivl_setuphold_t check);
 extern ivl_scope_t ivl_setuphold_scope(ivl_setuphold_t check);
 extern double ivl_setuphold_setup_limit(ivl_setuphold_t check);
+extern ivl_timing_gate_t ivl_setuphold_timecheck_gate(ivl_setuphold_t check);
+extern ivl_timing_gate_t ivl_setuphold_timestamp_gate(ivl_setuphold_t check);
 
 /* SIGNALS
  * Signals are named things in the Verilog source, like wires and

@@ -152,9 +152,13 @@ These flags affect the general behavior of the compiler.
     In scalar ``$setuphold`` and ``$recrem`` declarations, a delayed terminal
     can be a local scalar net or a constant bit of a one-dimensional packed
     net. Declarations sharing a destination bit must use the same source.
-    Supplying the optional timestamp condition or timecheck condition produces a warning
-    and skips that check. Its named delayed terminals still drive the cell.
-    Other supported checks remain active and can be annotated.
+    Nonnegative scalar ``$setuphold`` and ``$recrem`` checks accept separate
+    optional timestamp and timecheck conditions. A local scalar or one-bit
+    literal equal to 1 enables the corresponding operation. The timestamp
+    condition records the event; the timecheck condition compares the event
+    with the opposite history. Named delayed terminals continue to drive the
+    cell when either condition is false. Other expressions and signed HDL
+    limits with optional conditions produce a warning and skip that check.
 
     A scalar ``$setuphold`` can use a negative HOLD declared in HDL or
     back-annotated from SDF at the start of simulation. When either event
@@ -215,9 +219,35 @@ These flags affect the general behavior of the compiler.
 
     SDF and VPI cannot replace a statically bound negative SETUP. Other
     declarations on the clock can receive nonnegative replacements
-    compatible with its delay. Negative SETUP supplied by SDF, negative
-    RECOVERY/REMOVAL, and certain out-of-domain HOLD limits retain a
-    diagnosed zero approximation. Standalone checks require nonnegative
+    compatible with its delay.
+
+    A scalar asynchronous flip-flop can also use a static HDL
+    ``$recrem`` with one negative limit. The supported connection has two
+    unconditional ``$setuphold`` checks on opposite data edges of one
+    signal, a rising clock shared with the ``$recrem``, and a rising
+    asynchronous release. The ``$recrem`` must name both delayed terminals.
+    For negative recovery, VVP delays the clock and adds the same shift to
+    the delayed data. For negative removal it delays the asynchronous
+    control. The functional cell can sample these same delayed terminals.
+    The static group must admit strictly positive check windows in the
+    delivered coordinates. If another check occupies the clock or the
+    asynchronous input, or if no such shift fits, VVP reports the
+    zero approximation and preserves the surviving limit.
+
+    For a falling-clock pair of scalar ``$setuphold`` checks and a rising
+    asynchronous release, a static negative REMOVAL can instead delay the
+    named control alone. The clock, data and SETUPHOLD conditions retain
+    their own timing. WIDTH checks sharing the control measure the delivered
+    pulse and sample their own conditions at its edges. Clock WIDTH checks
+    continue to use the original clock. An incompatible timing role on
+    either input retains the zero approximation.
+
+    Scaled-real VPI reads of the bound ``$recrem`` return its signed
+    limits. Unsigned tick reads return zero for the negative component.
+    Attempting to replace this bound pair through SDF or VPI reports an
+    error and preserves the previous values. On an ordinary combined
+    object, a negative SETUP or negative RECOVERY/REMOVAL supplied by SDF
+    still receives a diagnostic and a zero approximation. Standalone checks require nonnegative
     HDL limits. If a negative SDF limit matches a ``$setup``, ``$hold``,
     ``$recovery`` or ``$removal`` check, the annotator reports an SDF error and
     sets the limit to zero. For WIDTH and PERIOD, it reports an SDF error

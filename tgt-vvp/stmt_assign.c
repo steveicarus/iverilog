@@ -43,9 +43,14 @@ struct vec_slice_info {
       int part_idx_reg;
 	/* Zero when unused, 4 for a live flag, or an allocated flag. */
       unsigned int x_flag;
+	/* Queue/dynamic-array property type when the index was captured. */
+      ivl_type_t prop_type;
 };
 
 static ivl_type_t draw_lval_expr(ivl_lval_t lval);
+static void store_prop_darray_elem(ivl_lval_t lval, ivl_type_t prop_type,
+				   const char*suffix, unsigned wid,
+				   int idx_reg, unsigned x_flag);
 
 /*
  * Store the top vector to a dynamic array or queue element. The element
@@ -72,7 +77,22 @@ static void get_vec_from_lval_slice(ivl_lval_t lval, struct vec_slice_info*slice
       ivl_expr_t word_ex = ivl_lval_idx(lval);
 
       if (ivl_lval_property_idx(lval) >= 0) {
-	    draw_lval_expr(lval);
+	    ivl_type_t sig_type = draw_lval_expr(lval);
+	    ivl_type_t prop_type = ivl_type_prop_type(sig_type,
+						      ivl_lval_property_idx(lval));
+	    if (word_ex && prop_type &&
+		(ivl_type_base(prop_type) == IVL_VT_QUEUE ||
+		 ivl_type_base(prop_type) == IVL_VT_DARRAY)) {
+		  slice->prop_type = prop_type;
+		  slice->word_idx_reg = allocate_word();
+		  slice->x_flag = allocate_flag();
+		  draw_eval_expr_into_integer(word_ex, slice->word_idx_reg);
+		  fprintf(vvp_out, "    %%flag_mov %u, 4;\n", slice->x_flag);
+		  fprintf(vvp_out, "    %%ix/mov 3, %d;\n", slice->word_idx_reg);
+		  fprintf(vvp_out, "    %%load/prop/dar/vec4 %d, %u;\n",
+			  ivl_lval_property_idx(lval), wid);
+		  return;
+	    }
 	    fprintf(vvp_out, "    %%prop/v %d;\n", ivl_lval_property_idx(lval));
 	    return;
       }
@@ -203,6 +223,13 @@ static void put_vec_to_lval_slice(ivl_lval_t lval, const struct vec_slice_info*s
 {
       ivl_signal_t sig = ivl_lval_sig(lval);
       if (ivl_lval_property_idx(lval) >= 0) {
+	    if (slice->prop_type) {
+		  store_prop_darray_elem(lval, slice->prop_type, "vec4", wid,
+					 slice->word_idx_reg, slice->x_flag);
+		  clr_word(slice->word_idx_reg);
+		  clr_flag(slice->x_flag);
+		  return;
+	    }
 	    fprintf(vvp_out, "    %%store/prop/v %d, %u;\n",
 		    ivl_lval_property_idx(lval), wid);
 	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
@@ -300,21 +327,21 @@ static ivl_type_t draw_lval_expr(ivl_lval_t lval)
  * return true. The object holding the property is on the object stack.
  * The wid is the width of a vector element, or 0 for a real or string.
  */
-static bool store_prop_darray_word(ivl_lval_t lval, ivl_type_t sig_type,
-				   const char*suffix, unsigned wid)
+/* Store into a queue/dynamic-array property element. The object is on the
+   object stack. A nonzero idx_reg reuses an index captured before the RHS. */
+static void store_prop_darray_elem(ivl_lval_t lval, ivl_type_t prop_type,
+				   const char*suffix, unsigned wid,
+				   int idx_reg, unsigned x_flag)
 {
-      ivl_expr_t word_ex = ivl_lval_idx(lval);
       int prop_idx = ivl_lval_property_idx(lval);
-      if (word_ex == 0)
-	    return false;
-
-      ivl_type_t prop_type = ivl_type_prop_type(sig_type, prop_idx);
-      ivl_variable_type_t base = ivl_type_base(prop_type);
-      if (base != IVL_VT_DARRAY && base != IVL_VT_QUEUE)
-	    return false;
-
-      draw_eval_expr_into_integer(word_ex, 3);
-      if (base == IVL_VT_QUEUE) {
+      if (idx_reg) {
+	    if (x_flag && x_flag != 4)
+		  fprintf(vvp_out, "    %%flag_mov 4, %u;\n", x_flag);
+	    fprintf(vvp_out, "    %%ix/mov 3, %d;\n", idx_reg);
+      } else {
+	    draw_eval_expr_into_integer(ivl_lval_idx(lval), 3);
+      }
+      if (ivl_type_base(prop_type) == IVL_VT_QUEUE) {
 	    int max_idx = allocate_word();
 	    fprintf(vvp_out, "    %%ix/load %d, %u, 0;\n", max_idx,
 		    ivl_type_queue_max(prop_type));
@@ -329,6 +356,21 @@ static bool store_prop_darray_word(ivl_lval_t lval, ivl_type_t sig_type,
 	    fprintf(vvp_out, "    %%store/prop/dar/%s %d;\n", suffix, prop_idx);
       }
       fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
+}
+
+static bool store_prop_darray_word(ivl_lval_t lval, ivl_type_t sig_type,
+				   const char*suffix, unsigned wid)
+{
+      if (ivl_lval_idx(lval) == 0)
+	    return false;
+
+      ivl_type_t prop_type = ivl_type_prop_type(sig_type,
+						ivl_lval_property_idx(lval));
+      ivl_variable_type_t base = ivl_type_base(prop_type);
+      if (base != IVL_VT_DARRAY && base != IVL_VT_QUEUE)
+	    return false;
+
+      store_prop_darray_elem(lval, prop_type, suffix, wid, 0, 0);
       return true;
 }
 
@@ -703,7 +745,8 @@ enum real_lval_type_e {
       REAL_MEMORY_WORD_STATIC,
       REAL_MEMORY_WORD_DYNAMIC,
       REAL_DYNAMIC_ARRAY_WORD,
-      REAL_PROPERTY
+      REAL_PROPERTY,
+      REAL_PROPERTY_ELEMENT
 };
 
 struct real_lval_info {
@@ -723,6 +766,8 @@ struct real_lval_info {
 		  int word_idx_reg;
 		    /* Stored x/non-x flag */
 		  unsigned x_flag;
+		    /* Queue/dynamic-array property type, for elements. */
+		  ivl_type_t prop_type;
 	    } memory_word_dynamic;
       } u_;
 };
@@ -734,8 +779,26 @@ static void get_real_from_lval(ivl_lval_t lval, struct real_lval_info*slice)
       unsigned long use_word = 0;
 
       if (ivl_lval_property_idx(lval) >= 0) {
+	    ivl_type_t sig_type = draw_lval_expr(lval);
+	    ivl_type_t prop_type = ivl_type_prop_type(sig_type,
+						      ivl_lval_property_idx(lval));
+	    if (word_ix && prop_type &&
+		(ivl_type_base(prop_type) == IVL_VT_QUEUE ||
+		 ivl_type_base(prop_type) == IVL_VT_DARRAY)) {
+		  slice->type = REAL_PROPERTY_ELEMENT;
+		  slice->u_.memory_word_dynamic.prop_type = prop_type;
+		  int index = allocate_word();
+		  unsigned flag = allocate_flag();
+		  slice->u_.memory_word_dynamic.word_idx_reg = index;
+		  slice->u_.memory_word_dynamic.x_flag = flag;
+		  draw_eval_expr_into_integer(word_ix, index);
+		  fprintf(vvp_out, "    %%flag_mov %u, 4;\n", flag);
+		  fprintf(vvp_out, "    %%ix/mov 3, %d;\n", index);
+		  fprintf(vvp_out, "    %%load/prop/dar/r %d;\n",
+			  ivl_lval_property_idx(lval));
+		  return;
+	    }
 	    slice->type = REAL_PROPERTY;
-	    draw_lval_expr(lval);
 	    fprintf(vvp_out, "    %%prop/r %d;\n", ivl_lval_property_idx(lval));
 	    return;
       }
@@ -825,6 +888,16 @@ static void store_to_dynamic_array(ivl_signal_t sig, const char*suffix)
 
 static void put_real_to_lval(ivl_lval_t lval, struct real_lval_info*slice)
 {
+      if (slice->type == REAL_PROPERTY_ELEMENT) {
+	    store_prop_darray_elem(lval, slice->u_.memory_word_dynamic.prop_type,
+				   "r", 0,
+				   slice->u_.memory_word_dynamic.word_idx_reg,
+				   slice->u_.memory_word_dynamic.x_flag);
+	    clr_word(slice->u_.memory_word_dynamic.word_idx_reg);
+	    clr_flag(slice->u_.memory_word_dynamic.x_flag);
+	    return;
+      }
+
       if (slice->type == REAL_PROPERTY) {
 	    fprintf(vvp_out, "    %%store/prop/r %d;\n",
 		    ivl_lval_property_idx(lval));

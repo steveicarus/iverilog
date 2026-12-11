@@ -1,0 +1,10 @@
+{
+    "type"          : "CE",
+    "source"        : "sv_ref_port_fail.v",
+    "iverilog-args" : [ "-g2005-sv" ],
+    "gold"          : "sv_ref_port_fail",
+    "vlog95" : {
+	"__comment"     : "Ref ports require SystemVerilog",
+	"type"          : "CE"
+    }
+}

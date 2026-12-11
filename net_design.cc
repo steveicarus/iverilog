@@ -642,7 +642,7 @@ void NetScope::evaluate_parameter_logic_(Design*des, param_ref_t cur)
 	    expr = elab_and_eval(des, val_scope, val_expr, param_type, true);
       } else {
 	    expr = elab_and_eval(des, val_scope, val_expr, lv_width, true,
-				 cur->second.is_annotatable, use_type);
+				 cur->second.is_annotatable, use_type, false, true);
       }
       if (! expr)
             return;

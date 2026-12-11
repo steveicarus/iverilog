@@ -638,7 +638,7 @@ class NetDelaySrc  : public NetObj {
       std::string sdf_condition;
       std::string sdf_condition_text;
       NetNet* selected_source = nullptr;
-      NetNet* scalar_bitpath_source = nullptr;
+      std::vector<NetNet*> scalar_sources;
       bool dst_selected = false;
       int src_index = 0, dst_index = 0;
 
@@ -705,6 +705,7 @@ struct PortInfo
 {
     PortType::Enum  type;
     unsigned long   width;
+    long            left, right;
     perm_string     name;
     ivl_net_logic_t buffer;
 };
@@ -1064,11 +1065,15 @@ class NetTwoEventCheck : public LineInfo {
 
 class NetSetup : public NetTwoEventCheck {
     public:
+      bool data_selected = false;
+      int data_index = 0;
       using NetTwoEventCheck::NetTwoEventCheck;
 };
 
 class NetHold : public NetTwoEventCheck {
     public:
+      bool data_selected = false;
+      int data_index = 0;
       using NetTwoEventCheck::NetTwoEventCheck;
 };
 
@@ -1083,8 +1088,13 @@ class NetRemoval : public NetTwoEventCheck {
 };
 
 /* A combined check owns one notifier and two ordered limits. */
+struct NetTimingGate {
+      NetERef signal;
+      char literal = 0;
+};
 class NetRecRem : public NetTwoEventCheck {
     public:
+      NetTimingGate timestamp_gate, timecheck_gate;
       NetRecRem(NetScope*scope, NetNet*reference, NetNet*data,
                    NetNet*notifier, int reference_edge, int data_edge,
                    double recovery_limit, double removal_limit,
@@ -1094,6 +1104,8 @@ class NetRecRem : public NetTwoEventCheck {
                          data_edge, recovery_limit, reference_condition,
                          reference_condition_kind, data_condition,
                          data_condition_kind), removal_limit_(removal_limit) { }
+      NetNet*delayed_reference = nullptr;
+      NetNet*delayed_data = nullptr;
       double recovery_limit() const { return limit(); }
       double removal_limit() const { return removal_limit_; }
     private:
@@ -1103,6 +1115,7 @@ class NetRecRem : public NetTwoEventCheck {
 /* A combined check owns one notifier and two ordered limits. */
 class NetSetupHold : public NetTwoEventCheck {
     public:
+      NetTimingGate timestamp_gate, timecheck_gate;
       NetSetupHold(NetScope*scope, NetNet*reference, NetNet*data,
                    NetNet*notifier, int reference_edge, int data_edge,
                    double setup_limit, double hold_limit,
@@ -1503,7 +1516,7 @@ class NetScope : public Definitions, public Attrib {
       void add_module_port_info( unsigned idx,
                             perm_string name,  // May be "" for undeclared port
                             PortType::Enum type,
-                            unsigned long width );
+                            unsigned long width, const NetNet*formal = nullptr );
 
       PortInfo* get_module_port_info(unsigned idx);
 
@@ -4871,6 +4884,9 @@ class NetEConcat  : public NetExpr {
       unsigned repeat() const { return repeat_; }
       unsigned nparms() const { return parms_.size() ; }
       NetExpr* parm(unsigned idx) const { return parms_[idx]; }
+	// Take an operand out. The concatenation no longer owns it.
+      NetExpr* take_parm(unsigned idx)
+      { NetExpr*tmp = parms_[idx]; parms_[idx] = nullptr; return tmp; }
 
       virtual ivl_variable_type_t expr_type() const override;
       virtual NexusSet* nex_input(bool rem_out = true, bool always_sens = false,

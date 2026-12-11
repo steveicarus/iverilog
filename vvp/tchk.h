@@ -86,6 +86,7 @@ class vvp_fun_tchk_two_event : public vvp_net_fun_t {
                      vvp_context_t) override;
       __vpiTchkTwoEvent* vpi_tchk;
 
+      unsigned data_bit_plus_one = 0;
     private:
       int kind_;
       const char* name() const;
@@ -112,8 +113,15 @@ class vvp_fun_tchk_recrem : public vvp_net_fun_t {
       void recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t& value,
                      vvp_context_t) override;
       __vpiTchkRecRem* vpi_tchk;
+      bool negative_recovery = false, negative_removal = false;
+      bool joint_shifts(vvp_time64_t&clock, vvp_time64_t&control) const;
+      void bind_joint(vvp_time64_t clock, vvp_time64_t control);
+      void approximate_signed();
 
     private:
+      vvp_time64_t clock_shift_ = 0, control_shift_ = 0;
+      vvp_time64_t effective_recovery() const;
+      vvp_time64_t effective_removal() const;
       vvp_bit4_t previous_[2];
       int reference_edge_, data_edge_;
       unsigned condition_values_[2];
@@ -136,12 +144,13 @@ class vvp_fun_tchk_delay : public vvp_net_fun_t {
       explicit vvp_fun_tchk_delay(vvp_net_t*output) : output_(output) { }
       void recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t& value,
                      vvp_context_t context) override;
-      const char* configure(vvp_fun_tchk_setuphold*changed, vvp_time64_t setup,
+      const char* configure(const vvp_fun_tchk_setuphold*changed, vvp_time64_t setup,
                      vvp_time64_t hold, bool negative);
       const char* configure_initial();
       std::vector<vvp_fun_tchk_setuphold*> checks;
       vvp_time64_t shift = 0;
       bool unsupported_consumer = false;
+      bool joint_recrem = false;
       bool has_named_terminal = false;
     private:
       vvp_net_t*output_;
@@ -159,6 +168,7 @@ class vvp_fun_tchk_setuphold : public vvp_net_fun_t {
       vvp_time64_t negative_setup_magnitude() const
       { return negative_setup ? setup_limit_ : 0; }
       bool accepts_reference_shift(vvp_time64_t shift) const;
+      bool joint_data_pair(const vvp_fun_tchk_setuphold& peer, bool falling_clock) const;
       void approximate_negative_setup();
       vvp_fun_tchk_delay* data_transport = nullptr;
       const char* configure(vvp_time64_t setup, vvp_time64_t hold, bool negative);

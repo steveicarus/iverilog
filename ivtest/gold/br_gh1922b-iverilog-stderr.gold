@@ -1,0 +1,2 @@
+ivltests/br_gh1922b.v:14: sorry: ++ and -- are not yet supported on an element of a class property array or queue.
+error: Code generation had 1 error(s).

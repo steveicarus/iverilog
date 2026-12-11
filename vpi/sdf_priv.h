@@ -57,6 +57,8 @@ struct sdf_delval_list_s {
 struct port_with_edge_s {
       int vpi_edge;
       char*string_val;
+      bool selected;
+      int index;
 };
 
 /* Timing COND identity is separate from IOPATH condition expressions. */
@@ -82,7 +84,7 @@ struct sdf_tchk_port_s {
 struct interconnect_port_s {
       char* name;
       bool has_index;
-      int index; // invalid if has_index is false
+      unsigned long index; // invalid if has_index is false
 };
 
 extern void sdf_select_instance(const char*celltype, const char*inst,

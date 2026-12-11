@@ -20,6 +20,7 @@
 # include  "sys_priv.h"
 # include  "sdf_priv.h"
 # include  <math.h>
+# include  <limits.h>
 # include  <stdlib.h>
 # include  <string.h>
 # include  <assert.h>
@@ -318,6 +319,18 @@ static void expand_interconnect_increment(const struct sdf_delval_list_s*in,
       }
 }
 
+static vpiHandle selected_interconnect_bit(vpiHandle port, struct interconnect_port_s endpoint,
+                                           const int sdf_lineno)
+{
+      if (!endpoint.has_index) return port;
+      vpiHandle bit = endpoint.index <= INT_MAX
+                    ? vpi_handle_by_index(port, (int)endpoint.index) : 0;
+      if (!bit)
+            vpi_printf("SDF ERROR: %s:%d: INTERCONNECT port %s has no bit [%lu].\n",
+                       sdf_fname, sdf_lineno, endpoint.name, endpoint.index);
+      return bit;
+}
+
 static void sdf_interconnect_delays_cell(struct interconnect_port_s port1, struct interconnect_port_s port2,
                              const struct sdf_delval_list_s*delval_list,
                              bool increment,
@@ -346,51 +359,9 @@ static void sdf_interconnect_delays_cell(struct interconnect_port_s port1, struc
 	    return;
       }
 
-	// Check whether we have a single bit of a port for port1
-      if (port1.has_index) {
-	    vpiHandle iter, vpi_port_bit;
-	    iter = vpi_iterate(vpiBit, port1_handle);
-
-	    if (!iter) {
-		  vpi_printf("SDF ERROR: %s:%d: Could not find vpiBit iterator for port1!\n", sdf_fname, sdf_lineno);
-		  return;
-	    }
-
-	    while ((vpi_port_bit = vpi_scan(iter))) {
-		  int bit = vpi_get(vpiBit, vpi_port_bit);
-
-		    // If we found the correct vpiPortBit, replace the port with it
-		  if (port1.index == bit) {
-			if (sdf_flag_inform) vpi_printf("SDF INFO: %s:%d: Substituting vpiPort with vpiPortBit for port1\n", sdf_fname, sdf_lineno);
-			port1_handle = vpi_port_bit;
-			vpi_release_handle(iter); // Free the iterator
-			break;
-		  }
-	    }
-      }
-
-	// Check whether we have a single bit of a port for port2
-      if (port2.has_index) {
-	    vpiHandle iter, vpi_port_bit;
-	    iter = vpi_iterate(vpiBit, port2_handle);
-
-	    if (!iter) {
-		  vpi_printf("SDF ERROR: %s:%d: Could not find vpiBit iterator for port2!\n", sdf_fname, sdf_lineno);
-		  return;
-	    }
-
-	    while ((vpi_port_bit = vpi_scan(iter))) {
-		  int bit = vpi_get(vpiBit, vpi_port_bit);
-
-		    // If we found the correct vpiPortBit, replace the port with it
-		  if (port2.index == bit) {
-			if (sdf_flag_inform) vpi_printf("SDF INFO: %s:%d: Substituting vpiPort with vpiPortBit for port2\n", sdf_fname, sdf_lineno);
-			port2_handle = vpi_port_bit;
-			vpi_release_handle(iter); // Free the iterator
-			break;
-		  }
-	    }
-      }
+      port1_handle = selected_interconnect_bit(port1_handle, port1, sdf_lineno);
+      port2_handle = selected_interconnect_bit(port2_handle, port2, sdf_lineno);
+      if (!port1_handle || !port2_handle) return;
 
       /* Keep endpoint/index validation even when there is nothing to update.
        * Do not create or rewrite a delay object for an all-null increment. */
@@ -726,7 +697,8 @@ static int sdf_tchk_terminal_matches(vpiHandle check, int role,
       if (!term || (port.vpi_edge != vpiNoEdge &&
                     vpi_get(vpiEdge, term) != port.vpi_edge)) return 0;
       vpiHandle signal = vpi_handle(vpiExpr, term);
-      return signal && !strcmp(port.string_val, vpi_get_str(vpiName, signal)) &&
+      struct sdf_path_port endpoint = {port.string_val, port.selected, port.index, port.vpi_edge};
+      return signal && port.string_val && path_terminal_matches(endpoint, signal) &&
             sdf_tchk_condition_matches(term, event.condition);
 }
 
@@ -911,8 +883,6 @@ static void sdf_recovery_removal_values_cell(int check_type, struct sdf_tchk_por
                              sdf_fname, lineno, name);
                   continue;
             }
-            sdf_report_negative_limits(target, scope, lineno, recovery.value,
-                                       removal.value, &reported, false);
             s_vpi_time values[2];
             s_vpi_delay delays;
             memset(values, 0, sizeof values);
@@ -923,6 +893,22 @@ static void sdf_recovery_removal_values_cell(int check_type, struct sdf_tchk_por
             if (target == vpiRecrem) {
                   delays.time_type = vpiSimTime;
                   vpi_get_delays(check, &delays);
+                  /* A signed static component reads as zero in unsigned ticks.
+                   * Protect the bound pair before filling omitted slots. */
+                  if ((!values[0].high && !values[0].low) ||
+                      (!values[1].high && !values[1].low)) {
+                        s_vpi_time real[2] = {{0}};
+                        s_vpi_delay scaled = delays;
+                        scaled.time_type = vpiScaledRealTime;
+                        scaled.da = real;
+                        vpi_get_delays(check, &scaled);
+                        if (real[0].real < 0 || real[1].real < 0) {
+                              vpi_printf("SDF ERROR: %s:%d: cannot reannotate a statically "
+                                         "signed RECREM in %s; limits unchanged.\n",
+                                         sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
+                              continue;
+                        }
+                  }
                   if (recovery.defined)
                         sdf_tchk_limit_time(scaled_recovery, scope, &values[0]);
                   if (removal.defined)
@@ -931,6 +917,8 @@ static void sdf_recovery_removal_values_cell(int check_type, struct sdf_tchk_por
                   values[0].type = vpiScaledRealTime;
                   values[0].real = target == vpiRecovery ? scaled_recovery : scaled_removal;
             }
+            sdf_report_negative_limits(target, scope, lineno, recovery.value,
+                                       removal.value, &reported, false);
             vpi_put_delays(check, &delays);
             if (sdf_flag_inform) {
                   if (check_type == vpiRecrem)

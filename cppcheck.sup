@@ -9,24 +9,44 @@ nullPointerOutOfMemory
 // valgrind does not find any issues so cppcheck is wrong
 ctuuninitvar:parse_misc.cc:61
 
+// ivl_net_logic_s is just a structure
+uninitMemberVarNoCtor:t-dll.h:544
+uninitMemberVarNoCtor:t-dll.h:545
+uninitMemberVarNoCtor:t-dll.h:546
+uninitMemberVarNoCtor:t-dll.h:547
+uninitMemberVarNoCtor:t-dll.h:548
+uninitMemberVarNoCtor:t-dll.h:553
+uninitMemberVarNoCtor:t-dll.h:555
+uninitMemberVarNoCtor:t-dll.h:558
+uninitMemberVarNoCtor:t-dll.h:559
+uninitMemberVarNoCtor:t-dll.h:561
+
+// We know that there are always enough elements
+derefInvalidIterator:netmisc.cc:425
+
+// Need to check that vif_loads is actually empty
+knownConditionTrueFalse:elaborate.cc:6410
+knownConditionTrueFalse:elaborate.cc:6626
+
 // Skip strdup() not constant.
 constVariablePointer:main.cc:434
 constVariablePointer:main.cc:438
 constVariablePointer:main.cc:688
 
 // const auto should be const
-constVariablePointer:elab_expr.cc:753
-constVariablePointer:elab_expr.cc:1096
-constVariablePointer:elab_expr.cc:1099
-constVariablePointer:elab_expr.cc:1110
-constVariablePointer:elab_expr.cc:1185
-constVariablePointer:elab_expr.cc:5575
-constVariablePointer:elab_lval.cc:1180
+constVariablePointer:elab_expr.cc:804
+constVariablePointer:elab_expr.cc:1149
+constVariablePointer:elab_expr.cc:1152
+constVariablePointer:elab_expr.cc:1163
+constVariablePointer:elab_expr.cc:1238
+constVariablePointer:elab_expr.cc:6053
+constVariablePointer:elab_lval.cc:1204
 constVariablePointer:elab_scope.cc:1556
 constVariablePointer:elab_scope.cc:1856
-constVariablePointer:parse.y:3826
-constVariablePointer:parse.y:5494
-constVariablePointer:parse.y:5852
+constVariablePointer:elaborate.cc:7755
+constVariablePointer:parse.y:3913
+constVariablePointer:parse.y:5625
+constVariablePointer:parse.y:5983
 
 // The reference cannot be const since it is updated in the calling function.
 constParameterReference:net_udp.cc:37
@@ -48,8 +68,8 @@ uninitMemberVar:t-dll.cc:109
 variableScope:pform.cc:3663
 
 // These are correct and are used to find the base (zero) pin.
-thisSubtraction:netlist.h:5694
-thisSubtraction:netlist.h:5703
+thisSubtraction:netlist.h:5729
+thisSubtraction:netlist.h:5738
 
 // This is used when running a debugger
 // debugger_release
@@ -60,10 +80,10 @@ knownConditionTrueFalse:elab_sig.cc:322
 knownConditionTrueFalse:elab_sig.cc:395
 
 // Yes, it's a duplicate
-duplicateCondition:elaborate.cc:9314
+duplicateCondition:elaborate.cc:10182
 
 // Translate -0.0 to 0.0.
-duplicateConditionalAssign:elaborate.cc:7468
+duplicateConditionalAssign:elaborate.cc:8057
 
 // To complicated to use std::find_if()
 useStlAlgorithm:map_named_args.cc:38
@@ -72,7 +92,7 @@ useStlAlgorithm:map_named_args.cc:38
 derefInvalidIterator:netmisc.cc:424
 
 // By convention we put statics at the top scope.
-variableScope:t-dll.cc:2359
+variableScope:t-dll.cc:2360
 
 // We check memory allocation with valgrind
 unsafeClassCanLeak:libmisc/StringHeap.h:79
@@ -687,8 +707,6 @@ unusedFunction:t-dll-api.cc:3093
 //ivl_switch_width()
 unusedFunction:t-dll-api.cc:3117
 
-//ivl_type_base()
-//unusedFunction:t-dll-api.cc:3128 Used in netmisc.cc
 //ivl_type_element()
 unusedFunction:t-dll-api.cc:3166
 //ivl_type_name()
@@ -731,7 +749,7 @@ unusedFunction:Attrib.cc:72
 // bl_type()
 unusedFunction:Statement.h:194
 // chain_args()
-unusedFunction:Statement.h:375
+unusedFunction:Statement.h:377
 // gn_modules_nest()
 unusedFunction:compiler.h:250
 // driven_mask()
@@ -745,7 +763,7 @@ unusedFunction:net_link.cc:687
 // get_def_fileline()
 unusedFunction:net_scope.cc:205
 // get_module_port_info()
-unusedFunction:net_scope.cc:702
+unusedFunction:net_scope.cc:710
 // find_link_signal()
 unusedFunction:netlist.cc:113
 // find_link()
@@ -777,9 +795,9 @@ unusedFunction:t-dll-expr.cc:55
 // mul_expr_by_const_()
 unusedFunction:t-dll-expr.cc:91
 // net_assign()
-unusedFunction:t-dll.cc:2350
+unusedFunction:t-dll.cc:2351
 // is_before()
-unusedFunction:verinum.cc:599
+unusedFunction:verinum.cc:596
 
 // Errors/limitations in the generated yacc and lex files
 constVariablePointer:<stdout>

@@ -7281,6 +7281,79 @@ queue_run_unique_string_src(SRC* src)
 }
 
 
+/* Element kind of a queue/dynamic array: 0 vec4, 1 real, 2 string. */
+static int queue_darray_elem_kind(vvp_darray* da)
+{
+      if (!da) return 0;
+      if (dynamic_cast<vvp_queue_real*>(da) ||
+	  dynamic_cast<vvp_darray_real*>(da)) return 1;
+      if (dynamic_cast<vvp_queue_string*>(da) ||
+	  dynamic_cast<vvp_darray_string*>(da)) return 2;
+      return 0;
+}
+
+/* Indices of the first element of each distinct key value. vec4 keys use
+   case equality, so X and Z each form their own group. */
+static void queue_key_first_indices(vvp_darray* keys, unsigned key_wid,
+				    int key_kind, std::vector<size_t>&out)
+{
+      if (!keys) return;
+      size_t n = keys->get_size();
+      for (size_t i = 0; i < n; i += 1) {
+	    bool seen = false;
+	    if (key_kind == 1) {
+		  double vi;
+		  keys->get_word(i, vi);
+		  for (size_t j = 0; j < i; j += 1) {
+			double vj;
+			keys->get_word(j, vj);
+			if (vi == vj) { seen = true; break; }
+		  }
+	    } else {
+		  vvp_vector4_t vi(key_wid);
+		  keys->get_word(i, vi);
+		  for (size_t j = 0; j < i; j += 1) {
+			vvp_vector4_t vj(key_wid);
+			keys->get_word(j, vj);
+			if (vi.eeq(vj)) { seen = true; break; }
+		  }
+	    }
+	    if (!seen) out.push_back(i);
+      }
+}
+
+/* Collect the source elements at the given indices into a new queue. */
+static vvp_object_t queue_gather_indices(vvp_darray* src,
+					 const std::vector<size_t>&idx,
+					 unsigned elem_wid, int elem_kind)
+{
+      if (elem_kind == 1) {
+	    vvp_queue_real* dst = new vvp_queue_real();
+	    if (src) for (size_t k = 0; k < idx.size(); k += 1) {
+		  double val;
+		  src->get_word(idx[k], val);
+		  dst->push_back(val, 0);
+	    }
+	    return vvp_object_t(dst);
+      }
+      if (elem_kind == 2) {
+	    vvp_queue_string* dst = new vvp_queue_string();
+	    if (src) for (size_t k = 0; k < idx.size(); k += 1) {
+		  std::string val;
+		  src->get_word(idx[k], val);
+		  dst->push_back(val, 0);
+	    }
+	    return vvp_object_t(dst);
+      }
+      vvp_queue_vec4* dst = new vvp_queue_vec4(elem_wid);
+      if (src) for (size_t k = 0; k < idx.size(); k += 1) {
+	    vvp_vector4_t val(elem_wid);
+	    src->get_word(idx[k], val);
+	    dst->push_back(val, 0);
+      }
+      return vvp_object_t(dst);
+}
+
 template <class SRC> static vvp_queue_real*
 queue_run_min_max_real_src(SRC* src, bool want_max)
 {
@@ -7847,6 +7920,74 @@ bool of_QUEUE_UNIQUE_INDEX_OBJ_V(vthread_t thr, vvp_code_t cp)
       return true;
 }
 
+/* %queue/unique/index/obj/r
+   First-occurrence indices of distinct real key values. */
+bool of_QUEUE_UNIQUE_INDEX_OBJ_R(vthread_t thr, vvp_code_t cp)
+{
+      (void) cp;
+      vvp_object_t keys_obj;
+      thr->pop_object(keys_obj);
+      vvp_darray* keys = keys_obj.peek<vvp_darray>();
+      std::vector<size_t> idx;
+      queue_key_first_indices(keys, 0, 1, idx);
+      vvp_queue_vec4* dst = new vvp_queue_vec4(32);
+      for (size_t k = 0; k < idx.size(); k += 1) {
+	    dst->push_back(queue_unique_ulong_to_vec4((unsigned long)idx[k], 32), 0);
+      }
+      thr->push_object(vvp_object_t(dst));
+      return true;
+}
+
+/* %queue/unique/with/v <elem_wid>, <key_wid>
+   Group source elements by the with-expression values on the object stack
+   and return the first element of each group. */
+bool of_QUEUE_UNIQUE_WITH_V(vthread_t thr, vvp_code_t cp)
+{
+      unsigned elem_wid = cp->bit_idx[0];
+      unsigned key_wid = cp->bit_idx[1];
+      vvp_object_t keys_obj;
+      thr->pop_object(keys_obj);
+      vvp_darray* keys = keys_obj.peek<vvp_darray>();
+      std::vector<size_t> idx;
+      queue_key_first_indices(keys, key_wid, queue_darray_elem_kind(keys), idx);
+
+      vvp_fun_signal_object* os =
+	    dynamic_cast<vvp_fun_signal_object*>(cp->net->fun);
+      assert(os);
+      vvp_object_t top = os->get_object();
+      vvp_darray* src = top.peek<vvp_darray>();
+      thr->push_object(queue_gather_indices(src, idx, elem_wid,
+					    queue_darray_elem_kind(src)));
+      return true;
+}
+
+/* %queue/unique/with/prop/v <pid>, <elem_wid>, <key_wid>
+   Same, for a queue/dynamic-array class property. The class object is
+   beneath the key queue on the object stack and is left in place. */
+bool of_QUEUE_UNIQUE_WITH_PROP_V(vthread_t thr, vvp_code_t cp)
+{
+      size_t pid = cp->number;
+      unsigned elem_wid = cp->bit_idx[0];
+      unsigned key_wid = cp->bit_idx[1];
+      vvp_object_t keys_obj;
+      thr->pop_object(keys_obj);
+      vvp_darray* keys = keys_obj.peek<vvp_darray>();
+      std::vector<size_t> idx;
+      queue_key_first_indices(keys, key_wid, queue_darray_elem_kind(keys), idx);
+
+      vvp_darray* src = 0;
+      vvp_object_t& top = thr->peek_object();
+      vvp_cobject* cobj = top.peek<vvp_cobject>();
+      if (cobj) {
+	    vvp_object_t pobj;
+	    cobj->get_object(pid, pobj, 0);
+	    src = pobj.peek<vvp_darray>();
+      }
+      thr->push_object(queue_gather_indices(src, idx, elem_wid,
+					    queue_darray_elem_kind(src)));
+      return true;
+}
+
 bool of_QUEUE_UNIQUE_V(vthread_t thr, vvp_code_t cp)
 {
       vvp_net_t*net = cp->net;
@@ -7962,7 +8103,7 @@ bool of_QUEUE_SIZE(vthread_t thr, vvp_code_t cp)
 	    dynamic_cast<vvp_fun_signal_object*>(net->fun);
       assert(obj);
       vvp_object_t top = obj->get_object();
-      vvp_darray* src = top.peek<vvp_darray>();
+      const vvp_darray* src = top.peek<vvp_darray>();
       size_t sz = src ? src->get_size() : 0;
 
       vvp_vector4_t val(32, BIT4_0);
@@ -9386,10 +9527,10 @@ bool of_EVENT_VIF(vthread_t thr, vvp_code_t cp)
 {
       static std::map<std::pair<vvp_net_t*,unsigned>,vvp_net_t*> events;
 
-      uint32_t edge = 0;
+      uint32_t edg = 0;
       vvp_vector4_t edge_val = thr->pop_vec4();
-      vector4_to_value(edge_val, edge, false);
-      assert(edge < 4);
+      vector4_to_value(edge_val, edg, false);
+      assert(edg < 4);
 
       vif_member_s member;
       if (!vif_member(thr, cp, member)) {
@@ -9402,16 +9543,16 @@ bool of_EVENT_VIF(vthread_t thr, vvp_code_t cp)
 	    return true;
       }
 
-      vvp_net_t*&event = events[std::make_pair(member.net, (unsigned)edge)];
+      vvp_net_t*&event = events[std::make_pair(member.net, (unsigned)edg)];
       if (event == 0) {
 	    static const vvp_fun_edge::edge_t edges[] =
 		  { vvp_edge_none, vvp_edge_posedge, vvp_edge_negedge, vvp_edge_edge };
 
 	    event = new vvp_net_t;
-	    if (edge == 0)
+	    if (edg == 0)
 		  event->fun = new vvp_fun_anyedge_sa;
 	    else
-		  event->fun = new vvp_fun_edge_sa(edges[edge]);
+		  event->fun = new vvp_fun_edge_sa(edges[edg]);
 
 	      /* Give the new functor the current value of the member,
 		 so that it detects the next change. */

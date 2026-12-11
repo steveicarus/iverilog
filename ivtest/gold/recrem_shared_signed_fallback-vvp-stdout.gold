@@ -1,0 +1,17 @@
+ivltests/recrem_shared_signed_fallback.v:19: sorry: incompatible shared delays for negative RECOVERY on $recrem in tb; using zero.
+ivltests/recrem_shared_signed_fallback.v:73: sorry: incompatible shared delays for negative RECOVERY on $recrem in tb.tied; using zero.
+RRC_OBJECT tb setuphold clk/posedge d/posedge limit=261 ticks=261 limit=-43 ticks=0 events=0
+RRC_OBJECT tb setuphold clk/posedge d/negedge limit=205 ticks=205 limit=45 ticks=45 events=0
+RRC_OBJECT tb recrem a/posedge clk/posedge limit=0 ticks=0 limit=176 ticks=176 events=1
+RRC_OBJECT tb recrem b/posedge clk/posedge limit=10 ticks=10 limit=8 ticks=8 events=1
+RRC_OBJECT tb.tied setuphold clk/posedge d/posedge limit=261 ticks=261 limit=-43 ticks=0 events=0
+RRC_OBJECT tb.tied setuphold clk/posedge d/negedge limit=205 ticks=205 limit=45 ticks=45 events=0
+RRC_OBJECT tb.tied recrem a/posedge clk/posedge limit=0 ticks=0 limit=176 ticks=176 events=1
+Timing violation: $recrem removal at 996 (module units), interval=1 limit=176, ivltests/recrem_shared_signed_fallback.v:73, scope=tb.tied
+RRC_VIOLATION 6 996
+Timing violation: $recrem recovery at 1000 (module units), interval=5 limit=10, ivltests/recrem_shared_signed_fallback.v:20, scope=tb
+RRC_VIOLATION 3 1000
+Timing violation: $recrem removal at 1001 (module units), interval=1 limit=176, ivltests/recrem_shared_signed_fallback.v:19, scope=tb
+RRC_VIOLATION 2 1001
+RRC_COMPLETE objects=7 callbacks=3
+PASSED

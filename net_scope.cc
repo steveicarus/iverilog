@@ -688,7 +688,7 @@ void NetScope::add_module_port_net(NetNet*subport)
 
 
 void NetScope::add_module_port_info( unsigned idx, perm_string name, PortType::Enum ptype,
-                                unsigned long width )
+                                unsigned long width, const NetNet*formal )
 {
       ivl_assert(*this, type_ == MODULE);
       ivl_assert(*this, ports_.size() > idx);
@@ -696,6 +696,14 @@ void NetScope::add_module_port_info( unsigned idx, perm_string name, PortType::E
       info.name = name;
       info.type = ptype;
       info.width = width;
+      info.left = width ? width-1 : 0;
+      info.right = 0;
+      if (formal && formal->name() == name && !formal->unpacked_dimensions() &&
+          formal->packed_dims().size() == 1) {
+            const netrange_t&range = formal->packed_dims().front();
+            info.left = range.get_msb();
+            info.right = range.get_lsb();
+      }
       info.buffer = nullptr;
 }
 

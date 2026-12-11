@@ -1,0 +1,8 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_streaming_concat4.v",
+    "iverilog-args" : [ "-g2005-sv" ],
+    "vlog95" : {
+        "iverilog-args" : [ "-pallowsigned=1" ]
+    }
+}

@@ -2242,10 +2242,10 @@ static int show_class_event(ivl_statement_t net, bool is_wait)
       fprintf(vvp_out, "    %%load/obj v%p_0;\n", ivl_expr_signal(parm));
 
       if (is_wait) {
-	    fprintf(vvp_out, "    %%wait/obj %u;\n", ivl_expr_property_idx(parm));
+	    fprintf(vvp_out, "    %%wait/obj %d;\n", ivl_expr_property_idx(parm));
 	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
       } else {
-	    fprintf(vvp_out, "    %%event/obj %u;\n", ivl_expr_property_idx(parm));
+	    fprintf(vvp_out, "    %%event/obj %d;\n", ivl_expr_property_idx(parm));
       }
 
       return 0;
