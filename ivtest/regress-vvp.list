@@ -428,6 +428,7 @@ nb_ec_repeat_auto		vvp_tests/nb_ec_repeat_auto.json
 nba_repeat_wide_count		vvp_tests/nba_repeat_wide_count.json
 nba_repeat_wide_count_real_array	vvp_tests/nba_repeat_wide_count_real_array.json
 non-polymorphic-abs		vvp_tests/non-polymorphic-abs.json
+packed_array_lval_oob		vvp_tests/packed_array_lval_oob.json
 packed_typedef_part_select	vvp_tests/packed_typedef_part_select.json
 paired_timing_gate_history	vvp_tests/paired_timing_gate_history.json
 paired_timing_gate_signed_sdf	vvp_tests/paired_timing_gate_signed_sdf.json
