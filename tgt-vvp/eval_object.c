@@ -194,8 +194,22 @@ static int eval_array_pattern_object(ivl_expr_t ex)
 		          ivl_expr_file(ex), ivl_expr_lineno(ex), max_elems, max_size, max_size);
 		  max_elems = max_size;
 	    }
-	    fprintf(vvp_out, "    %%queue/new_empty %u, \"vec4\";\n",
-	            ivl_type_packed_width(element_type));
+	    unsigned elem_wid = ivl_type_packed_width(element_type);
+	    const char* elem_kind = "vec4";
+	    switch (ivl_type_base(element_type)) {
+		case IVL_VT_REAL:
+		    elem_kind = "real";
+		    elem_wid = 0;
+		    break;
+		case IVL_VT_STRING:
+		    elem_kind = "string";
+		    elem_wid = 0;
+		    break;
+		default:
+		    break;
+	    }
+	    fprintf(vvp_out, "    %%queue/new_empty %u, \"%s\";\n",
+	            elem_wid, elem_kind);
       } else {
 	    unsigned size_reg = allocate_word();
 	    fprintf(vvp_out, "    %%ix/load %u, %u, 0;\n", size_reg, max_elems);
@@ -221,31 +235,31 @@ static int eval_array_pattern_object(ivl_expr_t ex)
 	    }
 	    break;
 	  case IVL_VT_REAL:
-	    for (unsigned idx = 0; idx < max_elems; idx += 1) {
-		  if (base_type == IVL_VT_QUEUE) {
-			fprintf(vvp_out, "; ERROR: eval_array_pattern_object: queue real "
-			                 "element type not implemented\n");
-			errors += 1;
-			break;
-		  }
+	    for (unsigned idx = 0; idx < ivl_expr_parms(ex); idx += 1) {
 		  draw_eval_real(ivl_expr_parm(ex, idx));
-		  fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", idx);
-		  fprintf(vvp_out, "    %%set/dar/obj/real 3;\n");
-		  fprintf(vvp_out, "    %%pop/real 1;\n");
+		  if (idx >= max_elems) {
+			fprintf(vvp_out, "    %%pop/real 1;\n");
+		  } else if (base_type == IVL_VT_QUEUE) {
+			fprintf(vvp_out, "    %%queue/append_word 0;\n");
+		  } else {
+			fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", idx);
+			fprintf(vvp_out, "    %%set/dar/obj/real 3;\n");
+			fprintf(vvp_out, "    %%pop/real 1;\n");
+		  }
 	    }
 	    break;
 	  case IVL_VT_STRING:
-	    for (unsigned idx = 0; idx < max_elems; idx += 1) {
-		  if (base_type == IVL_VT_QUEUE) {
-			fprintf(vvp_out, "; ERROR: eval_array_pattern_object: queue string "
-			                 "element type not implemented\n");
-			errors += 1;
-			break;
-		  }
+	    for (unsigned idx = 0; idx < ivl_expr_parms(ex); idx += 1) {
 		  draw_eval_string(ivl_expr_parm(ex, idx));
-		  fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", idx);
-		  fprintf(vvp_out, "    %%set/dar/obj/str 3;\n");
-		  fprintf(vvp_out, "    %%pop/str 1;\n");
+		  if (idx >= max_elems) {
+			fprintf(vvp_out, "    %%pop/str 1;\n");
+		  } else if (base_type == IVL_VT_QUEUE) {
+			fprintf(vvp_out, "    %%queue/append_word 0;\n");
+		  } else {
+			fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", idx);
+			fprintf(vvp_out, "    %%set/dar/obj/str 3;\n");
+			fprintf(vvp_out, "    %%pop/str 1;\n");
+		  }
 	    }
 	    break;
 	  default:
