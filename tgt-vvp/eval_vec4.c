@@ -924,8 +924,25 @@ static void draw_unary_inc_dec(ivl_expr_t sub, bool incr, bool pre)
 {
       ivl_signal_t sig = 0;
       unsigned wid = 0;
+      bool is_prop = false;
 
       switch (ivl_expr_type(sub)) {
+	  case IVL_EX_PROPERTY:
+	      /* An element of a queue or dynamic array property carries
+		 its index in oper1; the store below has no such form. */
+	    if (ivl_expr_oper1(sub)) {
+		  fprintf(stderr, "%s:%u: sorry: ++ and -- are not yet "
+			  "supported on an element of a class property "
+			  "array or queue.\n",
+			  ivl_expr_file(sub), ivl_expr_lineno(sub));
+		  vvp_errors += 1;
+		  return;
+	    }
+	    sig = ivl_expr_signal(sub);
+	    wid = ivl_expr_width(sub);
+	    is_prop = true;
+	    break;
+
 	  case IVL_EX_SELECT: {
 		ivl_expr_t e1 = ivl_expr_oper1(sub);
 		sig = ivl_expr_signal(e1);
@@ -960,7 +977,13 @@ static void draw_unary_inc_dec(ivl_expr_t sub, bool incr, bool pre)
 	    fprintf(vvp_out, "    %si 1, 0, %u;\n", cmd, wid);
       }
 
-      if (signal_is_return_value(sig)) {
+      if (is_prop) {
+	      /* Store the updated value back into the class property. */
+	    fprintf(vvp_out, "    %%load/obj v%p_0;\n", sig);
+	    fprintf(vvp_out, "    %%store/prop/v %u, %u;\n",
+		    ivl_expr_property_idx(sub), wid);
+	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
+      } else if (signal_is_return_value(sig)) {
 	    fprintf(vvp_out, "    %%ret/vec4 0, 0, %u;\n", wid);
       } else {
 	    fprintf(vvp_out, "    %%store/vec4 v%p_0, 0, %u;\n", sig, wid);
