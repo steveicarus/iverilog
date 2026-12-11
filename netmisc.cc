@@ -924,7 +924,7 @@ NetExpr*condition_reduce(Design*des, NetExpr*expr)
 NetExpr* elab_and_eval(Design*des, NetScope*scope, PExpr*pe,
 		       int context_width, bool need_const, bool annotatable,
 		       ivl_variable_type_t cast_type, bool force_unsigned,
-		       bool stream_rval)
+		       bool stream_rval, bool widen_context_only)
 {
       PExpr::width_mode_t mode = PExpr::SIZED;
       if ((context_width == -2) && !gn_strict_expr_width_flag)
@@ -942,6 +942,12 @@ NetExpr* elab_and_eval(Design*des, NetScope*scope, PExpr*pe,
         // Get the final expression width. If the expression is unsized,
         // this may be different from the value returned by test_width().
       unsigned expr_width = pe->expr_width();
+
+        // Input port elaboration reports truncation after synthesis.
+      if (widen_context_only &&
+          (pe->expr_type() == IVL_VT_REAL || context_width <= 0 ||
+           expr_width >= static_cast<unsigned>(context_width)))
+            context_width = -1;
 
         // If context_width is positive, this is the RHS of an assignment,
         // so the LHS width must also be included in the width calculation.
