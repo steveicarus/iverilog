@@ -1944,21 +1944,23 @@ static int show_insert_method(ivl_statement_t net)
 	    ivl_type_t element_type = ivl_type_element(var_type);
 
 	    ivl_expr_t parm1 = ivl_stmt_parm(net,1);
-	    draw_eval_expr_into_integer(parm1, 3);
 	    ivl_expr_t parm2 = ivl_stmt_parm(net,2);
 	    switch (ivl_type_base(element_type)) {
 		  case IVL_VT_REAL:
 		    draw_eval_real(parm2);
+		    draw_eval_expr_into_integer(parm1, 3);
 		    fprintf(vvp_out, "    %%qinsert/prop/r %u, %d;\n",
 		            pidx, idx);
 		    break;
 		  case IVL_VT_STRING:
 		    draw_eval_string(parm2);
+		    draw_eval_expr_into_integer(parm1, 3);
 		    fprintf(vvp_out, "    %%qinsert/prop/str %u, %d;\n",
 		            pidx, idx);
 		    break;
 		  default:
 		    draw_eval_vec4(parm2);
+		    draw_eval_expr_into_integer(parm1, 3);
 		    fprintf(vvp_out, "    %%qinsert/prop/v %u, %d, %u;\n",
 		            pidx, idx,
 		            ivl_type_packed_width(element_type));
@@ -1982,22 +1984,32 @@ static int show_insert_method(ivl_statement_t net)
       ivl_type_t element_type = ivl_type_element(var_type);
 
       ivl_expr_t parm1 = ivl_stmt_parm(net,1);
-	/* The %qinsert expects the array index to be in index register 3. */
-      draw_eval_expr_into_integer(parm1, 3);
+	/* The %qinsert expects the array index to be in index register 3.
+	   Evaluate the value first: reading a queue element for the
+	   value also uses index register 3. */
       ivl_expr_t parm2 = ivl_stmt_parm(net,2);
       switch (ivl_type_base(element_type)) {
 	  case IVL_VT_REAL:
 	    draw_eval_real(parm2);
+	    draw_eval_expr_into_integer(parm1, 3);
 	    fprintf(vvp_out, "    %%qinsert/real v%p_0, %d;\n",
 	            var, idx);
 	    break;
 	  case IVL_VT_STRING:
 	    draw_eval_string(parm2);
+	    draw_eval_expr_into_integer(parm1, 3);
 	    fprintf(vvp_out, "    %%qinsert/str v%p_0, %d;\n",
+	            var, idx);
+	    break;
+	  case IVL_VT_CLASS:
+	    draw_eval_object(parm2);
+	    draw_eval_expr_into_integer(parm1, 3);
+	    fprintf(vvp_out, "    %%qinsert/obj v%p_0, %d;\n",
 	            var, idx);
 	    break;
 	  default:
 	    draw_eval_vec4(parm2);
+	    draw_eval_expr_into_integer(parm1, 3);
 	    fprintf(vvp_out, "    %%qinsert/v v%p_0, %d, %u;\n",
 	            var, idx,
 	            ivl_type_packed_width(element_type));
@@ -2084,6 +2096,11 @@ static int show_push_frontback_method(ivl_statement_t net, bool is_front)
 	  case IVL_VT_STRING:
 	    draw_eval_string(parm1);
 	    fprintf(vvp_out, "    %%store/%s/str v%p_0, %d;\n",
+	            type_code, var, idx);
+	    break;
+	  case IVL_VT_CLASS:
+	    draw_eval_object(parm1);
+	    fprintf(vvp_out, "    %%store/%s/obj v%p_0, %d;\n",
 	            type_code, var, idx);
 	    break;
 	  default:
