@@ -231,6 +231,8 @@ extern NetExpr*cast_to_real(NetExpr*expr);
  * A null input expression is returned unchanged.
  */
 extern NetExpr*condition_reduce(NetExpr*expr);
+extern bool is_whole_unpacked_array_expr(const NetExpr*expr);
+extern NetExpr*condition_reduce(Design*des, NetExpr*expr);
 
 /*
  * This function transforms an expression by cropping the high bits

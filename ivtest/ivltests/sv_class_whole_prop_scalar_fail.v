@@ -8,17 +8,15 @@ module test;
   endclass
 
   C c;
-  int i;
 
   initial begin
     c = new;
-    if (c.q) i = 1;
-    while (c.q) i = 1;
-    c.q = {c.q, 2};
-    c.d = {c.d, 2};
+    if (c.q) c.q.delete();
+    while (c.q) c.q.delete();
+    repeat (c.q) c.q.delete();
     case (c.q)
-      1: i = 1;
-      default: i = 0;
+      1: c.q.delete();
+      default: ;
     endcase
   end
 

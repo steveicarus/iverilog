@@ -1,0 +1,3 @@
+ivltests/sv_class_prop_concat_array_fail.v:14: sorry: an unpacked array item in a queue or dynamic array concatenation is not supported yet.
+ivltests/sv_class_prop_concat_array_fail.v:15: sorry: an unpacked array item in a queue or dynamic array concatenation is not supported yet.
+2 error(s) during elaboration.

@@ -1,6 +1,5 @@
-ivltests/sv_class_whole_prop_scalar_fail.v:15: sorry: a whole queue or dynamic array property cannot be used as a scalar value.
-ivltests/sv_class_whole_prop_scalar_fail.v:16: sorry: a whole queue or dynamic array property cannot be used as a scalar value.
-ivltests/sv_class_whole_prop_scalar_fail.v:17: sorry: a whole queue or dynamic array property cannot be used as a scalar value.
-ivltests/sv_class_whole_prop_scalar_fail.v:18: sorry: a whole queue or dynamic array property cannot be used as a scalar value.
-ivltests/sv_class_whole_prop_scalar_fail.v:19: sorry: a whole queue or dynamic array property cannot be used as a scalar value.
-error: Code generation had 5 error(s).
+ivltests/sv_class_whole_prop_scalar_fail.v:14: error: a whole unpacked array cannot be used as a condition.
+ivltests/sv_class_whole_prop_scalar_fail.v:15: error: a whole unpacked array cannot be used as a condition.
+ivltests/sv_class_whole_prop_scalar_fail.v:16: error: a whole unpacked array cannot be used as a repeat count.
+ivltests/sv_class_whole_prop_scalar_fail.v:17: error: a whole unpacked array cannot be used as a case expression.
+4 error(s) during elaboration.
