@@ -28,7 +28,9 @@
 #endif
 #include <iostream>
 #include <cstdlib>
+#include <algorithm>
 #include <list>
+#include <memory>
 #include <vector>
 #include <unordered_set>
 #include <cassert>
@@ -1595,7 +1597,7 @@ void vvp_fun_intermodpath::get_delay12(vvp_time64_t val[12]) const
 	    val[idx] = delay_[idx];
 }
 
-void vvp_fun_intermodpath::get_delay_real12(double val[12]) const
+void vvp_fun_intermodpath::get_delay12(double val[12]) const
 {
       for (unsigned idx = 0 ;  idx < 12 ;  idx += 1)
 	    val[idx] = delay_real_[idx];
@@ -1760,17 +1762,11 @@ static bool intermodpath_real_to_ticks(double value, const __vpiScope*scope,
       return true;
 }
 
-/* Update retained annotation values and effective delays together. */
-static void intermodpath_put_delays (vpiHandle ref, p_vpi_delay delays)
+/* Prepare both forms before changing any receiving bit. */
+static bool intermodpath_unpack_delays(const __vpiScope*scope, p_vpi_delay delays,
+                                       vvp_time64_t tmp[12], double real[12])
 {
-      vvp_time64_t tmp[12];
-      double real[12];
       int idx;
-      struct __vpiInterModPath * src = dynamic_cast<__vpiInterModPath*>(ref) ;
-      assert(src) ;
-
-      vvp_fun_intermodpath *fun = dynamic_cast<vvp_fun_intermodpath*>(src->net->fun);
-      assert( fun );
 
       typedef unsigned char map_array_t[12];
 	// Only the first six entries are used for the less than twelve maps.
@@ -1805,17 +1801,17 @@ static void intermodpath_put_delays (vpiHandle ref, p_vpi_delay delays)
       if (delays->time_type == vpiSimTime) {
 	    for (idx = 0 ; idx < 12 ; idx += 1) {
 		  tmp[idx] = vpip_timestruct_to_time(delays->da+use_map[0][idx]);
-		  real[idx] = vpip_time_to_scaled_real(tmp[idx], src->scope);
+		  real[idx] = vpip_time_to_scaled_real(tmp[idx], scope);
 	    }
       } else {
 	    vvp_time64_t supplied[12];
 	      // Validate every supplied value before changing either array.
 	    for (idx = 0 ; idx < delays->no_of_delays ; idx += 1) {
-		  if (!intermodpath_real_to_ticks(delays->da[idx].real, src->scope,
+		  if (!intermodpath_real_to_ticks(delays->da[idx].real, scope,
 		                                 supplied[idx])) {
 			vpi_printf("VPI WARNING: INTERCONNECT delay is not finite or "
 			           "is outside the simulation time range; delays unchanged.\n");
-			return;
+			return false;
 		  }
 	    }
 	    for (idx = 0 ; idx < 12 ; idx += 1) {
@@ -1852,53 +1848,7 @@ static void intermodpath_put_delays (vpiHandle ref, p_vpi_delay delays)
 	    real[DELAY_EDGE_zx] = fmin(real[DELAY_EDGE_z1], real[DELAY_EDGE_z0]);
       }
 
-      fun->put_delay12(tmp, real);
-}
-
-/*
- * This routine will retrieve the delay[12] values
- * of a vpiHandle. In this case, he will get an
- * specific delays values from a vpiInterModPath
- * object
- *
- */
-
-static void intermodpath_get_delays ( vpiHandle ref, p_vpi_delay delays )
-{
-      struct __vpiInterModPath*src = dynamic_cast<__vpiInterModPath*>(ref) ;
-      assert(src);
-
-      vvp_fun_intermodpath *fun = dynamic_cast<vvp_fun_intermodpath*>(src->net->fun);
-      assert(fun);
-
-      int idx;
-
-      switch (delays->no_of_delays) {
-	  case 1:
-	  case 2:
-	  case 3:
-	  case 6:
-	  case 12:
-	    break;
-
-	  default:
-	    assert(0);
-	    break;
-      }
-
-      if (delays->time_type == vpiSimTime) {
-	    vvp_time64_t tmp[12];
-	    fun->get_delay12(tmp);
-	    for (idx = 0; idx < delays->no_of_delays; idx += 1) {
-		  vpip_time_to_timestruct(delays->da+idx, tmp[idx]);
-	    }
-      } else {
-	    double real[12];
-	    fun->get_delay_real12(real);
-	    for (idx = 0; idx < delays->no_of_delays; idx += 1) {
-		  delays->da[idx].real = real[idx];
-	    }
-      }
+      return true;
 }
 
 /*
@@ -1925,12 +1875,6 @@ vpiHandle __vpiInterModPath::vpi_handle(int code)
 
 vpiHandle __vpiInterModPath::vpi_iterate(int code)
 { return intermodpath_iterate(code, this); }
-
-void __vpiInterModPath::vpi_get_delays(p_vpi_delay del)
-{ intermodpath_get_delays(this, del); }
-
-void __vpiInterModPath::vpi_put_delays(p_vpi_delay del)
-{ intermodpath_put_delays(this, del); }
 
 // A direct vector connection is one physical edge. Keep a single outgoing
 // word for this receiver and use the existing scalar queue for each annotated
@@ -1975,43 +1919,41 @@ class intermodpath_bus final : public vvp_net_fun_t {
                   output_.set_bit(idx, drive.scalar_value(idx));
       }
 
-#ifdef CHECK_WITH_VALGRIND
-      ~intermodpath_bus() override
+      // Looking up either view must leave an unannotated word intact.
+      // Give a bit a queue only on its first write and retain it across writes.
+      void write(const __vpiInterModPath&view, const vvp_time64_t ticks[12],
+                 const double real[12])
       {
-            for (const auto&itm : lanes_) {
-                  delete itm.second->fun;
-                  itm.second->fun = nullptr;
-            }
-      }
-#endif
-
-      vvp_net_t*lane(unsigned index)
-      {
-            vvp_net_t*&node = lanes_[index];
-            if (!node) {
-                  node = new vvp_net_t;
-                  node->fun = new intermodpath_lane(node, *this, index, output_.value(index));
-#ifdef CHECK_WITH_VALGRIND
-                  pool_local_net(node);
-#endif
-            }
-            return node;
+            if (!view.port2_has_index) group_word_edges_ = true;
+            const unsigned first = view.port2_has_index ? view.port2_bit_index : 0;
+            const unsigned end = view.port2_has_index ? first + 1 : output_.size();
+            for (unsigned bit = first; bit < end; ++bit)
+                  written_lane(bit).put_delay12(ticks, real);
       }
 
-      // Port-wide writes share one delay table. Each bit keeps its own
-      // history and outstanding pulse events, including across later writes.
-      vvp_net_t*path(bool indexed, unsigned index)
+      template <typename T>
+      bool read(const __vpiInterModPath&view, unsigned count, T (&values)[12]) const
       {
-            if (indexed && !whole_delay_) return lane(index);
-            if (!indexed && lanes_.empty()) {
-                  for (unsigned bit = 0; bit < output_.size(); ++bit) lane(bit);
-                  vvp_net_t*first = lanes_.begin()->second;
-                  whole_delay_ = static_cast<intermodpath_lane*>(first->fun);
-                  return first;
+            if (view.port2_has_index) {
+                  auto it = lanes_.find(view.port2_bit_index);
+                  if (it != lanes_.end())
+                        it->second->get_delay12(values);
+                  return true;
             }
-            fprintf(stderr, "VPI error: Overlapping whole-port and bit-select "
-                            "INTERCONNECT paths are not supported.\n");
-            return nullptr;
+
+            // An unwritten bit has zero delay. When all bits have been
+            // written, use one as the reference for the requested slots.
+            auto it = lanes_.begin();
+            if (lanes_.size() == output_.size()) {
+                  it->second->get_delay12(values);
+                  ++it;
+            }
+            for (; it != lanes_.end(); ++it) {
+                  T other[12];
+                  it->second->get_delay12(other);
+                  if (!equal(values, values + count, other)) return false;
+            }
+            return true;
       }
 
       void deliver(unsigned index, vvp_scalar_t drive, bool send)
@@ -2035,6 +1977,14 @@ class intermodpath_bus final : public vvp_net_fun_t {
       { update(value, base, true); }
 
     private:
+      intermodpath_lane& written_lane(unsigned index)
+      {
+            auto&lane = lanes_[index];
+            if (!lane)
+                  lane.reset(new intermodpath_lane(net_, *this, index, output_.value(index)));
+            return *lane;
+      }
+
       void update(const vvp_vector8_t&value, unsigned base, bool strength)
       {
             assert(base <= output_.size() && value.size() <= output_.size() - base);
@@ -2046,11 +1996,10 @@ class intermodpath_bus final : public vvp_net_fun_t {
                   const unsigned idx = base + off;
                   const vvp_scalar_t drive = value.value(off);
                   if (itm != lanes_.end() && itm->first == idx) {
-                        auto*fun = static_cast<intermodpath_lane*>(itm->second->fun);
+                        auto*fun = itm->second.get();
                         ++itm;
-                        const auto&delay = whole_delay_ ? *whole_delay_ : *fun;
-                        if (delay.timed()) {
-                              if (fun->receive_scalar(drive, delay, whole_delay_ ? &events : nullptr) && whole_delay_)
+                        if (fun->timed()) {
+                              if (fun->receive_scalar(drive, *fun, group_word_edges_ ? &events : nullptr) && group_word_edges_)
                                     changed = true;
                               continue;
                         }
@@ -2072,14 +2021,57 @@ class intermodpath_bus final : public vvp_net_fun_t {
 
       vvp_net_t*net_;
       vvp_vector8_t output_;
-      map<unsigned, vvp_net_t*> lanes_;
-      intermodpath_lane*whole_delay_ = nullptr;
+      map<unsigned, unique_ptr<intermodpath_lane>> lanes_;
+      // Group transitions from one source word after a whole-port write.
+      bool group_word_edges_ = false;
       bool strength_;
 };
 
 void intermodpath_lane::deliver_scalar(vvp_scalar_t drive, bool publish)
 {
       bus_.deliver(index_, drive, publish);
+}
+
+void __vpiInterModPath::vpi_put_delays(p_vpi_delay delays)
+{
+      vvp_time64_t ticks[12];
+      double real[12];
+      if (!intermodpath_unpack_delays(scope, delays, ticks, real)) return;
+
+      if (auto*bus = dynamic_cast<intermodpath_bus*>(net->fun))
+            bus->write(*this, ticks, real);
+      else
+            static_cast<vvp_fun_intermodpath*>(net->fun)->put_delay12(ticks, real);
+}
+
+template <typename T>
+static bool intermodpath_read(const __vpiInterModPath&view, unsigned count, T (&values)[12])
+{
+      if (auto*bus = dynamic_cast<const intermodpath_bus*>(view.net->fun)) {
+            if (!bus->read(view, count, values)) {
+                  vpi_printf("VPI WARNING: INTERCONNECT port bits have different delays "
+                             "in the requested time format; read the individual bit paths.\n");
+                  return false;
+            }
+      } else {
+            static_cast<const vvp_fun_intermodpath*>(view.net->fun)->get_delay12(values);
+      }
+      return true;
+}
+
+void __vpiInterModPath::vpi_get_delays(p_vpi_delay delays)
+{
+      const int count = delays->no_of_delays;
+      assert(count == 1 || count == 2 || count == 3 || count == 6 || count == 12);
+      if (delays->time_type == vpiSimTime) {
+            vvp_time64_t ticks[12] = {};
+            if (!intermodpath_read(*this, count, ticks)) return;
+            for (int i = 0; i < count; ++i) vpip_time_to_timestruct(delays->da + i, ticks[i]);
+      } else {
+            double real[12] = {};
+            if (!intermodpath_read(*this, count, real)) return;
+            for (int i = 0; i < count; ++i) delays->da[i].real = real[i];
+      }
 }
 
 static bool intermodpath_receiver_path(vvp_net_t*driver, unsigned base,
@@ -2116,7 +2108,7 @@ static bool intermodpath_receiver_path(vvp_net_t*driver, unsigned base,
                         return true;
                   }
                   node = new vvp_net_t;
-                  node->fun = bus = new intermodpath_bus(node, *drive);
+                  node->fun = new intermodpath_bus(node, *drive);
                   node->out_ = *link;
                   node->port[0] = dst->port[link->port()];
                   dst->port[link->port()] = vvp_net_ptr_t();
@@ -2126,11 +2118,7 @@ static bool intermodpath_receiver_path(vvp_net_t*driver, unsigned base,
                   direct_intermodpath_buses.push_back(node);
 #endif
             }
-            vvp_net_t*lane = bus->path(indexed, to);
-            if (!lane) return true;
-            auto*path = vpip_make_intermodpath(lane, source, receiver, indexed, from, indexed, to);
-            path->intermodpath = static_cast<vvp_fun_intermodpath*>(lane->fun);
-            result = path;
+            result = vpip_make_intermodpath(node, source, receiver, indexed, from, indexed, to);
             return true;
       }
       return false;

@@ -269,7 +269,7 @@ class vvp_fun_intermodpath  : public vvp_net_fun_t, private vvp_gen_event_s {
                      vvp_context_t) override;
 
       void get_delay12(vvp_time64_t out[12]) const;
-      void get_delay_real12(double out[12]) const;
+      void get_delay12(double out[12]) const;
       virtual void put_delay12(const vvp_time64_t in[12], const double real[12]);
 
     protected:

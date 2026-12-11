@@ -1,0 +1,6 @@
+{
+    "type": "normal",
+    "source": "sdf_interconnect_vector_views.v",
+    "iverilog-args": ["-ginterconnect", "-gspecify"],
+    "vpi-sources": ["vpi/interconnect_vector_views.c"]
+}

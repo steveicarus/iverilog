@@ -1876,10 +1876,8 @@ vpiHandle vpi_handle_multi(PLI_INT32 type,
                   output_signal->node = net2;
             }
 
-            __vpiInterModPath*path = vpip_make_intermodpath(new_net, port1, port2,
+            return vpip_make_intermodpath(new_net, port1, port2,
                         port1_has_index, port1_bit_index, port2_has_index, port2_bit_index);
-            path->intermodpath = obj;
-            return path;
       }
 
       fprintf(stderr, "VPI error: Could not insert intermodpath!\n");
