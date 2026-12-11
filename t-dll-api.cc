@@ -2804,6 +2804,13 @@ extern "C" ivl_width_t ivl_scope_width(ivl_scope_t net, unsigned idx)
 extern "C" ivl_signal_t ivl_setuphold_data(ivl_setuphold_t check)
 { assert(check); return check->data; }
 
+extern "C" ivl_signal_t ivl_setuphold_data_bit(ivl_setuphold_t check, int*index)
+{
+      assert(check && index);
+      if (check->data_vector) *index = check->data_index;
+      return check->data_vector;
+}
+
 extern "C" ivl_signal_t ivl_setuphold_data_condition(ivl_setuphold_t check)
 { assert(check); return check->data_condition; }
 

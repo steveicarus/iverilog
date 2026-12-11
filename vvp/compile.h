@@ -604,7 +604,7 @@ extern void compile_tchk_recrem(unsigned file_idx, unsigned lineno,
 extern void compile_tchk_delay(char*label, struct symb_s source);
 extern void compile_tchk_setuphold(unsigned file_idx, unsigned lineno,
                                    char* reference_edge_text, struct symb_s reference,
-                                   char* data_edge_text, struct symb_s data,
+                                   char* data_edge_text, struct tchk_data_s operand,
                                    double setup_limit, double hold_limit,
                                    char* notifier,
                                    char* reference_condition = nullptr,

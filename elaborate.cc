@@ -8399,8 +8399,8 @@ static bool timing_check_event(Design*des, NetScope*scope, const LineInfo&loc,
       return true;
 }
 
-// A bit-selected standalone data event retains the vector and the HDL index.
-static NetNet* standalone_data_port(Design*des, NetScope*scope,
+// A selected data event retains its vector and declared HDL index.
+static NetNet* timing_check_data_port(Design*des, NetScope*scope,
                                    const pform_name_t&name, const LineInfo&loc,
                                    const char*kind, bool&selected, int&index)
 {
@@ -8436,7 +8436,7 @@ void PSetup::elaborate(Design*des, NetScope*scope) const
                                              *this, "$setup", false);
       bool selected = false;
       int data_index = 0;
-      NetNet*data = standalone_data_port(des, scope, data_->name, *this,
+      NetNet*data = timing_check_data_port(des, scope, data_->name, *this,
                                        "$setup", selected, data_index);
       NetNet*notifier = notifier_ ? timing_check_signal(des, scope, *notifier_,
                                                        *this, "$setup", true)
@@ -8472,7 +8472,7 @@ void PHold::elaborate(Design*des, NetScope*scope) const
                                              *this, "$hold", false);
       bool selected = false;
       int data_index = 0;
-      NetNet*data = standalone_data_port(des, scope, data_->name, *this,
+      NetNet*data = timing_check_data_port(des, scope, data_->name, *this,
                                        "$hold", selected, data_index);
       NetNet*notifier = notifier_ ? timing_check_signal(des, scope, *notifier_,
                                                        *this, "$hold", true)
@@ -8670,6 +8670,36 @@ static bool timing_check_copy(Design*des, NetScope*scope, NetNet*source,
       return true;
 }
 
+// The raw bit has one scalar timing stream even when several declarations
+// name it. A user wire assigned from that bit can be independently forced.
+class NetTimingDataBit : public NetPartSelect {
+public:
+      NetTimingDataBit(NetNet*src, unsigned bit, NetNet*dst)
+      : NetPartSelect(src, bit, 1, VP), source(src), value(dst)
+      { connect(pin(0), value->pin(0)); }
+      NetNet*const source;
+      NetNet*const value;
+};
+
+static NetNet* timing_data_bit(Design*des, NetScope*scope, NetNet*source,
+                              int index, const LineInfo&loc)
+{
+      unsigned bit = source->sb_to_idx({}, index);
+      for (const Link*link = source->pin(0).nexus()->first_nlink(); link;
+           link = link->next_nlink()) {
+            const auto*select = dynamic_cast<const NetTimingDataBit*>(link->get_obj());
+            if (select && select->source == source && select->base() == bit)
+                  return select->value;
+      }
+      NetNet*value = new NetNet(scope, scope->local_symbol(), NetNet::WIRE,
+                                &netvector_t::scalar_logic);
+      value->set_line(loc);
+      auto*select = new NetTimingDataBit(source, bit, value);
+      select->set_line(loc);
+      des->add_node(select);
+      return value;
+}
+
 // Optional timestamp/timecheck conditions gate two separate operations. A
 // skipped declaration must still drive the delayed nets used by the cell.
 static void skip_conditioned_timing_check(Design*des, NetScope*scope,
@@ -8677,20 +8707,25 @@ static void skip_conditioned_timing_check(Design*des, NetScope*scope,
                                           const PTimingCheck::event_t&reference,
                                           const pform_name_t*delayed_reference,
                                           const PTimingCheck::event_t&data,
-                                          const pform_name_t*delayed_data)
+                                          const pform_name_t*delayed_data,
+                                          bool allow_data_bit = false)
 {
       cerr << loc.get_fileline() << ": warning: " << kind << " timestamp/timecheck"
            << " condition or limit is outside the supported scalar domain; skipping this timing check." << endl;
 
       auto copy_terminal = [&](const PTimingCheck::event_t&event,
-                               const pform_name_t*dest, const char*role) {
+                               const pform_name_t*dest, const char*role, bool allow_bit) {
             if (!dest) return;
-            NetNet*source = timing_check_signal(des, scope, event.name, loc,
-                                                kind, false, role);
+            bool selected = false;
+            int index = 0;
+            NetNet*source = allow_bit
+                  ? timing_check_data_port(des, scope, event.name, loc, kind, selected, index)
+                  : timing_check_signal(des, scope, event.name, loc, kind, false, role);
+            if (selected) source = timing_data_bit(des, scope, source, index, loc);
             if (source) timing_check_copy(des, scope, source, dest, loc, kind);
       };
-      copy_terminal(reference, delayed_reference, "reference");
-      copy_terminal(data, delayed_data, "data");
+      copy_terminal(reference, delayed_reference, "reference", false);
+      copy_terminal(data, delayed_data, "data", allow_data_bit);
 }
 
 static bool optional_timing_gate(NetScope*scope, const PExpr*expr, NetTimingGate&gate)
@@ -8862,7 +8897,7 @@ void PSetupHold::elaborate(Design*des, NetScope*scope) const
                  !optional_nonnegative_limit(des, scope, hold_limit_.get()))) {
                   skip_conditioned_timing_check(des, scope, *this, "$setuphold",
                         *reference_event_, delayed_reference_.get(),
-                        *data_event_, delayed_data_.get());
+                        *data_event_, delayed_data_.get(), true);
                   return;
             }
             int reference_edge, data_edge;
@@ -8876,8 +8911,10 @@ void PSetupHold::elaborate(Design*des, NetScope*scope) const
                                     data_condition_kind)) return;
             NetNet*reference = timing_check_signal(des, scope, reference_event_->name,
                                                    *this, "$setuphold", false);
-            NetNet*data = timing_check_signal(des, scope, data_event_->name,
-                                              *this, "$setuphold", false, "data");
+            bool selected = false;
+            int data_index = 0;
+            NetNet*data = timing_check_data_port(des, scope, data_event_->name,
+                                                 *this, "$setuphold", selected, data_index);
             NetNet*notifier = notifier_ ? timing_check_signal(des, scope, *notifier_,
                                                              *this, "$setuphold", true)
                                         : nullptr;
@@ -8925,14 +8962,19 @@ void PSetupHold::elaborate(Design*des, NetScope*scope) const
                        << scope_path(scope) << " contains no simulation tick; "
                        << "these limits cannot trigger a violation." << endl;
             }
+            NetNet*raw = selected ? timing_data_bit(des, scope, data, data_index, *this) : data;
             std::unique_ptr<NetSetupHold> check(new NetSetupHold(scope, reference,
-                  data, notifier, reference_edge, data_edge, setup_limit, hold_limit,
+                  raw, notifier, reference_edge, data_edge, setup_limit, hold_limit,
                   reference_condition, reference_condition_kind,
                   data_condition, data_condition_kind));
             if (!timing_check_copy(des, scope, reference, delayed_reference_.get(),
                                    *this, "$setuphold", &check->delayed_reference) ||
-                !timing_check_copy(des, scope, data, delayed_data_.get(),
+                !timing_check_copy(des, scope, raw, delayed_data_.get(),
                                    *this, "$setuphold", &check->delayed_data)) return;
+            if (selected) {
+                  check->data_vector = NetERef(data);
+                  check->data_index = data_index;
+            }
             check->timestamp_gate = stamp;
             check->timecheck_gate = enable;
             check->set_line(*this);

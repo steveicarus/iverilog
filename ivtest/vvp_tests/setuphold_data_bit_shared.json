@@ -1,0 +1,12 @@
+{
+    "type": "normal",
+    "source": "setuphold_data_bit_shared.v",
+    "iverilog-args": [
+        "-gspecify",
+        "-s",
+        "top"
+    ],
+    "vpi-sources": [
+        "vpi/setuphold_audit.c"
+    ]
+}

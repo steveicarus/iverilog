@@ -2582,12 +2582,18 @@ static void draw_recrem_in_scope(ivl_recrem_t check)
 static void draw_setuphold_in_scope(ivl_setuphold_t check)
 {
       ivl_signal_t notifier = ivl_setuphold_notifier(check);
-      fprintf(vvp_out, "    .tchk_setuphold %u %u, \"%s\", v%p_0, \"%s\", v%p_0, %.17e, %.17e, ",
+      fprintf(vvp_out, "    .tchk_setuphold %u %u, \"%s\", v%p_0, \"%s\", v%p_0",
               ivl_file_table_index(ivl_setuphold_file(check)), ivl_setuphold_lineno(check),
               two_event_edge(ivl_setuphold_reference_edge(check)),
               ivl_setuphold_reference(check),
-              two_event_edge(ivl_setuphold_data_edge(check)), ivl_setuphold_data(check),
-              ivl_setuphold_setup_limit(check), ivl_setuphold_hold_limit(check));
+              two_event_edge(ivl_setuphold_data_edge(check)), ivl_setuphold_data(check));
+      int index;
+      ivl_signal_t vector = ivl_setuphold_data_bit(check, &index);
+      if (vector) {
+            long long offset = (long long)index - ivl_signal_packed_lsb(vector, 0);
+            fprintf(vvp_out, "(v%p_0[%llu])", vector, (unsigned long long)llabs(offset));
+      }
+      fprintf(vvp_out, ", %.17e, %.17e, ", ivl_setuphold_setup_limit(check), ivl_setuphold_hold_limit(check));
       if (notifier) fprintf(vvp_out, "v%p_0", notifier);
       else fprintf(vvp_out, "\"\"");
       draw_two_event_conditions(ivl_setuphold_reference_condition(check),
