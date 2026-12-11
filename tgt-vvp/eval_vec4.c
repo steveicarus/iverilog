@@ -125,13 +125,18 @@ static void draw_binary_vec4_arith(ivl_expr_t expr)
       int signed_flag = (ivl_expr_signed(le) || is_power_op) && ivl_expr_signed(re) ? 1 : 0;
       const char*signed_string = signed_flag? "/s" : "";
 
+	/* %pow/s also reads the base as signed. If the base is unsigned,
+	   zero-extend it by one bit so that it keeps its value, and drop
+	   that bit from the result. */
+      unsigned base_pad = (is_power_op && signed_flag && !ivl_expr_signed(le)) ? 1 : 0;
+
 	/* All the arithmetic operations handled here (except for the power
 	   operation) require that the operands (and the result) be the same
 	   width. We further assume that the core has not given us an operand
 	   wider then the expression width. So pad operands as needed. */
       draw_eval_vec4(le);
-      if (lwid != ewid) {
-	    fprintf(vvp_out, "    %%pad/%c %u;\n", ivl_expr_signed(le)? 's' : 'u', ewid);
+      if (lwid != ewid + base_pad) {
+	    fprintf(vvp_out, "    %%pad/%c %u;\n", ivl_expr_signed(le)? 's' : 'u', ewid + base_pad);
       }
 
 	/* Special case: If the re expression can be collected into an
@@ -177,6 +182,8 @@ static void draw_binary_vec4_arith(ivl_expr_t expr)
 	    break;
 	  case 'p':
 	    fprintf(vvp_out, "    %%pow%s;\n", signed_string);
+	    if (base_pad)
+		  fprintf(vvp_out, "    %%pad/u %u;\n", ewid);
 	    break;
 
 	  default:

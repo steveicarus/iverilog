@@ -5580,8 +5580,10 @@ static bool of_POW_base(vthread_t thr, bool signed_flag)
 	    return true;
       }
 
+	// Is the exponent negative? If so, table 11-4 in IEEE1800-2023
+	// defines what value is returned.
       if (signed_flag && yv2.value(yv2.size()-1)) {
-	    thr->push_vec4(pow_negative(xv2, yv2.value(0), wid));
+	    thr->push_vec4(pow_negative_exponent(xv2, yv2.value(0), wid));
 	    return true;
       }
 

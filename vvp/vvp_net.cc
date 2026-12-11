@@ -2833,6 +2833,33 @@ vvp_vector4_t pow_negative(const vvp_vector2_t&base, bool odd_exponent, unsigned
 }
 
 /*
+ * The result of an integer power with a negative exponent (table 11-4
+ * in IEEE1800-2023). The base is read as a signed value of any width:
+ * 0 gives X, 1 gives 1, -1 gives 1 or -1 for an even or an odd exponent,
+ * and any other value gives 0. The power is only signed when the
+ * exponent is, and the code generator pads an unsigned base with a
+ * zero bit in that case, so a base with all bits set really is -1.
+ */
+vvp_vector4_t pow_negative_exponent(const vvp_vector2_t&base,
+                                    bool odd_exponent, unsigned wid)
+{
+      if (base.is_zero())
+	    return vvp_vector4_t(wid, BIT4_X);
+
+      unsigned ones = 0;
+      for (unsigned idx = 0; idx < base.size(); idx += 1)
+	    ones += base.value(idx);
+
+      if (ones == base.size() && odd_exponent)
+	    return vvp_vector4_t(wid, BIT4_1);
+
+      vvp_vector4_t result (wid, BIT4_0);
+      if (ones == base.size() || (ones == 1 && base.value(0)))
+	    result.set_bit(0, BIT4_1);
+      return result;
+}
+
+/*
  * Basic idea from "Introduction to Programming using SML" by
  * Michael R. Hansen and Hans Rischel page 261 and "Seminumerical
  * Algorithms, Third Edition" by Donald E. Knuth section 4.6.3.

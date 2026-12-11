@@ -488,8 +488,10 @@ void vvp_arith_pow::recv_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&bit,
 	    return;
       }
 
+	// Is the exponent negative? If so, table 11-4 in IEEE1800-2023
+	// defines what value is returned.
       if (signed_flag_ && b2.value(b2.size()-1)) {
-	    ptr.ptr()->send_vec4(pow_negative(a2, b2.value(0), wid_), 0);
+	    ptr.ptr()->send_vec4(pow_negative_exponent(a2, b2.value(0), wid_), 0);
 	    return;
       }
 

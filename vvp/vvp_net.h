@@ -753,7 +753,8 @@ extern vvp_vector2_t operator / (const vvp_vector2_t&, const vvp_vector2_t&);
 extern vvp_vector2_t operator % (const vvp_vector2_t&, const vvp_vector2_t&);
 
 vvp_vector2_t pow(const vvp_vector2_t&, vvp_vector2_t&);
-vvp_vector4_t pow_negative(const vvp_vector2_t&base, bool odd_exponent, unsigned wid);
+extern vvp_vector4_t pow_negative_exponent(const vvp_vector2_t&base,
+                                           bool odd_exponent, unsigned wid);
 extern vvp_vector4_t vector2_to_vector4(const vvp_vector2_t&, unsigned wid);
 
 /* A c4string is of the form C4<...> where ... are bits. */

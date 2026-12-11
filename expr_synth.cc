@@ -397,6 +397,15 @@ NetNet* NetEBPow::synthesize(Design*des, NetScope*scope, NetExpr*root)
       if (real_args) width = 1;
       else width = expr_width();
 
+	// The target reads the base as signed when the exponent is
+	// signed. Zero-extend an unsigned base by one bit so that it
+	// keeps its value, and crop that bit from the result below.
+      bool pad_base = !real_args && right_->has_sign() && !left_->has_sign();
+      if (pad_base) {
+	    width += 1;
+	    lsig = pad_to_width(des, lsig, width, *this);
+      }
+
       NetPow*powr = new NetPow(scope, scope->local_symbol(), width,
 			       lsig->vector_width(),
 			       rsig->vector_width());
@@ -417,6 +426,9 @@ NetNet* NetEBPow::synthesize(Design*des, NetScope*scope, NetExpr*root)
       osig->local_flag(true);
 
       connect(powr->pin_Result(), osig->pin(0));
+
+      if (pad_base)
+	    osig = crop_to_width(des, osig, width - 1);
 
       return osig;
 }
