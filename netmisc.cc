@@ -911,6 +911,8 @@ NetExpr*condition_reduce(Design*des, NetExpr*expr)
       if (is_whole_unpacked_array_expr(expr)) {
 	    cerr << expr->get_fileline() << ": error: a whole unpacked array "
 		    "cannot be used as a condition." << endl;
+	    cerr << expr->get_fileline() << ":      : use .size() or a "
+		    "reduction method to get a scalar value." << endl;
 	    des->errors += 1;
 	    delete expr;
 	    verinum vres (verinum::V0, 1, true);

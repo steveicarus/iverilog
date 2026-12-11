@@ -3830,6 +3830,8 @@ NetProc* PCase::elaborate(Design*des, NetScope*scope) const
       if (is_whole_unpacked_array_expr(expr)) {
 	    cerr << get_fileline() << ": error: a whole unpacked array "
 		    "cannot be used as a case expression." << endl;
+	    cerr << get_fileline() << ":      : use .size() or a "
+		    "reduction method to get a scalar value." << endl;
 	    des->errors += 1;
 	    delete expr;
 	    return 0;
@@ -7305,6 +7307,8 @@ NetProc* PRepeat::elaborate(Design*des, NetScope*scope) const
       if (is_whole_unpacked_array_expr(expr)) {
 	    cerr << get_fileline() << ": error: a whole unpacked array "
 		    "cannot be used as a repeat count." << endl;
+	    cerr << get_fileline() << ":      : use .size() or a "
+		    "reduction method to get a scalar value." << endl;
 	    des->errors += 1;
 	    delete expr;
 	    return 0;
