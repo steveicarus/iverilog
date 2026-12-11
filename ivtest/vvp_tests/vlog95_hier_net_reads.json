@@ -1,0 +1,5 @@
+{
+    "type"          : "normal",
+    "source"        : "vlog95_hier_net_reads.v",
+    "iverilog-args" : [ "-g2005", "-s", "tb" ]
+}

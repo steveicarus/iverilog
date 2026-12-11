@@ -1724,6 +1724,7 @@ vardly_undefined_vec		vvp_tests/vardly_undefined_vec.json
 vcd_scalar_vector		vvp_tests/vcd_scalar_vector.json
 vlog95_hier_events		vvp_tests/vlog95_hier_events.json
 vlog95_hier_inputs		vvp_tests/vlog95_hier_inputs.json
+vlog95_hier_net_reads		vvp_tests/vlog95_hier_net_reads.json
 vlog95_port_alias_instance_nested	vvp_tests/vlog95_port_alias_instance_nested.json
 vlog95_port_alias_instance	vvp_tests/vlog95_port_alias_instance.json
 vpi_array_pattern_prefix	vvp_tests/vpi_array_pattern_prefix.json

@@ -407,6 +407,7 @@ void emit_scope_variables(ivl_scope_t scope)
 		  emit_var_def(sig);
 	    } else {
 		  emit_net_def(scope, sig);
+		  emit_child_select_drivers(scope, sig);
 	    }
       }
       if (count) fprintf(vlog_out, "\n");
