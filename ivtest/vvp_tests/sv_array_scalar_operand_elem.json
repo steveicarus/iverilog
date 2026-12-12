@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_array_scalar_operand_elem.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+	"__comment"     : "Class properties are not supported by vlog95.",
+	"type"          : "CE"
+    }
+}
