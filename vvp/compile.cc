@@ -1022,7 +1022,11 @@ void compile_compiletf(struct __vpiSysTaskCall*obj)
 static std::map<std::string,vvp_net_t*> timing_delays;
 // Count timing roles so a signed RECREM can distinguish its own connection
 // from another check observing the same clock or asynchronous input.
-static std::map<std::string, unsigned> restricted_timing_sources;
+struct timing_source_roles {
+      unsigned total = 0;
+      unsigned standalone_rr_clocks = 0;
+};
+static std::map<std::string, timing_source_roles> restricted_timing_sources;
 static std::map<std::string, std::vector<vvp_net_t*> > width_sources;
 static std::map<std::string,std::vector<vvp_net_t*> > setuphold_references;
 
@@ -1153,8 +1157,11 @@ static bool link_signed_recrem(const signed_recrem_link& link, const std::set<vp
                   const auto*obj = static_cast<vvp_fun_tchk_setuphold*>(net->fun)->vpi_tchk;
                   if (obj->reference_condition_ || obj->data_condition_) ++clock_roles;
             }
-            if (restricted_timing_sources.at(link.clock) != clock_roles ||
-                restricted_timing_sources.at(link.control) != 1 + control_widths.size())
+            // Standalone RECOVERY and REMOVAL use the unshifted clock.
+            // Their reference inputs still count against the release.
+            const auto&roles = restricted_timing_sources.at(link.clock);
+            if (roles.total != clock_roles + roles.standalone_rr_clocks ||
+                restricted_timing_sources.at(link.control).total != 1 + control_widths.size())
                   return false;
             auto*raw = vvp_net_lookup(link.control.c_str());
             if (!raw) return false;
@@ -1169,8 +1176,8 @@ static bool link_signed_recrem(const signed_recrem_link& link, const std::set<vp
             return true;
       }
 
-      if (restricted_timing_sources.at(link.clock) != 1 ||
-          restricted_timing_sources.at(link.control) != 1 || data->unsupported_consumer ||
+      if (restricted_timing_sources.at(link.clock).total != 1 ||
+          restricted_timing_sources.at(link.control).total != 1 || data->unsupported_consumer ||
           data->shift > UINT64_MAX - clock) return false;
       clk->shift = clock;
       async->shift = control;
@@ -2574,7 +2581,7 @@ void compile_tchk_width(unsigned file_idx, unsigned lineno, char* edge_nm,
       __vpiTchkWidth* obj = new __vpiTchkWidth(scope, file_idx, lineno, fun, condition_form);
       fun->vpi_tchk = obj;
       width_sources[reference.text].push_back(net);
-      ++restricted_timing_sources[reference.text];
+      ++restricted_timing_sources[reference.text].total;
       input_connect(net, 0, strdup(reference.text));
       compile_vpi_lookup(&obj->reference_, reference.text);
       if (*notifier) compile_vpi_lookup(&obj->notifier_, notifier);
@@ -2609,7 +2616,7 @@ void compile_tchk_period(unsigned file_idx, unsigned lineno, char* edge_nm,
       net->fun = fun;
       __vpiTchkPeriod* obj = new __vpiTchkPeriod(scope, file_idx, lineno, fun, condition_form);
       fun->vpi_tchk = obj;
-      ++restricted_timing_sources[reference.text];
+      ++restricted_timing_sources[reference.text].total;
       input_connect(net, 0, strdup(reference.text));
       compile_vpi_lookup(&obj->reference_, reference.text);
       if (*notifier) compile_vpi_lookup(&obj->notifier_, notifier);
@@ -2672,9 +2679,12 @@ void compile_tchk_two_event(int kind, unsigned file_idx, unsigned lineno,
       obj->reference_condition_mode_ = reference_condition_mode;
       obj->data_condition_mode_ = data_condition_mode;
       fun->vpi_tchk = obj;
-      ++restricted_timing_sources[reference.text];
+      ++restricted_timing_sources[reference.text].total;
       input_connect(net, 0, strdup(reference.text));
-      ++restricted_timing_sources[data.text];
+      auto&roles = restricted_timing_sources[data.text];
+      ++roles.total;
+      if (kind == vpiRecovery || kind == vpiRemoval)
+            ++roles.standalone_rr_clocks;
       input_connect(net, 1, strdup(data.text));
       compile_vpi_lookup(&obj->reference_, reference.text);
       resolve_path_terminal(&obj->data_, data);
@@ -2766,9 +2776,9 @@ void compile_tchk_recrem(unsigned file_idx, unsigned lineno,
             signed_recrem_links.push_back({net, timing_delay(reference.text),
                   timing_delay(data.text), reference.text, data.text, eligible, falling_clock});
       }
-      ++restricted_timing_sources[reference.text];
+      ++restricted_timing_sources[reference.text].total;
       input_connect(net, 0, strdup(reference.text));
-      ++restricted_timing_sources[data.text];
+      ++restricted_timing_sources[data.text].total;
       input_connect(net, 1, strdup(data.text));
       compile_vpi_lookup(&obj->reference_, reference.text);
       compile_vpi_lookup(&obj->data_, data.text);
@@ -2854,11 +2864,11 @@ void compile_tchk_setuphold(unsigned file_idx, unsigned lineno,
       stream->checks.push_back(fun);
       if (reference_condition_label || data_condition_label) {
             if (!reference_edge || !data_edge) stream->unsupported_consumer = true;
-            ++restricted_timing_sources[reference.text];
+            ++restricted_timing_sources[reference.text].total;
       }
       if ((stamp && *stamp) || (enable && *enable)) {
             stream->unsupported_consumer = true;
-            ++restricted_timing_sources[reference.text];
+            ++restricted_timing_sources[reference.text].total;
       }
       setuphold_references[reference.text].push_back(net);
       stream_net->link(vvp_net_ptr_t(net, 2));
