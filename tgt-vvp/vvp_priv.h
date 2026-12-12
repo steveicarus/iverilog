@@ -91,6 +91,11 @@ extern void draw_lpm_substitute(ivl_lpm_t net);
    plain array-to-array assignment and for passing an array to a subroutine. */
 extern int draw_array_copy(ivl_signal_t dst, ivl_expr_t rval);
 
+/* The canonical word address in the source array of an unpacked array copy
+   that corresponds to the given word of the destination array. */
+extern unsigned array_copy_src_word(ivl_signal_t dst, ivl_signal_t src,
+				    unsigned dst_word);
+
 extern void draw_ufunc(ivl_expr_t expr);
 
 /*

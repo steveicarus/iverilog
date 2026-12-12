@@ -1,0 +1,5 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_foreach_scoped_array.v",
+    "iverilog-args" : [ "-g2012" ]
+}

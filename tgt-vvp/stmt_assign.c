@@ -592,8 +592,8 @@ static void draw_stmt_assign_vector_op(ivl_statement_t net)
  * Given the canonical address of a word in the destination array, return
  * the canonical address of the corresponding word in the source array.
  */
-static unsigned array_copy_src_word(ivl_signal_t dst, ivl_signal_t src,
-				    unsigned dst_word)
+unsigned array_copy_src_word(ivl_signal_t dst, ivl_signal_t src,
+			     unsigned dst_word)
 {
       unsigned dims = ivl_signal_dimensions(dst);
       unsigned src_word = 0;

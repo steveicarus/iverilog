@@ -203,6 +203,7 @@ br_gh1922			vvp_tests/br_gh1922.json
 br_gh1922b			vvp_tests/br_gh1922b.json
 br_gh1981			vvp_tests/br_gh1981.json
 br_gh1981b			vvp_tests/br_gh1981b.json
+br_gh1993			vvp_tests/br_gh1993.json
 ca_func2			vvp_tests/ca_func2.json
 ca_time_real			vvp_tests/ca_time_real.json
 case1				vvp_tests/case1.json
@@ -932,6 +933,8 @@ sv_array_cassign10		vvp_tests/sv_array_cassign10.json
 sv_array_cassign_single		vvp_tests/sv_array_cassign_single.json
 sv_array_cassign_single_fail1	vvp_tests/sv_array_cassign_single_fail1.json
 sv_array_compare_fail		vvp_tests/sv_array_compare_fail.json
+sv_array_scalar_operand_elem		vvp_tests/sv_array_scalar_operand_elem.json
+sv_array_scalar_operand_fail		vvp_tests/sv_array_scalar_operand_fail.json
 sv_assertion_label_disable	vvp_tests/sv_assertion_label_disable.json
 sv_assertion_label_duplicate_fail	vvp_tests/sv_assertion_label_duplicate_fail.json
 sv_assertion_label_hides_type_fail	vvp_tests/sv_assertion_label_hides_type_fail.json
@@ -1206,6 +1209,7 @@ sv_foreach9			vvp_tests/sv_foreach9.json
 sv_foreach10			vvp_tests/sv_foreach10.json
 sv_foreach_decl_before_use	vvp_tests/sv_foreach_decl_before_use.json
 sv_foreach_dynamic_class_array	vvp_tests/sv_foreach_dynamic_class_array.json
+sv_foreach_scoped_array		vvp_tests/sv_foreach_scoped_array.json
 sv_foreach_static_class_array	vvp_tests/sv_foreach_static_class_array.json
 sv_foreach_wildcard_import	vvp_tests/sv_foreach_wildcard_import.json
 sv_fork_prefix_label		vvp_tests/sv_fork_prefix_label.json
