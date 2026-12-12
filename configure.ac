@@ -208,6 +208,7 @@ case "${host}" in *linux*) AC_DEFINE([LINUX], [1], [Host operating system is Lin
 
 # vpi uses these
 AC_CHECK_LIB(pthread, pthread_create)
+AC_SUBST([HAVE_LIBPTHREAD], [$ac_cv_lib_pthread_pthread_create])
 AC_CHECK_LIB(z, gzwrite)
 AC_CHECK_LIB(z, gzwrite, HAVE_LIBZ=yes, HAVE_LIBZ=no)
 AC_SUBST(HAVE_LIBZ)

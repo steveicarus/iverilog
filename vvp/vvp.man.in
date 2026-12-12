@@ -134,6 +134,15 @@ close to produce the smallest possible dump file. The
 use the faster compression method and repack the file on close.
 
 .TP 8
+.B -fst-parallel
+Select an experimental Icarus background FST writer. At a pending block
+flush, one worker processes the block while simulation buffers changes
+in two bounded 32 MiB batches. Normal writing is synchronous. This option
+can be combined with \fB\-fst\-speed\fP or \fB\-fst\-space\fP.
+Performance depends on the workload. If pthread support or worker creation
+is unavailable, a warning is issued and serial output is used.
+
+.TP 8
 .B -none
 This flag can be used by itself or appended to the end of the above
 dumpers (vcd/lxt/lxt2/lx2/fst) to suppress all waveform output. This can
