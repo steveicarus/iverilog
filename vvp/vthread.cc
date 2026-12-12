@@ -1660,7 +1660,8 @@ bool of_BLEND(vthread_t thr, vvp_code_t)
       assert(vala.size() == valb.size());
 
       for (unsigned idx = 0 ; idx < vala.size() ; idx += 1) {
-	    if (vala.value(idx) == valb.value(idx))
+	    vvp_bit4_t abit = vala.value(idx);
+	    if (abit == valb.value(idx) && (abit == BIT4_0 || abit == BIT4_1))
 		  continue;
 
 	    vala.set_bit(idx, BIT4_X);
