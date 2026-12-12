@@ -1,0 +1,6 @@
+{
+    "type": "normal",
+    "source": "recrem_falling_standalone.v",
+    "iverilog-args": ["-g2012", "-gspecify", "-s", "tb", "-DSHARED_RELEASE"],
+    "vpi-sources": ["vpi/recrem_audit.c"]
+}

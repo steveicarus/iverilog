@@ -239,8 +239,10 @@ These flags affect the general behavior of the compiler.
     named control alone. The clock, data and SETUPHOLD conditions retain
     their own timing. WIDTH checks sharing the control measure the delivered
     pulse and sample their own conditions at its edges. Clock WIDTH checks
-    continue to use the original clock. An incompatible timing role on
-    either input retains the zero approximation.
+    and standalone ``$recovery`` and ``$removal`` checks can share the original
+    clock. Sharing the asynchronous release with either standalone check
+    still prevents the shift. Incompatible timing roles retain the zero
+    approximation.
 
     Scaled-real VPI reads of the bound ``$recrem`` return its signed
     limits. Unsigned tick reads return zero for the negative component.
