@@ -1,0 +1,5 @@
+(DELAYFILE (SDFVERSION "4.0") (TIMESCALE 1ps)
+ (CELL (CELLTYPE "gated_path") (INSTANCE u)
+  (DELAY (ABSOLUTE
+   (COND !E (IOPATH A Y (11) (13)))
+   (COND E (IOPATH A Y (17) (19)))))))

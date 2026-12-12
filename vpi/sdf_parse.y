@@ -89,6 +89,24 @@ static char* local_condition_name(char*text)
       return unescape_identifier(text);
 }
 
+/* Preserve the operator as well as the local name. An escaped identifier
+   such as \!E has no leading space in its key. */
+static struct sdf_cond_expr_s condition_unary(char op, struct sdf_cond_expr_s arg)
+{
+      struct sdf_cond_expr_s result = {SDF_COND_UNSUPPORTED, 0, 0};
+      if (arg.kind == SDF_COND_NAME) {
+            size_t len = strlen(arg.key);
+            if (len <= (size_t)-1 - 3 && (result.key = malloc(len + 3))) {
+                  result.key[0] = ' ';
+                  result.key[1] = op;
+                  memcpy(result.key + 2, arg.key, len + 1);
+                  result.kind = SDF_COND_INVERTED_NAME;
+            }
+      }
+      free(arg.key);
+      return result;
+}
+
 /* Match the compiler's source identity without evaluating the condition.
    Leading space distinguishes expression keys from all identifier names.
    Length-delimited names and binary nodes preserve operand order and grouping.
@@ -222,7 +240,7 @@ static void warn_timing_check_logical_not(const char* kind, int line)
 %left K_LOR
 %left K_LAND
 %left K_EQ K_NE K_CEQ K_CNE
-%precedence '~'
+%precedence '~' '!'
 
 %%
 
@@ -660,18 +678,8 @@ conditional_port_expr
   | scalar_constant
       { $$.kind = SDF_COND_CONSTANT; $$.key = 0; $$.value = $1; }
   | '(' conditional_port_expr ')' { $$ = $2; }
-  | '~' conditional_port_expr
-      { $$.kind = SDF_COND_UNSUPPORTED; $$.key = 0; $$.value = 0;
-        if ($2.kind == SDF_COND_NAME) {
-              size_t len = strlen($2.key);
-              if (len <= (size_t)-1 - 3 && ($$.key = malloc(len + 3))) {
-                    memcpy($$.key, " ~", 2);
-                    memcpy($$.key + 2, $2.key, len + 1);
-                    $$.kind = SDF_COND_INVERTED_NAME;
-              }
-        }
-        free($2.key);
-      }
+  | '~' conditional_port_expr { $$ = condition_unary('~', $2); }
+  | '!' conditional_port_expr { $$ = condition_unary('!', $2); }
   | conditional_port_expr K_LAND conditional_port_expr { $$ = condition_binary('a', $1, $3); }
   | conditional_port_expr K_LOR conditional_port_expr { $$ = condition_binary('o', $1, $3); }
   | conditional_port_expr K_EQ conditional_port_expr { $$ = condition_binary('e', $1, $3); }
