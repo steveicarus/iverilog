@@ -49,6 +49,19 @@ module test;
     end
   endtask
 
+  task check_tied;
+    input value;
+    input time expected_at;
+    begin
+      if (yt !== value || tied_at !== expected_at || tied_events !== 1) begin
+        $display("FAILED tied: value %b at %0d (%0d events), expected %b at %0d",
+                 yt, tied_at, tied_events, value, expected_at);
+        failed = 1;
+      end
+      tied_events = 0;
+    end
+  endtask
+
   initial begin
     failed = 0; shared_pin = 0; pins = 0; en_a = 0; en_b = 1;
     #50; ng = 0; nu = 0;
@@ -73,11 +86,18 @@ module test;
     #20 pins = 3; #30 check(1,803,807);
     $sdf_annotate("ivltests/modpath_ifnone_competition.sdf", tied);
     tied_events = 0;
-    #20 shared_pin = 1; #30;
-    if (yt !== 1 || tied_at !== 857 || tied_events !== 1) begin
-      $display("FAILED tied: value %b at %0d (%0d events), expected 1 at 857", yt,tied_at,tied_events);
-      failed = 1;
-    end
+    #20 shared_pin = 1; #30 check_tied(1,857);
+
+    // A scoped annotation can still write a path after a CELLTYPE error.
+    // A wildcard must find both unpaired instances by their original type.
+    // Replace only the fall delay and check that the 7 ps rise survives.
+    $sdf_annotate("ivltests/modpath_ifnone_partial.sdf", test);
+    #20 pins = 0; shared_pin = 0;
+    #30 check(0,903,905);
+    check_tied(0,905);
+    #20 pins = 3; shared_pin = 1;
+    #30 check(1,953,957);
+    check_tied(1,957);
     if (!failed) $display("PASSED");
   end
 endmodule
