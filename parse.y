@@ -2813,6 +2813,18 @@ foreach_array_identifier
 	$$ = pform_new_ident(@1, name);
 	delete[]$1;
       }
+  | package_scope IDENTIFIER
+      { lex_in_package_scope(0);
+	pform_name_t name = { name_component_t(lex_strings.make($2)) };
+	$$ = static_cast<PEIdent*>(pform_package_ident(@2, $1, &name));
+	delete[]$2;
+      }
+  | class_scope IDENTIFIER
+      { auto name = new pform_name_t;
+	name->emplace_back(lex_strings.make($2));
+	$$ = static_cast<PEIdent*>(pform_class_scope_ident(@2, $1, name));
+	delete[]$2;
+      }
   ;
 
 foreach_statement
