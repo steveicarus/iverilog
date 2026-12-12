@@ -389,22 +389,72 @@ vpiHandle __vpiTchkRecRem::vpi_handle(int code)
       }
 }
 
-void __vpiTchkRecRem::vpi_get_delays(p_vpi_delay delays)
+// The real format carries the sign. Unsigned simulation time preserves
+// every positive tick and reads a negative component as zero.
+struct tchk_limit {
+      vvp_time64_t ticks;
+      bool negative;
+};
+
+static void get_tchk_pair(p_vpi_delay delays, __vpiScope*scope, tchk_limit first, tchk_limit second)
 {
       if (!delays || delays->no_of_delays != 2 || !delays->da) return;
-      vvp_time64_t values[2] = {fun_->recovery_limit_, fun_->removal_limit_};
-      for (unsigned idx = 0; idx < 2; idx += 1) {
-            delays->da[idx].type = delays->time_type;
-            const bool negative = idx == 0 ? fun_->negative_recovery : fun_->negative_removal;
-            if (delays->time_type == vpiScaledRealTime) {
-                  delays->da[idx].real = vpip_time_to_scaled_real(values[idx], scope_);
-                  if (negative) delays->da[idx].real *= -1.0;
-            } else if (delays->time_type == vpiSimTime) {
-                  if (negative) values[idx] = 0;
-                  delays->da[idx].high = values[idx] >> 32;
-                  delays->da[idx].low = values[idx] & 0xffffffff;
+      const tchk_limit pair[] = {first, second};
+      for (unsigned i = 0; i < 2; ++i) {
+            auto&slot = delays->da[i];
+            slot.type = delays->time_type;
+            if (slot.type == vpiScaledRealTime) {
+                  slot.real = vpip_time_to_scaled_real(pair[i].ticks, scope);
+                  if (pair[i].negative) slot.real = -slot.real;
+            } else if (slot.type == vpiSimTime) {
+                  const auto ticks = pair[i].negative ? 0 : pair[i].ticks;
+                  slot.high = ticks >> 32;
+                  slot.low = ticks & 0xffffffff;
             }
       }
+}
+
+// Decode into temporaries. A bad second component must not change the first.
+// The caller knows which slots can be negative on this particular object.
+static bool decode_tchk_pair(p_vpi_delay delays, __vpiScope*scope, int kind,
+                             bool allow_first, bool allow_second, tchk_limit pair[2])
+{
+      const bool sh = kind == vpiSetupHold;
+      for (unsigned i = 0; i < 2; ++i) {
+            const auto&slot = delays->da[i];
+            if (delays->time_type == vpiSimTime) {
+                  pair[i] = {((vvp_time64_t)slot.high << 32) | slot.low, false};
+                  continue;
+            }
+            if (delays->time_type != vpiScaledRealTime) return false;
+            const bool negative = slot.real < 0;
+            if ((negative && !(i ? allow_second : allow_first)) ||
+                !vpip_tchk_delay_to_ticks(negative ? -slot.real : slot.real, scope, pair[i].ticks)) {
+                  vpi_printf("VPI ERROR: invalid %s %s limit\n", sh ? "SETUPHOLD" : "RECREM",
+                             sh ? (i ? "hold" : "setup") : (i ? "removal" : "recovery"));
+                  return false;
+            }
+            pair[i].negative = negative && pair[i].ticks;
+      }
+
+      // A signed component must survive the scaled-real VPI read format.
+      for (unsigned i = 0; i < 2; ++i) {
+            if (!pair[i].negative) continue;
+            vvp_time64_t recovered;
+            if (!vpip_tchk_delay_to_ticks(vpip_time_to_scaled_real(pair[i].ticks, scope),
+                                          scope, recovered) || recovered != pair[i].ticks) {
+                  vpi_printf("VPI ERROR: negative %s cannot be read back exactly\n",
+                             sh ? (i ? "HOLD" : "SETUP") : (i ? "REMOVAL" : "RECOVERY"));
+                  return false;
+            }
+      }
+      return true;
+}
+
+void __vpiTchkRecRem::vpi_get_delays(p_vpi_delay delays)
+{
+      get_tchk_pair(delays, scope_, {fun_->recovery_limit_, fun_->negative_recovery},
+                     {fun_->removal_limit_, fun_->negative_removal});
 }
 
 void __vpiTchkRecRem::vpi_put_delays(p_vpi_delay delays)
@@ -416,22 +466,10 @@ void __vpiTchkRecRem::vpi_put_delays(p_vpi_delay delays)
                        scope_->vpi_get_str(vpiFullName));
             return;
       }
-      vvp_time64_t values[2];
-      for (unsigned idx = 0; idx < 2; idx += 1) {
-            if (delays->time_type == vpiScaledRealTime) {
-                  if (!vpip_tchk_delay_to_ticks(delays->da[idx].real, scope_, values[idx])) {
-                        vpi_printf("VPI ERROR: invalid RECREM %s limit\n",
-                                   idx == 0 ? "recovery" : "removal");
-                        return;
-                  }
-            } else if (delays->time_type == vpiSimTime) {
-                  values[idx] = ((vvp_time64_t) delays->da[idx].high << 32)
-                              | delays->da[idx].low;
-            } else return;
-      }
-      // Validate both slots before writing either one.
-      fun_->recovery_limit_ = values[0];
-      fun_->removal_limit_ = values[1];
+      tchk_limit pair[2];
+      if (!decode_tchk_pair(delays, scope_, vpiRecrem, false, false, pair)) return;
+      fun_->recovery_limit_ = pair[0].ticks;
+      fun_->removal_limit_ = pair[1].ticks;
 }
 
 
@@ -485,20 +523,8 @@ vpiHandle __vpiTchkSetupHold::vpi_handle(int code)
 
 void __vpiTchkSetupHold::vpi_get_delays(p_vpi_delay delays)
 {
-      if (!delays || delays->no_of_delays != 2 || !delays->da) return;
-      vvp_time64_t values[2] = {fun_->setup_limit_, fun_->hold_limit_};
-      for (unsigned idx = 0; idx < 2; idx += 1) {
-            delays->da[idx].type = delays->time_type;
-            const bool negative = idx == 0 ? fun_->negative_setup : fun_->negative_hold;
-            if (delays->time_type == vpiScaledRealTime) {
-                  delays->da[idx].real = vpip_time_to_scaled_real(values[idx], scope_);
-                  if (negative) delays->da[idx].real *= -1.0;
-            } else if (delays->time_type == vpiSimTime) {
-                  if (negative) values[idx] = 0;
-                  delays->da[idx].high = values[idx] >> 32;
-                  delays->da[idx].low = values[idx] & 0xffffffff;
-            }
-      }
+      get_tchk_pair(delays, scope_, {fun_->setup_limit_, fun_->negative_setup},
+                     {fun_->hold_limit_, fun_->negative_hold});
 }
 
 void __vpiTchkSetupHold::vpi_put_delays(p_vpi_delay delays)
@@ -512,34 +538,8 @@ void __vpiTchkSetupHold::vpi_put_delays(p_vpi_delay delays)
                        scope_->vpi_get_str(vpiFullName));
             return;
       }
-      vvp_time64_t values[2];
-      bool negative = false;
-      for (unsigned idx = 0; idx < 2; idx += 1) {
-            if (delays->time_type == vpiScaledRealTime) {
-                  double value = delays->da[idx].real;
-                  if (idx == 1 && value < 0) {
-                        negative = true;
-                        value = -value;
-                  }
-                  if (!vpip_tchk_delay_to_ticks(value, scope_, values[idx])) {
-                        vpi_printf("VPI ERROR: invalid SETUPHOLD %s limit\n",
-                                   idx == 0 ? "setup" : "hold");
-                        return;
-                  }
-            } else if (delays->time_type == vpiSimTime) {
-                  values[idx] = ((vvp_time64_t) delays->da[idx].high << 32)
-                              | delays->da[idx].low;
-            } else return;
-      }
-      // Validate both slots before writing either one.
-      if (negative && values[1]) {
-            vvp_time64_t recovered = 0;
-            if (!vpip_tchk_delay_to_ticks(vpip_time_to_scaled_real(values[1], scope_),
-                                          scope_, recovered) || recovered != values[1]) {
-                  vpi_printf("VPI ERROR: negative HOLD cannot be read back exactly\n");
-                  return;
-            }
-      }
-      if (const char*error = fun_->configure(values[0], values[1], negative && values[1] != 0))
+      tchk_limit pair[2];
+      if (!decode_tchk_pair(delays, scope_, vpiSetupHold, false, true, pair)) return;
+      if (const char*error = fun_->configure(pair[0].ticks, pair[1].ticks, pair[1].negative))
             vpi_printf("VPI ERROR: %s\n", error);
 }
