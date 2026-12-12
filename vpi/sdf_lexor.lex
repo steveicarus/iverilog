@@ -226,6 +226,8 @@ void sdf_process_file(FILE*fd, const char*path)
 {
       struct sdf_parse_progress progress = {0, 0};
       int status;
+      /* IEEE 1497-2001 5.2.7: a file without DIVIDER uses a period. */
+      sdf_use_hchar = '.';
       yyrestart(fd);
       sdflloc.first_line = 1;
       sdflloc.first_column = 1;
