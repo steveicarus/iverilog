@@ -1,0 +1,21 @@
+ivltests/sv_array_scalar_operand_fail.v:18: error: an unpacked array cannot be used as an operand of this operator.
+ivltests/sv_array_scalar_operand_fail.v:18:      : use an element, .size(), or a reduction method to get a scalar value.
+ivltests/sv_array_scalar_operand_fail.v:19: error: an unpacked array cannot be used as an operand of this operator.
+ivltests/sv_array_scalar_operand_fail.v:19:      : use an element, .size(), or a reduction method to get a scalar value.
+ivltests/sv_array_scalar_operand_fail.v:20: error: an unpacked array cannot be used as an operand of this operator.
+ivltests/sv_array_scalar_operand_fail.v:20:      : use an element, .size(), or a reduction method to get a scalar value.
+ivltests/sv_array_scalar_operand_fail.v:21: error: a whole unpacked array cannot be used as a condition.
+ivltests/sv_array_scalar_operand_fail.v:21:      : use .size() or a reduction method to get a scalar value.
+ivltests/sv_array_scalar_operand_fail.v:22: error: An array index cannot be an unpacked array.
+ivltests/sv_array_scalar_operand_fail.v:22:      : use an element of the array as the index.
+ivltests/sv_array_scalar_operand_fail.v:24: error: an unpacked array cannot be used as an operand of this operator.
+ivltests/sv_array_scalar_operand_fail.v:24:      : use an element, .size(), or a reduction method to get a scalar value.
+ivltests/sv_array_scalar_operand_fail.v:25: error: an unpacked array cannot be used as an operand of this operator.
+ivltests/sv_array_scalar_operand_fail.v:25:      : use an element, .size(), or a reduction method to get a scalar value.
+ivltests/sv_array_scalar_operand_fail.v:26: error: an unpacked array cannot be used as an operand of this operator.
+ivltests/sv_array_scalar_operand_fail.v:26:      : use an element, .size(), or a reduction method to get a scalar value.
+ivltests/sv_array_scalar_operand_fail.v:27: error: a whole unpacked array cannot be used as a condition.
+ivltests/sv_array_scalar_operand_fail.v:27:      : use .size() or a reduction method to get a scalar value.
+ivltests/sv_array_scalar_operand_fail.v:28: error: An array index cannot be an unpacked array.
+ivltests/sv_array_scalar_operand_fail.v:28:      : use an element of the array as the index.
+10 error(s) during elaboration.

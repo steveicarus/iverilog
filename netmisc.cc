@@ -525,6 +525,15 @@ void indices_to_expressions(Design*des, NetScope*scope,
 		       << endl;
 		  des->errors += 1;
 		  flags.invalid = true;
+	    } else if (is_whole_unpacked_array_expr(word_index)) {
+		  cerr << cur->msb->get_fileline() << ": error: "
+		       << "An array index cannot be an unpacked array."
+		       << endl;
+		  cerr << cur->msb->get_fileline() << ":      : "
+		       << "use an element of the array as the index."
+		       << endl;
+		  des->errors += 1;
+		  flags.invalid = true;
 	    }
 
 	      // Track if we detect any non-constant expressions
