@@ -514,6 +514,138 @@ static int show_stmt_assign_nb_object(ivl_statement_t net)
       return errors;
 }
 
+/*
+ * Schedule the value on top of the vec4 (or real) stack into word idx of
+ * the unpacked array sig, as one word of a nonblocking assignment to the
+ * whole array. delay_index holds the delay unless the assignment has an
+ * event control.
+ */
+static void assign_nb_whole_array_word(ivl_signal_t sig, unsigned idx,
+				       int delay_index, unsigned nevents)
+{
+      fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", idx);
+      fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
+      if (ivl_signal_data_type(sig) == IVL_VT_REAL) {
+	    if (nevents != 0)
+		  fprintf(vvp_out, "    %%assign/ar/e v%p;\n", sig);
+	    else
+		  fprintf(vvp_out, "    %%assign/ar/d v%p, %d;\n",
+			  sig, delay_index);
+      } else {
+	    if (nevents != 0)
+		  fprintf(vvp_out, "    %%assign/vec4/a/e v%p, 0;\n", sig);
+	    else
+		  fprintf(vvp_out, "    %%assign/vec4/a/d v%p, 0, %d;\n",
+			  sig, delay_index);
+      }
+}
+
+static void draw_eval_nb_array_element(ivl_signal_t sig, ivl_expr_t expr)
+{
+      if (ivl_signal_data_type(sig) == IVL_VT_REAL) {
+	    draw_eval_real(expr);
+      } else {
+	    draw_eval_vec4(expr);
+	    resize_vec4_wid(expr, ivl_signal_width(sig));
+      }
+}
+
+/* Flatten (nested) array patterns into consecutive words, as
+   draw_array_pattern does for a blocking assignment. */
+static void assign_nb_array_pattern(ivl_signal_t sig, ivl_expr_t rval,
+				    unsigned*array_idx, int delay_index,
+				    unsigned nevents)
+{
+      for (unsigned idx = 0 ; idx < ivl_expr_parms(rval) ; idx += 1) {
+	    ivl_expr_t expr = ivl_expr_parm(rval, idx);
+	    if (ivl_expr_type(expr) == IVL_EX_ARRAY_PATTERN) {
+		  assign_nb_array_pattern(sig, expr, array_idx,
+					  delay_index, nevents);
+		  continue;
+	    }
+	    draw_eval_nb_array_element(sig, expr);
+	    assign_nb_whole_array_word(sig, *array_idx, delay_index, nevents);
+	    *array_idx += 1;
+      }
+}
+
+/*
+ * A nonblocking assignment to a whole fixed-size unpacked array, from
+ * another array or from an assignment pattern (IEEE 1800-2023 7.6). The run
+ * time has no whole-array nonblocking assign, so evaluate every word now and
+ * schedule each one with %assign/vec4/a (or %assign/ar), the same opcodes a
+ * nonblocking assignment to a single word uses. This is the nonblocking
+ * counterpart of draw_array_pattern and draw_array_copy.
+ */
+static int show_stmt_assign_nb_whole_array(ivl_statement_t net,
+					   uint64_t delay, ivl_expr_t dexp,
+					   unsigned nevents)
+{
+      ivl_lval_t lval = ivl_stmt_lval(net, 0);
+      ivl_signal_t sig = ivl_lval_sig(lval);
+      ivl_expr_t rval = ivl_stmt_rval(net);
+      unsigned count = ivl_signal_array_count(sig);
+      int delay_index = 0;
+
+      switch (ivl_signal_data_type(sig)) {
+	  case IVL_VT_BOOL:
+	  case IVL_VT_LOGIC:
+	  case IVL_VT_REAL:
+	    break;
+	  default:
+	    fprintf(stderr, "%s:%u: sorry: nonblocking assignment to a whole "
+		    "unpacked array of this element type is not supported.\n",
+		    ivl_stmt_file(net), ivl_stmt_lineno(net));
+	    return 1;
+      }
+
+      if (ivl_expr_type(rval) == IVL_EX_ARRAY) {
+	    ivl_signal_t src = ivl_expr_signal(rval);
+	    if (src == 0 || ivl_signal_array_count(src) != count) {
+		  fprintf(stderr, "%s:%u: sorry: this unpacked array cannot be "
+			  "assigned with a nonblocking assignment.\n",
+			  ivl_expr_file(rval), ivl_expr_lineno(rval));
+		  return 1;
+	    }
+      }
+
+      if (nevents == 0) {
+	    delay_index = allocate_word();
+	    if (dexp) {
+		  draw_eval_expr_into_integer(dexp, delay_index);
+	    } else {
+		  fprintf(vvp_out, "    %%ix/load %d, %lu, %lu;\n", delay_index,
+			  (unsigned long)(delay % UINT64_C(0x100000000)),
+			  (unsigned long)(delay / UINT64_C(0x100000000)));
+	    }
+      }
+
+      if (ivl_expr_type(rval) == IVL_EX_ARRAY_PATTERN) {
+	    unsigned array_idx = 0;
+	    assign_nb_array_pattern(sig, rval, &array_idx, delay_index,
+				    nevents);
+      } else {
+	    ivl_signal_t src = ivl_expr_signal(rval);
+	    for (unsigned idx = 0 ; idx < count ; idx += 1) {
+		  fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n",
+			  array_copy_src_word(sig, src, idx));
+		  fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
+		  if (ivl_signal_data_type(sig) == IVL_VT_REAL)
+			fprintf(vvp_out, "    %%load/ar v%p, 3;\n", src);
+		  else
+			fprintf(vvp_out, "    %%load/vec4a v%p, 3;\n", src);
+		  assign_nb_whole_array_word(sig, idx, delay_index, nevents);
+	    }
+      }
+
+      if (delay_index)
+	    clr_word(delay_index);
+      if (nevents)
+	    fprintf(vvp_out, "    %%evctl/c;\n");
+
+      return 0;
+}
+
 static int show_stmt_assign_nb(ivl_statement_t net)
 {
       ivl_lval_t lval;
@@ -573,8 +705,23 @@ static int show_stmt_assign_nb(ivl_statement_t net)
 
       uint64_t delay = 0;
 
+      if (del && (ivl_expr_type(del) == IVL_EX_DELAY)) {
+	    assert(number_is_immediate(del, 64, 0));
+	    delay = ivl_expr_delay_val(del);
+	    del = 0;
+      }
+
 	/* Detect special cases that are handled elsewhere. */
       lval = ivl_stmt_lval(net,0);
+
+	/* A whole fixed-size unpacked array as the l-value: the array has
+	   dimensions but the l-value selects no word. */
+      if ((sig = ivl_lval_sig(lval)) && ivl_signal_dimensions(sig) > 0
+	  && ivl_lval_idx(lval) == 0 && ivl_stmt_lvals(net) == 1
+	  && (ivl_expr_type(rval) == IVL_EX_ARRAY
+	      || ivl_expr_type(rval) == IVL_EX_ARRAY_PATTERN))
+	    return show_stmt_assign_nb_whole_array(net, delay, del, nevents);
+
       if (ivl_lval_data_type(lval) == IVL_VT_CLASS)
 	    return show_stmt_assign_nb_object(net);
 
@@ -585,12 +732,6 @@ static int show_stmt_assign_nb(ivl_statement_t net)
 		default:
 		  break;
 	    }
-      }
-
-      if (del && (ivl_expr_type(del) == IVL_EX_DELAY)) {
-	    assert(number_is_immediate(del, 64, 0));
-	    delay = ivl_expr_delay_val(del);
-	    del = 0;
       }
 
 
