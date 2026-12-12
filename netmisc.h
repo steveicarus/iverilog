@@ -437,7 +437,8 @@ class PExpr;
  * The stream_rval flag says that the expression is the source of an
  * assignment (or of an assignment-like context) to a target that is
  * context_width bits wide. A streaming concatenation is only allowed
- * there.
+ * there. widen_context_only preserves self-determined evaluation when
+ * the expression already meets or exceeds the context width.
  */
 extern NetExpr* elab_and_eval(Design*des, NetScope*scope,
 			      PExpr*pe, int context_width,
@@ -445,7 +446,8 @@ extern NetExpr* elab_and_eval(Design*des, NetScope*scope,
                               bool annotatable =false,
 			      ivl_variable_type_t cast_type =IVL_VT_NO_TYPE,
 			      bool force_unsigned =false,
-			      bool stream_rval =false);
+			      bool stream_rval =false,
+			      bool widen_context_only =false);
 
 /*
  * This form of elab_and_eval uses the ivl_type_t to carry type
