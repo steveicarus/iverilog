@@ -1372,8 +1372,10 @@ NetExpr*NetETernary::blended_arguments_(const NetExpr*te, const NetExpr*fe) cons
 	    verinum::V tv = idx < tsize? t->value().get(idx) : verinum::V0;
 	    verinum::V fv = idx < fsize? f->value().get(idx) : verinum::V0;
 
-	    if (tv == fv) val.set(idx, tv);
-	    else val.set(idx, verinum::Vx);
+	    if (tv == fv && (tv == verinum::V0 || tv == verinum::V1))
+	          val.set(idx, tv);
+	    else
+	          val.set(idx, verinum::Vx);
       }
       val.has_sign(has_sign());
 

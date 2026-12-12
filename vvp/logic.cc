@@ -470,8 +470,9 @@ void vvp_fun_muxz::run_run()
 		    vvp_vector4_t res (max_size);
 
 		    for (unsigned idx = 0 ;  idx < min_size ;  idx += 1) {
-			  if (a_.value(idx) == b_.value(idx))
-				res.set_bit(idx, a_.value(idx));
+			  vvp_bit4_t abit = a_.value(idx);
+			  if (abit == b_.value(idx) && (abit == BIT4_0 || abit == BIT4_1))
+				res.set_bit(idx, abit);
 			  else
 				res.set_bit(idx, BIT4_X);
 		    }
