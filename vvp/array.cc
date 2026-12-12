@@ -1068,10 +1068,18 @@ class vvp_fun_arrayport  : public vvp_net_fun_t {
 
       virtual void check_word_change(unsigned long addr) = 0;
 
+	// Send the current value of the addressed word to the output.
+      void send_word();
+	// Send the value this port has when the simulation starts.
+      void send_init();
+
     protected:
       vvp_array_t arr_;
       vvp_net_t  *net_;
       unsigned long addr_;
+	// The address is known: a constant, or a value received on the
+	// address input.
+      bool have_addr_;
 
       friend void array_attach_port(vvp_array_t, vvp_fun_arrayport*);
       friend void __vpiArray::word_change(unsigned long);
@@ -1079,15 +1087,43 @@ class vvp_fun_arrayport  : public vvp_net_fun_t {
 };
 
 vvp_fun_arrayport::vvp_fun_arrayport(vvp_array_t mem, vvp_net_t*net)
-: arr_(mem), net_(net), addr_(0)
+: arr_(mem), net_(net), addr_(0), have_addr_(false)
 {
       next_ = 0;
 }
 
 vvp_fun_arrayport::vvp_fun_arrayport(vvp_array_t mem, vvp_net_t*net, long addr)
-: arr_(mem), net_(net), addr_(addr)
+: arr_(mem), net_(net), addr_(addr), have_addr_(true)
 {
       next_ = 0;
+}
+
+void vvp_fun_arrayport::send_word()
+{
+      if (vpi_array_is_real(arr_))
+	    net_->send_real(arr_->get_word_r(addr_), 0);
+      else
+	    net_->send_vec4(arr_->get_word(addr_), 0);
+}
+
+/*
+ * The port is often attached only after its array is defined, which
+ * can be after the $init thread that runs the declaration initializers
+ * was scheduled. So send the word as it is when this runs, and an
+ * initializer that ran first is not replaced. A port whose address
+ * has not arrived yet sends X (0 for a 2-state array, 0.0 for a real
+ * one); the address, when it comes, sends the word.
+ */
+void vvp_fun_arrayport::send_init()
+{
+      if (have_addr_) {
+	    send_word();
+      } else if (vpi_array_is_real(arr_)) {
+	    net_->send_real(0.0, 0);
+      } else {
+	    vvp_vector4_t tmp(arr_->vals_width, arr_->vals4 ? BIT4_X : BIT4_0);
+	    net_->send_vec4(tmp, 0);
+      }
 }
 
 vvp_fun_arrayport::~vvp_fun_arrayport()
@@ -1132,6 +1168,7 @@ void vvp_fun_arrayport_sa::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit
 
 	  case 0: // Address input
 	    addr_valid_flag = vector4_to_value(bit, addr_);
+	    have_addr_ = addr_valid_flag;
 	    if (! addr_valid_flag)
 		  addr_ = arr_->get_size();
 	    if (vpi_array_is_real(arr_))
@@ -1151,11 +1188,7 @@ void vvp_fun_arrayport_sa::check_word_change(unsigned long addr)
 {
       if (addr != addr_) return;
 
-      if (vpi_array_is_real(arr_)) {
-	    net_->send_real(arr_->get_word_r(addr_), 0);
-      } else {
-	    net_->send_vec4(arr_->get_word(addr_), 0);
-      }
+      send_word();
 }
 
 class vvp_fun_arrayport_aa  : public vvp_fun_arrayport, public automatic_hooks_s {
@@ -1290,6 +1323,23 @@ void vvp_fun_arrayport_aa::check_word_change(unsigned long addr)
       }
 }
 
+/*
+ * An initialization event that sends the port's value when the event
+ * runs, not when it was scheduled.
+ */
+class arrayport_init_event_s : public vvp_gen_event_s {
+    public:
+      explicit arrayport_init_event_s(vvp_fun_arrayport*fun) : fun_(fun) { }
+      void run_run() override
+      {
+	    fun_->send_init();
+	    delete this;
+      }
+
+    private:
+      vvp_fun_arrayport*fun_;
+};
+
 static void array_attach_port(vvp_array_t array, vvp_fun_arrayport*fun)
 {
       assert(fun->next_ == 0);
@@ -1298,17 +1348,7 @@ static void array_attach_port(vvp_array_t array, vvp_fun_arrayport*fun)
       if (!array->get_scope()->is_automatic() &&
           (array->vals4 || array->vals)) {
               /* propagate initial values for variable arrays */
-            if (!vpi_array_is_real(array)) {
-                  vvp_bit4_t init;
-                  if (array->vals4)
-                      init = BIT4_X;
-                  else
-                      init = BIT4_0;
-                  vvp_vector4_t tmp(array->vals_width, init);
-                  schedule_init_propagate(fun->net_, tmp);
-            } else {
-                  schedule_init_propagate(fun->net_, 0.0);
-            }
+            schedule_functor(new arrayport_init_event_s(fun));
       }
 }
 
