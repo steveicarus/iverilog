@@ -667,17 +667,79 @@ bool vvp_fun_tchk_setuphold::approximate_qualified_hold()
       return true;
 }
 
-const char* vvp_fun_tchk_setuphold::configure(vvp_time64_t setup, vvp_time64_t hold,
-                                      bool negative)
+bool vvp_fun_tchk_setuphold::reference_annotation_open() const
 {
-      if (!data_transport->joint_recrem && reference_shift && (negative ||
-          !reference_limits_fit(reference_shift, setup, false, hold)))
-            return "replacement limits do not fit the static SETUPHOLD reference shift";
-      if (const char*error = data_transport->configure(this, setup, hold, negative))
-            return error;
-      setup_limit_ = setup;
-      hold_limit_ = hold;
-      negative_hold = negative;
+      if (!annotatable_reference || annotatable_reference->delivered_or_queued() ||
+          schedule_simtime() || have_reference_) return false;
+      // A VPI callback can run during raw-clock fanout, before this
+      // transport receives the same event. That transition is already visible.
+      s_vpi_value raw_clock = {};
+      raw_clock.format = vpiScalarVal;
+      vpi_get_value(vpi_tchk->reference_, &raw_clock);
+      return raw_clock.value.scalar == vpiX;
+}
+
+// Validate the proposed limits for every clock consumer before changing
+// the source delay, either slot, or any link to the delivered-clock input.
+const char* vvp_fun_tchk_delay::configure_reference(vvp_fun_tchk_setuphold*changed,
+                              vvp_time64_t setup, vvp_time64_t hold, bool negative)
+{
+      if (!changed->reference_annotation_open())
+            return "cannot change signed SETUPHOLD reference after time advances or clock delivery";
+
+      vvp_time64_t magnitude = negative ? setup : 0;
+      for (auto*net : reference_checks) {
+            auto*peer = static_cast<vvp_fun_tchk_setuphold*>(net->fun);
+            if (peer->have_reference_)
+                  return "cannot change signed SETUPHOLD reference after time advances or clock delivery";
+            if (peer != changed)
+                  magnitude = std::max(magnitude, peer->negative_setup_magnitude());
+      }
+      if (magnitude == UINT64_MAX) return "unrepresentable signed SETUPHOLD reference shift";
+      const auto next = magnitude ? magnitude + 1 : 0;
+      if (next) {
+            for (auto*net : reference_checks) {
+                  auto*peer = static_cast<vvp_fun_tchk_setuphold*>(net->fun);
+                  if (peer->data_transport->shift || (peer == changed
+                      ? !reference_limits_fit(next, setup, negative, hold)
+                      : !peer->accepts_reference_shift(next)))
+                        return "replacement limits do not fit the shared SETUPHOLD reference shift";
+            }
+      }
+      for (auto*net : reference_checks) {
+            auto*peer = static_cast<vvp_fun_tchk_setuphold*>(net->fun);
+            if (next && !shift) output_->link(vvp_net_ptr_t(net, 3));
+            if (!next && shift) output_->unlink(vvp_net_ptr_t(net, 3));
+            peer->reference_shift = next;
+      }
+      shift = next;
+      return nullptr;
+}
+
+const char* vvp_fun_tchk_setuphold::configure(tchk_limit setup, tchk_limit hold)
+{
+      if (setup.negative || negative_setup) {
+            if (!annotatable_reference || !has_edge_qualifiers() ||
+                hold.negative || data_transport->shift)
+                  return "no compatible shared clock for negative SETUP at annotation";
+            if (setup.ticks == setup_limit_ && hold.ticks == hold_limit_ &&
+                setup.negative == negative_setup)
+                  return nullptr;
+            if (const char*error = annotatable_reference->configure_reference(
+                      this, setup.ticks, hold.ticks, setup.negative))
+                  return error;
+      } else {
+            if (!data_transport->joint_recrem && reference_shift && (hold.negative ||
+                !reference_limits_fit(reference_shift, setup.ticks, false, hold.ticks)))
+                  return annotatable_reference ? "replacement limits do not fit the shared SETUPHOLD reference shift"
+                                        : "replacement limits do not fit the static SETUPHOLD reference shift";
+            if (const char*error = data_transport->configure(this, setup.ticks, hold.ticks, hold.negative))
+                  return error;
+      }
+      setup_limit_ = setup.ticks;
+      hold_limit_ = hold.ticks;
+      negative_hold = hold.negative;
+      negative_setup = setup.negative;
       return nullptr;
 }
 

@@ -1,0 +1,6 @@
+{
+    "type": "normal",
+    "source": "setuphold_sdf_startup_reference.v",
+    "iverilog-args": ["-g2012", "-gspecify", "-Ttyp", "-s", "tb"],
+    "vpi-sources": ["vpi/setuphold_audit.c"]
+}

@@ -225,6 +225,22 @@ These flags affect the general behavior of the compiler.
     declarations on the clock can receive nonnegative replacements
     compatible with its delay.
 
+    At the start of simulation, an unconditional scalar ``$setuphold`` can
+    also receive a negative SETUP by SDF annotation or scaled-real VPI
+    replacement. Both events must specify an edge. The clock must have a
+    named delayed terminal, be free of conflicting timing roles and admit
+    the same shift for every check that uses it. Apply the limits before
+    any clock delivery or queued transition, while the raw clock is X at
+    time zero. For example, with a 1 ps global tick, replacing 0/0 with
+    -4/236 ps delays the clock by 5 ps and leaves data at its original time.
+    When annotating separate limits from 0/0, apply the positive HOLD
+    before the negative SETUP. A direct negative SETUP request needs an
+    eligible clock even if rounding gives zero. Partial SDF entries must
+    preserve the other component exactly. If negative SETUP leaves one
+    tick between the endpoints, SDF retains an existing signed pair or
+    uses zero for SETUP on an unsigned pair. A rejected change to an
+    already shifted clock leaves its limits and queued deliveries in place.
+
     A scalar asynchronous flip-flop can also use a static HDL
     ``$recrem`` with one negative limit. The supported connection has two
     unconditional ``$setuphold`` checks on opposite data edges of one
@@ -259,9 +275,9 @@ These flags affect the general behavior of the compiler.
     Unsigned tick reads return zero for the negative component. SDF keeps
     an already signed pair unchanged. A direct VPI write can replace a
     pair installed at startup while the group is still idle at time zero.
-    Static signed pairs remain protected. On an ordinary combined object,
-    an unsupported negative SETUP, RECOVERY or REMOVAL supplied by SDF
-    receives a diagnostic and a zero approximation. Standalone checks require nonnegative
+    Static signed pairs remain protected. On an unsigned object outside
+    the supported topology, SDF reports the zero approximation for a
+    negative SETUP, RECOVERY or REMOVAL. Standalone checks require nonnegative
     HDL limits. If a negative SDF limit matches a ``$setup``, ``$hold``,
     ``$recovery`` or ``$removal`` check, the annotator reports an SDF error and
     sets the limit to zero. For WIDTH and PERIOD, it reports an SDF error
