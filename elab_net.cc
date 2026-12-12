@@ -507,7 +507,8 @@ bool PEIdent::eval_part_select_(Design*des, NetScope*scope, const NetNet*sig,
                         }
 		  } else {
 			midx = sig->sb_to_idx(prefix_indices, msb);
-			if (midx >= (long)sig->vector_width()) {
+			if (midx >= (long)sig->vector_width()
+			    || !sig->sb_is_valid(prefix_indices, msb)) {
 			      cerr << get_fileline() << ": error: Index " << sig->name()
 				   << "[" << msb << "] is out of range."
 				   << endl;

@@ -762,15 +762,32 @@ void NetNet::set_discipline(ivl_discipline_t dis)
       discipline_ = dis;
 }
 
+static bool index_in_range(const netrange_t&rng, long idx)
+{
+      if (rng.get_msb() >= rng.get_lsb())
+	    return (idx <= rng.get_msb()) && (idx >= rng.get_lsb());
+      else
+	    return (idx <= rng.get_lsb()) && (idx >= rng.get_msb());
+}
+
+/*
+ * Every index must be within its own dimension. Checking only the
+ * canonical index that sb_to_idx() returns is not enough for a
+ * multi-dimensional packed array, because an index past the end of an
+ * inner dimension lands on a bit of the neighbouring element.
+ */
 bool NetNet::sb_is_valid(const list<long>&indices, long sb) const
 {
       ivl_assert(*this, indices.size()+1 == packed_dims().size());
-      ivl_assert(*this, packed_dims().size() == 1);
-      const netrange_t&rng = packed_dims().back();
-      if (rng.get_msb() >= rng.get_lsb())
-	    return (sb <= rng.get_msb()) && (sb >= rng.get_lsb());
-      else
-	    return (sb <= rng.get_lsb()) && (sb >= rng.get_msb());
+
+      netranges_t::const_iterator pcur = packed_dims().begin();
+      for (list<long>::const_iterator icur = indices.begin()
+		 ; icur != indices.end() ; ++icur, ++pcur) {
+	    if (! index_in_range(*pcur, *icur))
+		  return false;
+      }
+
+      return index_in_range(*pcur, sb);
 }
 
 long NetNet::sb_to_idx(const list<long>&indices, long sb) const
