@@ -360,7 +360,6 @@ ibit_test		normal,-g2005-sv	ivltests
 ibyte_test		normal,-g2005-sv	ivltests
 iint_test		normal,-g2005-sv	ivltests
 ilongint_test		normal,-g2005-sv	ivltests
-indexed_part_select_single_bit	normal,-g2012	ivltests
 implicit_cast1		normal,-g2009		ivltests
 implicit_cast2		normal,-g2009		ivltests
 implicit_cast3		normal,-g2009		ivltests
@@ -382,6 +381,7 @@ implicit-port5		normal,-g2005-sv	ivltests
 implicit-port6		CE,-g2005-sv		ivltests
 implicit-port7		normal,-g2005-sv	ivltests
 inc_dec_stmt		normal,-g2009		ivltests
+indexed_part_select_single_bit	normal,-g2012	ivltests
 int_param		normal,-g2009		ivltests
 ishortint_test		normal,-g2005-sv	ivltests
 iuint1			normal,-g2005-sv	ivltests
