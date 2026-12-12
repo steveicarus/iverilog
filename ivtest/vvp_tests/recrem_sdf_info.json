@@ -1,0 +1,10 @@
+{
+    "type": "normal",
+    "source": "recrem_sdf_info.v",
+    "iverilog-args": ["-gspecify", "-s", "tb"],
+    "vvp-args-extended": ["-sdf-info"],
+    "gold": "recrem_sdf_info",
+    "vlog95": {
+        "gold": "recrem_sdf_info-vlog95"
+    }
+}

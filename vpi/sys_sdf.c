@@ -933,10 +933,18 @@ static void sdf_recovery_removal_values_cell(int check_type, struct sdf_tchk_por
                                        removal.value, &reported, false);
             vpi_put_delays(check, &delays);
             if (sdf_flag_inform) {
-                  if (check_type == vpiRecrem)
-                        vpi_printf("SDF INFO: %s:%d: RECREM %s -> %s annotated\n",
-                                   sdf_fname, lineno, reference.port.string_val, data.port.string_val);
-                  else
+                  if (check_type == vpiRecrem) {
+                        const char* kind = target == vpiRecovery ? "$recovery" :
+                                           target == vpiRemoval ? "$removal" : "$recrem";
+                        /* A standalone check consumes just its own component. */
+                        bool approximated =
+                              (target != vpiRemoval && recovery.defined && recovery.value < 0) ||
+                              (target != vpiRecovery && removal.defined && removal.value < 0);
+                        vpi_printf("SDF INFO: %s:%d: RECREM %s -> %s %s (%s in %s)\n",
+                                   sdf_fname, lineno, reference.port.string_val, data.port.string_val,
+                                   approximated ? "approximated" : "annotated",
+                                   kind, vpi_get_str(vpiFullName, scope));
+                  } else
                         vpi_printf("SDF INFO: %s:%d: %s %s -> %s limit %g\n",
                                    sdf_fname, lineno, name, reference.port.string_val,
                                    data.port.string_val,
