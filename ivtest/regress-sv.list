@@ -325,6 +325,7 @@ enum_test5		CE,-g2005-sv		ivltests
 enum_test6		CE,-g2005-sv		ivltests
 enum_test7		CE,-g2005-sv		ivltests
 enum_test8		normal,-g2005-sv	ivltests
+enum_unsized_fill		normal,-g2012		ivltests
 enum_value_expr		normal,-g2005-sv	ivltests
 enum_values		normal,-g2005-sv	ivltests
 escaped_macro_name	normal,-g2009	        ivltests gold=escaped_macro_name.gold

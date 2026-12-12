@@ -220,7 +220,12 @@ static void elaborate_scope_enumeration(Design*des, NetScope*scope,
 	    if (cur->parm) {
 		    // There is an explicit value. elaborate/evaluate
 		    // the value and assign it to the enumeration name.
-		  NetExpr*val = elab_and_eval(des, scope, cur->parm, -1);
+		  const PENumber* literal = dynamic_cast<PENumber*>(cur->parm);
+		    // A bare unbased unsized literal fills the enum's base width.
+		    // Leave other values self-determined for the enum diagnostics below.
+		  const int context_width = literal && literal->value().is_single()
+		                          ? raw_width : -1;
+		  NetExpr*val = elab_and_eval(des, scope, cur->parm, context_width);
 		  const NetEConst*val_const = dynamic_cast<NetEConst*> (val);
 		  if (val_const == 0) {
 			cerr << use_enum->get_fileline()
@@ -244,9 +249,9 @@ static void elaborate_scope_enumeration(Design*des, NetScope*scope,
 		  }
 		    // If this is a literal constant and it has a defined
 		    // width then the width must match the enumeration width.
-		  if (const PENumber *tmp = dynamic_cast<PENumber*>(cur->parm)) {
-			if (tmp->value().has_len() &&
-			    (tmp->value().len() != enum_width)) {
+		  if (literal) {
+			if (literal->value().has_len() &&
+			    (literal->value().len() != enum_width)) {
 			      cerr << use_enum->get_fileline()
 			           << ": error: Enumeration name " << cur->name
 			           << " has an incorrectly sized constant."
