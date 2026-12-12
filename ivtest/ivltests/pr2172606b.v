@@ -27,12 +27,10 @@ module top;
           passed = 1'b0;
         end
       end else begin
-        if (in_0 === 1'bz && in_1 === 1'bz) begin
-          if (bit !== 1'bx) begin
-            $display("FAILED: %0s sel = 1'bx/z & ins = %b, expected 1'bx, got %b",
-                     comment, in_0, bit);
-            passed = 1'b0;
-          end
+        if (in_0 === 1'bz && in_1 === 1'bz && bit !== 1'bx) begin
+          $display("FAILED: %0s sel = 1'bx/z & ins = %b, expected 1'bx, got %b",
+                   comment, in_0, bit);
+          passed = 1'b0;
         end else if (in_0 === in_1 && in_0 !== bit) begin
           $display("FAILED: %0s sel = 1'bx/z & ins = %b, expected 1'b%b, got %b",
                    comment, in_0, in_0, bit);
