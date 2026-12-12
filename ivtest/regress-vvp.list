@@ -1726,6 +1726,8 @@ vlog95_hier_events		vvp_tests/vlog95_hier_events.json
 vlog95_hier_inputs		vvp_tests/vlog95_hier_inputs.json
 vlog95_port_alias_instance_nested	vvp_tests/vlog95_port_alias_instance_nested.json
 vlog95_port_alias_instance	vvp_tests/vlog95_port_alias_instance.json
+vlog95_tied_input_event		vvp_tests/vlog95_tied_input_event.json
+vlog95_tied_input_sdf		vvp_tests/vlog95_tied_input_sdf.json
 vpi_array_pattern_prefix	vvp_tests/vpi_array_pattern_prefix.json
 vpi_array_word_change		vvp_tests/vpi_array_word_change.json
 vpi_array_word_int		vvp_tests/vpi_array_word_int.json

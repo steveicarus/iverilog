@@ -102,6 +102,9 @@ class Module : public PScopeExtra, public PNamedItem {
 
       bool is_cell;
 
+      // A dotted name may require instance-specific code in vlog95.
+      bool has_hierarchical_name = false;
+
 	/* This is true if the module represents a program block
 	   instead of a module/cell. Program blocks have content
 	   restrictions and slightly modify scheduling semantics. */

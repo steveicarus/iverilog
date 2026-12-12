@@ -13,9 +13,6 @@
     ],
     "gold": "setuphold_sdf_cond_reject",
     "vlog95": {
-        "gold": "setuphold_sdf_cond_reject-vlog95",
-        "iverilog-args": [
-            "-DVLOG95_SDF"
-        ]
+        "gold": "setuphold_sdf_cond_reject-vlog95"
     }
 }

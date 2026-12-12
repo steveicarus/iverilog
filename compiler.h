@@ -143,6 +143,9 @@ extern bool disable_virtual_pins;
  * LPM objects so this flag is used to block them from being generated. */
 extern bool disable_concatz_generation;
 
+/* A Verilog target may need distinct formal inputs for SDF cell types. */
+extern bool preserve_specify_inputs;
+
 /* Limit to size of devirtualized arrays */
 extern unsigned long array_size_limit;
 

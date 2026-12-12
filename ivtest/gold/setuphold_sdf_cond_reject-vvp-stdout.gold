@@ -30,4 +30,4 @@ Timing violation: $setuphold hold at 120 (module units), interval=5 limit=8, ivl
 SHC_VIOLATION 1 120
 SHC_COMPLETE objects=4 callbacks=2
 PASSED
-ivltests/setuphold_sdf_cond_reject.v:29: $finish called at 160 (1ps)
+ivltests/setuphold_sdf_cond_reject.v:24: $finish called at 160 (1ps)

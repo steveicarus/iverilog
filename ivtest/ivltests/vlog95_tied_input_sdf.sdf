@@ -1,0 +1,3 @@
+(DELAYFILE (SDFVERSION "3.0") (TIMESCALE 1ps)
+  (CELL (CELLTYPE "rr_latch") (INSTANCE *)
+    (TIMINGCHECK (RECREM (posedge reset_n) (negedge gate) (60) (10)))))

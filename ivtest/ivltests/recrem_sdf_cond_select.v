@@ -26,12 +26,7 @@ initial begin C=0;R=0;E=0;F=1'bx;
  #10 R=1; #15 C=1; #1 R=0; #4 R=1; #30 C=0;R=0;
 end
 initial begin #1;
-`ifdef VLOG95_SDF
-// Tied input ports specialize the translated module names.
-$sdf_annotate("ivltests/recrem_sdf_cond_select_vlog95.sdf",tb);
-`else
 $sdf_annotate("ivltests/recrem_sdf_cond_select.sdf",tb);
-`endif
 $rrc_population("tb.u",9);
 $rrc_watch("tb.u", "recrem", "R", "posedge", "C", "posedge", 20, 20, 8, 8, "nrb", 1'b0, 2, 115, 120);
 $rrc_watch("tb.u", "recrem", "R", "posedge", "C", "posedge", 12, 12, 4, 4, "nr1", 1'b0, 0);
