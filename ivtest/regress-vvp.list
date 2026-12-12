@@ -1202,6 +1202,7 @@ sv_foreach9			vvp_tests/sv_foreach9.json
 sv_foreach10			vvp_tests/sv_foreach10.json
 sv_foreach_decl_before_use	vvp_tests/sv_foreach_decl_before_use.json
 sv_foreach_dynamic_class_array	vvp_tests/sv_foreach_dynamic_class_array.json
+sv_foreach_scoped_array		vvp_tests/sv_foreach_scoped_array.json
 sv_foreach_static_class_array	vvp_tests/sv_foreach_static_class_array.json
 sv_foreach_wildcard_import	vvp_tests/sv_foreach_wildcard_import.json
 sv_fork_prefix_label		vvp_tests/sv_fork_prefix_label.json
