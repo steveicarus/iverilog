@@ -902,10 +902,15 @@ sf_onehot0_fail			vvp_tests/sf_onehot0_fail.json
 shift6				vvp_tests/shift6.json
 single_element_array		vvp_tests/single_element_array.json
 specify6			vvp_tests/specify6.json
+specparam_nested_instances	vvp_tests/specparam_nested_instances.json
+specparam_override_fail		vvp_tests/specparam_override_fail.json
+specparam_parent_event		vvp_tests/specparam_parent_event.json
 specparam_range_list		vvp_tests/specparam_range_list.json
 specparam_range_list_generate_fail	vvp_tests/specparam_range_list_generate_fail.json
 specparam_reference_order_fail	vvp_tests/specparam_reference_order_fail.json
+specparam_sdf_celltype		vvp_tests/specparam_sdf_celltype.json
 specparam_specify_reference_order	vvp_tests/specparam_specify_reference_order.json
+specparam_wrapper_sdf		vvp_tests/specparam_wrapper_sdf.json
 statement_attributes_error_recovery_fail	vvp_tests/statement_attributes_error_recovery_fail.json
 static_func_ret_val1		vvp_tests/static_func_ret_val1.json
 static_func_ret_val2		vvp_tests/static_func_ret_val2.json

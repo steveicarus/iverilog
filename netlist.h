@@ -1283,7 +1283,7 @@ class NetScope : public Definitions, public Attrib {
 	   the scope. */
 
       struct range_t;
-      void set_parameter(perm_string name, bool is_annotatable,
+      void set_parameter(perm_string name, bool is_specparam,
 			 const LexicalScope::param_expr_t &param,
 			 NetScope::range_t *range_list);
       void set_parameter(perm_string name, NetExpr*val,
@@ -1493,6 +1493,9 @@ class NetScope : public Definitions, public Attrib {
       void is_cell(bool is_cell__) { is_cell_ = is_cell__; };
       bool is_cell() const { return is_cell_; };
 
+      void has_hierarchical_name(bool flag) { has_hierarchical_name_ = flag; }
+      bool has_hierarchical_name() const { return has_hierarchical_name_; }
+
 	/* Is there a call to a system task in this scope. */
       void calls_sys_task(bool calls_stask__) { calls_stask_ = calls_stask__; };
       bool calls_sys_task() const { return calls_stask_; };
@@ -1613,7 +1616,8 @@ class NetScope : public Definitions, public Attrib {
             NetScope*val_scope;
 	    // Evaluation status
 	    bool solving;
-	    // specparam status
+	    // The declaration kind survives uses that disable SDF annotation.
+	    bool is_specparam = false;
 	    bool is_annotatable;
 	    // Is this a localparam?
 	    bool local_flag;
@@ -1735,6 +1739,7 @@ class NetScope : public Definitions, public Attrib {
       std::map<perm_string,std::map<long,interface_port_alias_t> > interface_port_alias_arrays_;
 
       unsigned lcounter_;
+      bool has_hierarchical_name_ = false;
       bool need_const_func_, is_const_func_, is_auto_, is_virtual_, is_static_method_, is_cell_, calls_stask_;
 
       /* Final procedures sets this to notify statements that

@@ -1,0 +1,6 @@
+{
+    "type"          : "CE",
+    "source"        : "specparam_override_fail.v",
+    "gold"          : "specparam_override_fail",
+    "iverilog-args" : [ "-g2001", "-gspecify", "-s", "tb" ]
+}

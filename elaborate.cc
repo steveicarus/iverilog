@@ -1162,7 +1162,7 @@ static bool need_bufz_for_input_port(const vector<NetNet*>&prts,
       if (!preserve_specify_inputs || !gn_specify_blocks_flag ||
           (mod->specify_paths.empty() && mod->timing_checks.empty()) ||
           mod->has_hierarchical_name || !mod->param_names.empty() ||
-          !mod->specparams.empty() || !mod->generate_schemes.empty() ||
+          !mod->generate_schemes.empty() ||
           prts.size() != 1 || prts[0]->vector_width() != 1 ||
           prts[0]->data_type() != IVL_VT_LOGIC ||
           sig->vector_width() != 1 || sig->data_type() != IVL_VT_LOGIC)

@@ -318,12 +318,13 @@ NetScope*NetScope::find_typedef_scope(const Design*des, const typedef_t*type_i)
  * elaboration happens, the val_expr is elaborated and written to the val
  * member.
  */
-void NetScope::set_parameter(perm_string key, bool is_annotatable,
+void NetScope::set_parameter(perm_string key, bool is_specparam,
 			     const LexicalScope::param_expr_t &param,
 			     NetScope::range_t *range_list)
 {
       param_expr_t&ref = parameters[key];
-      ref.is_annotatable = is_annotatable;
+      ref.is_specparam = is_specparam;
+      ref.is_annotatable = is_specparam;
       ref.val_expr = param.expr;
       ref.val_type = param.data_type;
       ref.val_scope = this;
@@ -348,6 +349,7 @@ void NetScope::set_parameter(perm_string key, NetExpr*val,
 			     const LineInfo&file_line)
 {
       param_expr_t&ref = parameters[key];
+      ref.is_specparam = false;
       ref.is_annotatable = false;
       ref.val_expr = 0;
       ref.val_type = 0;
@@ -428,6 +430,12 @@ void NetScope::replace_parameter(Design *des, perm_string key, PExpr*val,
       }
 
       param_expr_t&ref = parameters[key];
+      if (ref.is_specparam) {
+	    cerr << val->get_fileline() << ": error: Cannot override specparam `"
+	         << key << "` in `" << scope_path(this) << "`." << endl;
+	    des->errors++;
+	    return;
+      }
       if (ref.local_flag) {
 	    cerr << val->get_fileline() << ": error: "
 	         << "Cannot override localparam `" << key << "` in `"
