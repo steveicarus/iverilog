@@ -1,0 +1,5 @@
+(DELAYFILE
+  (SDFVERSION "3.0")
+  (TIMESCALE 1ps)
+  (CELL (CELLTYPE "delay_cell") (INSTANCE a.b)
+    (DELAY (ABSOLUTE (IOPATH A Z (17) ())))))
