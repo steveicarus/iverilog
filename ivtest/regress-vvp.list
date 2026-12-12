@@ -41,6 +41,7 @@ assign_op_two_state4		vvp_tests/assign_op_two_state4.json
 automatic_error11		vvp_tests/automatic_error11.json
 automatic_error12		vvp_tests/automatic_error12.json
 automatic_error13		vvp_tests/automatic_error13.json
+automatic_func_var_init		vvp_tests/automatic_func_var_init.json
 automatic_static_block		vvp_tests/automatic_static_block.json
 automatic_static_block_array	vvp_tests/automatic_static_block_array.json
 automatic_static_block_detached	vvp_tests/automatic_static_block_detached.json
