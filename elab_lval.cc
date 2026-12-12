@@ -740,11 +740,21 @@ bool PEIdent::elaborate_lval_net_bit_(Design*des,
       } else {
 	      // Constant bit select that does something useful.
 	    long loff = reg->sb_to_idx(prefix_indices,lsb);
+	    bool in_vector = loff >= 0 && loff < (long)reg->vector_width();
+	    bool valid = reg->sb_is_valid(prefix_indices, lsb);
 
-	    if (warn_ob_select && (loff < 0 || loff >= (long)reg->vector_width())) {
+	    if (warn_ob_select && !valid) {
 		  cerr << get_fileline() << ": warning: bit select "
 		       << reg->name() << "[" <<lsb<<"]"
 		       << " is out of range." << endl;
+	    }
+
+	      // An index outside its own packed dimension can still
+	      // land inside the vector, on a bit of a neighbouring
+	      // element. Write nothing, as for an undefined index.
+	    if (in_vector && !valid) {
+		  lv->set_part(new NetEConst(verinum(verinum::Vx)), 1);
+		  return true;
 	    }
 
 	    if ((reg->type()==NetNet::UNRESOLVED_WIRE) && !is_force) {

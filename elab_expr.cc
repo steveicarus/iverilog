@@ -10221,16 +10221,20 @@ NetExpr* PEIdent::elaborate_expr_net_bit_(Design*des, NetScope*scope,
 
 	    long idx = net->sig()->sb_to_idx(prefix_indices,msv);
 
-	    if (idx >= (long)net->vector_width() || idx < 0) {
+	    if (idx >= (long)net->vector_width() || idx < 0
+		|| !net->sig()->sb_is_valid(prefix_indices, msv)) {
 		    /* The bit select is out of range of the
-		       vector. This is legal, but returns a
-		       constant 1'bx value. */
+		       vector, or an index is out of range of its
+		       packed dimension. This is legal, but returns
+		       a constant 1'bx value. */
 		  if (warn_ob_select) {
 			cerr << get_fileline() << ": warning: "
 			        "Constant bit select [" << msv
 			      << "] is ";
 			if (idx < 0) cerr << "before ";
-			else cerr << "after ";
+			else if (idx >= (long)net->vector_width())
+			      cerr << "after ";
+			else cerr << "outside ";
 			if (net->word_index()) cerr << "array word ";
 			else cerr << "vector ";
 			cerr << net->name();

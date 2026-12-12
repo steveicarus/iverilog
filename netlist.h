@@ -803,9 +803,10 @@ class NetNet  : public NetObj, public PortType {
 	   width. */
       bool sb_to_slice(const std::list<long>&prefix, long sb, long&off, unsigned long&wid) const;
 
-	/* This method checks that the signed index is valid for this
-	   signal. If it is, the above sb_to_idx can be used to get
-	   the pin# from the index. */
+	/* This method checks that the signed index, and every prefix
+	   index, is valid for its dimension of this signal. If it is,
+	   the above sb_to_idx can be used to get the pin# from the
+	   index. */
       bool sb_is_valid(const std::list<long>&prefix, long sb) const;
 
 	/* This method returns 0 for scalars and vectors, and greater
