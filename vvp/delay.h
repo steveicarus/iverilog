@@ -262,6 +262,7 @@ class vvp_fun_intermodpath  : public vvp_net_fun_t, private vvp_gen_event_s {
 
     public:
       vvp_fun_intermodpath(vvp_net_t*net, unsigned width);
+      vvp_fun_intermodpath(vvp_net_t*net, vvp_scalar_t initial);
       ~vvp_fun_intermodpath() override;
 
       void recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
@@ -272,7 +273,6 @@ class vvp_fun_intermodpath  : public vvp_net_fun_t, private vvp_gen_event_s {
       virtual void put_delay12(const vvp_time64_t in[12], const double real[12]);
 
     protected:
-      vvp_fun_intermodpath(vvp_net_t*net, vvp_scalar_t initial);
       bool receive_scalar(vvp_scalar_t drive, const vvp_fun_intermodpath&timing,
                           intermodpath_word_events*word = nullptr);
       void follow_undelayed(vvp_scalar_t drive);

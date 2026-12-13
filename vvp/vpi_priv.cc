@@ -20,6 +20,7 @@
 
 # include  "version_base.h"
 # include  "vpi_priv.h"
+# include  "vvp_net_sig.h"
 # include  "schedule.h"
 # include  "logic.h"
 # include  "part.h"
@@ -1691,6 +1692,17 @@ static interconnect_edge connection_to_port_bit(vvp_net_ptr_t edg, vvp_net_t*des
       return {};
 }
 
+// Starting at X would drop the first transition to X. Read the drive
+// at the insertion point, which may be a slice. A forced receiver can
+// differ from that drive. Use the same logic strength as recv_vec4.
+static vvp_fun_intermodpath* make_interconnect_delay(vvp_net_t*node, const vvp_net_t*driver)
+{
+      const vvp_wire_base*wire = dynamic_cast<const vvp_wire_vec4*>(driver->fil);
+      if (!wire) wire = dynamic_cast<const vvp_wire_vec8*>(driver->fil);
+      if (wire && wire->value_size() == 1)
+            return new vvp_fun_intermodpath(node, vvp_scalar_t(wire->value(0), 6, 6));
+      return new vvp_fun_intermodpath(node, 1);
+}
 
 // Used to get intermodpath for two ports
 vpiHandle vpi_handle_multi(PLI_INT32 type,
@@ -1848,7 +1860,7 @@ vpiHandle vpi_handle_multi(PLI_INT32 type,
 
             vvp_net_ptr_t load = *insertion.link;
             vvp_net_t*new_net = new vvp_net_t;
-            auto*obj = new vvp_fun_intermodpath(new_net, 1);
+            auto*obj = make_interconnect_delay(new_net, insertion.driver);
             new_net->fun = obj;
             new_net->out_ = load;
             new_net->port[0] = load.ptr()->port[load.port()];
