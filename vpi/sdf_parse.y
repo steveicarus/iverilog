@@ -201,6 +201,7 @@ static void warn_timing_check_logical_not(const char* kind, int line)
 %type <string_val> celltype
 %type <string_val> cell_instance
 %type <string_val> hierarchical_identifier
+%destructor { free($$); } celltype cell_instance hierarchical_identifier IDENTIFIER QSTRING
 %type <string_val> port port_instance
 
 %type <interconnect_port> port_interconnect
@@ -397,17 +398,26 @@ cell_list
   ;
 
 cell
-  : '(' K_CELL celltype cell_instance
-      { progress->last_instance_line = @4.first_line;
-        sdf_select_instance($3, $4, @4.first_line); }
-    timing_spec_list_opt
-    ')'
-      { free($3);
-	if ($4) free($4);
-      }
+  : '(' K_CELL cell_header timing_spec_list_opt ')'
   | '(' K_CELL error ')'
       { vpi_printf("SDF ERROR: %s:%d: Syntax error in CELL\n",
 		   sdf_parse_path, @2.first_line); }
+  ;
+
+cell_header
+  : celltype cell_instance
+      { progress->last_instance_line = @2.first_line;
+        sdf_select_instance($1, $2, @2.first_line);
+        free($1);
+        free($2);
+      }
+  | celltype '(' K_INSTANCE error ')'
+      { vpi_printf("SDF ERROR: %s:%d: Invalid/malformed INSTANCE argument\n",
+                   sdf_parse_path, @3.first_line);
+        /* Keep parsing this CELL without selecting the annotation scope. */
+        sdf_clear_instance();
+        free($1);
+      }
   ;
 
 celltype
@@ -422,10 +432,6 @@ cell_instance
       { $$ = strdup(""); }
   | '(' K_INSTANCE '*' ')'
       { $$ = 0; }
-  | '(' K_INSTANCE error ')'
-      { vpi_printf("SDF ERROR: %s:%d: Invalid/malformed INSTANCE argument\n",
-		   sdf_parse_path, @2.first_line);
-	    $$ = strdup(""); }
   ;
 
 timing_spec_list_opt

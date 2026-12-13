@@ -1,0 +1,8 @@
+(DELAYFILE (SDFVERSION "3.0") (TIMESCALE 1ps)
+  (CELL (CELLTYPE "buffer_cell") (INSTANCE *)
+    (DELAY (ABSOLUTE (IOPATH A Y (3) (5)))))
+  (CELL (CELLTYPE "buffer_cell") (INSTANCE +)
+    (DELAY (ABSOLUTE (IOPATH A Y (9) (13))))
+    (TIMINGCHECK (WIDTH (posedge C) (9))))
+  (CELL (CELLTYPE "buffer_cell") (INSTANCE)
+    (DELAY (ABSOLUTE (IOPATH A Y () (8))))))
