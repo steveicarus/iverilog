@@ -1,0 +1,4 @@
+ivltests/sv_output_port_enum_fail.v:21: error: This assignment requires an explicit cast.
+ivltests/sv_output_port_enum_fail.v:22: error: This assignment requires an explicit cast.
+ivltests/sv_output_port_enum_fail.v:23: error: Enumeration type mismatch in assignment.
+3 error(s) during elaboration.
