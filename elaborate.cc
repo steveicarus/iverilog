@@ -2183,6 +2183,27 @@ void PGModule::elaborate_mod_(Design*des, const Module*rmod, NetScope*scope) con
 			continue;
 		  }
 
+		    // An enum variable may only be driven by a port of the
+		    // same enum type (IEEE 1800-2023 6.19.3, 23.3.3.2).
+		  if (const netenum_t*lval_enum = sig->enumeration()) {
+			const netenum_t*rval_enum =
+			      (mport.size() == 1 && !prts.empty())
+			      ? prts[0]->enumeration() : nullptr;
+			if (!rval_enum) {
+			      cerr << pins[idx]->get_fileline() << ": error: "
+				   << "This assignment requires an explicit cast."
+				   << endl;
+			      des->errors += 1;
+			      continue;
+			} else if (!lval_enum->matches(rval_enum)) {
+			      cerr << pins[idx]->get_fileline() << ": error: "
+				   << "Enumeration type mismatch in assignment."
+				   << endl;
+			      des->errors += 1;
+			      continue;
+			}
+		  }
+
 		    // If we have a real port driving a bit/vector signal
 		    // then we convert the real value using the appropriate
 		    // width cast. Since a real is only one bit the whole
