@@ -218,6 +218,21 @@ static void get_vec_from_lval(ivl_statement_t net, struct vec_slice_info*slices)
 
 }
 
+/* A null index borrows the caller's index register. */
+static void store_vec4_to_string_char(ivl_signal_t sig, ivl_expr_t index,
+				      int idx_reg)
+{
+      if (index) {
+	    idx_reg = allocate_word();
+	    draw_eval_expr_into_integer(index, idx_reg);
+      }
+
+	/* TODO: Support character assignments to string function
+	   return values. */
+      fprintf(vvp_out, "    %%putc/str/vec4 v%p_0, %d;\n", sig, idx_reg);
+      if (index) clr_word(idx_reg);
+}
+
 static void put_vec_to_lval_slice(ivl_lval_t lval, const struct vec_slice_info*slice,
 				  unsigned int wid)
 {
@@ -275,9 +290,7 @@ static void put_vec_to_lval_slice(ivl_lval_t lval, const struct vec_slice_info*s
 	    }
 	    store_vec4_to_dynamic_array(sig, wid);
       } else if (ivl_signal_data_type(sig) == IVL_VT_STRING) {
-	      /* TODO: Support character assignments to string function
-	         return values. */
-	    fprintf(vvp_out, "    %%putc/str/vec4 v%p_0, %d;\n", sig, part_idx);
+	    store_vec4_to_string_char(sig, NULL, part_idx);
       } else if (is_array) {
 	    fprintf(vvp_out, "    %%store/vec4a v%p, %d, %d;\n", sig, word_idx, part_idx);
       } else if (signal_is_return_value(sig)) {
@@ -397,6 +410,11 @@ static void store_vec4_to_lval(ivl_lval_t lval, struct vec_slice_info*slice)
 		  ivl_signal_t sig = ivl_lval_sig(lval);
 		  ivl_expr_t word_ex = ivl_lval_idx(lval);
 		  ivl_expr_t part_ex = ivl_lval_part_off(lval);
+		  if (part_ex && !word_ex && ivl_signal_dimensions(sig) == 0 &&
+		      ivl_signal_data_type(sig) == IVL_VT_STRING) {
+			store_vec4_to_string_char(sig, part_ex, 0);
+			return;
+		  }
 		  if (word_ex || part_ex) slice->x_flag = 4;
 		  if (word_ex) {
 			bool is_dynamic = ivl_signal_data_type(sig) == IVL_VT_DARRAY ||
