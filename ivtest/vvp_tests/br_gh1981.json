@@ -1,5 +1,10 @@
 {
     "type"          : "normal",
     "source"        : "br_gh1981.v",
-    "iverilog-args" : [ "-g2012" ]
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+	"__comment"     : "Real array/nets are not translated.",
+	"type"          : "CE",
+	"iverilog-args" : [ "-pallowsigned=1" ]
+    }
 }

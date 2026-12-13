@@ -1,4 +1,9 @@
 {
-    "type"          : "normal",
-    "source"        : "pow_negative_exp_wide.v"
+    "type"   : "normal",
+    "source" : "pow_negative_exp_wide.v",
+    "vlog95" : {
+	"__comment"     : "The general power operator is not supported.",
+	"type"          : "CE",
+	"iverilog-args" : [ "-pallowsigned=1" ]
+    }
 }

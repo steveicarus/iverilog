@@ -725,6 +725,8 @@ pr3054101e		CE			ivltests  # Also scale expr. problems
 pr3054101f		CE			ivltests  # Also scale expr. problems
 signed_part		CE,-pallowsigned=1	ivltests
 
+indexed_part_select_single_bit	CE,-g2005-sv,-pallowsigned=1	ivltests  # Scaled expr. problems
+
 # Currently no support for tran_VP (inout ports and tranif gates).
 bitsel10		CE			ivltests  # Also uses a logic bufif0
 br_gh127b		CE			ivltests

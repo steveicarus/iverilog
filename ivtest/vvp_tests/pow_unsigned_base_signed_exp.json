@@ -1,4 +1,9 @@
 {
-    "type"          : "normal",
-    "source"        : "pow_unsigned_base_signed_exp.v"
+    "type"   : "normal",
+    "source" : "pow_unsigned_base_signed_exp.v",
+    "vlog95" : {
+	"__comment"     : "The general power operator is not supported.",
+	"type"          : "CE",
+	"iverilog-args" : [ "-pallowsigned=1" ]
+    }
 }

@@ -1,5 +1,10 @@
 {
-    "type"   : "normal",
-    "source" : "br_gh1993.v",
-    "iverilog-args" : [ "-g2012" ]
+    "type"          : "normal",
+    "source"        : "br_gh1993.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+	"__comment"     : "Real arrays are not supported",
+	"type"          : "NI",
+	"iverilog-args" : [ "-pallowsigned=1" ]
+    }
 }

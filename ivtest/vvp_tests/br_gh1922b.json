@@ -2,5 +2,10 @@
     "type"          : "CE",
     "source"        : "br_gh1922b.v",
     "iverilog-args" : [ "-g2012" ],
-    "gold"          : "br_gh1922b"
+    "gold"          : "br_gh1922b",
+    "vlog95" : {
+	"__comment"     : "Class scopes and new operator are not translated.",
+	"iverilog-args" : [ "-pallowsigned=1" ],
+	"gold"          : ""
+    }
 }
