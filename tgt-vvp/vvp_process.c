@@ -2031,12 +2031,19 @@ static int show_array_order_method(ivl_statement_t net, const char*descr,
       show_stmt_file_line(net, descr);
 
       unsigned parm_count = ivl_stmt_parm_count(net);
+      int descending = strncmp(op_signal, "%rsort", 6) == 0;
+      int sorted = descending || strncmp(op_signal, "%sort", 5) == 0;
+      if (sorted && parm_count == 3) {
+	    unsigned flags = descending ? 1 : 0;
+	    if (ivl_expr_signed(ivl_stmt_parm(net, 1))) flags |= 2;
+	    if (draw_queue_sort_keys(net)) return 1;
+	    if (draw_eval_object(ivl_stmt_parm(net, 0))) return 1;
+	    fprintf(vvp_out, "    %%sort/key %u;\n", flags);
+	    return 0;
+      }
       if (parm_count != 1) return 1;
 
-      /* sort/rsort order signed elements by their signed value. */
-      int sorted = (strncmp(op_signal, "%sort", 5) == 0 ||
-		    strncmp(op_signal, "%rsort", 6) == 0);
-
+      /* Without a key, sort by the signedness of the element. */
       ivl_expr_t parm = ivl_stmt_parm(net, 0);
       if (ivl_expr_type(parm) == IVL_EX_PROPERTY) {
 	    ivl_signal_t clas = ivl_expr_signal(parm);

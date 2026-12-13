@@ -8546,19 +8546,20 @@ non_block_statement_item
       { $$ = $1;
       }
 
-  | hierarchy_identifier K_with '{' constraint_block_item_list_opt '}' ';'
+  | subroutine_call K_with '(' expression ')' ';'
+      { $1->set_with_clause($4);
+	$$ = $1;
+      }
+
+  | subroutine_call K_with '{' constraint_block_item_list_opt '}' ';'
       { /* ....randomize with { <constraints> } */
-	if (peek_tail_name(*$1) == "randomize") {
+	if (peek_tail_name($1->path()) == "randomize") {
 	      if (pform_requires_sv(@2, "Randomize with constraint"))
 		    yyerror(@2, "sorry: Randomize with constraint not supported.");
 	} else {
 	      yyerror(@2, "error: Constraint block can only be applied to randomize method.");
 	}
-	list<named_pexpr_t> pt;
-	PCallTask*tmp = new PCallTask(*$1, pt);
-	FILE_NAME(tmp, @1);
-	delete $1;
-	$$ = tmp;
+	$$ = $1;
       }
 
     /* IEEE1800 A.1.8: class_constructor_declaration with a call to

@@ -281,6 +281,7 @@ class vvp_queue_vec4 : public vvp_queue {
       void reverse_elems(void) override;
       void sort_elems(bool ascending) override;
       void sort_elems_signed(bool ascending) override;
+      void sort_values(vvp_darray&values, bool descending, bool is_signed) const;
       void shuffle_elems(void) override;
       vvp_object* duplicate(void) const override { return new vvp_queue_vec4(*this); }
 

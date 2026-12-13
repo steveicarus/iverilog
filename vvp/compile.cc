@@ -379,6 +379,7 @@ static const struct opcode_table_s opcode_table[] = {
       { "%shiftr/s", of_SHIFTR_S, 1, {OA_NUMBER, OA_NONE,   OA_NONE} },
       { "%shuffle/obj", of_SHUFFLE_OBJ, 1, {OA_FUNC_PTR, OA_NONE, OA_NONE} },
       { "%shuffle/prop/obj", of_SHUFFLE_PROP_OBJ, 1, {OA_NUMBER, OA_NONE, OA_NONE} },
+      { "%sort/key", of_SORT_KEY, 1, {OA_NUMBER, OA_NONE, OA_NONE} },
       { "%sort/obj", of_SORT_OBJ, 1, {OA_FUNC_PTR, OA_NONE, OA_NONE} },
       { "%sort/obj/s", of_SORT_OBJ_S, 1, {OA_FUNC_PTR, OA_NONE, OA_NONE} },
       { "%sort/prop/obj", of_SORT_PROP_OBJ, 1, {OA_NUMBER, OA_NONE, OA_NONE} },

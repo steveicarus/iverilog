@@ -21,6 +21,7 @@
 # include  <algorithm>
 # include  <functional>
 # include  <iostream>
+# include  <numeric>
 # include  <random>
 # include  <typeinfo>
 
@@ -1157,6 +1158,44 @@ void vvp_queue_vec4::sort_elems_signed(bool ascending)
 		      [](const vvp_vector4_t&a, const vvp_vector4_t&b) {
 			    return vec4_lt_signed(b, a);
 		      });
+      }
+}
+
+/* Use this queue as the keys for an in-place sort of the original values. */
+void vvp_queue_vec4::sort_values(vvp_darray&values, bool descending,
+				 bool is_signed) const
+{
+      if (queue.size() < 2 || values.get_size() != queue.size()) return;
+
+      std::vector<unsigned> order(queue.size());
+      std::iota(order.begin(), order.end(), 0U);
+
+      /* X/Z keys cannot be compared numerically. Keep them together at
+         the end so the comparator is a strict weak ordering. */
+      auto known_end = std::stable_partition(order.begin(), order.end(),
+	    [this](unsigned idx) { return !queue[idx].has_xz(); });
+      auto less = is_signed ? vec4_lt_signed : vec4_lt_unsigned;
+      std::stable_sort(order.begin(), known_end,
+	    [this, descending, less](unsigned a, unsigned b) {
+		  return descending ? less(queue[b], queue[a])
+				    : less(queue[a], queue[b]);
+	    });
+
+      /* Follow each permutation cycle and mark visited positions in order. */
+      for (unsigned i = 0; i < order.size(); ++i) {
+	    if (order[i] == i) continue;
+	    vvp_vector4_t first, value;
+	    values.get_word(i, first);
+	    unsigned dst = i;
+	    while (order[dst] != i) {
+		  unsigned src = order[dst];
+		  values.get_word(src, value);
+		  values.set_word(dst, value);
+		  order[dst] = dst;
+		  dst = src;
+	    }
+	    values.set_word(dst, first);
+	    order[dst] = dst;
       }
 }
 
