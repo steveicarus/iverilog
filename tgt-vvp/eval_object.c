@@ -481,6 +481,7 @@ enum queue_locator_with_mode_e {
       QUEUE_WITH_MAX,
       QUEUE_WITH_UNIQUE,
       QUEUE_WITH_UNIQUE_INDEX,
+      QUEUE_WITH_SORT_KEYS,
       UPARR_WITH_SUM,
       UPARR_WITH_PRODUCT,
       UPARR_WITH_AND,
@@ -539,6 +540,7 @@ static int queue_with_multi(enum queue_locator_with_mode_e mode)
 	     mode == QUEUE_WITH_MAX ||
 	     mode == QUEUE_WITH_UNIQUE ||
 	     mode == QUEUE_WITH_UNIQUE_INDEX ||
+	     mode == QUEUE_WITH_SORT_KEYS ||
 	     mode == UPARR_WITH_SUM ||
 	     mode == UPARR_WITH_PRODUCT ||
 	     mode == UPARR_WITH_AND ||
@@ -551,7 +553,8 @@ static int queue_with_expr_value(enum queue_locator_with_mode_e mode)
       return mode == UPARR_WITH_SUM || mode == UPARR_WITH_PRODUCT ||
 	     mode == UPARR_WITH_AND || mode == UPARR_WITH_OR ||
 	     mode == UPARR_WITH_XOR ||
-	     mode == QUEUE_WITH_UNIQUE || mode == QUEUE_WITH_UNIQUE_INDEX;
+	     mode == QUEUE_WITH_UNIQUE || mode == QUEUE_WITH_UNIQUE_INDEX ||
+	     mode == QUEUE_WITH_SORT_KEYS;
 }
 
 static int queue_with_as_index(enum queue_locator_with_mode_e mode)
@@ -717,18 +720,11 @@ static void emit_queue_with_finish(enum queue_locator_with_mode_e mode,
       }
 }
 
-static int eval_queue_method_find_with(ivl_expr_t expr)
+static int eval_queue_with(enum queue_locator_with_mode_e mode,
+			   ivl_expr_t qarg, ivl_expr_t pred,
+			   ivl_expr_t item, ivl_expr_t idx_arg)
 {
-      const char* name = ivl_expr_name(expr);
-      if (ivl_expr_parms(expr) != 4) return 1;
-      if (strncmp(name, "$ivl_queue_method$",
-		  sizeof("$ivl_queue_method$") - 1) != 0) return 1;
-      if (strstr(name, "_with") == 0) return 1;
-
-      ivl_expr_t qarg = ivl_expr_parm(expr, 0);
-      ivl_expr_t pred = ivl_expr_parm(expr, 1);
-      ivl_signal_t item_sig = ivl_expr_signal(ivl_expr_parm(expr, 2));
-      ivl_signal_t idx_sig = ivl_expr_signal(ivl_expr_parm(expr, 3));
+      ivl_signal_t item_sig = ivl_expr_signal(item);
       unsigned elem_wid = queue_unique_src_elem_wid(qarg);
       ivl_variable_type_t elem_base = ivl_signal_data_type(item_sig);
       int is_real = (elem_base == IVL_VT_REAL);
@@ -739,30 +735,24 @@ static int eval_queue_method_find_with(ivl_expr_t expr)
 	    item_signed = ivl_type_signed(ivl_signal_net_type(item_sig)) ? 1 : 0;
       }
 
-      enum queue_locator_with_mode_e mode =
-	    queue_locator_with_mode_from_name(name);
-      if ((int) mode < 0) return 1;
       if (is_string && (mode == UPARR_WITH_SUM || mode == UPARR_WITH_PRODUCT))
 	    return 1;
-      int is_unique = (mode == QUEUE_WITH_UNIQUE ||
-		       mode == QUEUE_WITH_UNIQUE_INDEX);
-      /* unique* groups by the expression value, so the temporary queue holds
-	 keys whose type comes from the expression, not from the element. */
-      int key_is_real = is_unique && ivl_expr_value(pred) == IVL_VT_REAL;
-      int key_is_string = is_unique && ivl_expr_value(pred) == IVL_VT_STRING;
+      /* Both unique and sort collect keys with their own width and type. */
+      int has_key = (mode == QUEUE_WITH_UNIQUE ||
+		     mode == QUEUE_WITH_UNIQUE_INDEX ||
+		     mode == QUEUE_WITH_SORT_KEYS);
+      int key_is_real = has_key && ivl_expr_value(pred) == IVL_VT_REAL;
+      int key_is_string = has_key && ivl_expr_value(pred) == IVL_VT_STRING;
       unsigned val_wid = elem_wid;
-      if (queue_with_expr_value(mode) && !is_real && !is_string)
+      if (has_key || (queue_with_expr_value(mode) && !is_real && !is_string))
 	    val_wid = ivl_expr_width(pred);
-      if (is_unique)
-	    val_wid = ivl_expr_width(pred);
-      unsigned word_wid = (is_real || is_string) ? 0 : val_wid;
-      if (is_unique)
-	    word_wid = (is_real || is_string) ? 0 : elem_wid;
+      unsigned word_wid = (is_real || is_string) ? 0
+	    : (has_key ? elem_wid : val_wid);
       unsigned empty_wid = queue_with_as_index(mode) ? 32
 	    : ((is_real || is_string) ? 0 : val_wid);
       const char* empty_type = queue_with_as_index(mode) ? "vec4"
 	    : (is_real ? "real" : (is_string ? "string" : "vec4"));
-      if (is_unique) {
+      if (has_key) {
 	    empty_wid = (key_is_real || key_is_string) ? 0 : val_wid;
 	    empty_type = key_is_real ? "real"
 		  : (key_is_string ? "string" : "vec4");
@@ -824,13 +814,16 @@ static int eval_queue_method_find_with(ivl_expr_t expr)
 	    fprintf(vvp_out, "    %%store/vec4 v%p_0, 0, %u;\n", item_sig,
 		    elem_wid);
       }
-      fprintf(vvp_out, "    %%push/ix/vec4 %d, 32, 1;\n", i_reg);
-      fprintf(vvp_out, "    %%store/vec4 v%p_0, 0, 32;\n", idx_sig);
+      if (idx_arg) {
+	    fprintf(vvp_out, "    %%push/ix/vec4 %d, 32, 1;\n", i_reg);
+	    fprintf(vvp_out, "    %%store/vec4 v%p_0, 0, 32;\n",
+		    ivl_expr_signal(idx_arg));
+      }
 
       if (queue_with_expr_value(mode)) {
-	    int val_real = is_unique ? key_is_real : is_real;
+	    int val_real = has_key ? key_is_real : is_real;
 	    unsigned append_wid = word_wid;
-	    if (is_unique)
+	    if (has_key)
 		  append_wid = (key_is_real || key_is_string) ? 0 : val_wid;
 	    if (val_real) {
 		  draw_eval_real(pred);
@@ -872,6 +865,28 @@ static int eval_queue_method_find_with(ivl_expr_t expr)
       clr_word(i_reg);
       clr_word(n_reg);
       return 0;
+}
+
+static int eval_queue_method_find_with(ivl_expr_t expr)
+{
+      const char* name = ivl_expr_name(expr);
+      if (ivl_expr_parms(expr) != 4) return 1;
+      if (strncmp(name, "$ivl_queue_method$",
+		  sizeof("$ivl_queue_method$") - 1) != 0) return 1;
+      if (strstr(name, "_with") == 0) return 1;
+
+      enum queue_locator_with_mode_e mode =
+	    queue_locator_with_mode_from_name(name);
+      if ((int) mode < 0) return 1;
+      return eval_queue_with(mode, ivl_expr_parm(expr, 0), ivl_expr_parm(expr, 1),
+			     ivl_expr_parm(expr, 2), ivl_expr_parm(expr, 3));
+}
+
+int draw_queue_sort_keys(ivl_statement_t net)
+{
+      return eval_queue_with(QUEUE_WITH_SORT_KEYS,
+			     ivl_stmt_parm(net, 0), ivl_stmt_parm(net, 1),
+			     ivl_stmt_parm(net, 2), 0);
 }
 
 static int eval_queue_method_find(ivl_expr_t expr)

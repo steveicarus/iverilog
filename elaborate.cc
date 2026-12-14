@@ -4115,6 +4115,81 @@ static bool is_vif_member_expr(Design*des, NetScope*scope, const PExpr*expr)
       return is_vif_member_path(sr);
 }
 
+NetProc* PCallTask::elaborate_sort_with_(Design*des, NetScope*scope) const
+{
+      perm_string method = peek_tail_name(path_);
+      if (path_.size() < 2 || !path_.back().index.empty() ||
+	  (method != "sort" && method != "rsort")) {
+	    cerr << get_fileline() << ": error: A with clause on a task call"
+		 << " requires an array sort or rsort method." << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
+
+      perm_string item_name = perm_string::literal("item");
+      if (!parms_.empty()) {
+	    const auto&arg = parms_.front();
+	    const PEIdent*id = dynamic_cast<const PEIdent*>(arg.parm);
+	    if (parms_.size() != 1 || !arg.name.nil() || !id ||
+		id->path().is_scoped() || id->path().size() != 1 ||
+		!id->path().back().index.empty()) {
+		  cerr << get_fileline() << ": error: " << method
+		       << " expects a single iterator identifier." << endl;
+		  des->errors += 1;
+		  return nullptr;
+	    }
+	    item_name = id->path().back().name;
+      }
+
+      pform_scoped_name_t object_path = path_;
+      object_path.name.pop_back();
+      PEIdent object(object_path);
+      object.set_line(*this);
+      NetExpr::Ptr array(elab_and_eval(des, scope, &object, -1));
+      if (!array) return nullptr;
+
+      const auto*type = dynamic_cast<const netdarray_t*>(array->net_type());
+      const auto*prop = dynamic_cast<NetEProperty*>(array.get());
+      if (!type || !(dynamic_cast<NetESignal*>(array.get()) || prop)) {
+	    cerr << get_fileline() << ": error: " << method
+		 << " with requires a queue or dynamic array variable." << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
+      if (prop && prop->get_sig()->unpacked_dimensions() != 0) {
+	    cerr << get_fileline() << ": sorry: " << method
+		 << " with on a property of an array of objects." << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
+
+      ivl_type_t element = type->element_type();
+      if (!element->packed() || !type_is_vectorable(element->base_type())) {
+	    cerr << get_fileline() << ": sorry: " << method
+		 << " with only supports integral elements." << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
+
+      NetNet*item = make_array_method_iterator(scope, *this, element, item_name);
+      NetExpr::Ptr key(elab_and_eval(des, item->scope(), with_expr_.get(), -1));
+      if (!key) return nullptr;
+      if (!type_is_vectorable(key->expr_type()) ||
+	  is_whole_unpacked_array_expr(key.get())) {
+	    cerr << get_fileline() << ": sorry: " << method
+		 << " with only supports integral keys." << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
+
+      const char*name = method == "sort" ? "$ivl_darray_method$sort"
+					 : "$ivl_darray_method$rsort";
+      NetSTask*sys = new NetSTask(name, IVL_SFUNC_AS_TASK_IGNORE,
+				  {array.release(), key.release(), new NetESignal(item)});
+      sys->set_line(*this);
+      return sys;
+}
+
 NetProc* PCallTask::elaborate(Design*des, NetScope*scope) const
 {
       if (path_.size() > 1 && peek_tail_name(path_)[0] != '$') {
@@ -4130,6 +4205,9 @@ NetProc* PCallTask::elaborate(Design*des, NetScope*scope) const
 		  return 0;
 	    }
       }
+
+      if (with_expr_)
+	    return elaborate_sort_with_(des, scope);
 
       if (peek_tail_name(path_)[0] == '$') {
 	    if (void_cast_)

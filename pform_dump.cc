@@ -955,6 +955,8 @@ void PCallTask::dump(ostream&out, unsigned ind) const
       if (! parms_.empty()) {
 	    out << "(" << parms_ << ")";
       }
+      if (with_expr_)
+	    out << " with (" << *with_expr_ << ")";
 
       out << "; /* " << get_fileline() << " */" << endl;
 }

@@ -242,6 +242,7 @@ extern bool of_RSORT_PROP_OBJ(vthread_t thr, vvp_code_t code);
 extern bool of_RSORT_PROP_OBJ_S(vthread_t thr, vvp_code_t code);
 extern bool of_SHUFFLE_OBJ(vthread_t thr, vvp_code_t code);
 extern bool of_SHUFFLE_PROP_OBJ(vthread_t thr, vvp_code_t code);
+extern bool of_SORT_KEY(vthread_t thr, vvp_code_t code);
 extern bool of_SORT_OBJ(vthread_t thr, vvp_code_t code);
 extern bool of_SORT_OBJ_S(vthread_t thr, vvp_code_t code);
 extern bool of_SORT_PROP_OBJ(vthread_t thr, vvp_code_t code);

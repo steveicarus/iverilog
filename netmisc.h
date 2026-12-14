@@ -433,6 +433,9 @@ class dollar_queue_scope {
 
 class PExpr;
 
+extern NetNet* make_array_method_iterator(NetScope*scope, const LineInfo&loc,
+					   ivl_type_t item_type, perm_string item_name);
+
 /*
  * The stream_rval flag says that the expression is the source of an
  * assignment (or of an assignment-like context) to a target that is

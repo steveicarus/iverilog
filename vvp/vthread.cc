@@ -2972,6 +2972,21 @@ bool of_REVERSE_PROP_OBJ(vthread_t thr, vvp_code_t cp)
       return true;
 }
 
+/* %sort/key <flags>: bit 0 selects descending order, bit 1 signed keys. */
+bool of_SORT_KEY(vthread_t thr, vvp_code_t cp)
+{
+      vvp_object_t values_obj, keys_obj;
+      thr->pop_object(values_obj);
+      thr->pop_object(keys_obj);
+      if (values_obj.test_nil()) return true;
+
+      vvp_darray*values = values_obj.peek<vvp_darray>();
+      vvp_queue_vec4*keys = keys_obj.peek<vvp_queue_vec4>();
+      assert(values && keys);
+      keys->sort_values(*values, cp->number & 1, cp->number & 2);
+      return true;
+}
+
 /* %sort/obj — ascending sort */
 bool of_SORT_OBJ(vthread_t /*thr*/, vvp_code_t cp)
 {

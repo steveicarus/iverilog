@@ -250,10 +250,12 @@ class PCallTask  : public Statement {
       bool elaborate_elab(Design*des, NetScope*scope) const;
 
       void void_cast() { void_cast_ = true; }
+      void set_with_clause(PExpr*expr) { with_expr_.reset(expr); }
 
     private:
       NetProc* elaborate_sys(Design*des, NetScope*scope) const;
       NetProc* elaborate_usr(Design*des, NetScope*scope) const;
+      NetProc* elaborate_sort_with_(Design*des, NetScope*scope) const;
 
       NetProc*elaborate_method_(Design*des, NetScope*scope,
                                 bool add_this_flag = false) const;
@@ -312,6 +314,7 @@ class PCallTask  : public Statement {
 
       pform_scoped_name_t path_;
       std::vector<named_pexpr_t> parms_;
+      std::unique_ptr<PExpr> with_expr_;
       bool void_cast_ = false;
 };
 

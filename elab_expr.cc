@@ -88,11 +88,8 @@ static NetExpr* elab_queue_locator_cmp_arg(Design* des, NetScope* scope,
 			   ivl_type_base(element_type));
 }
 
-/* Elaborate `with (expr)` for array locator methods: implicit item/index nets. */
-static NetExpr* elab_queue_locator_with_predicate(
-    Design* des, NetScope* scope, const LineInfo& loc,
-    PExpr* with_expr, NetExpr* queue_arg, ivl_type_t element_type,
-    ivl_type_t result_type, perm_string method_suffix)
+NetNet* make_array_method_iterator(NetScope*scope, const LineInfo&loc,
+				    ivl_type_t item_type, perm_string item_name)
 {
       static unsigned with_scope_counter = 0;
       char buf[64];
@@ -101,6 +98,18 @@ static NetExpr* elab_queue_locator_with_predicate(
 				  NetScope::BEGIN_END);
       ws->set_line(&loc);
 
+      NetNet*item = new NetNet(ws, item_name, NetNet::REG, item_type);
+      item->set_line(loc);
+      item->local_flag(true);
+      return item;
+}
+
+/* Elaborate `with (expr)` for array locator methods: implicit item/index nets. */
+static NetExpr* elab_queue_locator_with_predicate(
+    Design* des, NetScope* scope, const LineInfo& loc,
+    PExpr* with_expr, NetExpr* queue_arg, ivl_type_t element_type,
+    ivl_type_t result_type, perm_string method_suffix)
+{
       unsigned ew = ivl_type_packed_width(element_type);
       ivl_variable_type_t ebase = ivl_type_base(element_type);
       bool is_real = ebase == IVL_VT_REAL;
@@ -114,10 +123,9 @@ static NetExpr* elab_queue_locator_with_predicate(
 	    item_type = new netvector_t(ebase, (long)ew - 1, 0,
 					ivl_type_signed(element_type));
       }
-      NetNet* item_net = new NetNet(ws, lex_strings.make("item"), NetNet::REG,
-				    item_type);
-      item_net->set_line(loc);
-      item_net->local_flag(true);
+      NetNet*item_net = make_array_method_iterator(scope, loc, item_type,
+						   perm_string::literal("item"));
+      NetScope*ws = item_net->scope();
 
       NetNet* index_net = new NetNet(ws, lex_strings.make("index"), NetNet::REG,
 				     &netvector_t::atom2s32);
