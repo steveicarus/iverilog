@@ -423,6 +423,7 @@ module_port_array1		vvp_tests/module_port_array1.json
 module_port_array_fail1		vvp_tests/module_port_array_fail1.json
 module_port_array_init1		vvp_tests/module_port_array_init1.json
 monitor4			vvp_tests/monitor4.json
+monitor_part_select_ob		vvp_tests/monitor_part_select_ob.json
 named_event_bit_select_fail	vvp_tests/named_event_bit_select_fail.json
 named_event_edge_fail		vvp_tests/named_event_edge_fail.json
 named_event_indexed_down_fail	vvp_tests/named_event_indexed_down_fail.json

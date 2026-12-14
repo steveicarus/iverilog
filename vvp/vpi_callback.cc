@@ -240,7 +240,6 @@ class value_part_callback : public value_callback {
 
     private:
       char*value_bits_;
-      size_t value_off_;
 };
 
 inline value_part_callback::value_part_callback(p_cb_data data)
@@ -255,18 +254,17 @@ inline value_part_callback::value_part_callback(p_cb_data data)
 
       sig_fil->add_vpi_callback(this);
 	// Get a reference value that can be used to compare with an
-	// updated value. Use the filter get_value to get the value,
-	// and get it in BinStr form so that compares are easy. Note
-	// that the vpiBinStr format has the MSB first, but the tbase
-	// is lsb first.
+	// updated value. Ask the part select for its own value, in
+	// BinStr form so that compares are easy. It knows where it
+	// starts in the parent and fills the bits that fall outside
+	// the parent with "x", so the select may reach past either end.
       s_vpi_value tmp_value;
       tmp_value.format = vpiBinStrVal;
-      sig_fil->get_value(&tmp_value);
+      pobj->vpi_get_value(&tmp_value);
 
       value_bits_ = new char[pobj->width+1];
-      value_off_ = pobj->parent->vpi_get(vpiSize) - pobj->width - pobj->tbase;
 
-      memcpy(value_bits_, tmp_value.value.str + value_off_, pobj->width);
+      memcpy(value_bits_, tmp_value.value.str, pobj->width);
       value_bits_[pobj->width] = 0;
 }
 
@@ -280,20 +278,16 @@ bool value_part_callback::test_value_callback_ready(void)
       struct __vpiPV*pobj = dynamic_cast<__vpiPV*>(cb_data.obj);
       assert(pobj);
 
-      vvp_vpi_callback*sig_fil;
-      sig_fil = dynamic_cast<vvp_vpi_callback*>(pobj->net->fil);
-      assert(sig_fil);
-
 	// Get a reference value that can be used to compare with an
 	// updated value.
       s_vpi_value tmp_value;
       tmp_value.format = vpiBinStrVal;
-      sig_fil->get_value(&tmp_value);
+      pobj->vpi_get_value(&tmp_value);
 
-      if (memcmp(value_bits_, tmp_value.value.str + value_off_, pobj->width) == 0)
+      if (memcmp(value_bits_, tmp_value.value.str, pobj->width) == 0)
 	    return false;
 
-      memcpy(value_bits_, tmp_value.value.str + value_off_, pobj->width);
+      memcpy(value_bits_, tmp_value.value.str, pobj->width);
       return true;
 }
 
