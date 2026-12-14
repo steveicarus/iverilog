@@ -1,0 +1,8 @@
+(DELAYFILE (SDFVERSION "3.0") (TIMESCALE 1ps)
+  (CELL (CELLTYPE "rr_cell") (INSTANCE u)
+    (TIMINGCHECK
+      (RECREM (posedge R) (posedge C) (99) (-1))
+      (RECREM (posedge R) (posedge C) (-1) (99))
+      (RECREM (posedge R) (posedge C) (20) ())
+      (RECREM (posedge R) (posedge C) () (8))
+      (RECREM (posedge R) (posedge C) (99) (0)))))
