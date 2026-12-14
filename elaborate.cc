@@ -4164,9 +4164,12 @@ NetProc* PCallTask::elaborate_sort_with_(Design*des, NetScope*scope) const
       }
 
       ivl_type_t element = type->element_type();
-      if (!element->packed() || !type_is_vectorable(element->base_type())) {
+      ivl_variable_type_t element_type = element->base_type();
+      if (element_type != IVL_VT_REAL && element_type != IVL_VT_STRING &&
+	  (!element->packed() || !type_is_vectorable(element_type))) {
 	    cerr << get_fileline() << ": sorry: " << method
-		 << " with only supports integral elements." << endl;
+		 << " with only supports integral, real or string elements."
+		 << endl;
 	    des->errors += 1;
 	    return nullptr;
       }
@@ -4174,10 +4177,13 @@ NetProc* PCallTask::elaborate_sort_with_(Design*des, NetScope*scope) const
       NetNet*item = make_array_method_iterator(scope, *this, element, item_name);
       NetExpr::Ptr key(elab_and_eval(des, item->scope(), with_expr_.get(), -1));
       if (!key) return nullptr;
-      if (!type_is_vectorable(key->expr_type()) ||
+      ivl_variable_type_t key_type = key->expr_type();
+      if ((key_type != IVL_VT_REAL && key_type != IVL_VT_STRING &&
+	   !type_is_vectorable(key_type)) ||
 	  is_whole_unpacked_array_expr(key.get())) {
 	    cerr << get_fileline() << ": sorry: " << method
-		 << " with only supports integral keys." << endl;
+		 << " with only supports integral, real or string keys."
+		 << endl;
 	    des->errors += 1;
 	    return nullptr;
       }

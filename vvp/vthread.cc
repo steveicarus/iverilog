@@ -2981,9 +2981,17 @@ bool of_SORT_KEY(vthread_t thr, vvp_code_t cp)
       if (values_obj.test_nil()) return true;
 
       vvp_darray*values = values_obj.peek<vvp_darray>();
-      vvp_queue_vec4*keys = keys_obj.peek<vvp_queue_vec4>();
-      assert(values && keys);
-      keys->sort_values(*values, cp->number & 1, cp->number & 2);
+      assert(values);
+      bool descending = cp->number & 1;
+      if (vvp_queue_vec4*vkeys = keys_obj.peek<vvp_queue_vec4>()) {
+	    vkeys->sort_values(*values, descending, cp->number & 2);
+      } else if (vvp_queue_real*rkeys = keys_obj.peek<vvp_queue_real>()) {
+	    rkeys->sort_values(*values, descending);
+      } else if (vvp_queue_string*skeys = keys_obj.peek<vvp_queue_string>()) {
+	    skeys->sort_values(*values, descending);
+      } else {
+	    assert(0);
+      }
       return true;
 }
 
