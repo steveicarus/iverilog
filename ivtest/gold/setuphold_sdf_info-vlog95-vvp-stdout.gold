@@ -1,0 +1,17 @@
+SDF INFO: Loading ivltests/setuphold_sdf_info.sdf from work/vlog95.v:15
+SDF INFO: ivltests/setuphold_sdf_info.sdf:1: Version: 3.0
+SDF INFO: ivltests/setuphold_sdf_info.sdf:1: Timescale: 1ps
+SDF ERROR: ivltests/setuphold_sdf_info.sdf:4: negative HOLD limit on standalone HOLD in tb.u; using zero.
+SDF INFO: ivltests/setuphold_sdf_info.sdf:4: HOLD D -> C negative HOLD set to zero ($hold in tb.u)
+SDF ERROR: ivltests/setuphold_sdf_info.sdf:4: nonpositive SETUPHOLD window in tb.u; negative HOLD must be zero.
+SDF INFO: ivltests/setuphold_sdf_info.sdf:4: HOLD D -> C negative HOLD set to zero ($setuphold in tb.u)
+SDF ERROR: ivltests/setuphold_sdf_info.sdf:5: negative SETUP limit on standalone SETUP in tb.u; using zero.
+SDF INFO: ivltests/setuphold_sdf_info.sdf:5: SETUPHOLD D -> C negative SETUP set to zero ($setup in tb.u)
+SDF INFO: ivltests/setuphold_sdf_info.sdf:5: SETUPHOLD D -> C annotated ($hold in tb.u)
+SDF WARNING: ivltests/setuphold_sdf_info.sdf:5: sorry: negative SETUP limit on combined SETUPHOLD in tb.u is not currently supported; using zero.
+SDF INFO: ivltests/setuphold_sdf_info.sdf:5: SETUPHOLD D -> C negative SETUP set to zero ($setuphold in tb.u)
+SDF INFO: ivltests/setuphold_sdf_info.sdf:6: SETUPHOLD D -> C annotated ($setup in tb.u)
+SDF INFO: ivltests/setuphold_sdf_info.sdf:6: SETUPHOLD D -> C limits unchanged ($setuphold in tb.u)
+SDF INFO: ivltests/setuphold_sdf_info.sdf:7: HOLD B -> C requested limit -4 ($setuphold in tb.u)
+SDF ERROR: ivltests/setuphold_sdf_info.sdf:8: nonpositive SETUPHOLD window in tb.u; negative HOLD must be zero.
+SDF INFO: ivltests/setuphold_sdf_info.sdf:8: SETUP B -> C requested limit 4, negative HOLD set to zero ($setuphold in tb.u)

@@ -839,6 +839,51 @@ static void sdf_report_negative_limits(int target, vpiHandle scope, int lineno,
       }
 }
 
+/* The same record can update standalone and combined checks differently.
+ * Describe the components actually set to zero on this target. */
+struct sdf_tchk_update {
+      bool zero_first;  /* SETUP or RECOVERY */
+      bool zero_second; /* HOLD or REMOVAL */
+      bool unchanged;
+};
+
+static void sdf_tchk_info(int lineno, const char *name, const char *from, const char *to,
+                          int target, vpiHandle scope, struct sdf_tchk_update update,
+                          const double *limit)
+{
+      const char *kind;
+      switch (target) {
+          case vpiSetup:     kind = "$setup";     break;
+          case vpiHold:      kind = "$hold";      break;
+          case vpiSetupHold: kind = "$setuphold"; break;
+          case vpiRecovery:  kind = "$recovery";  break;
+          case vpiRemoval:   kind = "$removal";   break;
+          case vpiRecrem:    kind = "$recrem";    break;
+          default: assert(0); return;
+      }
+      bool sh = target == vpiSetup || target == vpiHold || target == vpiSetupHold;
+      const char *component = NULL;
+      if (update.zero_first && update.zero_second)
+            component = sh ? "SETUP and HOLD" : "RECOVERY and REMOVAL";
+      else if (update.zero_first)
+            component = sh ? "SETUP" : "RECOVERY";
+      else if (update.zero_second)
+            component = sh ? "HOLD" : "REMOVAL";
+
+      vpi_printf("SDF INFO: %s:%d: %s %s -> %s ", sdf_fname, lineno, name, from, to);
+      if (limit && !update.unchanged)
+            vpi_printf("requested limit %g%s", *limit, component ? ", " : "");
+      if (component) {
+            vpi_printf("negative %s set to zero", component);
+            if (update.unchanged) vpi_printf(", limits unchanged");
+      } else if (update.unchanged) {
+            vpi_printf("limits unchanged");
+      } else if (!limit) {
+            vpi_printf("annotated");
+      }
+      vpi_printf(" (%s in %s)\n", kind, vpi_get_str(vpiFullName, scope));
+}
+
 /* SDF lists asynchronous reference before clock/data for RECOVERY, REMOVAL
  * and RECREM.
  * Standard cross-mapping updates standalone checks and the corresponding
@@ -933,22 +978,18 @@ static void sdf_recovery_removal_values_cell(int check_type, struct sdf_tchk_por
                                        removal.value, &reported, false);
             vpi_put_delays(check, &delays);
             if (sdf_flag_inform) {
-                  if (check_type == vpiRecrem) {
-                        const char* kind = target == vpiRecovery ? "$recovery" :
-                                           target == vpiRemoval ? "$removal" : "$recrem";
-                        /* A standalone check consumes just its own component. */
-                        bool approximated =
-                              (target != vpiRemoval && recovery.defined && recovery.value < 0) ||
-                              (target != vpiRecovery && removal.defined && removal.value < 0);
-                        vpi_printf("SDF INFO: %s:%d: RECREM %s -> %s %s (%s in %s)\n",
-                                   sdf_fname, lineno, reference.port.string_val, data.port.string_val,
-                                   approximated ? "approximated" : "annotated",
-                                   kind, vpi_get_str(vpiFullName, scope));
-                  } else
-                        vpi_printf("SDF INFO: %s:%d: %s %s -> %s limit %g\n",
-                                   sdf_fname, lineno, name, reference.port.string_val,
-                                   data.port.string_val,
-                                   check_type == vpiRecovery ? scaled_recovery : scaled_removal);
+                  struct sdf_tchk_update update = {0};
+                  update.zero_first = target != vpiRemoval &&
+                                      recovery.defined && recovery.value < 0;
+                  update.zero_second = target != vpiRecovery &&
+                                       removal.defined && removal.value < 0;
+                  const double *limit = NULL;
+                  if (check_type == vpiRecovery && !update.zero_first)
+                        limit = &scaled_recovery;
+                  if (check_type == vpiRemoval && !update.zero_second)
+                        limit = &scaled_removal;
+                  sdf_tchk_info(lineno, name, reference.port.string_val, data.port.string_val,
+                                target, scope, update, limit);
             }
       }
       if (!matches)
@@ -995,7 +1036,7 @@ static PLI_UINT64 sdf_ticks(const s_vpi_time *time)
 static bool sdf_put_setuphold_pair(vpiHandle check, vpiHandle scope,
                                    struct sdf_delay_s setup, struct sdf_delay_s *hold,
                                    int lineno, bool allow_signed_hold, bool late_qualified,
-                                   bool *unchanged)
+                                   struct sdf_tchk_update *update)
 {
       s_vpi_time ticks[2] = {{0}};
       s_vpi_delay delays = {0};
@@ -1033,10 +1074,12 @@ static bool sdf_put_setuphold_pair(vpiHandle check, vpiHandle scope,
                              vpi_get_str(vpiFullName, scope));
                   sdf_tchk_limit_time(0, scope, &ticks[1]);
                   negative = false;
+                  update->zero_second = true;
             } else if (hold->defined && (!allow_signed_hold ||
                        (late_qualified && old_real_hold >= 0))) {
                   /* An unsigned qualified check keeps its zero-HOLD fallback
                    * when first annotated after time zero. */
+                  update->zero_second = true;
                   hold->value = 0;
                   sdf_tchk_limit_time(0, scope, &ticks[1]);
                   negative = false;
@@ -1077,11 +1120,11 @@ static bool sdf_put_setuphold_pair(vpiHandle check, vpiHandle scope,
       bool expect_signed = negative && sdf_ticks(&ticks[1]);
       bool matched = sdf_ticks(&actual[0]) == sdf_ticks(&ticks[0]) &&
                      sdf_ticks(&actual[1]) == (expect_signed ? 0 : sdf_ticks(&ticks[1]));
-      *unchanged = old_setup == sdf_ticks(&actual[0]) && old_hold == sdf_ticks(&actual[1]);
+      update->unchanged = old_setup == sdf_ticks(&actual[0]) && old_hold == sdf_ticks(&actual[1]);
       if (matched && !sdf_ticks(&actual[1])) {
             delays.time_type = vpiScaledRealTime;
             vpi_get_delays(check, &delays);
-            *unchanged = *unchanged && old_real_hold == actual[1].real;
+            update->unchanged = update->unchanged && old_real_hold == actual[1].real;
             if (expect_signed && actual[1].real < 0) {
                   s_vpi_time magnitude = {0};
                   if (sdf_tchk_limit_valid(-actual[1].real, scope))
@@ -1102,7 +1145,9 @@ static bool sdf_put_setuphold_pair(vpiHandle check, vpiHandle scope,
 
 /* SDF lists data before reference for SETUP, HOLD and SETUPHOLD.
  * Standard cross-mapping updates standalone checks and the corresponding
- * combined limit slots. An omitted slot retains the existing object value. */
+ * combined limit slots. Use the existing limit for an omitted slot when
+ * checking the resulting window. A nonpositive window can clear a retained
+ * negative HOLD even when the record supplies only SETUP. */
 static void sdf_setup_hold_values_cell(int check_type, struct sdf_tchk_port_s data,
                                   struct sdf_tchk_port_s reference,
                                   struct sdf_delay_s setup,
@@ -1170,17 +1215,20 @@ static void sdf_setup_hold_values_cell(int check_type, struct sdf_tchk_port_s da
                              sdf_fname, lineno, name);
                   continue;
             }
-            bool unchanged = false;
+            struct sdf_tchk_update update = {0};
+            update.zero_first = target != vpiHold && setup.defined && setup.value < 0;
             if (target == vpiSetupHold) {
                   struct sdf_delay_s setup_limit = {setup.defined, scaled_setup};
                   struct sdf_delay_s hold_limit = {hold.defined, scaled_hold};
                   if (!sdf_put_setuphold_pair(check, scope, setup_limit, &hold_limit,
-                                              lineno, signed_hold, late_qualified, &unchanged))
+                                              lineno, signed_hold, late_qualified, &update))
                         continue;
                   scaled_hold = hold_limit.value;
                   sdf_report_negative_limits(target, scope, lineno, setup.value,
-                                             scaled_hold < 0 ? 0.0 : hold.value, &reported, unchanged);
+                                             scaled_hold < 0 ? 0.0 : hold.value,
+                                             &reported, update.unchanged);
             } else {
+                  update.zero_second = target == vpiHold && hold.defined && hold.value < 0;
                   sdf_report_negative_limits(target, scope, lineno, setup.value,
                                              hold.value, &reported, false);
                   s_vpi_time value = {0};
@@ -1193,17 +1241,13 @@ static void sdf_setup_hold_values_cell(int check_type, struct sdf_tchk_port_s da
                   vpi_put_delays(check, &delays);
             }
             if (sdf_flag_inform) {
-                  if (unchanged)
-                        vpi_printf("SDF INFO: %s:%d: SETUPHOLD %s -> %s limits unchanged\n",
-                                   sdf_fname, lineno, data.port.string_val, reference.port.string_val);
-                  else if (check_type == vpiSetupHold)
-                        vpi_printf("SDF INFO: %s:%d: SETUPHOLD %s -> %s annotated\n",
-                                   sdf_fname, lineno, data.port.string_val, reference.port.string_val);
-                  else
-                        vpi_printf("SDF INFO: %s:%d: %s %s -> %s limit %g\n",
-                                   sdf_fname, lineno, name, data.port.string_val,
-                                   reference.port.string_val,
-                                   check_type == vpiSetup ? scaled_setup : scaled_hold);
+                  const double *limit = NULL;
+                  if (check_type == vpiSetup && !update.zero_first)
+                        limit = &scaled_setup;
+                  if (check_type == vpiHold && !update.zero_second)
+                        limit = &scaled_hold;
+                  sdf_tchk_info(lineno, name, data.port.string_val, reference.port.string_val,
+                                target, scope, update, limit);
             }
       }
       if (!matches)
