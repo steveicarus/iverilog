@@ -469,7 +469,8 @@ void __vpiTchkRecRem::vpi_put_delays(p_vpi_delay delays)
       tchk_limit pair[2];
       if (!decode_tchk_pair(delays, scope_, vpiRecrem, false, fun_->startup_group != nullptr, pair))
             return;
-      if (const char*error = fun_->replace_limits(pair[0].ticks, pair[1].ticks, pair[1].negative))
+      const bool negative = delays->time_type == vpiScaledRealTime && delays->da[1].real < 0;
+      if (const char*error = fun_->replace_limits(pair[0].ticks, pair[1].ticks, negative))
             vpi_printf("VPI ERROR: %s in %s\n", error, scope_->vpi_get_str(vpiFullName));
 }
 

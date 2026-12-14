@@ -346,6 +346,9 @@ const char* vvp_fun_tchk_recrem::replace_limits(vvp_time64_t recovery,
 {
       if (negative || negative_removal) {
             if (!startup_group) return "no compatible release transport for negative REMOVAL";
+            // A negative request is subject to the startup restriction even
+            // if its magnitude rounds to zero and only RECOVERY changes.
+            negative = negative && removal != 0;
             vvp_time64_t shift = 0;
             if (negative && !interior_shift(removal, recovery, shift))
                   return "RECREM limits do not admit a positive delivered window";
