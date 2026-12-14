@@ -1,0 +1,10 @@
+{
+    "type": "normal",
+    "source": "sdf_interconnect_live.v",
+    "iverilog-args": [
+        "-ginterconnect",
+        "-gspecify",
+        "-s",
+        "top"
+    ]
+}
