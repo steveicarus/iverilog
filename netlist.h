@@ -1128,6 +1128,8 @@ class NetSetupHold : public NetTwoEventCheck {
                          data_condition_kind), hold_limit_(hold_limit) { }
       NetNet*delayed_reference = nullptr;
       NetNet*delayed_data = nullptr;
+      NetERef data_vector;
+      int data_index = 0;
       double setup_limit() const { return limit(); }
       double hold_limit() const { return hold_limit_; }
     private:

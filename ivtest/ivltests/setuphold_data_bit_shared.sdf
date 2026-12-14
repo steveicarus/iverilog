@@ -1,0 +1,5 @@
+(DELAYFILE (SDFVERSION "3.0") (TIMESCALE 1ps)
+ (CELL (CELLTYPE "shared") (INSTANCE)
+  (TIMINGCHECK
+    (SETUPHOLD (negedge D[5]) (posedge C) (12) (-4))
+    (SETUPHOLD (negedge D[4]) (posedge C) (12) (-4)))))

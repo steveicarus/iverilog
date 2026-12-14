@@ -2172,6 +2172,9 @@ extern ivl_width_t ivl_scope_width(ivl_scope_t net, unsigned idx);
  * scope units. Edges are -1 (negedge), 0 (any change), or 1 (posedge). Each
  * event has an optional qualifier. A null signal with NONE is unconditional. */
 extern ivl_signal_t ivl_setuphold_data(ivl_setuphold_t check);
+/* A selected data event has a scalar transport and a declared vector bit.
+ * Return its vector and HDL index, or NULL for an unselected event. */
+extern ivl_signal_t ivl_setuphold_data_bit(ivl_setuphold_t check, int*index);
 extern ivl_signal_t ivl_setuphold_data_condition(ivl_setuphold_t check);
 extern ivl_tchk_cond_t ivl_setuphold_data_condition_kind(ivl_setuphold_t check);
 extern int ivl_setuphold_data_edge(ivl_setuphold_t check);

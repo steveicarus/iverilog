@@ -2988,6 +2988,8 @@ void dll_target::setuphold_check(const NetSetupHold*check)
       }
 
       ivl_setuphold_t obj = new ivl_setuphold_s;
+      obj->data_vector = check->data_vector ? find_signal(des_, check->data_vector.get()) : nullptr;
+      obj->data_index = check->data_index;
       obj->delayed_reference = check->delayed_reference ? find_signal(des_, check->delayed_reference) : nullptr;
       obj->delayed_data = check->delayed_data ? find_signal(des_, check->delayed_data) : nullptr;
       obj->scope = find_scope(des_, check->scope());

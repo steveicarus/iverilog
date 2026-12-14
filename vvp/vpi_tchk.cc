@@ -514,7 +514,7 @@ vpiHandle __vpiTchkSetupHold::vpi_handle(int code)
           case vpiTchkDataTerm:
             if (!data_term_ && data_)
                   data_term_ = new __vpiTchkRefTerm(
-                        tchk_vpi_edge(fun_->data_edge_), data_,
+                        tchk_vpi_edge(fun_->data_edge_), data_bit_ ? data_bit_ : data_,
                         data_condition_, data_condition_mode_);
             return data_term_;
           default: return nullptr;

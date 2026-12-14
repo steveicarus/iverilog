@@ -59,6 +59,7 @@ static struct __vpiModPath*modpath_dst = 0;
       comp_operands_t opa;
 
       struct symb_s  symb;
+      struct tchk_data_s tchk_data;
       struct symbv_s symbv;
 
       struct numbv_s numbv;
@@ -131,6 +132,7 @@ static struct __vpiModPath*modpath_dst = 0;
 %type <numb>  signed_t_number pulse_condition_form_opt
 %type <numb>  dimension dimensions dimensions_opt
 %type <symb>  symbol symbol_opt path_terminal
+%type <tchk_data> setuphold_data
 %type <symbv> symbols symbols_net
 %type <numbv> numbers
 %type <text> enum_ref_opt
@@ -799,24 +801,24 @@ statement
                   delete[] $17;
                   compile_tchk_recrem($2, $3, $5, $7, $9, $11, $13, $15, notifier,
                                          $19, $21, $23, $25); }
-        | K_TCHK_SETUPHOLD T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' symbol ',' tchk_signed_real ',' tchk_signed_real ',' T_SYMBOL ';'
+        | K_TCHK_SETUPHOLD T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' setuphold_data ',' tchk_signed_real ',' tchk_signed_real ',' T_SYMBOL ';'
                 { compile_tchk_setuphold($2, $3, $5, $7, $9, $11, $13, $15, $17); }
-        | K_TCHK_SETUPHOLD T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' symbol ',' tchk_signed_real ',' tchk_signed_real ',' T_STRING ';'
+        | K_TCHK_SETUPHOLD T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' setuphold_data ',' tchk_signed_real ',' tchk_signed_real ',' T_STRING ';'
                 { char* notifier = strdup($17);
                   delete[] $17;
                   compile_tchk_setuphold($2, $3, $5, $7, $9, $11, $13, $15, notifier); }
-        | K_TCHK_SETUPHOLD T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' symbol ',' tchk_signed_real ',' tchk_signed_real ',' T_SYMBOL ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_STRING ';'
+        | K_TCHK_SETUPHOLD T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' setuphold_data ',' tchk_signed_real ',' tchk_signed_real ',' T_SYMBOL ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_STRING ';'
                 { compile_tchk_setuphold($2, $3, $5, $7, $9, $11, $13, $15, $17,
                                          $19, $21, $23, $25, $27, $29); }
-        | K_TCHK_SETUPHOLD T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' symbol ',' tchk_signed_real ',' tchk_signed_real ',' T_STRING ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_STRING ';'
+        | K_TCHK_SETUPHOLD T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' setuphold_data ',' tchk_signed_real ',' tchk_signed_real ',' T_STRING ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_STRING ';'
                 { char* notifier = strdup($17);
                   delete[] $17;
                   compile_tchk_setuphold($2, $3, $5, $7, $9, $11, $13, $15, notifier,
                                          $19, $21, $23, $25, $27, $29); }
-        | K_TCHK_SETUPHOLD T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' symbol ',' tchk_signed_real ',' tchk_signed_real ',' T_SYMBOL ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_NUMBER ';'
+        | K_TCHK_SETUPHOLD T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' setuphold_data ',' tchk_signed_real ',' tchk_signed_real ',' T_SYMBOL ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_NUMBER ';'
                 { compile_tchk_setuphold($2, $3, $5, $7, $9, $11, $13, $15, $17,
                                          $19, $21, $23, $25); }
-        | K_TCHK_SETUPHOLD T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' symbol ',' tchk_signed_real ',' tchk_signed_real ',' T_STRING ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_NUMBER ';'
+        | K_TCHK_SETUPHOLD T_NUMBER T_NUMBER ',' T_STRING ',' symbol ',' T_STRING ',' setuphold_data ',' tchk_signed_real ',' tchk_signed_real ',' T_STRING ',' T_STRING ',' T_NUMBER ',' T_STRING ',' T_NUMBER ';'
                 { char* notifier = strdup($17);
                   delete[] $17;
                   compile_tchk_setuphold($2, $3, $5, $7, $9, $11, $13, $15, notifier,
@@ -1381,6 +1383,12 @@ symbol
 		  $$.idx = 0;
 		}
 	;
+
+setuphold_data
+  : symbol { $$.source = $1; $$.bit = {nullptr, 0}; }
+  | symbol '(' path_terminal ')'
+      { $$.source = $1; $$.bit = $3; }
+  ;
 
 path_terminal
   : symbol { $$ = $1; }

@@ -149,6 +149,10 @@ These flags affect the general behavior of the compiler.
     ``&&&`` qualifier: a bare signal, ``signal === 1'b0``, or
     ``signal === 1'b1``.
 
+    A ``$setuphold`` data event can also select a constant bit of a local
+    one-dimensional packed vector. SDF uses its declared index to select
+    the check. The data terminal exposed through VPI identifies that bit.
+
     In scalar ``$setuphold`` and ``$recrem`` declarations, a delayed terminal
     can be a local scalar net or a constant bit of a one-dimensional packed
     net. Declarations sharing a destination bit must use the same source.

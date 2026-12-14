@@ -1028,6 +1028,14 @@ struct timing_source_roles {
       unsigned standalone_rr_clocks = 0;
 };
 static std::map<std::string, timing_source_roles> restricted_timing_sources;
+// A standalone data event reads its vector directly. A combined event on
+// the same bit uses a scalar transport. Link their roles by declared bit
+// before deciding whether that transport can shift.
+struct indexed_timing_use {
+      vvp_fun_tchk_delay* stream = nullptr;
+      bool standalone = false;
+};
+static std::map<std::pair<std::string, unsigned>, indexed_timing_use> indexed_timing_uses;
 static std::map<std::string, std::vector<vvp_net_t*> > width_sources;
 static std::map<std::string,std::vector<vvp_net_t*> > setuphold_references;
 
@@ -1231,6 +1239,11 @@ void compile_cleanup(void)
       } while (nerrs && !last);
 
       compile_errors += nerrs;
+      for (const auto&entry : indexed_timing_uses) {
+            if (entry.second.standalone && entry.second.stream)
+                  entry.second.stream->unsupported_consumer = true;
+      }
+      indexed_timing_uses.clear();
       for (auto&entry : timing_delays) {
             auto*stream = static_cast<vvp_fun_tchk_delay*>(entry.second->fun);
             if (stream->checks.empty()) continue;
@@ -2675,6 +2688,7 @@ void compile_tchk_two_event(int kind, unsigned file_idx, unsigned lineno,
             reference_condition_mode == 0 ? 0 : 1,
             data_condition_mode == 0 ? 0 : 1);
       fun->data_bit_plus_one = data.idx;
+      if (data.idx) indexed_timing_uses[{data.text, data.idx}].standalone = true;
       net->fun = fun;
       __vpiTchkTwoEvent* obj = new __vpiTchkTwoEvent(scope, file_idx, lineno, fun);
       obj->reference_condition_mode_ = reference_condition_mode;
@@ -2797,12 +2811,13 @@ void compile_tchk_recrem(unsigned file_idx, unsigned lineno,
 
 void compile_tchk_setuphold(unsigned file_idx, unsigned lineno,
                             char* reference_edge_text, struct symb_s reference,
-                            char* data_edge_text, struct symb_s data,
+                            char* data_edge_text, struct tchk_data_s operand,
                             double setup_limit, double hold_limit, char* notifier,
                             char* reference_condition, uint64_t reference_condition_value,
                             char* data_condition, uint64_t data_condition_value,
                             char* stamp, char* enable)
 {
+      struct symb_s data = operand.source;
       int reference_edge = 0, data_edge = 0;
       bool edges_valid = parse_tchk_event_edge(reference_edge_text, reference_edge)
                       && parse_tchk_event_edge(data_edge_text, data_edge);
@@ -2827,6 +2842,7 @@ void compile_tchk_setuphold(unsigned file_idx, unsigned lineno,
             compile_errors += 1;
             free(reference.text);
             free(data.text);
+            free(operand.bit.text);
             free(notifier);
             free(reference_condition_label);
             free(data_condition_label);
@@ -2842,6 +2858,7 @@ void compile_tchk_setuphold(unsigned file_idx, unsigned lineno,
                   compile_errors += 1;
                   free(reference.text);
                   free(data.text);
+                  free(operand.bit.text);
                   free(notifier);
                   free(reference_condition_label);
                   free(data_condition_label);
@@ -2860,6 +2877,8 @@ void compile_tchk_setuphold(unsigned file_idx, unsigned lineno,
       vvp_net_t*stream_net = timing_delay(data.text);
       auto*stream = static_cast<vvp_fun_tchk_delay*>(stream_net->fun);
       fun->data_transport = stream;
+      if (operand.bit.text)
+            indexed_timing_uses[{operand.bit.text, operand.bit.idx}].stream = stream;
       fun->negative_setup = setup_limit < 0 && setup_ticks != 0;
       fun->negative_hold = hold_limit < 0 && hold_ticks != 0;
       stream->checks.push_back(fun);
@@ -2877,6 +2896,7 @@ void compile_tchk_setuphold(unsigned file_idx, unsigned lineno,
       input_connect(net, 1, strdup(data.text));
       compile_vpi_lookup(&obj->reference_, reference.text);
       compile_vpi_lookup(&obj->data_, data.text);
+      if (operand.bit.text) resolve_path_terminal(&obj->data_bit_, operand.bit);
       if (*notifier) compile_vpi_lookup(&obj->notifier_, notifier);
       else free(notifier);
       if (reference_condition_label)

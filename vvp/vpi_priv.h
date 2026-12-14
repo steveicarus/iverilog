@@ -798,6 +798,7 @@ class __vpiTchkSetupHold : public __vpiHandle {
       void vpi_get_delays(p_vpi_delay delays) override;
       void vpi_put_delays(p_vpi_delay delays) override;
       vpiHandle reference_, data_, notifier_;
+      vpiHandle data_bit_ = nullptr;
       vpiHandle reference_condition_, data_condition_;
       unsigned reference_condition_mode_, data_condition_mode_;
       vpiHandle stamp_ = nullptr, enable_ = nullptr;

@@ -1210,8 +1210,11 @@ static void emit_setuphold_checks(ivl_scope_t scope)
             emit_tchk_condition(ivl_setuphold_reference_condition(check),
                                 ivl_setuphold_reference_condition_kind(check));
             fprintf(vlog_out, ", ");
-            emit_simple_timing_event(ivl_setuphold_data(check),
+            int bit;
+            ivl_signal_t vector = ivl_setuphold_data_bit(check, &bit);
+            emit_simple_timing_event(vector ? vector : ivl_setuphold_data(check),
                                      ivl_setuphold_data_edge(check));
+            if (vector) fprintf(vlog_out, "[%d]", bit);
             emit_tchk_condition(ivl_setuphold_data_condition(check),
                                 ivl_setuphold_data_condition_kind(check));
             fprintf(vlog_out, ", %.17e, %.17e", ivl_setuphold_setup_limit(check),

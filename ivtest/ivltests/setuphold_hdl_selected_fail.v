@@ -4,5 +4,5 @@
 module shc_nested(D);input D;endmodule
 module tb(C,D);
  input C;input [1:0] D;reg n;
- specify $setuphold(posedge C,D[0],10,6,n);endspecify
+ specify $setuphold(posedge C,D[3],10,6,n);endspecify
 endmodule

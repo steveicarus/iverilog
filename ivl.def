@@ -361,6 +361,7 @@ ivl_setup_reference_edge
 ivl_setup_scope
 
 ivl_setuphold_data
+ivl_setuphold_data_bit
 ivl_setuphold_data_condition
 ivl_setuphold_data_condition_kind
 ivl_setuphold_data_edge

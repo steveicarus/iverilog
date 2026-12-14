@@ -57,6 +57,11 @@ struct symb_s {
       unsigned idx;
 };
 
+struct tchk_data_s {
+      symb_s source;   // scalar signal used for propagation
+      symb_s bit;      // original selected terminal, when present
+};
+
 struct symbv_s {
       unsigned cnt;
       struct symb_s*vect;
