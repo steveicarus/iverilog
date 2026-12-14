@@ -615,6 +615,7 @@ void __vpiArray::set_word(unsigned address, unsigned part_off, const vvp_vector4
 
       if (vals4) {
 	    assert(nets == 0);
+	    bool changed;
 	    if (part_off != 0 || val.size() != vals_width) {
 		  vvp_vector4_t tmp = vals4->get_word(address);
 		  if ((part_off + val.size()) > tmp.size()) {
@@ -624,12 +625,14 @@ void __vpiArray::set_word(unsigned address, unsigned part_off, const vvp_vector4
 			     << " vals_width=" << vals_width << endl;
 			assert(0);
 		  }
-		  tmp.set_vec(part_off, val);
+		  changed = tmp.set_vec(part_off, val);
 		  vals4->set_word(address, tmp);
 	    } else {
+		    // Avoid reading the old word when nobody is watching.
+		  changed = !vpi_callbacks || !vals4->get_word(address).eeq(val);
 		  vals4->set_word(address, val);
 	    }
-	    word_change(address);
+	    word_change(address, changed);
 	    return;
       }
 
@@ -1082,7 +1085,7 @@ class vvp_fun_arrayport  : public vvp_net_fun_t {
       bool have_addr_;
 
       friend void array_attach_port(vvp_array_t, vvp_fun_arrayport*);
-      friend void __vpiArray::word_change(unsigned long);
+      friend void __vpiArray::word_change(unsigned long, bool);
       vvp_fun_arrayport*next_;
 };
 
@@ -1362,7 +1365,7 @@ class array_word_value_callback : public value_callback {
       long word_addr;
 };
 
-void __vpiArray::word_change(unsigned long addr)
+void __vpiArray::word_change(unsigned long addr, bool changed)
 {
       for (vvp_fun_arrayport*cur = ports_; cur; cur = cur->next_)
 	    cur->check_word_change(addr);
@@ -1388,7 +1391,7 @@ void __vpiArray::word_change(unsigned long addr)
 	    }
 
 	    if (cur->cb_data.cb_rtn != 0) {
-		  if (cur->test_value_callback_ready()) {
+		  if (changed && cur->test_value_callback_ready()) {
 			if (cur->cb_data.value) {
 			      if (vpi_array_is_real(this)) {
 				    double val = 0.0;

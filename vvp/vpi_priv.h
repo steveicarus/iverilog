@@ -1012,7 +1012,7 @@ struct __vpiArray : public __vpiArrayBase, public __vpiHandle {
 
       void alias_word(unsigned long addr, vpiHandle word, int msb, int lsb);
       void attach_word(unsigned addr, vpiHandle word);
-      void word_change(unsigned long addr);
+      void word_change(unsigned long addr, bool changed = true);
 
       const char*name; /* Permanently allocated string */
       __vpiDecConst first_addr;
