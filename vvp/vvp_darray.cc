@@ -51,6 +51,38 @@ static bool vec4_lt_signed(const vvp_vector4_t&a, const vvp_vector4_t&b)
       return gt == BIT4_1;
 }
 
+template <class T> static void reorder_values(vvp_darray&values,
+					      std::vector<unsigned> order)
+{
+      for (unsigned i = 0; i < order.size(); ++i) {
+	    if (order[i] == i) continue;
+	    T first, value;
+	    values.get_word(i, first);
+	    unsigned dst = i;
+	    while (order[dst] != i) {
+		  unsigned src = order[dst];
+		  values.get_word(src, value);
+		  values.set_word(dst, value);
+		  order[dst] = dst;
+		  dst = src;
+	    }
+	    values.set_word(dst, first);
+	    order[dst] = dst;
+      }
+}
+
+static void apply_sort_order(vvp_darray&values, std::vector<unsigned> order)
+{
+      if (dynamic_cast<vvp_queue_real*>(&values) ||
+	  dynamic_cast<vvp_darray_real*>(&values))
+	    reorder_values<double>(values, std::move(order));
+      else if (dynamic_cast<vvp_queue_string*>(&values) ||
+	       dynamic_cast<vvp_darray_string*>(&values))
+	    reorder_values<std::string>(values, std::move(order));
+      else
+	    reorder_values<vvp_vector4_t>(values, std::move(order));
+}
+
 } // namespace
 
 vvp_darray::~vvp_darray()
@@ -995,6 +1027,22 @@ void vvp_queue_real::sort_elems(bool ascending)
       else std::sort(queue.begin(), queue.end(), std::greater<double>());
 }
 
+void vvp_queue_real::sort_values(vvp_darray&values, bool descending) const
+{
+      if (queue.size() < 2 || values.get_size() != queue.size()) return;
+
+      std::vector<unsigned> order(queue.size());
+      std::iota(order.begin(), order.end(), 0U);
+
+      std::stable_sort(order.begin(), order.end(),
+	    [this, descending](unsigned a, unsigned b) {
+		  return descending ? queue[b] < queue[a]
+				    : queue[a] < queue[b];
+	    });
+
+      apply_sort_order(values, order);
+}
+
 void vvp_queue_real::shuffle_elems(void)
 {
       std::shuffle(queue.begin(), queue.end(), shuffle_rng());
@@ -1004,6 +1052,22 @@ void vvp_queue_string::sort_elems(bool ascending)
 {
       if (ascending) std::sort(queue.begin(), queue.end());
       else std::sort(queue.begin(), queue.end(), std::greater<string>());
+}
+
+void vvp_queue_string::sort_values(vvp_darray&values, bool descending) const
+{
+      if (queue.size() < 2 || values.get_size() != queue.size()) return;
+
+      std::vector<unsigned> order(queue.size());
+      std::iota(order.begin(), order.end(), 0U);
+
+      std::stable_sort(order.begin(), order.end(),
+	    [this, descending](unsigned a, unsigned b) {
+		  return descending ? queue[b] < queue[a]
+				    : queue[a] < queue[b];
+	    });
+
+      apply_sort_order(values, order);
 }
 
 void vvp_queue_string::shuffle_elems(void)
@@ -1181,22 +1245,7 @@ void vvp_queue_vec4::sort_values(vvp_darray&values, bool descending,
 				    : less(queue[a], queue[b]);
 	    });
 
-      /* Follow each permutation cycle and mark visited positions in order. */
-      for (unsigned i = 0; i < order.size(); ++i) {
-	    if (order[i] == i) continue;
-	    vvp_vector4_t first, value;
-	    values.get_word(i, first);
-	    unsigned dst = i;
-	    while (order[dst] != i) {
-		  unsigned src = order[dst];
-		  values.get_word(src, value);
-		  values.set_word(dst, value);
-		  order[dst] = dst;
-		  dst = src;
-	    }
-	    values.set_word(dst, first);
-	    order[dst] = dst;
-      }
+      apply_sort_order(values, order);
 }
 
 void vvp_queue_vec4::shuffle_elems(void)

@@ -1425,6 +1425,7 @@ sv_signed_order		vvp_tests/sv_signed_order.json
 sv_soft_packed_union		vvp_tests/sv_soft_packed_union.json
 sv_soft_packed_union_fail1	vvp_tests/sv_soft_packed_union_fail1.json
 sv_sort_with			vvp_tests/sv_sort_with.json
+sv_sort_with_real_string		vvp_tests/sv_sort_with_real_string.json
 sv_statement_label		vvp_tests/sv_statement_label.json
 sv_statement_label_disable	vvp_tests/sv_statement_label_disable.json
 sv_statement_label_disabled_assert	vvp_tests/sv_statement_label_disabled_assert.json

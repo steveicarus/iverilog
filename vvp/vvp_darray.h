@@ -227,6 +227,7 @@ class vvp_queue_real : public vvp_queue {
       void erase_tail(unsigned idx) override;
       void reverse_elems(void) override;
       void sort_elems(bool ascending) override;
+      void sort_values(vvp_darray&values, bool descending) const;
       void shuffle_elems(void) override;
       vvp_object* duplicate(void) const override { return new vvp_queue_real(*this); }
 
@@ -251,6 +252,7 @@ class vvp_queue_string : public vvp_queue {
       void erase_tail(unsigned idx) override;
       void reverse_elems(void) override;
       void sort_elems(bool ascending) override;
+      void sort_values(vvp_darray&values, bool descending) const;
       void shuffle_elems(void) override;
       vvp_object* duplicate(void) const override { return new vvp_queue_string(*this); }
 

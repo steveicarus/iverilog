@@ -827,6 +827,8 @@ static int eval_queue_with(enum queue_locator_with_mode_e mode,
 		  append_wid = (key_is_real || key_is_string) ? 0 : val_wid;
 	    if (val_real) {
 		  draw_eval_real(pred);
+	    } else if (key_is_string) {
+		  draw_eval_string(pred);
 	    } else {
 		  draw_eval_vec4(pred);
 	    }
