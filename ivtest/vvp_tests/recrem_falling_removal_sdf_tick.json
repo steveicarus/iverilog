@@ -1,0 +1,13 @@
+{
+    "type": "normal",
+    "gold": "recrem_falling_removal_sdf_tick",
+    "source": "recrem_falling_removal_sdf_warning.v",
+    "iverilog-args": [
+        "-g2012",
+        "-gspecify",
+        "-DANNOTATE_REMOVAL",
+        "-DONE_TICK",
+        "-s",
+        "warning_tb"
+    ]
+}

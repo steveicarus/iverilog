@@ -8818,13 +8818,15 @@ void PRecRem::elaborate(Design*des, NetScope*scope) const
                   data_condition, data_condition_kind));
             check->timestamp_gate = stamp;
             check->timecheck_gate = enable;
-            const bool signed_pair = recovery_limit < 0 || removal_limit < 0;
+            const bool use_transport = recovery_limit < 0 || removal_limit < 0 ||
+                  (named_edges && !timestamp_cond_ && !timecheck_cond_ &&
+                   reference_edge == 1 && data_edge == -1);
             if (!timing_check_copy(des, scope, reference, delayed_reference_.get(),
                                    *this, "$recrem",
-                                   signed_pair ? &check->delayed_reference : nullptr) ||
+                                   use_transport ? &check->delayed_reference : nullptr) ||
                 !timing_check_copy(des, scope, data, delayed_data_.get(),
                                    *this, "$recrem",
-                                   signed_pair ? &check->delayed_data : nullptr)) return;
+                                   use_transport ? &check->delayed_data : nullptr)) return;
             check->set_line(*this);
             scope->add_recrem(std::move(check));
             return;

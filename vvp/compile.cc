@@ -1049,7 +1049,7 @@ static std::map<std::string, std::vector<vvp_net_t*> > width_sources;
 static std::map<std::string,std::vector<vvp_net_t*> > setuphold_references;
 
 struct signed_recrem_link {
-      vvp_net_t *net, *control_stream, *clock_stream;
+      vvp_net_t*net;
       std::string control, clock;
       bool eligible, falling_clock;
 };
@@ -1143,13 +1143,15 @@ static std::set<vpiHandle> aliased_timing_sources()
       return aliases;
 }
 
-// Shift the paired data and clock together. This leaves the SETUPHOLD
-// windows unchanged and supplies the very same clock to the RECREM check.
+// A falling-clock group can delay the release independently. For a rising
+// clock, shift the paired data and clock together to preserve both
+// SETUPHOLD windows and supply the same clock to the RECREM check.
 static bool link_signed_recrem(const signed_recrem_link& link, const std::set<vpiHandle>& aliases)
 {
       auto*rr = static_cast<vvp_fun_tchk_recrem*>(link.net->fun);
       vvp_time64_t clock = 0, control = 0;
-      if (!rr->joint_shifts(clock, control)) return false;
+      const bool startup = !rr->negative_recovery && !rr->negative_removal;
+      if (!startup && !rr->joint_shifts(clock, control)) return false;
       if (setuphold_references.count(link.control)) return false;
       auto group = setuphold_references.find(link.clock);
       if (group == setuphold_references.end() || group->second.size() != 2) return false;
@@ -1158,8 +1160,13 @@ static bool link_signed_recrem(const signed_recrem_link& link, const std::set<vp
       if (aliases.count(rr->vpi_tchk->reference_) || aliases.count(rr->vpi_tchk->data_) ||
           aliases.count(first->vpi_tchk->data_)) return false;
       auto*data = first->data_transport;
-      auto*clk = static_cast<vvp_fun_tchk_delay*>(link.clock_stream->fun);
-      auto*async = static_cast<vvp_fun_tchk_delay*>(link.control_stream->fun);
+      const auto clock_it = timing_delays.find(link.clock);
+      const auto control_it = timing_delays.find(link.control);
+      if (clock_it == timing_delays.end() || control_it == timing_delays.end()) return false;
+      auto*clock_stream = clock_it->second;
+      auto*control_stream = control_it->second;
+      auto*clk = static_cast<vvp_fun_tchk_delay*>(clock_stream->fun);
+      auto*async = static_cast<vvp_fun_tchk_delay*>(control_stream->fun);
       if (!clk->checks.empty() || !async->checks.empty() || data->checks.size() != 2 ||
           !first->joint_data_pair(*other, link.falling_clock)) return false;
 
@@ -1167,7 +1174,7 @@ static bool link_signed_recrem(const signed_recrem_link& link, const std::set<vp
             // Only the asynchronous input moves. Leave both SH event roles and
             // the clock WIDTH on their original paths. A control WIDTH measures
             // the pulse seen at the delayed terminal and retains its condition.
-            if (clock || !control || clk->shift || async->shift ||
+            if (clock || (!startup && !control) || clk->shift || async->shift ||
                 !clk->has_named_terminal || !async->has_named_terminal) return false;
             const auto& control_widths = width_sources[link.control];
             unsigned clock_roles = 1 + width_sources[link.clock].size();
@@ -1183,14 +1190,19 @@ static bool link_signed_recrem(const signed_recrem_link& link, const std::set<vp
                   return false;
             auto*raw = vvp_net_lookup(link.control.c_str());
             if (!raw) return false;
+            if (startup) {
+                  rr->startup_group.reset(new falling_removal_group{
+                        link.net, raw, control_stream, clk, data, first->vpi_tchk->data_, control_widths});
+                  return true;
+            }
             for (auto*net : control_widths) {
                   const vvp_net_ptr_t terminal(net, 0);
                   raw->unlink(terminal);
-                  link.control_stream->link(terminal);
+                  control_stream->link(terminal);
             }
             async->shift = control;
             rr->bind_joint(0, control);
-            link.control_stream->link(vvp_net_ptr_t(link.net, 2));
+            control_stream->link(vvp_net_ptr_t(link.net, 2));
             return true;
       }
 
@@ -1204,11 +1216,11 @@ static bool link_signed_recrem(const signed_recrem_link& link, const std::set<vp
       for (auto*net : group->second) {
             auto*check = static_cast<vvp_fun_tchk_setuphold*>(net->fun);
             check->reference_shift = clock;
-            if (clock) link.clock_stream->link(vvp_net_ptr_t(net, 3));
+            if (clock) clock_stream->link(vvp_net_ptr_t(net, 3));
       }
       rr->bind_joint(clock, control);
-      if (control) link.control_stream->link(vvp_net_ptr_t(link.net, 2));
-      if (clock) link.clock_stream->link(vvp_net_ptr_t(link.net, 3));
+      if (control) control_stream->link(vvp_net_ptr_t(link.net, 2));
+      if (clock) clock_stream->link(vvp_net_ptr_t(link.net, 3));
       return true;
 }
 
@@ -1266,8 +1278,10 @@ void compile_cleanup(void)
       if (!signed_recrem_links.empty()) {
             const auto aliases = aliased_timing_sources();
             for (const auto& link : signed_recrem_links) {
-                  if (!link.eligible || !link_signed_recrem(link, aliases))
-                        static_cast<vvp_fun_tchk_recrem*>(link.net->fun)->approximate_signed();
+                  auto*rr = static_cast<vvp_fun_tchk_recrem*>(link.net->fun);
+                  if ((!link.eligible || !link_signed_recrem(link, aliases)) &&
+                      (rr->negative_recovery || rr->negative_removal))
+                        rr->approximate_signed();
             }
       }
       signed_recrem_links.clear();
@@ -2797,8 +2811,12 @@ void compile_tchk_recrem(unsigned file_idx, unsigned lineno,
             const bool falling_clock = data_edge == -1 && fun->negative_removal;
             const bool eligible = exact && reference_edge == 1 && (data_edge == 1 || falling_clock) &&
                                   !reference_condition_label && !data_condition_label;
-            signed_recrem_links.push_back({net, timing_delay(reference.text),
-                  timing_delay(data.text), reference.text, data.text, eligible, falling_clock});
+            timing_delay(reference.text);
+            timing_delay(data.text);
+            signed_recrem_links.push_back({net, reference.text, data.text, eligible, falling_clock});
+      } else if (reference_edge == 1 && data_edge == -1 &&
+                 !reference_condition_label && !data_condition_label) {
+            signed_recrem_links.push_back({net, reference.text, data.text, true, true});
       }
       ++restricted_timing_sources[reference.text].total;
       input_connect(net, 0, strdup(reference.text));

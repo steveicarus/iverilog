@@ -461,15 +461,16 @@ void __vpiTchkRecRem::vpi_put_delays(p_vpi_delay delays)
 {
       if (!delays || delays->no_of_delays != 2 || !delays->da ||
           delays->mtm_flag || delays->append_flag || delays->pulsere_flag) return;
-      if (fun_->negative_recovery || fun_->negative_removal) {
+      if (fun_->negative_recovery || (fun_->negative_removal && !fun_->startup_group)) {
             vpi_printf("VPI ERROR: cannot reannotate a statically signed RECREM in %s\n",
                        scope_->vpi_get_str(vpiFullName));
             return;
       }
       tchk_limit pair[2];
-      if (!decode_tchk_pair(delays, scope_, vpiRecrem, false, false, pair)) return;
-      fun_->recovery_limit_ = pair[0].ticks;
-      fun_->removal_limit_ = pair[1].ticks;
+      if (!decode_tchk_pair(delays, scope_, vpiRecrem, false, fun_->startup_group != nullptr, pair))
+            return;
+      if (const char*error = fun_->replace_limits(pair[0].ticks, pair[1].ticks, pair[1].negative))
+            vpi_printf("VPI ERROR: %s in %s\n", error, scope_->vpi_get_str(vpiFullName));
 }
 
 

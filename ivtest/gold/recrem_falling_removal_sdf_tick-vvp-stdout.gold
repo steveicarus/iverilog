@@ -1,0 +1,2 @@
+SDF WARNING: ivltests/recrem_falling_removal_sdf_tick.sdf:5: sorry: negative REMOVAL limit on combined RECREM in warning_tb.u is not currently supported; using zero.
+PASSED
