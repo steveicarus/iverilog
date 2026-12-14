@@ -7817,7 +7817,7 @@ static std::string ordinary_path_condition_name(Design*des, NetScope*scope,
 
 // Preserve source condition identity, not its optimized condition nexus.
 // Bare names are their own keys. A leading space distinguishes a source
-// expression from an identifier, including an escaped name starting with ~.
+// expression from an identifier, including an escaped name starting with ! or ~.
 // Comparison and logical keys preserve operand lengths and grouping. The SDF
 // parser constructs the same keys.
 static std::string ordinary_path_condition_key(Design*des, NetScope*scope,
@@ -7825,11 +7825,12 @@ static std::string ordinary_path_condition_key(Design*des, NetScope*scope,
                                               std::string&text, bool top = true)
 {
       if (const auto*unary = dynamic_cast<const PEUnary*>(expr)) {
-            if (!top || unary->get_op() != '~') return {};
+            const char op = unary->get_op();
+            if (!top || (op != '~' && op != '!')) return {};
             std::string name = ordinary_path_condition_name(des, scope, unary->get_expr(), true);
             if (name.empty()) return {};
-            text = "~\\" + name + " ";
-            return " ~" + name;
+            text = std::string(1, op) + "\\" + name + " ";
+            return std::string(" ") + op + name;
       }
       const PEBinary*binary = dynamic_cast<const PEBinary*>(expr);
       if (!binary) {

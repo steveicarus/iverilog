@@ -1,0 +1,9 @@
+{
+    "type": "normal",
+    "source": "sdf_cond_logical_not.v",
+    "iverilog-args": [
+        "-gspecify",
+        "-s",
+        "top"
+    ]
+}
