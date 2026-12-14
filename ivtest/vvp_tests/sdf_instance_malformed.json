@@ -1,0 +1,6 @@
+{
+    "type": "normal",
+    "source": "sdf_instance_malformed.v",
+    "iverilog-args": ["-g2005", "-gspecify"],
+    "gold": "sdf_instance_malformed"
+}

@@ -41,7 +41,11 @@ static vpiHandle sdf_callh = 0;
 static vpiHandle sdf_cur_cell;
 static vpiHandle*wildcard_cells;
 static size_t wildcard_count, wildcard_capacity;
-static bool wildcard_instance;
+static enum {
+      SDF_NO_INSTANCE,
+      SDF_SINGLE_INSTANCE,
+      SDF_WILDCARD_INSTANCE
+} instance_kind;
 /* New timing checks require the selected instance to match the SDF CELLTYPE. Keep
    existing annotation kinds' historical mismatch behavior unchanged. */
 static int sdf_cur_cell_type_matches;
@@ -66,11 +70,12 @@ static void collect_wildcard_cells(vpiHandle scope, const char*celltype)
       }
 }
 
-/* Named and empty INSTANCE entries retain their existing single-cell
-   diagnostics. A wildcard selects zero or more exact module definitions. */
+/* A malformed INSTANCE has no targets. A legal empty INSTANCE selects
+   the annotation scope. A wildcard selects all matching definitions. */
 static bool select_record_target(size_t index)
 {
-      if (!wildcard_instance) return index == 0;
+      if (instance_kind == SDF_NO_INSTANCE) return false;
+      if (instance_kind == SDF_SINGLE_INSTANCE) return index == 0;
       if (index >= wildcard_count) return false;
       sdf_cur_cell = wildcard_cells[index];
       return true;
@@ -168,13 +173,19 @@ void sdf_warn_file_line(const int sdf_lineno)
  * handling items discovered in the parse.
  */
 
+void sdf_clear_instance(void)
+{
+      instance_kind = SDF_NO_INSTANCE;
+      sdf_cur_cell = NULL;
+      sdf_cur_cell_type_matches = 0;
+      wildcard_count = 0;
+}
+
 void sdf_select_instance(const char*celltype, const char*cellinst, const int sdf_lineno)
 {
-      sdf_cur_cell_type_matches = 0;
-      wildcard_instance = cellinst == NULL;
-      wildcard_count = 0;
-      if (wildcard_instance) {
-            sdf_cur_cell = NULL;
+      sdf_clear_instance();
+      if (!cellinst) {
+            instance_kind = SDF_WILDCARD_INSTANCE;
             collect_wildcard_cells(sdf_scope, celltype);
             sdf_cur_cell_type_matches = wildcard_count != 0;
             if (!wildcard_count && sdf_flag_warning)
@@ -183,6 +194,7 @@ void sdf_select_instance(const char*celltype, const char*cellinst, const int sdf
             return;
       }
 
+      instance_kind = SDF_SINGLE_INSTANCE;
 	/* First follow the hierarchical parts of the cellinst name to
 	   get to the cell that I'm looking for. */
       vpiHandle scope = sdf_scope;
@@ -547,7 +559,7 @@ void sdf_cond_iopath_delays(const char*key, bool ifnone, struct sdf_path_port sr
                        const struct sdf_delval_list_s*delval_list,
                        const int sdf_lineno)
 {
-      if (wildcard_instance && sdf_increment) {
+      if (instance_kind == SDF_WILDCARD_INSTANCE && sdf_increment) {
             vpi_printf("SDF WARNING: %s:%d: INCREMENT IOPATH is not supported for a wildcard instance.\n",
                        sdf_fname, sdf_lineno);
             return;
@@ -1238,7 +1250,6 @@ static PLI_INT32 sys_sdf_annotate_calltf(ICARUS_VPI_CONST PLI_BYTE8*name)
 	   here so a second $sdf_annotate cannot inherit the previous file's
 	   timescale. */
       sdf_timescale = 1.0e-9;
-      sdf_cur_cell_type_matches = 0;
 
       vpiHandle callh = vpi_handle(vpiSysTfCall, 0);
       vpiHandle argv = vpi_iterate(vpiArgument, callh);
@@ -1277,14 +1288,13 @@ static PLI_INT32 sys_sdf_annotate_calltf(ICARUS_VPI_CONST PLI_BYTE8*name)
 	/* Select which delay to use. */
       sdf_min_typ_max = vpi_get(_vpiDelaySelection, 0);
 
-      sdf_cur_cell = 0;
       sdf_callh = callh;
       sdf_process_file(sdf_fd, fname);
       sdf_callh = 0;
       free(wildcard_cells);
       wildcard_cells = NULL;
-      wildcard_capacity = wildcard_count = 0;
-      wildcard_instance = false;
+      wildcard_capacity = 0;
+      sdf_clear_instance();
 
       fclose(sdf_fd);
       sdf_fname = NULL;

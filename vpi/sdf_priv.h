@@ -87,6 +87,7 @@ struct interconnect_port_s {
       unsigned long index; // invalid if has_index is false
 };
 
+extern void sdf_clear_instance(void);
 extern void sdf_select_instance(const char*celltype, const char*inst,
                                 const int sdf_lineno);
 

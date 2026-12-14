@@ -1,0 +1,7 @@
+SDF ERROR: ivltests/sdf_instance_malformed.sdf:4: syntax error
+SDF ERROR: ivltests/sdf_instance_malformed.sdf:4: Invalid/malformed INSTANCE argument
+SDF ERROR: ivltests/sdf_instance_malformed.sdf: SDF parsed with syntax errors. Earlier annotation updates remain in effect. First parser error at line 4. Last INSTANCE processed at line 7.
+Y 1 at 23
+Sampled 1 at 25
+Y 0 at 48
+Notifier 0
