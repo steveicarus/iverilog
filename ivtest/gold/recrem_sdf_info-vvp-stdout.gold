@@ -3,14 +3,14 @@ SDF INFO: ivltests/recrem_sdf_info.sdf:1: Version: 3.0
 SDF INFO: ivltests/recrem_sdf_info.sdf:1: Timescale: 1ps
 SDF INFO: ivltests/recrem_sdf_info.sdf:4: RECREM R -> C annotated ($recovery in tb.u)
 SDF ERROR: ivltests/recrem_sdf_info.sdf:4: negative REMOVAL limit on standalone REMOVAL in tb.u; using zero.
-SDF INFO: ivltests/recrem_sdf_info.sdf:4: RECREM R -> C approximated ($removal in tb.u)
+SDF INFO: ivltests/recrem_sdf_info.sdf:4: RECREM R -> C negative REMOVAL set to zero ($removal in tb.u)
 SDF WARNING: ivltests/recrem_sdf_info.sdf:4: sorry: negative REMOVAL limit on combined RECREM in tb.u is not currently supported; using zero.
-SDF INFO: ivltests/recrem_sdf_info.sdf:4: RECREM R -> C approximated ($recrem in tb.u)
+SDF INFO: ivltests/recrem_sdf_info.sdf:4: RECREM R -> C negative REMOVAL set to zero ($recrem in tb.u)
 SDF ERROR: ivltests/recrem_sdf_info.sdf:5: negative RECOVERY limit on standalone RECOVERY in tb.u; using zero.
-SDF INFO: ivltests/recrem_sdf_info.sdf:5: RECREM R -> C approximated ($recovery in tb.u)
+SDF INFO: ivltests/recrem_sdf_info.sdf:5: RECREM R -> C negative RECOVERY set to zero ($recovery in tb.u)
 SDF INFO: ivltests/recrem_sdf_info.sdf:5: RECREM R -> C annotated ($removal in tb.u)
 SDF WARNING: ivltests/recrem_sdf_info.sdf:5: sorry: negative RECOVERY limit on combined RECREM in tb.u is not currently supported; using zero.
-SDF INFO: ivltests/recrem_sdf_info.sdf:5: RECREM R -> C approximated ($recrem in tb.u)
+SDF INFO: ivltests/recrem_sdf_info.sdf:5: RECREM R -> C negative RECOVERY set to zero ($recrem in tb.u)
 SDF INFO: ivltests/recrem_sdf_info.sdf:6: RECREM R -> C annotated ($recovery in tb.u)
 SDF INFO: ivltests/recrem_sdf_info.sdf:6: RECREM R -> C annotated ($recrem in tb.u)
 SDF INFO: ivltests/recrem_sdf_info.sdf:7: RECREM R -> C annotated ($removal in tb.u)
@@ -18,3 +18,18 @@ SDF INFO: ivltests/recrem_sdf_info.sdf:7: RECREM R -> C annotated ($recrem in tb
 SDF INFO: ivltests/recrem_sdf_info.sdf:8: RECREM R -> C annotated ($recovery in tb.u)
 SDF INFO: ivltests/recrem_sdf_info.sdf:8: RECREM R -> C annotated ($removal in tb.u)
 SDF INFO: ivltests/recrem_sdf_info.sdf:8: RECREM R -> C annotated ($recrem in tb.u)
+SDF ERROR: ivltests/recrem_sdf_info.sdf:9: negative RECOVERY limit on standalone RECOVERY in tb.u; using zero.
+SDF INFO: ivltests/recrem_sdf_info.sdf:9: RECREM R -> C negative RECOVERY set to zero ($recovery in tb.u)
+SDF ERROR: ivltests/recrem_sdf_info.sdf:9: negative REMOVAL limit on standalone REMOVAL in tb.u; using zero.
+SDF INFO: ivltests/recrem_sdf_info.sdf:9: RECREM R -> C negative REMOVAL set to zero ($removal in tb.u)
+SDF WARNING: ivltests/recrem_sdf_info.sdf:9: sorry: negative RECOVERY limit on combined RECREM in tb.u is not currently supported; using zero.
+SDF WARNING: ivltests/recrem_sdf_info.sdf:9: sorry: negative REMOVAL limit on combined RECREM in tb.u is not currently supported; using zero.
+SDF INFO: ivltests/recrem_sdf_info.sdf:9: RECREM R -> C negative RECOVERY and REMOVAL set to zero ($recrem in tb.u)
+SDF ERROR: ivltests/recrem_sdf_info.sdf:10: negative RECOVERY limit on standalone RECOVERY in tb.u; using zero.
+SDF INFO: ivltests/recrem_sdf_info.sdf:10: RECOVERY R -> C negative RECOVERY set to zero ($recovery in tb.u)
+SDF WARNING: ivltests/recrem_sdf_info.sdf:10: sorry: negative RECOVERY limit on combined RECREM in tb.u is not currently supported; using zero.
+SDF INFO: ivltests/recrem_sdf_info.sdf:10: RECOVERY R -> C negative RECOVERY set to zero ($recrem in tb.u)
+SDF ERROR: ivltests/recrem_sdf_info.sdf:11: negative REMOVAL limit on standalone REMOVAL in tb.u; using zero.
+SDF INFO: ivltests/recrem_sdf_info.sdf:11: REMOVAL R -> C negative REMOVAL set to zero ($removal in tb.u)
+SDF WARNING: ivltests/recrem_sdf_info.sdf:11: sorry: negative REMOVAL limit on combined RECREM in tb.u is not currently supported; using zero.
+SDF INFO: ivltests/recrem_sdf_info.sdf:11: REMOVAL R -> C negative REMOVAL set to zero ($recrem in tb.u)

@@ -1,0 +1,10 @@
+{
+    "type": "normal",
+    "source": "setuphold_sdf_info.v",
+    "iverilog-args": ["-gspecify", "-s", "tb"],
+    "vvp-args-extended": ["-sdf-info"],
+    "gold": "setuphold_sdf_info",
+    "vlog95": {
+        "gold": "setuphold_sdf_info-vlog95"
+    }
+}

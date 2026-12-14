@@ -5,4 +5,7 @@
       (RECREM (posedge R) (posedge C) (-1) (99))
       (RECREM (posedge R) (posedge C) (20) ())
       (RECREM (posedge R) (posedge C) () (8))
-      (RECREM (posedge R) (posedge C) (99) (0)))))
+      (RECREM (posedge R) (posedge C) (99) (0))
+      (RECREM (posedge R) (posedge C) (-1) (-2))
+      (RECOVERY (posedge R) (posedge C) (-1))
+      (REMOVAL (posedge R) (posedge C) (-2)))))
