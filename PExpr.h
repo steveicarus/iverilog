@@ -38,6 +38,7 @@ class NetScope;
 class PPackage;
 class netsarray_t;
 struct symbol_search_results;
+class netassoc_t;
 class netclass_t;
 
 /*
@@ -847,6 +848,27 @@ class PEQueueDimension : public PExpr {
 			     unsigned expr_wid, unsigned flags) const override;
 };
 
+// The index type of an associative array dimension: [data_type] or the
+// wildcard [*] (a nil key type).
+class PEAssocDimension : public PExpr {
+    public:
+      explicit PEAssocDimension(PExpr*key_type);
+      ~PEAssocDimension() override;
+
+      const PExpr*key_type() const { return key_type_; }
+
+      void dump(std::ostream&) const override;
+      unsigned test_width(Design*des, NetScope*scope,
+			  width_mode_t&mode) override;
+      NetExpr*elaborate_expr(Design*des, NetScope*scope,
+			     ivl_type_t type, unsigned flags) const override;
+      NetExpr*elaborate_expr(Design*des, NetScope*scope,
+			     unsigned expr_wid, unsigned flags) const override;
+
+    private:
+      PExpr*key_type_;
+};
+
 class PENumber : public PExpr {
 
     public:
@@ -1193,6 +1215,10 @@ class PECallFunction : public PExpr {
       NetExpr* elaborate_expr_method_(Design*des, NetScope*scope,
 				      symbol_search_results&search_results)
 				      const;
+      NetExpr* elaborate_assoc_method_(Design*des, NetScope*scope,
+				       const netassoc_t*assoc,
+				       NetExpr*sub_expr,
+				       perm_string method_name) const;
       NetExpr* elaborate_expr_method_par_(Design*des, NetScope*scope,
 					  const symbol_search_results&search_results)
 					  const;

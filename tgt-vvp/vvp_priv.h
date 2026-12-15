@@ -323,6 +323,29 @@ extern unsigned thread_count;
 extern void darray_new(ivl_type_t element_type, unsigned size_reg);
 
 /*
+ * Evaluate the word select of a dynamic array, queue or associative
+ * array variable into index register reg (flag 4 set when undefined).
+ * For an associative array the word is a key, and the mode says what
+ * to do with it: a READ looks it up and warns when it is missing or has
+ * x/z bits (IEEE1800-2017 7.8.6), a LOOKUP (exists(), delete()) does
+ * not warn, and a WRITE adds a missing key.
+ */
+enum darray_word_mode {
+      DARRAY_WORD_READ = 0,
+      DARRAY_WORD_LOOKUP,
+      DARRAY_WORD_WRITE
+};
+
+extern void draw_eval_darray_word(ivl_signal_t sig, ivl_expr_t word_ex,
+				  unsigned reg, enum darray_word_mode mode);
+
+/*
+ * The associative array methods: exists() and first(), last(), next(),
+ * prev(). The int result is pushed to the vec4 stack.
+ */
+extern int draw_assoc_method_vec4(ivl_expr_t expr);
+
+/*
  * These are various statement code generators.
  */
 extern int show_statement(ivl_statement_t net, ivl_scope_t sscope);

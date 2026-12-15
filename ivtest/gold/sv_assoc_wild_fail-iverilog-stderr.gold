@@ -1,0 +1,10 @@
+ivltests/sv_assoc_wild_fail.v:12: error: An associative array with a wildcard index type cannot be used in a foreach loop.
+ivltests/sv_assoc_wild_fail.v:13: error: The first() method is not allowed for an associative array with a wildcard index type.
+ivltests/sv_assoc_wild_fail.v:13: error: Object test.a has no method "first(...)".
+ivltests/sv_assoc_wild_fail.v:14: error: The last() method is not allowed for an associative array with a wildcard index type.
+ivltests/sv_assoc_wild_fail.v:14: error: Object test.a has no method "last(...)".
+ivltests/sv_assoc_wild_fail.v:15: error: The next() method is not allowed for an associative array with a wildcard index type.
+ivltests/sv_assoc_wild_fail.v:15: error: Object test.a has no method "next(...)".
+ivltests/sv_assoc_wild_fail.v:16: error: The prev() method is not allowed for an associative array with a wildcard index type.
+ivltests/sv_assoc_wild_fail.v:16: error: Object test.a has no method "prev(...)".
+9 error(s) during elaboration.

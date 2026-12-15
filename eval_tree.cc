@@ -1204,6 +1204,9 @@ NetEConst* NetESelect::eval_tree()
 	    const NetEConst*base = dynamic_cast<NetEConst*>(base_.get());
 
 	    if (base == 0) return 0;
+	      // Nothing to fold (e.g. a word of an associative array,
+	      // whose index can be wider than a long).
+	    if (expr == 0) return 0;
 
 	    bval = base->value().as_long();
       }

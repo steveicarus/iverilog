@@ -52,4 +52,26 @@ class netdarray_t : public netarray_t {
       bool test_equivalence(ivl_type_t that) const override;
 };
 
+/*
+ * An associative array (IEEE1800-2017 7.8) is a dynamic array whose
+ * index is a key. The key type is a string type, an integral type, or nil
+ * for the wildcard index [*].
+ */
+class netassoc_t : public netdarray_t {
+
+    public:
+      netassoc_t(ivl_type_t vec, ivl_type_t key_type);
+      ~netassoc_t() override;
+
+      inline ivl_type_t key_type() const { return key_type_; }
+      inline bool wildcard() const { return key_type_ == nullptr; }
+      bool string_key() const;
+
+    private:
+      bool test_compatibility(ivl_type_t that) const override;
+      bool test_equivalence(ivl_type_t that) const override;
+
+      ivl_type_t key_type_;
+};
+
 #endif /* IVL_netdarray_H */

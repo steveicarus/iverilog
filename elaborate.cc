@@ -4483,8 +4483,27 @@ NetProc* PCallTask::elaborate_sys_task_method_(Design*des, NetScope*scope,
       argv[0] = sig;
 
       if (method_name == "delete") {
+	    const netassoc_t*assoc =
+		  dynamic_cast<const netassoc_t*>(net->darray_type());
+	      // The associative array delete method takes an optional key.
+	    if (assoc && nparms <= 1) {
+		  if (nparms == 1) {
+			if (parms_[0].parm == nullptr)
+			      return new NetBlock(NetBlock::SEQU, 0);
+			NetExpr*key = elab_assoc_key(des, scope, assoc,
+						     parms_[0].parm);
+			if (key == nullptr)
+			      return new NetBlock(NetBlock::SEQU, 0);
+			argv[1] = key;
+		  }
+		  NetSTask*sys = new NetSTask(nparms ? "$ivl_assoc_method$delete"
+						     : sys_task_name,
+					      IVL_SFUNC_AS_TASK_IGNORE, argv);
+		  sys->set_line(*this);
+		  return sys;
+	    }
 	      // The queue delete method takes an optional element.
-	    if (net->queue_type()) {
+	    if (net->queue_type() || assoc) {
 		  if (nparms > 1)  {
 			cerr << get_fileline() << ": error: queue delete() "
 			     << "method takes zero or one argument." << endl;
@@ -4545,6 +4564,13 @@ NetProc* PCallTask::elaborate_sys_task_property_method_(Design*des, NetScope*sco
 			des->errors += 1;
 			bad_parms = true;
 		  }
+	    } else if (nparms > 0 && dynamic_cast<const netassoc_t*>(pt)) {
+		  cerr << get_fileline() << ": sorry: "
+		       << "delete(index) of an associative array class "
+		       << "property that is not static is not supported yet."
+		       << endl;
+		  des->errors += 1;
+		  bad_parms = true;
 	    } else if (nparms > 0) {
 		  cerr << get_fileline() << ": error: darray delete() "
 		       << "method takes no arguments." << endl;
@@ -7058,6 +7084,9 @@ NetProc* PForeach::elaborate(Design*des, NetScope*scope) const
 		 << *array_type << "." << endl;
       }
 
+      if (auto assoc = dynamic_cast<const netassoc_t*>(array_type))
+	    return elaborate_assoc_(des, scope, assoc, array_expr.release());
+
       netranges_t dims;
       ivl_type_t element_type = array_type;
       while (auto unpacked = dynamic_cast<const netuarray_t*>(element_type)) {
@@ -7127,6 +7156,73 @@ NetProc* PForeach::elaborate(Design*des, NetScope*scope) const
       NetForLoop*stmt = new NetForLoop(idx_sig, init_expr, cond_expr, sub, step);
       stmt->set_line(*this);
 
+      return stmt;
+}
+
+/*
+ * A foreach loop over an associative array walks its keys in order
+ * (IEEE1800-2017 7.8.2 and 12.7.3):
+ *
+ *     if (a.first(k)) do <statement> while (a.next(k));
+ *
+ * The index variable was declared as an int; it gets the index type of
+ * the array instead. A wildcard index type is not allowed (7.8.1).
+ */
+NetProc* PForeach::elaborate_assoc_(Design*des, NetScope*scope,
+				    const netassoc_t*assoc,
+				    NetExpr*array_expr) const
+{
+      if (index_vars_.size() != 1) {
+	    cerr << get_fileline() << ": sorry: "
+		 << "Multi-index foreach loops are not supported for "
+		 << "associative arrays." << endl;
+	    des->errors += 1;
+	    delete array_expr;
+	    return nullptr;
+      }
+
+      if (assoc->wildcard()) {
+	    cerr << get_fileline() << ": error: An associative array with "
+		 << "a wildcard index type cannot be used in a foreach loop."
+		 << endl;
+	    des->errors += 1;
+	    delete array_expr;
+	    return nullptr;
+      }
+
+      pform_name_t index_name;
+      index_name.push_back(name_component_t(index_vars_[0]));
+      NetNet*idx_sig = des->find_signal(scope, index_name);
+      ivl_assert(*this, idx_sig);
+
+      perm_string idx_name = idx_sig->name();
+      LineInfo idx_where = *idx_sig;
+      delete idx_sig;
+      idx_sig = new NetNet(scope, idx_name, NetNet::REG, assoc->key_type());
+      idx_sig->set_line(idx_where);
+
+      auto make_step = [&](const char*name) {
+	    NetESFunc*fun = new NetESFunc(name, &netvector_t::atom2s32, 2);
+	    fun->set_line(*this);
+	    fun->parm(0, array_expr->dup_expr());
+	    NetESignal*key = new NetESignal(idx_sig);
+	    key->set_line(*this);
+	    fun->parm(1, key);
+	    return fun;
+      };
+
+      NetProc*sub;
+      if (statement_)
+	    sub = statement_->elaborate(des, scope);
+      else
+	    sub = new NetBlock(NetBlock::SEQU, 0);
+
+      NetDoWhile*loop = new NetDoWhile(make_step("$ivl_assoc_method$next"), sub);
+      loop->set_line(*this);
+      NetCondit*stmt = new NetCondit(make_step("$ivl_assoc_method$first"),
+				     loop, nullptr);
+      stmt->set_line(*this);
+      delete array_expr;
       return stmt;
 }
 

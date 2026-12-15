@@ -2723,6 +2723,19 @@ extern ivl_scope_t ivl_type_virtual(ivl_type_t net, unsigned idx);
  * when ivl_type_base(net) == IVL_VT_QUEUE. */
 extern unsigned ivl_type_queue_max(ivl_type_t net);
 
+/* An associative array has ivl_type_base() == IVL_VT_DARRAY, and
+ * ivl_type_assoc_kind() tells it from a dynamic array: the index is a
+ * string, an integral type (ivl_type_assoc_key() gives its width and
+ * sign) or the wildcard [*]. Not an associative array: IVL_ASSOC_NONE. */
+typedef enum ivl_assoc_kind_e {
+      IVL_ASSOC_NONE = 0,
+      IVL_ASSOC_STRING = 1,
+      IVL_ASSOC_INTEGRAL = 2,
+      IVL_ASSOC_WILDCARD = 3
+} ivl_assoc_kind_t;
+extern ivl_assoc_kind_t ivl_type_assoc_kind(ivl_type_t net);
+extern ivl_type_t ivl_type_assoc_key(ivl_type_t net);
+
 /* WIDTH CHECKS
  * These accessors describe scalar $width checks.
  *

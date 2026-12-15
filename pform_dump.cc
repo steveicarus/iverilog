@@ -529,6 +529,14 @@ void PEQueueDimension::dump(ostream&out) const
       out << "$";
 }
 
+void PEAssocDimension::dump(ostream&out) const
+{
+      if (key_type_)
+	    out << *key_type_;
+      else
+	    out << "*";
+}
+
 void PENumber::dump(ostream&out) const
 {
       out << value();

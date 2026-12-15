@@ -208,6 +208,37 @@ The %assign/wr/e variation uses the information in the thread
 event control registers to determine when to perform the assign.
 %evctl is used to set the event control information.
 
+* %assoc/ix/str <var-label>, <idx>, <warn>
+* %assoc/ix/v <var-label>, <idx>, <warn>
+
+Pop a key from the string or vec4 stack and look it up in the
+associative array <var-label>. If the key is there, its slot goes to
+index register <idx> and flag 4 is cleared, so that the %load/dar and
+%store/dar instructions can access the entry. If it is not there, or
+the vec4 key has x or z bits, flag 4 is set, and if <warn> is 1 (a
+read) a warning is printed.
+
+* %assoc/ix/str/w "<code>", <var-label>
+* %assoc/ix/v/w "<code>", <var-label>
+
+These are the write forms: a missing key is added, and if the variable
+is still null an empty associative array of the type <code> is made
+first. The slot always goes to index register 3. A vec4 key with x or
+z bits sets flag 4 and adds nothing.
+
+* %assoc/iter/str <var-label>, <op>
+* %assoc/iter/v <var-label>, <op>
+
+Pop a key and push the first (<op> 0), last (1), next (2) or previous
+(3) key of the associative array. Flag 4 is set if there is one. If
+there is not, the popped key is pushed back unchanged and flag 4 is
+cleared.
+
+* %assoc/delete <var-label>
+
+Remove the entry of the associative array whose slot is in index
+register 3, unless flag 4 is set.
+
 * %blend
 
 This instruction blends the bits of two vectors into a result in a
@@ -809,10 +840,10 @@ strings, and there is an index value in index register 3.
 
 * %load/dar/obj <var-label>
 
-The %load/dar/obj pushes a class handle from a dynamic array or queue
-of class handles onto the object stack. The index is in index register
-3, and an index that is negative, undefined or out of range pushes a
-null handle. (See also %store/dar/obj)
+The %load/dar/obj pushes a class handle from a dynamic array, queue or
+associative array of class handles onto the object stack. The index
+is in index register 3, and an index that is negative, undefined or
+out of range pushes a null handle. (See also %store/dar/obj)
 
 
 * %load/v <bit>, <functor-label>, <wid> (XXXX Old implementation)

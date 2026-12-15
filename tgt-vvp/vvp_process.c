@@ -1970,6 +1970,15 @@ static int show_delete_method(ivl_statement_t net)
       assert(ivl_expr_type(parm) == IVL_EX_SIGNAL);
       ivl_signal_t var = ivl_expr_signal(parm);
 
+	/* An associative array deletes the element with a key. */
+      if (parm_count == 2 &&
+	  ivl_type_assoc_kind(ivl_signal_net_type(var)) != IVL_ASSOC_NONE) {
+	    draw_eval_darray_word(var, ivl_stmt_parm(net, 1), 3,
+				  DARRAY_WORD_LOOKUP);
+	    fprintf(vvp_out, "    %%assoc/delete v%p_0;\n", var);
+	    return 0;
+      }
+
 	/* If this is a queue then it can have an element to delete. */
       if (parm_count == 2) {
 	    if (ivl_type_base(ivl_signal_net_type(var)) != IVL_VT_QUEUE)
@@ -2474,7 +2483,8 @@ static int show_system_task_call(ivl_statement_t net)
       if (strcmp(stmt_name,"$ivl_ref_bind") == 0)
 	    return show_ref_bind(net);
 
-      if (strcmp(stmt_name,"$ivl_darray_method$delete") == 0)
+      if (strcmp(stmt_name,"$ivl_darray_method$delete") == 0 ||
+	  strcmp(stmt_name,"$ivl_assoc_method$delete") == 0)
 	    return show_delete_method(net);
 
       if (strcmp(stmt_name,"$ivl_darray_method$reverse") == 0)

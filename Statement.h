@@ -562,6 +562,9 @@ class PForeach : public Statement {
     private:
       NetProc* elaborate_static_array_(Design*des, NetScope*scope,
 				       const netranges_t&dims) const;
+      NetProc* elaborate_assoc_(Design*des, NetScope*scope,
+				const class netassoc_t*assoc,
+				NetExpr*array_expr) const;
 
     private:
       std::unique_ptr<PEIdent> array_var_;
