@@ -69,7 +69,7 @@ int draw_eval_ref(ivl_expr_t expr)
 	    return 0;
 
 	  case IVL_EX_PROPERTY:
-	    fprintf(vvp_out, "    %%load/obj v%p_0;\n", sig);
+	    draw_property_object_base(expr);
 	    assert(ivl_expr_property_idx(expr) >= 0);
 	    fprintf(vvp_out, "    %%ref/prop %d;\n",
 		    ivl_expr_property_idx(expr));

@@ -5063,9 +5063,14 @@ class NetENull : public NetExpr {
 class NetEProperty : public NetExpr {
     public:
       NetEProperty(NetNet*n, size_t pidx_, NetExpr*canon_index =0);
+	// A property of the object that the base expression gives. This
+	// is a nested class property path, such as a.b.c.
+      NetEProperty(NetExpr*base, size_t pidx_, NetExpr*canon_index =0);
       ~NetEProperty() override;
 
+	// The signal is nil if the object is given by a base expression.
       inline const NetNet* get_sig() const { return net_.get(); }
+      inline const NetExpr*get_base() const { return base_.get(); }
       inline size_t property_idx() const { return pidx_; }
       inline const NetExpr*get_index() const { return index_.get(); }
 
@@ -5081,6 +5086,7 @@ class NetEProperty : public NetExpr {
       NetERef net_;
       size_t pidx_;
       NetExpr::Ptr index_;
+      NetExpr::Ptr base_;
 };
 
 /*

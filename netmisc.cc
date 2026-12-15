@@ -2164,13 +2164,20 @@ bool is_vif_member_path(const symbol_search_results&search_results)
       if (!search_results.net || search_results.path_tail.empty())
 	    return false;
       ivl_type_t type = search_results.type;
-      if (const netclass_t*class_type = dynamic_cast<const netclass_t*>(type)) {
-	    if (search_results.path_tail.size() < 2)
+	// Follow the class properties to the handle (cfg.vif.data). The
+	// last component is the member.
+      const pform_name_t&tail = search_results.path_tail;
+      auto cur = tail.begin();
+      while (const netclass_t*class_type = dynamic_cast<const netclass_t*>(type)) {
+	    if (std::next(cur) == tail.end())
 		  return false;
-	    int pidx = class_type->property_idx_from_name(search_results.path_tail.front().name);
+	    int pidx = class_type->property_idx_from_name(cur->name);
 	    if (pidx < 0)
 		  return false;
 	    type = class_type->get_prop_type(pidx);
+	    if (dynamic_cast<const netclass_t*>(type) && !cur->index.empty())
+		  return false;
+	    ++cur;
       }
       return dynamic_cast<const netvirtual_interface_t*>(type) != nullptr;
 }

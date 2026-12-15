@@ -1629,6 +1629,7 @@ sv_vif_misc			vvp_tests/sv_vif_misc.json
 sv_vif_modport_fail		vvp_tests/sv_vif_modport_fail.json
 sv_vif_nb_auto			vvp_tests/sv_vif_nb_auto.json
 sv_vif_nested			vvp_tests/sv_vif_nested.json
+sv_vif_nested_path		vvp_tests/sv_vif_nested_path.json
 sv_vif_nested_write_fail	vvp_tests/sv_vif_nested_write_fail.json
 sv_vif_no_instance_fail		vvp_tests/sv_vif_no_instance_fail.json
 sv_vif_not_interface_fail	vvp_tests/sv_vif_not_interface_fail.json

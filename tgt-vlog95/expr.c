@@ -665,6 +665,15 @@ static void emit_class_property(ivl_scope_t scope, ivl_expr_t expr, unsigned wid
 {
       ivl_signal_t sig = ivl_expr_signal(expr);
       (void)wid;  /* Parameter is not used. */
+	/* In a nested path (a.b.c) the object is given by an expression. */
+      if (! sig) {
+	    fprintf(vlog_out, "<nested>.%s", ivl_expr_name(expr));
+	    fprintf(stderr, "%s:%u: vlog95 sorry: Nested class property "
+	                    "paths are not currently translated.\n",
+	                    ivl_expr_file(expr), ivl_expr_lineno(expr));
+	    vlog_errors += 1;
+	    return;
+      }
       emit_scope_call_path(scope, ivl_signal_scope(sig));
       emit_id(ivl_signal_basename(sig));
       fprintf(vlog_out, ".%s", ivl_expr_name(expr));

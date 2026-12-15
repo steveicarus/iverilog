@@ -932,6 +932,13 @@ extern unsigned ivl_event_lineno(ivl_event_t net);
  * returns the canonical expression for accessing the element of the
  * property.
  *
+ * In a nested path such as "foo.bar.property", the object is not a
+ * signal: ivl_expr_signal returns nil and ivl_expr_oper2() returns the
+ * expression that gives the object ("foo.bar"), and its
+ * ivl_expr_net_type is the class type. Otherwise ivl_expr_oper2()
+ * returns nil. The compiler makes these only for the handle of a
+ * virtual interface member access.
+ *
  * - IVL_EX_NEW
  * This expression takes one or two operands. The first operand,
  * returned by ivl_expr_oper1() is the number of elements to create
@@ -1015,7 +1022,7 @@ extern ivl_nature_t ivl_expr_nature(ivl_expr_t net);
 extern char        ivl_expr_opcode(ivl_expr_t net);
   /* IVL_EX_BINARY  IVL_EX_UNARY, IVL_EX_MEMORY IVL_EX_NEW IVL_EX_TERNARY */
 extern ivl_expr_t  ivl_expr_oper1(ivl_expr_t net);
-  /* IVL_EX_BINARY IVL_EX_NEW IVL_EX_TERNARY */
+  /* IVL_EX_BINARY IVL_EX_NEW IVL_EX_PROPERTY IVL_EX_TERNARY */
 extern ivl_expr_t  ivl_expr_oper2(ivl_expr_t net);
   /* IVL_EX_TERNARY */
 extern ivl_expr_t  ivl_expr_oper3(ivl_expr_t net);

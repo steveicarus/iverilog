@@ -638,16 +638,15 @@ static void draw_select_vec4(ivl_expr_t expr)
 
 	/* Class property that is a queue or dynamic array: c.q[idx] */
       if (ivl_expr_type(subexpr) == IVL_EX_PROPERTY) {
-	    ivl_signal_t clas = ivl_expr_signal(subexpr);
 	    unsigned pidx = ivl_expr_property_idx(subexpr);
-	    ivl_type_t cls_type = ivl_signal_net_type(clas);
+	    ivl_type_t cls_type = property_object_type(subexpr);
 	    ivl_type_t ptype = ivl_type_prop_type(cls_type, pidx);
 	    if (ptype) {
 		  ivl_variable_type_t pbase = ivl_type_base(ptype);
 		  if (pbase == IVL_VT_QUEUE || pbase == IVL_VT_DARRAY) {
 			assert(base);
 			draw_eval_expr_into_integer(base, 3);
-			fprintf(vvp_out, "    %%load/obj v%p_0;\n", clas);
+			draw_property_object_base(subexpr);
 			fprintf(vvp_out, "    %%load/prop/dar/vec4 %u, %u;\n",
 			        pidx, wid);
 			fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
@@ -732,9 +731,8 @@ static void draw_darray_pop(ivl_expr_t expr)
 
       ivl_expr_t arg = ivl_expr_parm(expr, 0);
       if (ivl_expr_type(arg) == IVL_EX_PROPERTY) {
-	    ivl_signal_t clas = ivl_expr_signal(arg);
 	    unsigned pidx = ivl_expr_property_idx(arg);
-	    fprintf(vvp_out, "    %%load/obj v%p_0;\n", clas);
+	    draw_property_object_base(arg);
 	    fprintf(vvp_out, "    %%qpop/prop/%s/v %u, %u;\n", fb, pidx,
 	            ivl_expr_width(expr));
 	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
@@ -807,9 +805,8 @@ static void draw_sfunc_vec4(ivl_expr_t expr)
       if (strcmp(ivl_expr_name(expr), "$size")==0 && parm_count==1) {
 	    ivl_expr_t arg = ivl_expr_parm(expr, 0);
 	    if (ivl_expr_type(arg) == IVL_EX_PROPERTY) {
-		  ivl_signal_t sig = ivl_expr_signal(arg);
 		  unsigned pidx = ivl_expr_property_idx(arg);
-		  fprintf(vvp_out, "    %%load/obj v%p_0;\n", sig);
+		  draw_property_object_base(arg);
 		  fprintf(vvp_out, "    %%prop/queue/size %u;\n", pidx);
 		  fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
 		  return;
@@ -837,9 +834,8 @@ static void draw_sfunc_vec4(ivl_expr_t expr)
 		  op = "xor";
 
 	    if (ivl_expr_type(arg) == IVL_EX_PROPERTY) {
-		  ivl_signal_t clas = ivl_expr_signal(arg);
 		  unsigned pidx = ivl_expr_property_idx(arg);
-		  fprintf(vvp_out, "    %%load/obj v%p_0;\n", clas);
+		  draw_property_object_base(arg);
 		  fprintf(vvp_out, "    %%prop/obj %u, 0;\n", pidx);
 		  fprintf(vvp_out, "    %%pop/obj 1, 1;\n");
 	    } else {
@@ -986,7 +982,7 @@ static void draw_unary_inc_dec(ivl_expr_t sub, bool incr, bool pre)
 
       if (is_prop) {
 	      /* Store the updated value back into the class property. */
-	    fprintf(vvp_out, "    %%load/obj v%p_0;\n", sig);
+	    draw_property_object_base(sub);
 	    fprintf(vvp_out, "    %%store/prop/v %u, %u;\n",
 		    ivl_expr_property_idx(sub), wid);
 	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
