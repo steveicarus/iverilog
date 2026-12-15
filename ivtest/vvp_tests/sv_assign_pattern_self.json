@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_assign_pattern_self.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+        "__comment" : "Assignment patterns are not supported.",
+        "type"      : "CE"
+    }
+}

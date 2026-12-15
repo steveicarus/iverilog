@@ -424,56 +424,72 @@ static void store_vec4_to_lval(ivl_lval_t lval, struct vec_slice_info*slice)
       put_vec_to_lval_slice(lval, slice, ivl_lval_width(lval));
 }
 
-static unsigned int draw_array_pattern(ivl_signal_t var, ivl_expr_t rval,
-					   unsigned int array_idx)
+/* Evaluate every element against the old destination. Flatten nested
+   patterns in source order, then consume the values in reverse order. */
+static int draw_pattern_values(ivl_variable_type_t type, ivl_expr_t pattern,
+                               unsigned*count)
 {
-      ivl_type_t var_type = ivl_signal_net_type(var);
+      int errors = 0;
+      for (unsigned idx = 0; idx < ivl_expr_parms(pattern); idx += 1) {
+	    ivl_expr_t expr = ivl_expr_parm(pattern, idx);
+	    if (ivl_expr_type(expr) == IVL_EX_ARRAY_PATTERN) {
+		  errors += draw_pattern_values(type, expr, count);
+		  continue;
+	    }
 
-      for (unsigned int idx = 0; idx < ivl_expr_parms(rval); idx += 1) {
-	    ivl_expr_t expr = ivl_expr_parm(rval, idx);
-
-	    switch (ivl_expr_type(expr)) {
-		case IVL_EX_ARRAY_PATTERN:
-		    /* Flatten nested array patterns */
-		  array_idx = draw_array_pattern(var, expr, array_idx);
+	    switch (type) {
+		case IVL_VT_BOOL:
+		case IVL_VT_LOGIC:
+		  draw_eval_vec4(expr);
+		  break;
+		case IVL_VT_REAL:
+		  draw_eval_real(expr);
+		  break;
+		case IVL_VT_STRING:
+		  draw_eval_string(expr);
+		  break;
+		case IVL_VT_CLASS:
+		  errors += draw_eval_object(expr);
 		  break;
 		default:
-		  switch (ivl_type_base(var_type)) {
-		      case IVL_VT_BOOL:
-		      case IVL_VT_LOGIC:
-			draw_eval_vec4(expr);
-			fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", array_idx);
-			fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
-			fprintf(vvp_out, "    %%store/vec4a v%p, 3, 0;\n", var);
-			break;
-		      case IVL_VT_REAL:
-			draw_eval_real(expr);
-			fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", array_idx);
-			fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
-			fprintf(vvp_out, "    %%store/reala v%p, 3;\n", var);
-			break;
-		      case IVL_VT_STRING:
-			draw_eval_string(expr);
-			fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", array_idx);
-			fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
-			fprintf(vvp_out, "    %%store/stra v%p, 3;\n", var);
-			break;
-		      case IVL_VT_CLASS:
-			draw_eval_object(expr);
-			fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", array_idx);
-			fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
-			fprintf(vvp_out, "    %%store/obja v%p, 3;\n", var);
-			break;
-		      default:
-			assert(0);
-			break;
-		  }
-		  array_idx++;
+		  fprintf(stderr, "%s:%u: sorry: unsupported array pattern element type %d.\n",
+		          ivl_expr_file(expr), ivl_expr_lineno(expr), type);
+		  return 1;
+	    }
+	    *count += 1;
+      }
+      return errors;
+}
+
+static int draw_array_pattern(ivl_signal_t var, ivl_expr_t rval)
+{
+      ivl_variable_type_t type = ivl_type_base(ivl_signal_net_type(var));
+      unsigned count = 0;
+      int errors = draw_pattern_values(type, rval, &count);
+      if (errors) return errors;
+
+      while (count > 0) {
+	    fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", --count);
+	    fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
+	    switch (type) {
+		case IVL_VT_BOOL:
+		case IVL_VT_LOGIC:
+		  fprintf(vvp_out, "    %%store/vec4a v%p, 3, 0;\n", var);
 		  break;
+		case IVL_VT_REAL:
+		  fprintf(vvp_out, "    %%store/reala v%p, 3;\n", var);
+		  break;
+		case IVL_VT_STRING:
+		  fprintf(vvp_out, "    %%store/stra v%p, 3;\n", var);
+		  break;
+		case IVL_VT_CLASS:
+		  fprintf(vvp_out, "    %%store/obja v%p, 3;\n", var);
+		  break;
+		default:
+		  assert(0);
 	    }
       }
-
-      return array_idx;
+      return 0;
 }
 
 static void draw_stmt_assign_real_opcode(unsigned char opcode);
@@ -693,8 +709,7 @@ static int show_stmt_assign_vector(ivl_statement_t net)
       if (ivl_expr_type(rval) == IVL_EX_ARRAY_PATTERN) {
 	    ivl_lval_t lval = ivl_stmt_lval(net, 0);
 	    ivl_signal_t sig = ivl_lval_sig(lval);
-	    draw_array_pattern(sig, rval, 0);
-	    return 0;
+	    return draw_array_pattern(sig, rval);
       }
 
 	/* A whole unpacked array as the r-value (IVL_EX_ARRAY with no index)
@@ -1054,8 +1069,7 @@ static int show_stmt_assign_real(ivl_statement_t net)
       ivl_expr_t rval = ivl_stmt_rval(net);
       if (ivl_expr_type(rval) == IVL_EX_ARRAY_PATTERN) {
 	    ivl_signal_t sig = ivl_lval_sig(lval);
-	    draw_array_pattern(sig, rval, 0);
-	    return 0;
+	    return draw_array_pattern(sig, rval);
       }
 
 	/* A whole real array as the r-value is an array-to-array copy. */
@@ -1093,8 +1107,7 @@ static int show_stmt_assign_string(ivl_statement_t net)
       assert(!ivl_lval_part_off(lval));
 
       if (ivl_expr_type(rval) == IVL_EX_ARRAY_PATTERN) {
-	    draw_array_pattern(var, rval, 0);
-	    return 0;
+	    return draw_array_pattern(var, rval);
       }
 
       draw_eval_string(rval);
@@ -1155,8 +1168,7 @@ static int show_stmt_assign_object(ivl_statement_t net)
       }
 
       if (ivl_expr_type(rval) == IVL_EX_ARRAY_PATTERN) {
-	    draw_array_pattern(sig, rval, 0);
-	    return 0;
+	    return draw_array_pattern(sig, rval);
       }
 
       int errors = draw_eval_object(rval);
@@ -1177,82 +1189,43 @@ static int show_stmt_assign_object(ivl_statement_t net)
       return errors;
 }
 
-/*
- * This function handles the special case that we assign an array
- * pattern to a dynamic array. Handle this by assigning each
- * element. The array pattern will have a fixed size.
- */
 static int show_stmt_assign_darray_pattern(ivl_statement_t net)
 {
-      int errors = 0;
-      ivl_lval_t lval = ivl_stmt_lval(net, 0);
-      ivl_expr_t rval = ivl_stmt_rval(net);
+      ivl_signal_t var = ivl_lval_sig(ivl_stmt_lval(net, 0));
+      ivl_type_t element = ivl_type_element(ivl_signal_net_type(var));
+      ivl_variable_type_t type = ivl_type_base(element);
+      unsigned count = 0;
+      int errors = draw_pattern_values(type, ivl_stmt_rval(net), &count);
+      if (errors) return errors;
 
-      ivl_signal_t var = ivl_lval_sig(lval);
-      ivl_type_t var_type= ivl_signal_net_type(var);
-      assert(ivl_type_base(var_type) == IVL_VT_DARRAY);
-
-      ivl_type_t element_type = ivl_type_element(var_type);
-      unsigned idx;
       unsigned size_reg = allocate_word();
-
-#if 0
-      unsigned element_width = 1;
-      if (ivl_type_base(element_type) == IVL_VT_BOOL)
-	    element_width = ivl_type_packed_width(element_type);
-      else if (ivl_type_base(element_type) == IVL_VT_LOGIC)
-	    element_width = ivl_type_packed_width(element_type);
-#endif
-
-// FIXME: At the moment we reallocate the array space.
-//        This probably should be a resize to avoid values glitching
-	/* Allocate at least enough space for the array pattern. */
-      fprintf(vvp_out, "    %%ix/load %u, %u, 0;\n", size_reg, ivl_expr_parms(rval));
-	/* This can not have have a X/Z value so clear flag 4. */
+      fprintf(vvp_out, "    %%ix/load %u, %u, 0;\n", size_reg, count);
       fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
-      darray_new(element_type, size_reg);
+      darray_new(element, size_reg);
       fprintf(vvp_out, "    %%store/obj v%p_0;\n", var);
 
-      assert(ivl_expr_type(rval) == IVL_EX_ARRAY_PATTERN);
-      for (idx = 0 ; idx < ivl_expr_parms(rval) ; idx += 1) {
-	    switch (ivl_type_base(element_type)) {
+      while (count > 0) {
+	    fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", --count);
+	    fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
+	    switch (type) {
 		case IVL_VT_BOOL:
 		case IVL_VT_LOGIC:
-		  draw_eval_vec4(ivl_expr_parm(rval,idx));
-		  fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", idx);
-		  fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
 		  fprintf(vvp_out, "    %%store/dar/vec4 v%p_0;\n", var);
 		  break;
-
 		case IVL_VT_REAL:
-		  draw_eval_real(ivl_expr_parm(rval,idx));
-		  fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", idx);
-		  fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
 		  fprintf(vvp_out, "    %%store/dar/r v%p_0;\n", var);
 		  break;
-
 		case IVL_VT_STRING:
-		  draw_eval_string(ivl_expr_parm(rval,idx));
-		  fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", idx);
-		  fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
 		  fprintf(vvp_out, "    %%store/dar/str v%p_0;\n", var);
 		  break;
-
 		case IVL_VT_CLASS:
-		  draw_eval_object(ivl_expr_parm(rval,idx));
-		  fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", idx);
-		  fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
 		  fprintf(vvp_out, "    %%store/dar/obj v%p_0;\n", var);
 		  break;
-
 		default:
-		  fprintf(vvp_out, "; ERROR: show_stmt_assign_darray_pattern: type_base=%d not implemented\n", ivl_type_base(element_type));
-		  errors += 1;
-		  break;
+		  assert(0);
 	    }
       }
-
-      return errors;
+      return 0;
 }
 
 static int show_stmt_assign_darray(ivl_statement_t net)
@@ -1326,88 +1299,57 @@ static int show_stmt_assign_darray(ivl_statement_t net)
 static int show_stmt_assign_queue_pattern(ivl_signal_t var, ivl_expr_t rval,
                                           ivl_type_t element_type, int max_idx)
 {
-      int errors = 0;
-      unsigned idx;
-      unsigned max_size;
-      unsigned max_elems;
-      assert(ivl_expr_type(rval) == IVL_EX_ARRAY_PATTERN);
-      max_size = ivl_signal_array_count(var);
-      max_elems = ivl_expr_parms(rval);
-      if ((max_size != 0) && (max_elems > max_size)) {
+      ivl_variable_type_t type = ivl_type_base(element_type);
+      unsigned max_size = ivl_signal_array_count(var);
+      unsigned count = 0;
+      int errors = draw_pattern_values(type, rval, &count);
+      if (errors) return errors;
+
+      if (max_size && count > max_size) {
 	    fprintf(stderr, "%s:%u: Warning: Array pattern assignment has more elements "
 	                    "(%u) than bounded queue '%s' supports (%u).\n"
 	                    "         Only using first %u elements.\n",
 	                    ivl_expr_file(rval), ivl_expr_lineno(rval),
-	                    max_elems, ivl_signal_basename(var), max_size, max_size);
-	    max_elems = max_size;
-      }
-	/* Discard excess values only after evaluating their expressions. */
-      for (idx = 0 ; idx < ivl_expr_parms(rval) ; idx += 1) {
-	    switch (ivl_type_base(element_type)) {
-		case IVL_VT_BOOL:
-		case IVL_VT_LOGIC:
-		  draw_eval_vec4(ivl_expr_parm(rval,idx));
-		  if (idx >= max_elems) {
-			fprintf(vvp_out, "    %%pop/vec4 1;\n");
-			break;
-		  }
-		  fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", idx);
-		  fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
-		  fprintf(vvp_out, "    %%store/qdar/v v%p_0, %d, %u;\n", var, max_idx,
-		                   ivl_type_packed_width(element_type));
-		  break;
-
+	                    count, ivl_signal_basename(var), max_size, max_size);
+	    unsigned excess = count - max_size;
+	    switch (type) {
 		case IVL_VT_REAL:
-		  draw_eval_real(ivl_expr_parm(rval,idx));
-		  if (idx >= max_elems) {
-			fprintf(vvp_out, "    %%pop/real 1;\n");
-			break;
-		  }
-		  fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", idx);
-		  fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
-		  fprintf(vvp_out, "    %%store/qdar/r v%p_0, %d;\n", var, max_idx);
+		  fprintf(vvp_out, "    %%pop/real %u;\n", excess);
 		  break;
-
 		case IVL_VT_STRING:
-		  draw_eval_string(ivl_expr_parm(rval,idx));
-		  if (idx >= max_elems) {
-			fprintf(vvp_out, "    %%pop/str 1;\n");
-			break;
-		  }
-		  fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", idx);
-		  fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
-		  fprintf(vvp_out, "    %%store/qdar/str v%p_0, %d;\n", var, max_idx);
+		  fprintf(vvp_out, "    %%pop/str %u;\n", excess);
 		  break;
-
 		case IVL_VT_CLASS:
-		  draw_eval_object(ivl_expr_parm(rval,idx));
-		  if (idx >= max_elems) {
-			fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
-			break;
-		  }
-		  fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", idx);
-		  fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
-		  fprintf(vvp_out, "    %%store/qdar/obj v%p_0, %d;\n", var, max_idx);
+		  fprintf(vvp_out, "    %%pop/obj %u, 0;\n", excess);
 		  break;
-
 		default:
-		  fprintf(vvp_out, "; ERROR: show_stmt_assign_queue_pattern: "
-		                   "type_base=%d not implemented\n", ivl_type_base(element_type));
-		  errors += 1;
+		  fprintf(vvp_out, "    %%pop/vec4 %u;\n", excess);
+		  break;
+	    }
+	    count = max_size;
+      }
+
+	/* Prepend the stacked elements so the first value ends up at index 0. */
+      fprintf(vvp_out, "    %%ix/load 3, 0, 0;\n");
+      fprintf(vvp_out, "    %%delete/tail v%p_0, 3;\n", var);
+      for (unsigned idx = 0; idx < count; idx += 1) {
+	    switch (type) {
+		case IVL_VT_REAL:
+		  fprintf(vvp_out, "    %%store/qf/r v%p_0, %d;\n", var, max_idx);
+		  break;
+		case IVL_VT_STRING:
+		  fprintf(vvp_out, "    %%store/qf/str v%p_0, %d;\n", var, max_idx);
+		  break;
+		case IVL_VT_CLASS:
+		  fprintf(vvp_out, "    %%store/qf/obj v%p_0, %d;\n", var, max_idx);
+		  break;
+		default:
+		  fprintf(vvp_out, "    %%store/qf/v v%p_0, %d, %u;\n", var, max_idx,
+		                   ivl_type_packed_width(element_type));
 		  break;
 	    }
       }
-
-      if ((max_size == 0) || (max_elems < max_size)) {
-	    int del_idx = allocate_word();
-	    assert(del_idx >= 0);
-	      /* Save the first queue element to delete. */
-	    fprintf(vvp_out, "    %%ix/load %d, %u, 0;\n", del_idx, max_elems);
-	    fprintf(vvp_out, "    %%delete/tail v%p_0, %d;\n", var, del_idx);
-	    clr_word(del_idx);
-      }
-
-      return errors;
+      return 0;
 }
 
 static int show_stmt_assign_queue(ivl_statement_t net)
