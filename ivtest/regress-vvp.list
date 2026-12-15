@@ -1607,7 +1607,10 @@ sv_vif_blocking			vvp_tests/sv_vif_blocking.json
 sv_vif_case_eq_fail		vvp_tests/sv_vif_case_eq_fail.json
 sv_vif_class			vvp_tests/sv_vif_class.json
 sv_vif_class2			vvp_tests/sv_vif_class2.json
+sv_vif_class_array		vvp_tests/sv_vif_class_array.json
+sv_vif_class_array_chain	vvp_tests/sv_vif_class_array_chain.json
 sv_vif_class_array_fail		vvp_tests/sv_vif_class_array_fail.json
+sv_vif_class_array_fail2	vvp_tests/sv_vif_class_array_fail2.json
 sv_vif_class_wait		vvp_tests/sv_vif_class_wait.json
 sv_vif_concat_fail		vvp_tests/sv_vif_concat_fail.json
 sv_vif_cont_assign_fail		vvp_tests/sv_vif_cont_assign_fail.json

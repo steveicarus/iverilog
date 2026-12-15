@@ -2175,6 +2175,11 @@ bool is_vif_member_path(const symbol_search_results&search_results)
 	    if (pidx < 0)
 		  return false;
 	    type = class_type->get_prop_type(pidx);
+	      // An element of an array of handles.
+	    if (const netuarray_t*array_type = dynamic_cast<const netuarray_t*>(type)) {
+		  if (dynamic_cast<const netvirtual_interface_t*>(array_type->element_type()))
+			type = array_type->element_type();
+	    }
 	    if (dynamic_cast<const netclass_t*>(type) && !cur->index.empty())
 		  return false;
 	    ++cur;

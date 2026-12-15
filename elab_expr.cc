@@ -4476,25 +4476,44 @@ bool PEIdent::elaborate_vif_member(Design*des, NetScope*scope,
 	// obj, or of net if obj is nil. A static property starts the
 	// chain again at its own variable.
       NetExpr::Ptr obj;
+	// The indices that select a word of an array variable of handles.
+      const list<index_component_t>*word_index = &sr.path_head.back().index;
+	// The canonical index of an element of an array property.
+      NetExpr::Ptr prop_index;
       auto cur = sr.path_tail.begin();
       while (const netclass_t*class_type = dynamic_cast<const netclass_t*>(type)) {
 	    if (std::next(cur) == sr.path_tail.end())
 		  return false;
-	    perm_string prop_name = cur->name;
+	    const name_component_t&prop_comp = *cur;
+	    perm_string prop_name = prop_comp.name;
 	    int next_pidx = class_type->property_idx_from_name(prop_name);
 	    if (next_pidx < 0)
 		  return false;
 	    ivl_type_t prop_type = class_type->get_prop_type(next_pidx);
-	    if (dynamic_cast<const netvirtual_interface_t*>(prop_type)
-		&& !cur->index.empty()) {
-		  cerr << get_fileline() << ": sorry: Arrays of virtual"
-		       << " interfaces in a class are not supported." << endl;
+	    const netuarray_t*array_type = dynamic_cast<const netuarray_t*>(prop_type);
+	    if (array_type && dynamic_cast<const netvirtual_interface_t*>
+				(array_type->element_type())) {
+		  if (prop_comp.index.size() != array_type->static_dimensions().size()) {
+			cerr << get_fileline() << ": error: Array " << prop_name
+			     << " needs " << array_type->static_dimensions().size()
+			     << " indices to select a virtual interface." << endl;
+			des->errors += 1;
+			return true;
+		  }
+		  prop_type = array_type->element_type();
+	    } else {
+		  array_type = nullptr;
+	    }
+	    if (!array_type && dynamic_cast<const netvirtual_interface_t*>(prop_type)
+		&& !prop_comp.index.empty()) {
+		  cerr << get_fileline() << ": error: Property " << prop_name
+		       << " is not an array, so it cannot be indexed." << endl;
 		  des->errors += 1;
 		  return true;
 	    }
 	      // Only a whole class property selects the next object.
 	    if (dynamic_cast<const netclass_t*>(prop_type)
-		&& !cur->index.empty())
+		&& !prop_comp.index.empty())
 		  return false;
 	    if (pidx >= 0) {
 		  NetExpr*tmp = obj ? new NetEProperty(obj.release(), pidx)
@@ -4505,9 +4524,18 @@ bool PEIdent::elaborate_vif_member(Design*des, NetScope*scope,
 	    pidx = next_pidx;
 	    type = prop_type;
 	    if (class_type->get_prop_qual(pidx).test_static()) {
+		    // A static property is a variable. Its word is
+		    // selected as for any other array variable.
 		  net = class_type->find_static_property(prop_name);
+		  word_index = &prop_comp.index;
 		  obj.reset();
 		  pidx = -1;
+	    } else if (array_type) {
+		  prop_index.reset(make_canonical_index(des, scope, this,
+							prop_comp.index,
+							array_type, false));
+		  if (!prop_index)
+			return true;
 	    }
 	    ++cur;
       }
@@ -4580,7 +4608,7 @@ bool PEIdent::elaborate_vif_member(Design*des, NetScope*scope,
 	// The handle can be a word of an array of handles.
       NetExpr*word = nullptr;
       if (pidx < 0 && net->unpacked_dimensions() > 0) {
-	    const list<index_component_t>&index = sr.path_head.back().index;
+	    const list<index_component_t>&index = *word_index;
 	    if (index.size() != net->unpacked_dimensions()) {
 		  cerr << get_fileline() << ": error: Array " << net->name()
 		       << " needs " << net->unpacked_dimensions()
@@ -4612,9 +4640,9 @@ bool PEIdent::elaborate_vif_member(Design*des, NetScope*scope,
       if (handle)
 	    ;
       else if (pidx >= 0 && obj)
-	    handle = new NetEProperty(obj.release(), pidx);
+	    handle = new NetEProperty(obj.release(), pidx, prop_index.release());
       else if (pidx >= 0)
-	    handle = new NetEProperty(net, pidx);
+	    handle = new NetEProperty(net, pidx, prop_index.release());
       else if (word)
 	    handle = new NetESignal(net, word);
       else
