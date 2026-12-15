@@ -949,6 +949,78 @@ int draw_queue_sort_keys(ivl_statement_t net)
 			     ivl_stmt_parm(net, 2), 0);
 }
 
+/*
+ * Collect the sort keys for a fixed-size unpacked array sort with an
+ * iterator variable. The word access is the same as an indexed read of
+ * the array; the key queue is then consumed by %array/sort/key.
+ */
+int draw_fixed_array_sort_keys(ivl_statement_t net)
+{
+      ivl_expr_t aexpr = ivl_stmt_parm(net, 0);
+      ivl_expr_t pred = ivl_stmt_parm(net, 1);
+      ivl_expr_t item = ivl_stmt_parm(net, 2);
+      ivl_signal_t sig = ivl_expr_signal(aexpr);
+      ivl_signal_t item_sig = ivl_expr_signal(item);
+
+      ivl_variable_type_t elem_base = ivl_signal_data_type(item_sig);
+      int is_real = (elem_base == IVL_VT_REAL);
+      int is_string = (elem_base == IVL_VT_STRING);
+      unsigned elem_wid = 0;
+      if (!is_real && !is_string)
+	    elem_wid = ivl_type_packed_width(ivl_signal_net_type(sig));
+
+      int key_is_real = ivl_expr_value(pred) == IVL_VT_REAL;
+      int key_is_string = ivl_expr_value(pred) == IVL_VT_STRING;
+      unsigned val_wid = ivl_expr_width(pred);
+      unsigned empty_wid = (key_is_real || key_is_string) ? 0 : val_wid;
+      const char*empty_type = key_is_real ? "real"
+	    : (key_is_string ? "string" : "vec4");
+      unsigned count = ivl_signal_array_count(sig);
+
+      int i_reg = allocate_word();
+      int n_reg = allocate_word();
+      unsigned lab_top = local_count++;
+      unsigned lab_loop_end = local_count++;
+
+      fprintf(vvp_out, "    %%queue/new_empty %u, \"%s\";\n", empty_wid, empty_type);
+      fprintf(vvp_out, "    %%ix/load %d, 0, 0;\n", i_reg);
+      fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
+      fprintf(vvp_out, "    %%ix/load %d, %u, 0;\n", n_reg, count);
+      fprintf(vvp_out, "T_%u.%u ; fixed array sort with loop\n", thread_count, lab_top);
+      fprintf(vvp_out, "    %%cmpix/ltu %d, %d;\n", i_reg, n_reg);
+      fprintf(vvp_out, "    %%jmp/0 T_%u.%u, 4;\n", thread_count, lab_loop_end);
+      fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
+
+      if (is_real)
+	    fprintf(vvp_out, "    %%load/ar v%p, %d;\n", sig, i_reg);
+      else if (is_string)
+	    fprintf(vvp_out, "    %%load/stra v%p, %d;\n", sig, i_reg);
+      else
+	    fprintf(vvp_out, "    %%load/vec4a v%p, %d;\n", sig, i_reg);
+
+      if (is_real)
+	    fprintf(vvp_out, "    %%store/real v%p_0;\n", item_sig);
+      else if (is_string)
+	    fprintf(vvp_out, "    %%store/str v%p_0;\n", item_sig);
+      else
+	    fprintf(vvp_out, "    %%store/vec4 v%p_0, 0, %u;\n", item_sig, elem_wid);
+
+      if (key_is_real) draw_eval_real(pred);
+      else if (key_is_string) draw_eval_string(pred);
+      else draw_eval_vec4(pred);
+      fprintf(vvp_out, "    %%queue/append_word %u;\n",
+	      (key_is_real || key_is_string) ? 0 : val_wid);
+
+      fprintf(vvp_out, "    %%ix/add %d, 1, 0;\n", i_reg);
+      fprintf(vvp_out, "    %%jmp T_%u.%u;\n", thread_count, lab_top);
+      fprintf(vvp_out, "T_%u.%u ; fixed array with loop end\n", thread_count,
+	      lab_loop_end);
+
+      clr_word(i_reg);
+      clr_word(n_reg);
+      return 0;
+}
+
 static int eval_queue_method_find(ivl_expr_t expr)
 {
       static const struct {
