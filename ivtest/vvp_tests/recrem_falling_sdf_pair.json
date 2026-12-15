@@ -1,0 +1,13 @@
+{
+    "type": "normal",
+    "source": "recrem_falling_sdf_pair.v",
+    "iverilog-args": [
+        "-gspecify",
+        "-g2012",
+        "-s",
+        "tb"
+    ],
+    "vpi-sources": [
+        "vpi/recrem_audit.c"
+    ]
+}

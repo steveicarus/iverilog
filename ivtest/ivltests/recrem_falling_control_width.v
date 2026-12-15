@@ -14,7 +14,11 @@ module latch_cell(input en, d, rn, output reg q);
    specify
       $setuphold(negedge en &&& rn, posedge d &&& rn, 401, 1, pos_n,,, de, dd);
       $setuphold(negedge en &&& rn, negedge d &&& rn, 401, 1, neg_n,,, de, dd);
+`ifdef ANNOTATE_REMOVAL
+      $recrem(posedge rn, negedge en, 418, 13, rr_n,,, dr, de);
+`else
       $recrem(posedge rn, negedge en, 418, -357, rr_n,,, dr, de);
+`endif
       $width(negedge rn &&& select_0, 60, 0, low_0);
       $width(negedge rn &&& select_1, 60, 0, low_1);
       $width(negedge rn, 60, 0, low_all);
@@ -41,6 +45,13 @@ module tb;
 
    initial begin
       failed=0; rr_count=0; rr_at=0; zero_at=0; one_at=0; low_at=0; high_at=0;
+`ifdef ANNOTATE_REMOVAL
+`ifdef VPI_REMOVAL
+      $rrc_put("tb.u",418,-357,"real");
+`else
+      $sdf_annotate("ivltests/recrem_falling_removal.sdf",u);
+`endif
+`endif
       rn=0; en=1; d=1;
       #19644 rn=1; #356 en=0;
       #20;

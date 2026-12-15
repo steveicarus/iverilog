@@ -314,15 +314,22 @@ vvp_fun_tchk_recrem::vvp_fun_tchk_recrem(int reference_edge, int data_edge,
       assert(reference_condition_value <= 1 && data_condition_value <= 1);
 }
 
+static bool interior_shift(vvp_time64_t magnitude, vvp_time64_t companion, vvp_time64_t&shift)
+{
+      if (magnitude == UINT64_MAX || companion <= magnitude + 1) return false;
+      shift = magnitude + 1;
+      return true;
+}
+
 // After a clock shift c and a control shift a, the delivered REC/REM
 // window is (REC + c - a, REM + a - c). Choose an interior tick.
 bool vvp_fun_tchk_recrem::joint_shifts(vvp_time64_t&clock, vvp_time64_t&control) const
 {
       if (negative_recovery == negative_removal) return false;
       const vvp_time64_t magnitude = negative_recovery ? recovery_limit_ : removal_limit_;
-      if (magnitude == UINT64_MAX) return false;
-      const vvp_time64_t shift = magnitude + 1;
-      if ((negative_recovery ? removal_limit_ : recovery_limit_) <= shift) return false;
+      vvp_time64_t shift;
+      if (!interior_shift(magnitude, negative_recovery ? removal_limit_ : recovery_limit_, shift))
+            return false;
       clock = negative_recovery ? shift : 0;
       control = negative_removal ? shift : 0;
       return true;
@@ -332,6 +339,55 @@ void vvp_fun_tchk_recrem::bind_joint(vvp_time64_t clock, vvp_time64_t control)
 {
       clock_shift_ = clock;
       control_shift_ = control;
+}
+
+const char* vvp_fun_tchk_recrem::replace_limits(vvp_time64_t recovery,
+                                                vvp_time64_t removal, bool negative)
+{
+      if (negative || negative_removal) {
+            if (!startup_group) return "no compatible release transport for negative REMOVAL";
+            // A negative request is subject to the startup restriction even
+            // if its magnitude rounds to zero and only RECOVERY changes.
+            negative = negative && removal != 0;
+            vvp_time64_t shift = 0;
+            if (negative && !interior_shift(removal, recovery, shift))
+                  return "RECREM limits do not admit a positive delivered window";
+            auto&group = *startup_group;
+            auto*release = static_cast<vvp_fun_tchk_delay*>(group.release->fun);
+            if (shift != control_shift_ || recovery != recovery_limit_ || removal != removal_limit_) {
+                  if (schedule_simtime() || have_reference_ || have_data_ ||
+                      release->data_delivered_or_queued_ || group.clock->data_delivered_or_queued_ ||
+                      group.data->data_delivered_or_queued_)
+                        return "cannot change signed RECREM limits after terminal activity";
+                  // A VPI value-change callback may run before the transport receives the value.
+                  for (auto*signal : {vpi_tchk->reference_, vpi_tchk->data_, group.raw_data}) {
+                        s_vpi_value value = {};
+                        value.format = vpiScalarVal;
+                        vpi_get_value(signal, &value);
+                        if (value.value.scalar != vpiX)
+                              return "cannot change signed RECREM limits after terminal activity";
+                  }
+            }
+            if (shift != control_shift_) {
+                  if (!control_shift_ || !shift) {
+                        auto*old_source = shift ? group.raw : group.release;
+                        auto*new_source = shift ? group.release : group.raw;
+                        for (auto*width : group.widths) {
+                              vvp_net_ptr_t input(width, 0);
+                              old_source->unlink(input);
+                              new_source->link(input);
+                        }
+                        vvp_net_ptr_t input(group.check, 2);
+                        if (shift) group.release->link(input);
+                        else group.release->unlink(input);
+                  }
+                  release->shift = control_shift_ = shift;
+            }
+      }
+      recovery_limit_ = recovery;
+      removal_limit_ = removal;
+      negative_removal = negative;
+      return nullptr;
 }
 
 void vvp_fun_tchk_recrem::approximate_signed()

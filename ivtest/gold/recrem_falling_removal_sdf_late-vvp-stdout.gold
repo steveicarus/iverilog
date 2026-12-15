@@ -1,0 +1,2 @@
+SDF WARNING: ivltests/recrem_falling_removal.sdf:5: cannot establish negative REMOVAL on combined RECREM in warning_tb.u after time zero; using zero.
+PASSED

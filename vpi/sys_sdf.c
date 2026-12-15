@@ -804,6 +804,11 @@ static void sdf_tchk_limit_time(double value, vpiHandle scope, p_vpi_time time)
       time->low = ticks & 0xffffffff;
 }
 
+static PLI_UINT64 sdf_ticks(const s_vpi_time *time)
+{
+      return ((PLI_UINT64)time->high << 32) | time->low;
+}
+
 /* A single entry can match both standalone and combined checks. Report
  * each negative component once per target kind in this instance. */
 struct sdf_negative_reports {
@@ -884,6 +889,59 @@ static void sdf_tchk_info(int lineno, const char *name, const char *from, const 
       vpi_printf(" (%s in %s)\n", kind, vpi_get_str(vpiFullName, scope));
 }
 
+/* A complete RECREM can carry a signed removal. The VPI object decides
+ * whether its terminals can implement the pair. An unsigned object which
+ * declines it still follows the existing SDF zero approximation. */
+static bool sdf_put_falling_recrem(vpiHandle check, vpiHandle scope,
+                                   double recovery, double removal, int lineno,
+                                   struct sdf_negative_reports *reported)
+{
+      vpiHandle control = vpi_handle(vpiTchkRefTerm, check);
+      vpiHandle clock = vpi_handle(vpiTchkDataTerm, check);
+      if (!control || !clock || vpi_get(vpiEdge, control) != vpiPosedge ||
+          vpi_get(vpiEdge, clock) != vpiNegedge || vpi_handle(vpiCondition, control) ||
+          vpi_handle(vpiCondition, clock) || !sdf_tchk_limit_valid(-removal, scope))
+            return false;
+      s_vpi_time rec = {0}, mag = {0};
+      sdf_tchk_limit_time(recovery, scope, &rec);
+      sdf_tchk_limit_time(-removal, scope, &mag);
+      /* VVP needs one tick strictly inside the delivered window. Avoid
+       * attempting a signed write when the rounded pair cannot fit. */
+      const PLI_UINT64 rec_ticks = sdf_ticks(&rec);
+      const PLI_UINT64 rem_ticks = sdf_ticks(&mag);
+      if (!rem_ticks || rec_ticks <= rem_ticks || rec_ticks - rem_ticks == 1)
+            return false;
+
+      /* The caller has an unsigned pair. Establishing the release shift
+       * after time zero is always rejected, even if the terminals are idle. */
+      s_vpi_time now = {0};
+      now.type = vpiSimTime;
+      vpi_get_time(NULL, &now);
+      if (now.high || now.low) {
+            if (!reported->combined[1]) {
+                  vpi_printf("SDF WARNING: %s:%d: cannot establish negative REMOVAL "
+                             "on combined RECREM in %s after time zero; using zero.\n",
+                             sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
+                  reported->combined[1] = true;
+            }
+            return false;
+      }
+
+      s_vpi_time pair[2] = {{0}};
+      s_vpi_delay del = {0};
+      del.time_type = vpiScaledRealTime;
+      del.no_of_delays = 2;
+      del.da = pair;
+      pair[0].type = pair[1].type = vpiScaledRealTime;
+      pair[0].real = recovery;
+      pair[1].real = removal;
+      vpi_put_delays(check, &del);
+      vpi_get_delays(check, &del);
+      // The caller established that both old components were nonnegative.
+      // Only an accepted paired replacement can make this readback negative.
+      return pair[1].real < 0;
+}
+
 /* SDF lists asynchronous reference before clock/data for RECOVERY, REMOVAL
  * and RECREM.
  * Standard cross-mapping updates standalone checks and the corresponding
@@ -950,7 +1008,7 @@ static void sdf_recovery_removal_values_cell(int check_type, struct sdf_tchk_por
             if (target == vpiRecrem) {
                   delays.time_type = vpiSimTime;
                   vpi_get_delays(check, &delays);
-                  /* A signed static component reads as zero in unsigned ticks.
+                  /* A signed component reads as zero in unsigned ticks.
                    * Protect the bound pair before filling omitted slots. */
                   if ((!values[0].high && !values[0].low) ||
                       (!values[1].high && !values[1].low)) {
@@ -960,11 +1018,22 @@ static void sdf_recovery_removal_values_cell(int check_type, struct sdf_tchk_por
                         scaled.da = real;
                         vpi_get_delays(check, &scaled);
                         if (real[0].real < 0 || real[1].real < 0) {
-                              vpi_printf("SDF ERROR: %s:%d: cannot reannotate a statically "
-                                         "signed RECREM in %s; limits unchanged.\n",
+                              vpi_printf("SDF ERROR: %s:%d: cannot reannotate a "
+                                         "bound signed RECREM in %s; limits unchanged.\n",
                                          sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
                               continue;
                         }
+                  }
+                  if (check_type == vpiRecrem && recovery.defined && removal.defined &&
+                      recovery.value >= 0 && removal.value < 0 &&
+                      sdf_put_falling_recrem(check, scope, scaled_recovery, removal.value * scale,
+                                             lineno, &reported)) {
+                        if (sdf_flag_inform) {
+                              struct sdf_tchk_update update = {0};
+                              sdf_tchk_info(lineno, name, reference.port.string_val,
+                                            data.port.string_val, target, scope, update, NULL);
+                        }
+                        continue;
                   }
                   if (recovery.defined)
                         sdf_tchk_limit_time(scaled_recovery, scope, &values[0]);
@@ -1024,11 +1093,6 @@ void sdf_recrem_limits(struct sdf_tchk_port_s reference,
                           struct sdf_delay_s removal, int lineno)
 {
       sdf_recovery_removal_values(vpiRecrem, reference, data, recovery, removal, lineno);
-}
-
-static PLI_UINT64 sdf_ticks(const s_vpi_time *time)
-{
-      return ((PLI_UINT64)time->high << 32) | time->low;
 }
 
 /* Nonnegative pairs preserve an omitted slot in exact simulation ticks.

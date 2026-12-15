@@ -21,6 +21,7 @@
  */
 
 # include "vvp_net.h"
+# include <memory>
 # include <vector>
 
 class __vpiScope;
@@ -102,6 +103,14 @@ class vvp_fun_tchk_two_event : public vvp_net_fun_t {
       friend class __vpiTchkTwoEvent;
 };
 
+class vvp_fun_tchk_delay;
+struct falling_removal_group {
+      vvp_net_t *check, *raw, *release;
+      vvp_fun_tchk_delay *clock, *data;
+      vpiHandle raw_data;
+      std::vector<vvp_net_t*> widths;
+};
+
 /* A combined declaration is one observable timing check, with independent
  * reference/data histories and recovery/removal limits. */
 class vvp_fun_tchk_recrem : public vvp_net_fun_t {
@@ -117,9 +126,11 @@ class vvp_fun_tchk_recrem : public vvp_net_fun_t {
       bool joint_shifts(vvp_time64_t&clock, vvp_time64_t&control) const;
       void bind_joint(vvp_time64_t clock, vvp_time64_t control);
       void approximate_signed();
+      std::unique_ptr<falling_removal_group> startup_group;
 
     private:
       vvp_time64_t clock_shift_ = 0, control_shift_ = 0;
+      const char* replace_limits(vvp_time64_t recovery, vvp_time64_t removal, bool negative);
       vvp_time64_t effective_recovery() const;
       vvp_time64_t effective_removal() const;
       vvp_bit4_t previous_[2];
@@ -155,6 +166,7 @@ class vvp_fun_tchk_delay : public vvp_net_fun_t {
     private:
       vvp_net_t*output_;
       vvp_bit4_t last_raw_ = BIT4_X;
+      friend class vvp_fun_tchk_recrem;
       bool data_delivered_or_queued_ = false;
       bool transport_started_ = false;
 };

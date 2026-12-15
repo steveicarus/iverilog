@@ -248,12 +248,20 @@ These flags affect the general behavior of the compiler.
     still prevents the shift. Incompatible timing roles retain the zero
     approximation.
 
-    Scaled-real VPI reads of the bound ``$recrem`` return its signed
-    limits. Unsigned tick reads return zero for the negative component.
-    Attempting to replace this bound pair through SDF or VPI reports an
-    error and preserves the previous values. On an ordinary combined
-    object, a negative SETUP or negative RECOVERY/REMOVAL supplied by SDF
-    still receives a diagnostic and a zero approximation. Standalone checks require nonnegative
+    For an unconditional ``$recrem`` in this falling-clock group, a complete
+    SDF RECREM can replace nonnegative limits with positive recovery and
+    negative removal at simulation time zero. Name both delayed terminals
+    and annotate before driving the participating inputs. The rounded
+    window must contain an interior simulation tick. Separate RECOVERY and
+    REMOVAL records retain their per-record handling.
+
+    Scaled-real VPI reads of a bound ``$recrem`` return its signed limits.
+    Unsigned tick reads return zero for the negative component. SDF keeps
+    an already signed pair unchanged. A direct VPI write can replace a
+    pair installed at startup while the group is still idle at time zero.
+    Static signed pairs remain protected. On an ordinary combined object,
+    an unsupported negative SETUP, RECOVERY or REMOVAL supplied by SDF
+    receives a diagnostic and a zero approximation. Standalone checks require nonnegative
     HDL limits. If a negative SDF limit matches a ``$setup``, ``$hold``,
     ``$recovery`` or ``$removal`` check, the annotator reports an SDF error and
     sets the limit to zero. For WIDTH and PERIOD, it reports an SDF error
