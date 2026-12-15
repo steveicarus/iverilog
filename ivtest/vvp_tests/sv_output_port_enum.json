@@ -3,7 +3,7 @@
     "source"        : "sv_output_port_enum.v",
     "iverilog-args" : [ "-g2012" ],
     "vlog95" : {
-        "__comment" : "Packages, interfaces, and enums are not supported",
-        "type"      : "CE"
+        "__comment" : "This is not converted properly",
+        "type"      : "EF"
     }
 }

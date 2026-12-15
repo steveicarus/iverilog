@@ -1,5 +1,8 @@
 {
     "type"          : "normal",
     "source"        : "unsized_signed_in_unsigned_expr.v",
-    "iverilog-args" : [ "-gstrict-expr-width" ]
+    "iverilog-args" : [ "-gstrict-expr-width" ],
+    "vlog95" : {
+	"iverilog-args" : [ "-pallowsigned=1" ]
+    }
 }
