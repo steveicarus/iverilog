@@ -3020,6 +3020,119 @@ bool of_SORT_KEY(vthread_t thr, vvp_code_t cp)
       return true;
 }
 
+/*
+ * Array ordering methods on a fixed-size unpacked array. Vector4 arrays
+ * live in vals4; other element types use a vvp_darray storage that already
+ * implements the ordering operations for dynamic arrays. Reuse those.
+ */
+static void array_fixed_word_change(__vpiArray*arr)
+{
+      for (unsigned i = 0 ; i < arr->get_size() ; i += 1)
+	    arr->word_change(i);
+}
+
+static void array_fixed_v4_to_tmp(__vpiArray*arr, vvp_darray_vec4&tmp)
+{
+      unsigned n = arr->get_size();
+      for (unsigned i = 0 ; i < n ; i += 1)
+	    tmp.set_word(i, arr->vals4->get_word(i));
+}
+
+static void array_fixed_tmp_to_v4(__vpiArray*arr, vvp_darray_vec4&tmp)
+{
+      unsigned n = arr->get_size();
+      for (unsigned i = 0 ; i < n ; i += 1) {
+	    vvp_vector4_t word;
+	    tmp.get_word(i, word);
+	    arr->vals4->set_word(i, word);
+      }
+}
+
+bool of_ARRAY_REVERSE(vthread_t /*thr*/, vvp_code_t cp)
+{
+      __vpiArray*arr = cp->array;
+      if (arr->vals4) {
+	    unsigned n = arr->get_size();
+	    for (unsigned i = 0 ; i < n / 2 ; i += 1) {
+		  vvp_vector4_t lo = arr->vals4->get_word(i);
+		  arr->vals4->set_word(i, arr->vals4->get_word(n - 1 - i));
+		  arr->vals4->set_word(n - 1 - i, lo);
+	    }
+      } else if (arr->vals) {
+	    arr->vals->reverse_elems();
+      }
+      array_fixed_word_change(arr);
+      return true;
+}
+
+bool of_ARRAY_SHUFFLE(vthread_t /*thr*/, vvp_code_t cp)
+{
+      __vpiArray*arr = cp->array;
+      if (arr->vals4) {
+	    vvp_darray_vec4 tmp(arr->get_size(), arr->vals4->width());
+	    array_fixed_v4_to_tmp(arr, tmp);
+	    tmp.shuffle_elems();
+	    array_fixed_tmp_to_v4(arr, tmp);
+      } else if (arr->vals) {
+	    arr->vals->shuffle_elems();
+      }
+      array_fixed_word_change(arr);
+      return true;
+}
+
+bool of_ARRAY_SORT(vthread_t /*thr*/, vvp_code_t cp)
+{
+      __vpiArray*arr = cp->array;
+      unsigned flags = cp->bit_idx[0];
+      bool descending = flags & 1;
+      bool is_signed = flags & 2;
+      if (arr->vals4) {
+	    vvp_darray_vec4 tmp(arr->get_size(), arr->vals4->width());
+	    array_fixed_v4_to_tmp(arr, tmp);
+	    if (is_signed) tmp.sort_elems_signed(!descending);
+	    else tmp.sort_elems(!descending);
+	    array_fixed_tmp_to_v4(arr, tmp);
+      } else if (arr->vals) {
+	    if (is_signed) arr->vals->sort_elems_signed(!descending);
+	    else arr->vals->sort_elems(!descending);
+      }
+      array_fixed_word_change(arr);
+      return true;
+}
+
+bool of_ARRAY_SORT_KEY(vthread_t thr, vvp_code_t cp)
+{
+      vvp_object_t keys_obj;
+      thr->pop_object(keys_obj);
+      __vpiArray*arr = cp->array;
+      unsigned flags = cp->bit_idx[0];
+      bool descending = flags & 1;
+
+      if (arr->vals4) {
+	    vvp_darray_vec4 tmp(arr->get_size(), arr->vals4->width());
+	    array_fixed_v4_to_tmp(arr, tmp);
+	    if (vvp_queue_vec4*vkeys = keys_obj.peek<vvp_queue_vec4>())
+		  vkeys->sort_values(tmp, descending, flags & 2);
+	    else if (vvp_queue_real*rkeys = keys_obj.peek<vvp_queue_real>())
+		  rkeys->sort_values(tmp, descending);
+	    else if (vvp_queue_string*skeys = keys_obj.peek<vvp_queue_string>())
+		  skeys->sort_values(tmp, descending);
+	    else assert(0);
+	    array_fixed_tmp_to_v4(arr, tmp);
+      } else if (arr->vals) {
+	    vvp_darray*values = arr->vals;
+	    if (vvp_queue_vec4*vkeys = keys_obj.peek<vvp_queue_vec4>())
+		  vkeys->sort_values(*values, descending, flags & 2);
+	    else if (vvp_queue_real*rkeys = keys_obj.peek<vvp_queue_real>())
+		  rkeys->sort_values(*values, descending);
+	    else if (vvp_queue_string*skeys = keys_obj.peek<vvp_queue_string>())
+		  skeys->sort_values(*values, descending);
+	    else assert(0);
+      }
+      array_fixed_word_change(arr);
+      return true;
+}
+
 /* %sort/obj — ascending sort */
 bool of_SORT_OBJ(vthread_t /*thr*/, vvp_code_t cp)
 {

@@ -2064,6 +2064,53 @@ static int show_array_order_method(ivl_statement_t net, const char*descr,
       return 0;
 }
 
+/*
+ * Array ordering methods on a fixed-size unpacked array: reverse, shuffle,
+ * and sort/rsort with or without a with clause. The array word access uses
+ * the same %...a opcodes as ordinary indexing.
+ */
+static int show_fixed_array_order_method(ivl_statement_t net, const char*stmt_name)
+{
+      show_stmt_file_line(net, "fixed-size array ordering method");
+
+      unsigned parm_count = ivl_stmt_parm_count(net);
+      if (parm_count < 1) return 1;
+      ivl_expr_t parm = ivl_stmt_parm(net, 0);
+      if (ivl_expr_type(parm) != IVL_EX_ARRAY) return 1;
+      ivl_signal_t sig = ivl_expr_signal(parm);
+
+      if (parm_count == 3) {
+	    if (strcmp(stmt_name,"$ivl_array_method$sort") != 0 &&
+		strcmp(stmt_name,"$ivl_array_method$rsort") != 0)
+		  return 1;
+	    unsigned flags = strcmp(stmt_name,"$ivl_array_method$rsort") == 0 ? 1 : 0;
+	    if (ivl_expr_signed(ivl_stmt_parm(net, 1))) flags |= 2;
+	    if (draw_fixed_array_sort_keys(net)) return 1;
+	    fprintf(vvp_out, "    %%array/sort/key v%p, %u;\n", sig, flags);
+	    return 0;
+      }
+      if (parm_count != 1) return 1;
+
+      if (strcmp(stmt_name,"$ivl_array_method$reverse") == 0) {
+	    fprintf(vvp_out, "    %%array/reverse v%p;\n", sig);
+	    return 0;
+      }
+      if (strcmp(stmt_name,"$ivl_array_method$shuffle") == 0) {
+	    fprintf(vvp_out, "    %%array/shuffle v%p;\n", sig);
+	    return 0;
+      }
+
+      int is_signed = 0;
+      ivl_type_t elem = ivl_signal_net_type(sig);
+      if (elem && (ivl_type_base(elem) == IVL_VT_LOGIC ||
+		   ivl_type_base(elem) == IVL_VT_BOOL))
+	    is_signed = ivl_type_signed(elem) ? 1 : 0;
+      unsigned flags = (strcmp(stmt_name,"$ivl_array_method$rsort") == 0 ? 1 : 0)
+	    | (is_signed ? 2 : 0);
+      fprintf(vvp_out, "    %%array/sort v%p, %u;\n", sig, flags);
+      return 0;
+}
+
 static int show_insert_method(ivl_statement_t net)
 {
       show_stmt_file_line(net, "queue: insert");
@@ -2444,6 +2491,12 @@ static int show_system_task_call(ivl_statement_t net)
       if (strcmp(stmt_name,"$ivl_darray_method$shuffle") == 0)
 	    return show_array_order_method(net, "shuffle dynamic array or queue",
 					   "%shuffle/obj", "%shuffle/prop/obj");
+
+      if (strcmp(stmt_name,"$ivl_array_method$reverse") == 0 ||
+	  strcmp(stmt_name,"$ivl_array_method$sort") == 0 ||
+	  strcmp(stmt_name,"$ivl_array_method$rsort") == 0 ||
+	  strcmp(stmt_name,"$ivl_array_method$shuffle") == 0)
+	    return show_fixed_array_order_method(net, stmt_name);
 
       if (strcmp(stmt_name,"$ivl_queue_method$insert") == 0)
 	    return show_insert_method(net);

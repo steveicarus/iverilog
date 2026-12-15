@@ -4143,16 +4143,34 @@ NetProc* PCallTask::elaborate_sort_with_(Design*des, NetScope*scope) const
 
       pform_scoped_name_t object_path = path_;
       object_path.name.pop_back();
-      PEIdent object(object_path);
-      object.set_line(*this);
-      NetExpr::Ptr array(elab_and_eval(des, scope, &object, -1));
+      NetExpr::Ptr array;
+      {
+	    symbol_search_results sr;
+	    symbol_search(this, des, scope, object_path, lexical_pos(), &sr);
+	    if (sr.net && sr.net->type() == NetNet::REG
+		&& dynamic_cast<const netuarray_t*>(sr.net->array_type()))
+		  array.reset(new NetESignal(sr.net, nullptr));
+      }
+      if (!array) {
+	    PEIdent object(object_path);
+	    object.set_line(*this);
+	    array.reset(elab_and_eval(des, scope, &object, -1));
+      }
       if (!array) return nullptr;
 
       const auto*type = dynamic_cast<const netdarray_t*>(array->net_type());
+      const auto*utype = dynamic_cast<const netuarray_t*>(array->net_type());
       const auto*prop = dynamic_cast<NetEProperty*>(array.get());
-      if (!type || !(dynamic_cast<NetESignal*>(array.get()) || prop)) {
+      if ((!type && !utype) || (utype && !dynamic_cast<NetESignal*>(array.get())) ||
+	  (type && !(dynamic_cast<NetESignal*>(array.get()) || prop))) {
 	    cerr << get_fileline() << ": error: " << method
 		 << " with requires a queue or dynamic array variable." << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
+      if (utype && utype->static_dimensions().size() != 1) {
+	    cerr << get_fileline() << ": sorry: " << method
+		 << " with on a multidimensional array." << endl;
 	    des->errors += 1;
 	    return nullptr;
       }
@@ -4163,7 +4181,7 @@ NetProc* PCallTask::elaborate_sort_with_(Design*des, NetScope*scope) const
 	    return nullptr;
       }
 
-      ivl_type_t element = type->element_type();
+      ivl_type_t element = type ? type->element_type() : utype->element_type();
       ivl_variable_type_t element_type = element->base_type();
       if (element_type != IVL_VT_REAL && element_type != IVL_VT_STRING &&
 	  (!element->packed() || !type_is_vectorable(element_type))) {
@@ -4188,8 +4206,13 @@ NetProc* PCallTask::elaborate_sort_with_(Design*des, NetScope*scope) const
 	    return nullptr;
       }
 
-      const char*name = method == "sort" ? "$ivl_darray_method$sort"
-					 : "$ivl_darray_method$rsort";
+      const char*name;
+      if (type)
+	    name = method == "sort" ? "$ivl_darray_method$sort"
+				    : "$ivl_darray_method$rsort";
+      else
+	    name = method == "sort" ? "$ivl_array_method$sort"
+				    : "$ivl_array_method$rsort";
       NetSTask*sys = new NetSTask(name, IVL_SFUNC_AS_TASK_IGNORE,
 				  {array.release(), key.release(), new NetESignal(item)});
       sys->set_line(*this);
@@ -5031,6 +5054,23 @@ NetProc* PCallTask::elaborate_method_(Design*des, NetScope*scope,
 		  return elaborate_sys_task_method_(des, scope, net, method_name,
 						    "$ivl_darray_method$shuffle",
 						    parm_names);
+	    }
+      }
+
+	/* Array ordering methods for fixed-size unpacked arrays. */
+      if (const netuarray_t*utype = dynamic_cast<const netuarray_t*>(net->array_type())) {
+	    if (net->type() == NetNet::REG && utype->static_dimensions().size() == 1) {
+		  const char*name = nullptr;
+		  if (method_name == "reverse") name = "$ivl_array_method$reverse";
+		  else if (method_name == "sort") name = "$ivl_array_method$sort";
+		  else if (method_name == "rsort") name = "$ivl_array_method$rsort";
+		  else if (method_name == "shuffle") name = "$ivl_array_method$shuffle";
+		  if (name) {
+			NetSTask*sys = new NetSTask(name, IVL_SFUNC_AS_TASK_IGNORE,
+						    {new NetESignal(net, nullptr)});
+			sys->set_line(*this);
+			return sys;
+		  }
 	    }
       }
 
