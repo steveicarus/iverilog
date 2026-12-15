@@ -1,0 +1,2 @@
+ivltests/sv_vif_handle_path_fail.v:22: error: Local property vif is not accessible in this context. (scope=test)
+1 error(s) during elaboration.
