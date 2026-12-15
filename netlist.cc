@@ -2515,16 +2515,19 @@ NetETernary::~NetETernary() = default;
 
 const netenum_t* NetETernary::enumeration() const
 {
-	// If the condition can evaluate to an ambiguous value,
-	// the result may be blended, and so is not guaranteed
-	// to be a valid enumeration value.
-      if (cond_->expr_type() != IVL_VT_BOOL)
+      const netenum_t*enum_type = true_val_->enumeration();
+      if (enum_type == 0 || enum_type != false_val_->enumeration())
 	    return 0;
 
-      if (true_val_->enumeration() != false_val_->enumeration())
+	// If the condition can evaluate to an ambiguous value, the
+	// result may be blended. A blended value is only acceptable
+	// if the enumeration has a 4-state base type, which can
+	// already hold x and z bits.
+      if (cond_->expr_type() != IVL_VT_BOOL
+	  && enum_type->base_type() != IVL_VT_LOGIC)
 	    return 0;
 
-      return true_val_->enumeration();
+      return enum_type;
 }
 
 const NetExpr* NetETernary::cond_expr() const
