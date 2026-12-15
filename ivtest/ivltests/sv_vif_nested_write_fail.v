@@ -1,5 +1,5 @@
-// Check that writing a member of a virtual interface through a nested class
-// property gives a sorry.
+// Check that writing a member of a virtual interface through an element of
+// an array of class objects gives a sorry.
 interface bus_if #(parameter W = 8);
   logic [W-1:0] data;
   event ev;
@@ -11,9 +11,9 @@ class cfg_c;
 endclass
 
 class drv_c;
-  cfg_c c;
+  cfg_c c[2];
   task run();
-    c.vif.data = 1;
+    c[0].vif.data = 1;
   endtask
 endclass
 

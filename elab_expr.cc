@@ -4470,34 +4470,53 @@ bool PEIdent::elaborate_vif_member(Design*des, NetScope*scope,
       ivl_type_t type = sr.type;
       NetNet*net = sr.net;
       int pidx = -1;
-      size_t tail_size = 1;
-      if (const netclass_t*class_type = dynamic_cast<const netclass_t*>(type)) {
-	    if (sr.path_tail.size() < 2)
+	// The handle can be reached through a chain of class properties,
+	// such as cfg.vif.data. Each property but the last is the object
+	// of the next one. The last is the handle, the property pidx of
+	// obj, or of net if obj is nil. A static property starts the
+	// chain again at its own variable.
+      NetExpr::Ptr obj;
+      auto cur = sr.path_tail.begin();
+      while (const netclass_t*class_type = dynamic_cast<const netclass_t*>(type)) {
+	    if (std::next(cur) == sr.path_tail.end())
 		  return false;
-	    tail_size = 2;
-	    perm_string prop_name = sr.path_tail.front().name;
-	    pidx = class_type->property_idx_from_name(prop_name);
-	    if (pidx < 0)
+	    perm_string prop_name = cur->name;
+	    int next_pidx = class_type->property_idx_from_name(prop_name);
+	    if (next_pidx < 0)
 		  return false;
-	    type = class_type->get_prop_type(pidx);
-	    if (class_type->get_prop_qual(pidx).test_static()) {
-		  net = class_type->find_static_property(prop_name);
-		  pidx = -1;
-	    }
-	    if (dynamic_cast<const netvirtual_interface_t*>(type)
-		&& !sr.path_tail.front().index.empty()) {
+	    ivl_type_t prop_type = class_type->get_prop_type(next_pidx);
+	    if (dynamic_cast<const netvirtual_interface_t*>(prop_type)
+		&& !cur->index.empty()) {
 		  cerr << get_fileline() << ": sorry: Arrays of virtual"
 		       << " interfaces in a class are not supported." << endl;
 		  des->errors += 1;
 		  return true;
 	    }
+	      // Only a whole class property selects the next object.
+	    if (dynamic_cast<const netclass_t*>(prop_type)
+		&& !cur->index.empty())
+		  return false;
+	    if (pidx >= 0) {
+		  NetExpr*tmp = obj ? new NetEProperty(obj.release(), pidx)
+				    : new NetEProperty(net, pidx);
+		  tmp->set_line(*this);
+		  obj.reset(tmp);
+	    }
+	    pidx = next_pidx;
+	    type = prop_type;
+	    if (class_type->get_prop_qual(pidx).test_static()) {
+		  net = class_type->find_static_property(prop_name);
+		  obj.reset();
+		  pidx = -1;
+	    }
+	    ++cur;
       }
 
       const netvirtual_interface_t*vif = dynamic_cast<const netvirtual_interface_t*>(type);
       if (!vif)
 	    return false;
 
-      if (sr.path_tail.size() != tail_size) {
+      if (std::next(cur) != sr.path_tail.end()) {
 	    cerr << get_fileline() << ": sorry: Only a variable, net or named"
 		 << " event of the interface itself can be accessed through a"
 		 << " virtual interface (" << path_ << ")." << endl;
@@ -4505,7 +4524,7 @@ bool PEIdent::elaborate_vif_member(Design*des, NetScope*scope,
 	    return true;
       }
 
-      const name_component_t&comp = sr.path_tail.back();
+      const name_component_t&comp = *cur;
       if (!vif->instance()) {
 	    cerr << get_fileline() << ": sorry: Interface " << vif->name()
 		 << " has no instance with the default parameter values, so"
@@ -4592,6 +4611,8 @@ bool PEIdent::elaborate_vif_member(Design*des, NetScope*scope,
 
       if (handle)
 	    ;
+      else if (pidx >= 0 && obj)
+	    handle = new NetEProperty(obj.release(), pidx);
       else if (pidx >= 0)
 	    handle = new NetEProperty(net, pidx);
       else if (word)

@@ -1897,7 +1897,11 @@ void NetENull::dump(ostream&o) const
 
 void NetEProperty::dump(ostream&o) const
 {
-      o << net_->name() << ".<" << pidx_ << ">";
+      if (base_)
+	    o << "(" << *base_ << ")";
+      else
+	    o << net_->name();
+      o << ".<" << pidx_ << ">";
       if (index_)
 	    o << "[" << *index_ << "]";
 }

@@ -302,7 +302,11 @@ static int eval_object_property(ivl_expr_t expr)
 	    draw_eval_expr_into_integer(idx_expr, idx);
       }
 
-      fprintf(vvp_out, "    %%load/obj v%p_0;\n", sig);
+	/* In a nested path the object is given by an expression. */
+      if (sig)
+	    fprintf(vvp_out, "    %%load/obj v%p_0;\n", sig);
+      else
+	    draw_eval_object(ivl_expr_oper2(expr));
       fprintf(vvp_out, "    %%prop/obj %u, %d; eval_object_property\n", pidx, idx);
       fprintf(vvp_out, "    %%pop/obj 1, 1;\n");
 
