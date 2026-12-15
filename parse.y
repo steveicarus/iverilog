@@ -401,6 +401,15 @@ static void append_hierarchy_identifier_component(
       if (components)
 	    validate_hierarchy_index_components(*components);
 
+      if (preserve_specify_inputs && !path.empty()) {
+            for (auto scope = pform_peek_scope(); scope;
+                 scope = scope->parent_scope()) {
+                  if (auto mod = dynamic_cast<Module*>(scope)) {
+                        mod->has_hierarchical_name = true;
+                        break;
+                  }
+            }
+      }
       append_identifier_component(path, name, components);
 }
 

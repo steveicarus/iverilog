@@ -26,12 +26,7 @@ initial begin C=0;D=0;E=0;F=1'bx;
  #10 D=1; #15 C=1; #5 D=0; #30 C=0;
 end
 initial begin #1;
-`ifdef VLOG95_SDF
-// Tied input ports specialize the translated module names.
-$sdf_annotate("ivltests/setuphold_sdf_cond_select_vlog95.sdf",tb);
-`else
 $sdf_annotate("ivltests/setuphold_sdf_cond_select.sdf",tb);
-`endif
 $shc_population("tb.u",9);
 $shc_watch("tb.u", "setuphold", "C", "posedge", "D", "any", 20, 20, 8, 8, "nrb", 1'b0, 2, 115, 120);
 $shc_watch("tb.u", "setuphold", "C", "posedge", "D", "any", 12, 12, 4, 4, "nr1", 1'b0, 0);

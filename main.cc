@@ -216,6 +216,7 @@ bool disable_virtual_pins = false;
 unsigned long array_size_limit = 16777216;  // Minimum required by IEEE-1364?
 unsigned recursive_mod_limit = 10;
 bool disable_concatz_generation = false;
+bool preserve_specify_inputs = false;
 
 /*
  * Verbose messages enabled.
@@ -1179,6 +1180,9 @@ int main(int argc, char*argv[])
 
       flag_tmp = flags["DISABLE_CONCATZ_GENERATION"];
       if (flag_tmp) disable_concatz_generation = strcmp(flag_tmp,"true")==0;
+
+      flag_tmp = flags["PRESERVE_SPECIFY_INPUTS"];
+      if (flag_tmp) preserve_specify_inputs = strcmp(flag_tmp,"true")==0;
 
 	/* Parse the input. Make the pform. */
       int rc = 0;

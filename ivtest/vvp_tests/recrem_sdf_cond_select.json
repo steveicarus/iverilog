@@ -10,10 +10,5 @@
     ],
     "vpi-sources": [
         "vpi/recrem_sdf_cond_audit.c"
-    ],
-    "vlog95": {
-        "iverilog-args": [
-            "-DVLOG95_SDF"
-        ]
-    }
+    ]
 }
