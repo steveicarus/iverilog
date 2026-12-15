@@ -462,6 +462,16 @@ void netclass_t::elaborate_sig(Design*des, PClass*p_class)
 		  des->errors += 1;
 	    }
 
+	    const netdarray_t*use_darray = dynamic_cast<const netdarray_t*>(use_type);
+	    if (use_darray && !cur->second.qual.test_static() &&
+		dynamic_cast<const netclass_t*>(use_darray->element_type())) {
+		  cerr << cur->second.get_fileline() << ": sorry: "
+		       << "Class property " << cur->first << ": dynamic arrays "
+		       << "and queues of class handles are only supported "
+		       << "as variables and static properties for now." << endl;
+		  des->errors += 1;
+	    }
+
 	    set_property(cur->first, cur->second.qual, use_type);
 
 	    if (! cur->second.qual.test_static())
