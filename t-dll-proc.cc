@@ -207,7 +207,9 @@ bool dll_target::make_single_lval_(const LineInfo*li, struct ivl_lval_s*cur, con
       if (asn->word()) {
 	    assert(expr_ == 0);
 	    asn->word()->expr_scan(this);
-	    cur->type_ = IVL_LVAL_ARR;
+	      // A nested l-value keeps its type: its union holds the nest.
+	    if (cur->type_ != IVL_LVAL_LVAL)
+		  cur->type_ = IVL_LVAL_ARR;
 	    cur->idx = expr_;
 	    expr_ = 0;
       }
