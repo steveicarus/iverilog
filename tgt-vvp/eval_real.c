@@ -271,7 +271,7 @@ static void draw_select_real(ivl_expr_t expr)
 	/* Class property that is a queue or dynamic array: c.q[idx] */
       if (ivl_expr_type(sube) == IVL_EX_PROPERTY) {
 	    draw_eval_expr_into_integer(shift, 3);
-	    fprintf(vvp_out, "    %%load/obj v%p_0;\n", ivl_expr_signal(sube));
+	    draw_property_object_base(sube);
 	    assert(ivl_expr_property_idx(sube) >= 0);
 	    fprintf(vvp_out, "    %%load/prop/dar/r %d;\n",
 	            ivl_expr_property_idx(sube));
@@ -299,9 +299,8 @@ static void real_ex_pop(ivl_expr_t expr)
 
       arg = ivl_expr_parm(expr, 0);
       if (ivl_expr_type(arg) == IVL_EX_PROPERTY) {
-	    ivl_signal_t clas = ivl_expr_signal(arg);
 	    unsigned pidx = ivl_expr_property_idx(arg);
-	    fprintf(vvp_out, "    %%load/obj v%p_0;\n", clas);
+	    draw_property_object_base(arg);
 	    fprintf(vvp_out, "    %%qpop/prop/%s/r %u;\n", fb, pidx);
 	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
 	    return;
@@ -327,9 +326,8 @@ static void draw_sfunc_real(ivl_expr_t expr)
 	                            ? "product"
 	                            : "sum";
 	    if (ivl_expr_type(arg) == IVL_EX_PROPERTY) {
-		  ivl_signal_t clas = ivl_expr_signal(arg);
 		  unsigned pidx = ivl_expr_property_idx(arg);
-		  fprintf(vvp_out, "    %%load/obj v%p_0;\n", clas);
+		  draw_property_object_base(arg);
 		  fprintf(vvp_out, "    %%prop/obj %u, 0;\n", pidx);
 		  fprintf(vvp_out, "    %%pop/obj 1, 1;\n");
 		  fprintf(vvp_out, "    %%uparr/%s/obj/r;\n", op);

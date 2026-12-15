@@ -286,9 +286,32 @@ static int eval_object_null(ivl_expr_t ex)
       return 0;
 }
 
+/*
+ * Push the object that holds the property prop: the class variable, or
+ * in a nested path (a.b.c) the value of the base expression.
+ */
+void draw_property_object_base(ivl_expr_t prop)
+{
+      ivl_signal_t sig = ivl_expr_signal(prop);
+      if (sig)
+	    fprintf(vvp_out, "    %%load/obj v%p_0;\n", sig);
+      else
+	    vvp_errors += draw_eval_object(ivl_expr_oper2(prop));
+}
+
+/*
+ * The class type of the object that holds the property prop.
+ */
+ivl_type_t property_object_type(ivl_expr_t prop)
+{
+      ivl_signal_t sig = ivl_expr_signal(prop);
+      if (sig)
+	    return ivl_signal_net_type(sig);
+      return ivl_expr_net_type(ivl_expr_oper2(prop));
+}
+
 static int eval_object_property(ivl_expr_t expr)
 {
-      ivl_signal_t sig = ivl_expr_signal(expr);
       unsigned pidx = ivl_expr_property_idx(expr);
 
       int idx = 0;
@@ -302,11 +325,7 @@ static int eval_object_property(ivl_expr_t expr)
 	    draw_eval_expr_into_integer(idx_expr, idx);
       }
 
-	/* In a nested path the object is given by an expression. */
-      if (sig)
-	    fprintf(vvp_out, "    %%load/obj v%p_0;\n", sig);
-      else
-	    draw_eval_object(ivl_expr_oper2(expr));
+      draw_property_object_base(expr);
       fprintf(vvp_out, "    %%prop/obj %u, %d; eval_object_property\n", pidx, idx);
       fprintf(vvp_out, "    %%pop/obj 1, 1;\n");
 
@@ -364,9 +383,8 @@ static unsigned queue_unique_src_elem_wid(ivl_expr_t arg)
 {
       ivl_type_t src_q = 0;
       if (ivl_expr_type(arg) == IVL_EX_PROPERTY) {
-	    ivl_signal_t cl = ivl_expr_signal(arg);
 	    unsigned pidx = ivl_expr_property_idx(arg);
-	    src_q = ivl_type_prop_type(ivl_signal_net_type(cl), pidx);
+	    src_q = ivl_type_prop_type(property_object_type(arg), pidx);
       } else if (ivl_expr_type(arg) == IVL_EX_SIGNAL) {
 	    src_q = ivl_signal_net_type(ivl_expr_signal(arg));
       } else {
@@ -384,9 +402,8 @@ static int queue_arg_element_signed(ivl_expr_t arg)
 {
       ivl_type_t src_q = 0;
       if (ivl_expr_type(arg) == IVL_EX_PROPERTY) {
-	    ivl_signal_t cl = ivl_expr_signal(arg);
 	    unsigned pidx = ivl_expr_property_idx(arg);
-	    src_q = ivl_type_prop_type(ivl_signal_net_type(cl), pidx);
+	    src_q = ivl_type_prop_type(property_object_type(arg), pidx);
       } else if (ivl_expr_type(arg) == IVL_EX_SIGNAL) {
 	    src_q = ivl_signal_net_type(ivl_expr_signal(arg));
       } else {
@@ -415,9 +432,8 @@ static int emit_queue_locator_opcode(ivl_expr_t arg, unsigned elem_wid,
 				     const char* op_v, const char* op_prop_v)
 {
       if (ivl_expr_type(arg) == IVL_EX_PROPERTY) {
-	    ivl_signal_t cl = ivl_expr_signal(arg);
 	    unsigned pidx = ivl_expr_property_idx(arg);
-	    fprintf(vvp_out, "    %%load/obj v%p_0;\n", cl);
+	    draw_property_object_base(arg);
 	    fprintf(vvp_out, "    %s %u, %u;\n", op_prop_v, pidx, elem_wid);
 	    fprintf(vvp_out, "    %%pop/obj 1, 1;\n");
       } else {
@@ -777,9 +793,8 @@ static int eval_queue_with(enum queue_locator_with_mode_e mode,
       unsigned match_lab = multi ? lab_nom : stop_lab;
 
       if (is_prop) {
-	    ivl_signal_t cl = ivl_expr_signal(qarg);
 	    unsigned pidx = ivl_expr_property_idx(qarg);
-	    fprintf(vvp_out, "    %%load/obj v%p_0;\n", cl);
+	    draw_property_object_base(qarg);
 	    fprintf(vvp_out, "    %%prop/queue/size %u;\n", pidx);
 	    fprintf(vvp_out, "    %%ix/vec4/s %d;\n", n_reg);
 	    if (multi) {

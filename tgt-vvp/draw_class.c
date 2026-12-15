@@ -119,7 +119,7 @@ int draw_class_cast(ivl_expr_t dest, ivl_expr_t src,
 	/* A property is stored through the object that holds it, so
 	   that object goes on the stack below the new value. */
       if (is_prop)
-	    fprintf(vvp_out, "    %%load/obj v%p_0;\n", ivl_expr_signal(dest));
+	    draw_property_object_base(dest);
 
       errors = draw_eval_object(src);
 
