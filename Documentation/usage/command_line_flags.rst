@@ -93,8 +93,11 @@ These flags affect the general behavior of the compiler.
   * specify/no-specify
 
     Enable or disable support for specify block timing controls. When
-    disabled, specify blocks are parsed but ignored. When enabled, specify
-    blocks cause timing path and timing checks to be active.
+    disabled, specify blocks are parsed but ignored, except that the delayed
+    terminals of ``$setuphold`` and ``$recrem`` are still connected to their
+    reference and data signals. A constant bit-select delayed terminal is
+    connected to just that bit. When enabled, specify blocks cause timing
+    path and timing checks to be active.
 
     The VVP target implements ``$width`` checks on local scalar
     ``posedge`` or ``negedge`` references. Limits and optional thresholds must
