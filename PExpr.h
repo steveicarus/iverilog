@@ -1179,6 +1179,11 @@ class PECallFunction : public PExpr {
       PExpr* chain_prefix_ = nullptr;
       PExpr* with_expr_ = nullptr;
 
+	// Reuse the iterator scope during sizing and elaboration of this call.
+      mutable NetNet* fixed_item_ = nullptr;
+      mutable NetNet* fixed_index_ = nullptr;
+      void prepare_fixed_iterator_(NetScope*scope, ivl_type_t element) const;
+
         // For system functions.
       bool is_overridden_;
 

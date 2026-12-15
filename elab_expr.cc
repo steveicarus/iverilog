@@ -104,6 +104,48 @@ NetNet* make_array_method_iterator(NetScope*scope, const LineInfo&loc,
       return item;
 }
 
+static NetNet* make_fixed_array_iterator(NetScope*scope, const LineInfo&loc,
+					 ivl_type_t element_type, NetNet*&index_net)
+{
+      NetNet*item = make_array_method_iterator(scope, loc, element_type,
+					       perm_string::literal("item"));
+      index_net = new NetNet(item->scope(), perm_string::literal("$ivl_array_index"),
+			     NetNet::REG, &netvector_t::atom2s32);
+      index_net->set_line(loc);
+      index_net->local_flag(true);
+      return item;
+}
+
+static NetNet* fixed_array_index(const symbol_search_results&sr)
+{
+      if (!sr.net || !sr.net->local_flag() || sr.net->name() != "item" ||
+	  sr.path_tail.size() != 1 || sr.path_tail.front().name != "index" ||
+	  !sr.path_head.back().index.empty())
+	    return nullptr;
+      return sr.net->scope()->find_signal(perm_string::literal("$ivl_array_index"));
+}
+
+static bool lookup_ident(const PEIdent*id, Design*des, NetScope*scope,
+			 symbol_search_results&sr)
+{
+      const auto&path = id->path();
+      bool found = symbol_search(id, des, scope, path, id->lexical_pos(), &sr);
+      if (path.size() == 0 || path.back().name != "index") return found;
+
+	// Keep bare index as a fallback only when no user declaration is visible.
+      NetNet*idx = fixed_array_index(sr);
+      if (!found && path.size() == 1 && !path.is_scoped())
+	    idx = scope->find_signal(perm_string::literal("$ivl_array_index"));
+      if (!idx) return found;
+
+      sr.net = idx;
+      sr.scope = idx->scope();
+      sr.type = idx->net_type();
+      sr.path_head = path.name;
+      sr.path_tail.clear();
+      return true;
+}
+
 /* Elaborate `with (expr)` for array locator methods: implicit item/index nets. */
 static NetExpr* elab_queue_locator_with_predicate(
     Design* des, NetScope* scope, const LineInfo& loc,
@@ -2708,12 +2750,87 @@ static NetFuncDef* find_function_definition(Design*des, NetScope*,
       return 0;
 }
 
-unsigned PECallFunction::test_width_method_(Design*, NetScope*,
+/* A one-dimensional fixed-size unpacked array variable. */
+static const netuarray_t* fixed_array_method_receiver(const symbol_search_results&sr)
+{
+      if (!sr.net || sr.net->type() != NetNet::REG ||
+	  sr.path_tail.size() != 1 || sr.path_head.empty() ||
+	  !sr.path_head.back().index.empty() ||
+	  !is_array_reduction_method(sr.path_tail.front().name))
+	    return nullptr;
+
+      const netuarray_t*utype =
+	    dynamic_cast<const netuarray_t*>(sr.net->array_type());
+      if (!utype || utype->static_dimensions().size() != 1) return nullptr;
+      return utype;
+}
+
+void PECallFunction::prepare_fixed_iterator_(NetScope*scope, ivl_type_t element) const
+{
+      if (!fixed_item_ || fixed_item_->scope()->parent() != scope)
+	    fixed_item_ = make_fixed_array_iterator(scope, *this, element, fixed_index_);
+}
+
+static NetExpr* elab_fixed_array_reduction(Design*des, const LineInfo&loc,
+					   perm_string method, NetNet*net,
+					   ivl_type_t element, PExpr*with_expr = nullptr,
+					   NetNet*item = nullptr, NetNet*index = nullptr)
+{
+      if (!method_supports_integral(element) && !method_supports_real(element)) {
+	    cerr << loc.get_fileline() << ": error: " << method
+		 << "() reduction does not support this element type." << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
+
+      unique_ptr<NetExpr> value;
+      if (with_expr) {
+	      // The with expression determines the reduction type independently.
+	    value.reset(elab_and_eval(des, item->scope(), with_expr, -1));
+	    if (!value) return nullptr;
+      }
+      ivl_variable_type_t type = value ? value->expr_type() : element->base_type();
+      if (!type_is_vectorable(type) &&
+	  !(type == IVL_VT_REAL && (method == "sum" || method == "product"))) {
+	    cerr << loc.get_fileline() << ": error: " << method
+		 << "() reduction is not defined for " << type << "." << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
+
+      char name[64];
+      snprintf(name, sizeof name, "$ivl_array_method$%s%s", method.str(),
+	       value ? "_with" : "");
+      NetESFunc*result;
+      if (value) {
+	    result = new NetESFunc(name, type, value->expr_width(), 4);
+	    result->cast_signed(value->has_sign());
+	    result->parm(1, value.release());
+	    result->parm(2, new NetESignal(item));
+	    result->parm(3, new NetESignal(index));
+      } else {
+	    result = new NetESFunc(name, element, 1);
+      }
+      result->set_line(loc);
+      NetESignal*array = new NetESignal(net, nullptr);
+      array->set_line(loc);
+      result->parm(0, array);
+      return result;
+}
+
+unsigned PECallFunction::test_width_method_(Design*des, NetScope*scope,
 					    const symbol_search_results&search_results,
 					    width_mode_t&)
 {
       if (!gn_system_verilog())
 	    return 0;
+
+      if (NetNet*idx = fixed_array_index(search_results)) {
+	    expr_type_ = idx->data_type();
+	    expr_width_ = min_width_ = idx->vector_width();
+	    signed_flag_ = idx->get_signed();
+	    return expr_width_;
+      }
 
       if (debug_elaborate) {
 	    cerr << get_fileline() << ": PECallFunction::test_width_method_: "
@@ -2800,6 +2917,25 @@ unsigned PECallFunction::test_width_method_(Design*, NetScope*,
 
       ivl_assert(*this, search_results.path_tail.size() == 1);
       perm_string method_name = search_results.path_tail.back().name;
+
+      if (const netuarray_t*utype = fixed_array_method_receiver(search_results)) {
+	    ivl_type_t element = utype->element_type();
+	    if (with_expr_ && (method_supports_integral(element) ||
+			       method_supports_real(element))) {
+		  prepare_fixed_iterator_(scope, element);
+		  width_mode_t mode = SIZED;
+		  with_expr_->test_width(des, fixed_item_->scope(), mode);
+		  expr_type_ = with_expr_->expr_type();
+		  expr_width_ = with_expr_->expr_width();
+		  signed_flag_ = with_expr_->has_sign();
+	    } else {
+		  expr_type_ = element->base_type();
+		  expr_width_ = ivl_type_packed_width(element);
+		  signed_flag_ = element->get_signed();
+	    }
+	    min_width_ = expr_width_;
+	    return expr_width_;
+      }
 
 	// Set the return value for a parameter or variable string method.
       if ((search_results.par_val && (search_results.par_val->expr_type() == IVL_VT_STRING)) ||
@@ -5521,6 +5657,19 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
 	    return 0;
       }
 
+      if (NetNet*idx = fixed_array_index(search_results)) {
+	    if (with_expr_ || parms_.size() > 1) return nullptr;
+	    if (!parms_.empty() && parms_[0].parm) {
+		  unique_ptr<NetExpr> dim(elab_and_eval(des, scope, parms_[0].parm, -1, true));
+		  long value;
+		  if (!dim || !eval_as_long(value, dim.get()) || value != 1)
+			return nullptr;
+	    }
+	    NetESignal*res = new NetESignal(idx);
+	    res->set_line(*this);
+	    return res;
+      }
+
 	// e.g. c.q.size() — path_tail is {q, size}; q is a queue-typed property
       if (search_results.path_tail.size() == 2) {
 	    const netclass_t*cls = dynamic_cast<const netclass_t*>(search_results.type);
@@ -5655,6 +5804,22 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
 	    return elaborate_expr_method_par_(des, scope, search_results);
       }
 
+      if (const netuarray_t*utype = fixed_array_method_receiver(search_results)) {
+	    perm_string method = search_results.path_tail.front().name;
+	    if (!parms_.empty()) {
+		  cerr << get_fileline() << ": error: " << method
+		       << "() method takes no arguments" << endl;
+		  des->errors += 1;
+		  return nullptr;
+	    }
+	    ivl_type_t element = utype->element_type();
+	    if (with_expr_ && (method_supports_integral(element) ||
+			       method_supports_real(element)))
+		  prepare_fixed_iterator_(scope, element);
+	    return elab_fixed_array_reduction(des, *this, method, search_results.net,
+					      element, with_expr_, fixed_item_, fixed_index_);
+      }
+
       NetExpr* sub_expr = 0;
       if (search_results.net) {
 	    NetESignal*tmp = new NetESignal(search_results.net);
@@ -5694,6 +5859,7 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
       }
 
       ivl_assert(*this, sub_expr);
+
 
       // Dynamic array or queue methods when there is no index.
       if (search_results.net &&
@@ -7660,7 +7826,9 @@ ivl_type_t PEIdent::resolve_type_(Design *des, const symbol_search_results &sr,
 
 	    const auto &name = cpath->name;
 
-	    if (auto class_type = dynamic_cast<const netclass_t*>(type)) {
+	    if (const netuarray_t*utype = fixed_array_method_receiver(sr)) {
+		  type = utype->element_type();
+	    } else if (auto class_type = dynamic_cast<const netclass_t*>(type)) {
 		  // If the type is an object, the next path member may be a
 		  // class property.
 		  ivl_type_t par_type;
@@ -7914,7 +8082,7 @@ ivl_type_t PEIdent::elaborate_type(
 unsigned PEIdent::test_width(Design*des, NetScope*scope, width_mode_t&mode)
 {
       symbol_search_results sr;
-      bool found_symbol = symbol_search(this, des, scope, path_, lexical_pos(), &sr);
+      bool found_symbol = lookup_ident(this, des, scope, sr);
 
 	// If there is a part/bit select expression, then process it
 	// here. This constrains the results no matter what kind the
@@ -8285,7 +8453,7 @@ NetExpr* PEIdent::elaborate_expr(Design*des, NetScope*scope,
       bool need_const = NEED_CONST & flags;
 
       symbol_search_results sr;
-      symbol_search(this, des, scope, path_, lexical_pos(), &sr);
+      lookup_ident(this, des, scope, sr);
 
       if (!sr.require_non_type(this, des, "in an expression"))
 	    return nullptr;
@@ -8597,6 +8765,8 @@ NetExpr* PEIdent::elaborate_expr(Design*des, NetScope*scope,
       return pad_to_width(result, expr_wid, signed_flag_, *this);
 }
 
+static NetExpr* scale_expr_by_const(NetExpr*expr, unsigned long val);
+
 NetExpr* PEIdent::elaborate_expr_(Design*des, NetScope*scope,
 				 unsigned expr_wid, unsigned flags) const
 {
@@ -8632,7 +8802,7 @@ NetExpr* PEIdent::elaborate_expr_(Design*des, NetScope*scope,
 	// a net called "b" in the scope "main.a" and with a member
 	// named "c". symbol_search() handles this for us.
       symbol_search_results sr;
-      symbol_search(this, des, scope, path_, lexical_pos(), &sr);
+      lookup_ident(this, des, scope, sr);
 
       if (!sr.require_non_type(this, des, "in an expression"))
 	    return 0;
@@ -8682,6 +8852,72 @@ NetExpr* PEIdent::elaborate_expr_(Design*des, NetScope*scope,
 								     flags, vif_flag);
 	    if (vif_flag)
 		  return vif_expr;
+
+	    if (const netuarray_t*utype = fixed_array_method_receiver(sr)) {
+		  const auto&method = sr.path_tail.front();
+		  unique_ptr<NetExpr> result(elab_fixed_array_reduction(
+			  des, *this, method.name, sr.net, utype->element_type()));
+		  if (!result || method.index.empty())
+			return result.release();
+
+		    // Select from the packed result, using the element's ranges.
+		  const auto&dims = sr.net->packed_dims();
+		  const auto&idx = method.index.back();
+		  if (method.index.size() > dims.size() || sr.net->get_scalar() ||
+		      !idx.msb || idx.sel == index_component_t::SEL_BIT_LAST) {
+			cerr << get_fileline() << ": error: Invalid select of "
+			     << method.name << " result." << endl;
+			des->errors++;
+			return nullptr;
+		  }
+		  list<long> prefix;
+		  if (!evaluate_index_prefix(des, scope, prefix, method.index))
+			return nullptr;
+		  const auto&dim = dims[prefix.size()];
+		  long offset;
+		  unsigned long stride;
+		  if (!sr.net->sb_to_slice(prefix, dim.get_lsb(), offset, stride))
+			return nullptr;
+
+		  NetExpr*base;
+		  bool up = idx.sel != index_component_t::SEL_IDX_DO;
+		  if (idx.sel == index_component_t::SEL_PART) {
+			long msb, lsb;
+			bool defined;
+			calculate_parts_(des, scope, msb, lsb, defined);
+			if (!defined) {
+			      NetEConst*tmp = make_const_x(min_width_);
+			      tmp->set_line(*this);
+			      return tmp;
+			}
+			up = dim.get_msb() >= dim.get_lsb();
+			if (msb != lsb && (msb > lsb) != up) {
+			      cerr << get_fileline() << ": error: part select "
+				   << path_ << " is out of order." << endl;
+			      des->errors++;
+			      return nullptr;
+			}
+			base = make_const_val_s(lsb);
+			base->set_line(*this);
+		  } else {
+			base = elab_and_eval(des, scope, idx.msb, -1, false);
+			if (!base) return nullptr;
+			if (!type_is_vectorable(base->expr_type()) ||
+			    is_whole_unpacked_array_expr(base)) {
+			      cerr << get_fileline() << ": error: Invalid index "
+				   << *base << " for " << path_ << "." << endl;
+			      des->errors++;
+			      delete base;
+			      return nullptr;
+			}
+		  }
+		  base = normalize_variable_base(base, dim.get_msb(), dim.get_lsb(),
+						 min_width_ / stride, up, offset / (long)stride);
+		  if (stride > 1) base = scale_expr_by_const(base, stride);
+		  NetESelect*sel = new NetESelect(result.release(), base, min_width_);
+		  sel->set_line(*this);
+		  return sel;
+	    }
 
 	      // If this is a struct, and there are members in the
 	      // member_path, then generate an expression that
@@ -8878,8 +9114,6 @@ NetExpr* PEIdent::elaborate_expr_(Design*des, NetScope*scope,
 						member_comp.name,
 						expr, {});
 	    }
-	    // FIXME: Need to check for an unpacked array and then handle the reduction methods.
-
 	    if (! sr.path_tail.empty() && sr.net->darray_type() &&
 		dynamic_cast<const netclass_t*>(sr.net->darray_type()->element_type())) {
 		  cerr << get_fileline() << ": sorry: Member access through a dynamic array or queue element "

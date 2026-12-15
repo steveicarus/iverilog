@@ -769,6 +769,8 @@ static void draw_sfunc_vec4(ivl_expr_t expr)
 {
       unsigned parm_count = ivl_expr_parms(expr);
 
+      if (draw_fixed_array_method_sfunc(expr) == 0) return;
+
 	/* Special case: If there are no arguments to print, then the
 	   %vpi_call statement is easy to draw. */
       if (parm_count == 0) {

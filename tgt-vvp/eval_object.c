@@ -1021,6 +1021,137 @@ int draw_fixed_array_sort_keys(ivl_statement_t net)
       return 0;
 }
 
+
+/*
+ * Emit reductions for $ivl_array_method$* on fixed-size unpacked arrays.
+ * The elements (or their with-clause values) are collected into a queue
+ * and reduced with the existing %uparr opcodes.
+ */
+static int fixed_array_method_op(const char*name, char*opname, size_t len,
+                                 int*is_with)
+{
+      static const char*prefix = "$ivl_array_method$";
+      size_t plen = strlen(prefix);
+      if (strncmp(name, prefix, plen) != 0) return 1;
+      const char*rest = name + plen;
+      const char*w = strstr(rest, "_with");
+      if (w) {
+	    if (strcmp(w, "_with") != 0) return 1;
+	    *is_with = 1;
+	    size_t n = (size_t)(w - rest);
+	    if (n + 1 > len) return 1;
+	    memcpy(opname, rest, n);
+	    opname[n] = 0;
+      } else {
+	    *is_with = 0;
+	    if (strlen(rest) + 1 > len) return 1;
+	    strcpy(opname, rest);
+      }
+      if (strcmp(opname, "sum") != 0 && strcmp(opname, "product") != 0 &&
+	  strcmp(opname, "and") != 0 && strcmp(opname, "or") != 0 &&
+	  strcmp(opname, "xor") != 0)
+	    return 1;
+      return 0;
+}
+
+static void emit_fixed_array_reduce_loop(int is_real, ivl_signal_t sig,
+					ivl_expr_t item, ivl_expr_t pred,
+					ivl_expr_t idx_arg,
+					unsigned elem_wid, unsigned val_wid,
+					const char*opname)
+{
+      ivl_signal_t item_sig = item ? ivl_expr_signal(item) : 0;
+      ivl_signal_t idx_sig = idx_arg ? ivl_expr_signal(idx_arg) : 0;
+      int real_element = ivl_signal_data_type(sig) == IVL_VT_REAL;
+      unsigned count = ivl_signal_array_count(sig);
+      int i_reg = allocate_word();
+      int n_reg = allocate_word();
+      unsigned lab_top = local_count++;
+      unsigned lab_loop_end = local_count++;
+
+      fprintf(vvp_out, "    %%queue/new_empty %u, \"%s\";\n",
+	      is_real ? 0 : val_wid, is_real ? "real" : "vec4");
+      fprintf(vvp_out, "    %%ix/load %d, 0, 0;\n", i_reg);
+      fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
+      fprintf(vvp_out, "    %%ix/load %d, %u, 0;\n", n_reg, count);
+      fprintf(vvp_out, "T_%u.%u ; fixed array reduction loop\n",
+	      thread_count, lab_top);
+      fprintf(vvp_out, "    %%cmpix/ltu %d, %d;\n", i_reg, n_reg);
+      fprintf(vvp_out, "    %%jmp/0 T_%u.%u, 4;\n", thread_count, lab_loop_end);
+      fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
+      if (real_element)
+	    fprintf(vvp_out, "    %%load/ar v%p, %d;\n", sig, i_reg);
+      else
+	    fprintf(vvp_out, "    %%load/vec4a v%p, %d;\n", sig, i_reg);
+      if (item) {
+	    if (real_element)
+		  fprintf(vvp_out, "    %%store/real v%p_0;\n", item_sig);
+	    else
+		  fprintf(vvp_out, "    %%store/vec4 v%p_0, 0, %u;\n", item_sig,
+			  elem_wid);
+	    if (idx_sig) {
+		  unsigned base = (unsigned)ivl_signal_array_base(sig);
+		  fprintf(vvp_out, "    %%push/ix/vec4 %d, 32, 1;\n", i_reg);
+		  if (base != 0)
+			fprintf(vvp_out, "    %%addi %u, 0, 32;\n", base);
+		  fprintf(vvp_out, "    %%store/vec4 v%p_0, 0, 32;\n", idx_sig);
+	    }
+	    if (is_real)
+		  draw_eval_real(pred);
+	    else
+		  draw_eval_vec4(pred);
+      }
+      fprintf(vvp_out, "    %%queue/append_word %u;\n", is_real ? 0 : val_wid);
+      fprintf(vvp_out, "    %%ix/add %d, 1, 0;\n", i_reg);
+      fprintf(vvp_out, "    %%jmp T_%u.%u;\n", thread_count, lab_top);
+      fprintf(vvp_out, "T_%u.%u ; fixed array reduction loop end\n",
+	      thread_count, lab_loop_end);
+      if (is_real)
+	    fprintf(vvp_out, "    %%uparr/%s/obj/r;\n", opname);
+      else
+	    fprintf(vvp_out, "    %%uparr/%s/obj/v %u;\n", opname, val_wid);
+      clr_word(i_reg);
+      clr_word(n_reg);
+}
+
+int draw_fixed_array_method_sfunc(ivl_expr_t expr)
+{
+      char opname[16];
+      int is_with = 0;
+      if (fixed_array_method_op(ivl_expr_name(expr), opname, sizeof opname,
+				&is_with))
+	    return 1;
+
+      int is_real = (ivl_expr_value(expr) == IVL_VT_REAL);
+      if (is_real && strcmp(opname, "sum") != 0 &&
+	  strcmp(opname, "product") != 0)
+	    return 1;
+
+      if (is_with) {
+	    if (ivl_expr_parms(expr) != 4) return 1;
+	    ivl_expr_t aexpr = ivl_expr_parm(expr, 0);
+	    ivl_expr_t pred = ivl_expr_parm(expr, 1);
+	    ivl_expr_t item = ivl_expr_parm(expr, 2);
+	    ivl_expr_t idx_arg = ivl_expr_parm(expr, 3);
+	    ivl_signal_t sig = ivl_expr_signal(aexpr);
+	    ivl_signal_t item_sig = ivl_expr_signal(item);
+	    if (!sig || !item_sig) return 1;
+	    unsigned elem_wid = ivl_expr_width(item);
+	    unsigned val_wid = is_real ? 0 : ivl_expr_width(pred);
+	    emit_fixed_array_reduce_loop(is_real, sig, item, pred, idx_arg,
+					 elem_wid, val_wid, opname);
+	    return 0;
+      }
+
+      if (ivl_expr_parms(expr) != 1) return 1;
+      ivl_expr_t aexpr = ivl_expr_parm(expr, 0);
+      ivl_signal_t sig = ivl_expr_signal(aexpr);
+      if (!sig) return 1;
+      unsigned wid = is_real ? 0 : ivl_expr_width(expr);
+      emit_fixed_array_reduce_loop(is_real, sig, 0, 0, 0, wid, wid, opname);
+      return 0;
+}
+
 static int eval_queue_method_find(ivl_expr_t expr)
 {
       static const struct {
