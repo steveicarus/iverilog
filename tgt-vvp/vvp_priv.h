@@ -271,6 +271,15 @@ extern void draw_eval_string(ivl_expr_t ex);
 extern int draw_eval_object(ivl_expr_t ex);
 
 /*
+ * Push the object that holds a class property onto the object stack,
+ * and get its class type. In a nested path (a.b.c) the object is given
+ * by the base expression of the property (ivl_expr_oper2), and the
+ * property has no signal.
+ */
+extern void draw_property_object_base(ivl_expr_t prop);
+extern ivl_type_t property_object_type(ivl_expr_t prop);
+
+/*
  * Emit vvp for $ivl_queue_method$find* / find*_with when the call appears
  * as a vector SFUNC (e.g. find_first with (...) returning int).
  */

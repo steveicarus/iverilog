@@ -30,6 +30,9 @@ void darray_new(ivl_type_t element_type, unsigned size_reg)
       if ((type == IVL_VT_BOOL) || (type == IVL_VT_LOGIC)) {
 	    wid = ivl_type_packed_width(element_type);
 	    signed_char = ivl_type_signed(element_type) ? "s" : "";
+      } else if (type == IVL_VT_CLASS) {
+	    wid = 0;
+	    signed_char = "";
       } else {
 	      // REAL or STRING objects are not packable.
 	    assert(ivl_type_packed_dimensions(element_type) == 0);
@@ -56,6 +59,11 @@ void darray_new(ivl_type_t element_type, unsigned size_reg)
 	  case IVL_VT_LOGIC:
 	    fprintf(vvp_out, "    %%new/darray %u, \"%sv%d\";\n",
 	                     size_reg, signed_char, wid);
+	    break;
+
+	  case IVL_VT_CLASS:
+	    fprintf(vvp_out, "    %%new/darray %u, \"o\";\n",
+	                     size_reg);
 	    break;
 
 	  default:
@@ -286,9 +294,32 @@ static int eval_object_null(ivl_expr_t ex)
       return 0;
 }
 
+/*
+ * Push the object that holds the property prop: the class variable, or
+ * in a nested path (a.b.c) the value of the base expression.
+ */
+void draw_property_object_base(ivl_expr_t prop)
+{
+      ivl_signal_t sig = ivl_expr_signal(prop);
+      if (sig)
+	    fprintf(vvp_out, "    %%load/obj v%p_0;\n", sig);
+      else
+	    vvp_errors += draw_eval_object(ivl_expr_oper2(prop));
+}
+
+/*
+ * The class type of the object that holds the property prop.
+ */
+ivl_type_t property_object_type(ivl_expr_t prop)
+{
+      ivl_signal_t sig = ivl_expr_signal(prop);
+      if (sig)
+	    return ivl_signal_net_type(sig);
+      return ivl_expr_net_type(ivl_expr_oper2(prop));
+}
+
 static int eval_object_property(ivl_expr_t expr)
 {
-      ivl_signal_t sig = ivl_expr_signal(expr);
       unsigned pidx = ivl_expr_property_idx(expr);
 
       int idx = 0;
@@ -302,7 +333,7 @@ static int eval_object_property(ivl_expr_t expr)
 	    draw_eval_expr_into_integer(idx_expr, idx);
       }
 
-      fprintf(vvp_out, "    %%load/obj v%p_0;\n", sig);
+      draw_property_object_base(expr);
       fprintf(vvp_out, "    %%prop/obj %u, %d; eval_object_property\n", pidx, idx);
       fprintf(vvp_out, "    %%pop/obj 1, 1;\n");
 
@@ -350,6 +381,37 @@ static int eval_object_signal(ivl_expr_t expr)
       return 0;
 }
 
+/*
+ * Load a word of a dynamic array or queue of class handles.
+ */
+static int eval_object_darray_word(ivl_expr_t ex)
+{
+      ivl_expr_t sub = ivl_expr_oper1(ex);
+      if (ivl_expr_type(sub) != IVL_EX_SIGNAL) {
+	    fprintf(vvp_out, "; ERROR: eval_object_darray_word: Invalid sub-expression type %d\n",
+		    ivl_expr_type(sub));
+	    return 1;
+      }
+      ivl_signal_t sig = ivl_expr_signal(sub);
+      draw_eval_expr_into_integer(ivl_expr_oper2(ex), 3);
+      fprintf(vvp_out, "    %%load/dar/obj v%p_0;\n", sig);
+      return 0;
+}
+
+static int eval_object_queue_pop(ivl_expr_t ex)
+{
+      const char*fb = strcmp(ivl_expr_name(ex), "$ivl_queue_method$pop_back") == 0 ?
+		      "b" : "f";
+      ivl_expr_t arg = ivl_expr_parm(ex, 0);
+      if (ivl_expr_type(arg) != IVL_EX_SIGNAL) {
+	    fprintf(vvp_out, "; ERROR: eval_object_queue_pop: Invalid argument type %d\n",
+		    ivl_expr_type(arg));
+	    return 1;
+      }
+      fprintf(vvp_out, "    %%qpop/%s/obj v%p_0;\n", fb, ivl_expr_signal(arg));
+      return 0;
+}
+
 static int eval_object_ufunc(ivl_expr_t ex)
 {
       draw_ufunc_object(ex);
@@ -360,9 +422,8 @@ static unsigned queue_unique_src_elem_wid(ivl_expr_t arg)
 {
       ivl_type_t src_q = 0;
       if (ivl_expr_type(arg) == IVL_EX_PROPERTY) {
-	    ivl_signal_t cl = ivl_expr_signal(arg);
 	    unsigned pidx = ivl_expr_property_idx(arg);
-	    src_q = ivl_type_prop_type(ivl_signal_net_type(cl), pidx);
+	    src_q = ivl_type_prop_type(property_object_type(arg), pidx);
       } else if (ivl_expr_type(arg) == IVL_EX_SIGNAL) {
 	    src_q = ivl_signal_net_type(ivl_expr_signal(arg));
       } else {
@@ -380,9 +441,8 @@ static int queue_arg_element_signed(ivl_expr_t arg)
 {
       ivl_type_t src_q = 0;
       if (ivl_expr_type(arg) == IVL_EX_PROPERTY) {
-	    ivl_signal_t cl = ivl_expr_signal(arg);
 	    unsigned pidx = ivl_expr_property_idx(arg);
-	    src_q = ivl_type_prop_type(ivl_signal_net_type(cl), pidx);
+	    src_q = ivl_type_prop_type(property_object_type(arg), pidx);
       } else if (ivl_expr_type(arg) == IVL_EX_SIGNAL) {
 	    src_q = ivl_signal_net_type(ivl_expr_signal(arg));
       } else {
@@ -411,9 +471,8 @@ static int emit_queue_locator_opcode(ivl_expr_t arg, unsigned elem_wid,
 				     const char* op_v, const char* op_prop_v)
 {
       if (ivl_expr_type(arg) == IVL_EX_PROPERTY) {
-	    ivl_signal_t cl = ivl_expr_signal(arg);
 	    unsigned pidx = ivl_expr_property_idx(arg);
-	    fprintf(vvp_out, "    %%load/obj v%p_0;\n", cl);
+	    draw_property_object_base(arg);
 	    fprintf(vvp_out, "    %s %u, %u;\n", op_prop_v, pidx, elem_wid);
 	    fprintf(vvp_out, "    %%pop/obj 1, 1;\n");
       } else {
@@ -773,9 +832,8 @@ static int eval_queue_with(enum queue_locator_with_mode_e mode,
       unsigned match_lab = multi ? lab_nom : stop_lab;
 
       if (is_prop) {
-	    ivl_signal_t cl = ivl_expr_signal(qarg);
 	    unsigned pidx = ivl_expr_property_idx(qarg);
-	    fprintf(vvp_out, "    %%load/obj v%p_0;\n", cl);
+	    draw_property_object_base(qarg);
 	    fprintf(vvp_out, "    %%prop/queue/size %u;\n", pidx);
 	    fprintf(vvp_out, "    %%ix/vec4/s %d;\n", n_reg);
 	    if (multi) {
@@ -984,6 +1042,13 @@ int draw_eval_object(ivl_expr_t ex)
 	  case IVL_EX_SHALLOWCOPY:
 	    return eval_object_shallowcopy(ex);
 
+	  case IVL_EX_SELECT:
+	    if (ivl_expr_value(ex) == IVL_VT_CLASS)
+		  return eval_object_darray_word(ex);
+	    fprintf(vvp_out, "; ERROR: draw_eval_object: Invalid select type %d\n",
+		    ivl_expr_value(ex));
+	    return 1;
+
 	  case IVL_EX_SIGNAL:
 	    return eval_object_signal(ex);
 
@@ -1003,6 +1068,10 @@ int draw_eval_object(ivl_expr_t ex)
 	    }
 	    if (strcmp(ivl_expr_name(ex), "$ivl_queue_method$slice") == 0)
 		  return eval_queue_slice(ex);
+	    if (ivl_expr_value(ex) == IVL_VT_CLASS &&
+		(strcmp(ivl_expr_name(ex), "$ivl_queue_method$pop_back") == 0 ||
+		 strcmp(ivl_expr_name(ex), "$ivl_queue_method$pop_front") == 0))
+		  return eval_object_queue_pop(ex);
 	    if (ivl_expr_value(ex) == IVL_VT_QUEUE ||
 		ivl_expr_value(ex) == IVL_VT_DARRAY) {
 		  if (eval_queue_method_unique(ex) == 0) return 0;

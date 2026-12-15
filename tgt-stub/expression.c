@@ -234,6 +234,16 @@ static void show_property_expression(ivl_expr_t net, unsigned ind)
       const char*signed_flag = ivl_expr_signed(net)? "signed" : "unsigned";
       ivl_expr_t index;
 
+	/* A property of a property: the object is an expression. */
+      if (sig == 0) {
+	    fprintf(out, "%*s<property of expression, prop=%s>\n", ind, "", pnam);
+	    if ( (index=ivl_expr_oper1(net)) ) {
+		  show_expression(index, ind+3);
+	    }
+	    show_expression(ivl_expr_oper2(net), ind+3);
+	    return;
+      }
+
       if (ivl_expr_value(net) == IVL_VT_REAL) {
 	    fprintf(out, "%*s<property base=%s, prop=%s, real>\n", ind, "",
 		    ivl_signal_basename(sig), pnam);

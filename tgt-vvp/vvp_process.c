@@ -1949,14 +1949,13 @@ static int show_delete_method(ivl_statement_t net)
 
       ivl_expr_t parm = ivl_stmt_parm(net, 0);
       if (ivl_expr_type(parm) == IVL_EX_PROPERTY) {
-	    ivl_signal_t clas = ivl_expr_signal(parm);
 	    unsigned pidx = ivl_expr_property_idx(parm);
-	    ivl_type_t sig_type = ivl_signal_net_type(clas);
+	    ivl_type_t sig_type = property_object_type(parm);
 	    ivl_type_t array_type = ivl_type_prop_type(sig_type, pidx);
 	    assert(ivl_type_base(array_type) == IVL_VT_QUEUE ||
 	           ivl_type_base(array_type) == IVL_VT_DARRAY);
 
-	    fprintf(vvp_out, "    %%load/obj v%p_0;\n", clas);
+	    draw_property_object_base(parm);
 	    if (parm_count == 2) {
 		  assert(ivl_type_base(array_type) == IVL_VT_QUEUE);
 		  draw_eval_expr_into_integer(ivl_stmt_parm(net, 1), 3);
@@ -1992,14 +1991,13 @@ static int show_reverse_method(ivl_statement_t net)
 
       ivl_expr_t parm = ivl_stmt_parm(net, 0);
       if (ivl_expr_type(parm) == IVL_EX_PROPERTY) {
-	    ivl_signal_t clas = ivl_expr_signal(parm);
 	    unsigned pidx = ivl_expr_property_idx(parm);
-	    ivl_type_t sig_type = ivl_signal_net_type(clas);
+	    ivl_type_t sig_type = property_object_type(parm);
 	    ivl_type_t arr_type = ivl_type_prop_type(sig_type, pidx);
 	    ivl_variable_type_t bt = ivl_type_base(arr_type);
 	    if (bt != IVL_VT_QUEUE && bt != IVL_VT_DARRAY) return 1;
 
-	    fprintf(vvp_out, "    %%load/obj v%p_0;\n", clas);
+	    draw_property_object_base(parm);
 	    fprintf(vvp_out, "    %%reverse/prop/obj %u;\n", pidx);
 	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
 	    return 0;
@@ -2046,15 +2044,14 @@ static int show_array_order_method(ivl_statement_t net, const char*descr,
       /* Without a key, sort by the signedness of the element. */
       ivl_expr_t parm = ivl_stmt_parm(net, 0);
       if (ivl_expr_type(parm) == IVL_EX_PROPERTY) {
-	    ivl_signal_t clas = ivl_expr_signal(parm);
 	    unsigned pidx = ivl_expr_property_idx(parm);
-	    ivl_type_t sig_type = ivl_signal_net_type(clas);
+	    ivl_type_t sig_type = property_object_type(parm);
 	    ivl_type_t arr_type = ivl_type_prop_type(sig_type, pidx);
 	    ivl_variable_type_t bt = ivl_type_base(arr_type);
 	    if (bt != IVL_VT_QUEUE && bt != IVL_VT_DARRAY) return 1;
 
 	    int is_signed = sorted && queue_element_is_signed(arr_type);
-	    fprintf(vvp_out, "    %%load/obj v%p_0;\n", clas);
+	    draw_property_object_base(parm);
 	    fprintf(vvp_out, "    %s%s %u;\n", op_prop, is_signed ? "/s" : "", pidx);
 	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
 	    return 0;
@@ -2077,36 +2074,37 @@ static int show_insert_method(ivl_statement_t net)
 
       ivl_expr_t parm0 = ivl_stmt_parm(net,0);
       if (ivl_expr_type(parm0) == IVL_EX_PROPERTY) {
-	    ivl_signal_t clas = ivl_expr_signal(parm0);
 	    unsigned pidx = ivl_expr_property_idx(parm0);
-	    ivl_type_t sig_type = ivl_signal_net_type(clas);
+	    ivl_type_t sig_type = property_object_type(parm0);
 	    ivl_type_t var_type = ivl_type_prop_type(sig_type, pidx);
 	    assert(ivl_type_base(var_type) == IVL_VT_QUEUE);
 
 	    int idx = allocate_word();
 	    assert(idx >= 0);
-	    fprintf(vvp_out, "    %%load/obj v%p_0;\n", clas);
+	    draw_property_object_base(parm0);
 	    fprintf(vvp_out, "    %%ix/load %d, %u, 0;\n", idx,
 	            ivl_type_queue_max(var_type));
 
 	    ivl_type_t element_type = ivl_type_element(var_type);
 
 	    ivl_expr_t parm1 = ivl_stmt_parm(net,1);
-	    draw_eval_expr_into_integer(parm1, 3);
 	    ivl_expr_t parm2 = ivl_stmt_parm(net,2);
 	    switch (ivl_type_base(element_type)) {
 		  case IVL_VT_REAL:
 		    draw_eval_real(parm2);
+		    draw_eval_expr_into_integer(parm1, 3);
 		    fprintf(vvp_out, "    %%qinsert/prop/r %u, %d;\n",
 		            pidx, idx);
 		    break;
 		  case IVL_VT_STRING:
 		    draw_eval_string(parm2);
+		    draw_eval_expr_into_integer(parm1, 3);
 		    fprintf(vvp_out, "    %%qinsert/prop/str %u, %d;\n",
 		            pidx, idx);
 		    break;
 		  default:
 		    draw_eval_vec4(parm2);
+		    draw_eval_expr_into_integer(parm1, 3);
 		    fprintf(vvp_out, "    %%qinsert/prop/v %u, %d, %u;\n",
 		            pidx, idx,
 		            ivl_type_packed_width(element_type));
@@ -2130,22 +2128,32 @@ static int show_insert_method(ivl_statement_t net)
       ivl_type_t element_type = ivl_type_element(var_type);
 
       ivl_expr_t parm1 = ivl_stmt_parm(net,1);
-	/* The %qinsert expects the array index to be in index register 3. */
-      draw_eval_expr_into_integer(parm1, 3);
+	/* The %qinsert expects the array index to be in index register 3.
+	   Evaluate the value first: reading a queue element for the
+	   value also uses index register 3. */
       ivl_expr_t parm2 = ivl_stmt_parm(net,2);
       switch (ivl_type_base(element_type)) {
 	  case IVL_VT_REAL:
 	    draw_eval_real(parm2);
+	    draw_eval_expr_into_integer(parm1, 3);
 	    fprintf(vvp_out, "    %%qinsert/real v%p_0, %d;\n",
 	            var, idx);
 	    break;
 	  case IVL_VT_STRING:
 	    draw_eval_string(parm2);
+	    draw_eval_expr_into_integer(parm1, 3);
 	    fprintf(vvp_out, "    %%qinsert/str v%p_0, %d;\n",
+	            var, idx);
+	    break;
+	  case IVL_VT_CLASS:
+	    draw_eval_object(parm2);
+	    draw_eval_expr_into_integer(parm1, 3);
+	    fprintf(vvp_out, "    %%qinsert/obj v%p_0, %d;\n",
 	            var, idx);
 	    break;
 	  default:
 	    draw_eval_vec4(parm2);
+	    draw_eval_expr_into_integer(parm1, 3);
 	    fprintf(vvp_out, "    %%qinsert/v v%p_0, %d, %u;\n",
 	            var, idx,
 	            ivl_type_packed_width(element_type));
@@ -2172,15 +2180,14 @@ static int show_push_frontback_method(ivl_statement_t net, bool is_front)
 
       ivl_expr_t parm0 = ivl_stmt_parm(net,0);
       if (ivl_expr_type(parm0) == IVL_EX_PROPERTY) {
-	    ivl_signal_t clas = ivl_expr_signal(parm0);
 	    unsigned pidx = ivl_expr_property_idx(parm0);
-	    ivl_type_t sig_type = ivl_signal_net_type(clas);
+	    ivl_type_t sig_type = property_object_type(parm0);
 	    ivl_type_t var_type = ivl_type_prop_type(sig_type, pidx);
 	    assert(ivl_type_base(var_type) == IVL_VT_QUEUE);
 
 	    int idx = allocate_word();
 	    assert(idx >= 0);
-	    fprintf(vvp_out, "    %%load/obj v%p_0;\n", clas);
+	    draw_property_object_base(parm0);
 	    fprintf(vvp_out, "    %%ix/load %d, %u, 0;\n", idx,
 	            ivl_type_queue_max(var_type));
 
@@ -2232,6 +2239,11 @@ static int show_push_frontback_method(ivl_statement_t net, bool is_front)
 	  case IVL_VT_STRING:
 	    draw_eval_string(parm1);
 	    fprintf(vvp_out, "    %%store/%s/str v%p_0, %d;\n",
+	            type_code, var, idx);
+	    break;
+	  case IVL_VT_CLASS:
+	    draw_eval_object(parm1);
+	    fprintf(vvp_out, "    %%store/%s/obj v%p_0, %d;\n",
 	            type_code, var, idx);
 	    break;
 	  default:
@@ -2387,7 +2399,7 @@ static int show_class_event(ivl_statement_t net, bool is_wait)
       assert(ivl_expr_type(parm) == IVL_EX_PROPERTY);
       assert(ivl_expr_value(parm) == IVL_VT_EVENT);
 
-      fprintf(vvp_out, "    %%load/obj v%p_0;\n", ivl_expr_signal(parm));
+      draw_property_object_base(parm);
 
       if (is_wait) {
 	    fprintf(vvp_out, "    %%wait/obj %d;\n", ivl_expr_property_idx(parm));

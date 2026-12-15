@@ -382,6 +382,7 @@ localparam_type			vvp_tests/localparam_type.json
 loop_condition_real		vvp_tests/loop_condition_real.json
 loop_named_block_exit		vvp_tests/loop_named_block_exit.json
 lval_concat_expr_fail		vvp_tests/lval_concat_expr_fail.json
+macro_arg_buf_fill		vvp_tests/macro_arg_buf_fill.json
 macro_many_args			vvp_tests/macro_many_args.json
 macro_str_esc			vvp_tests/macro_str_esc.json
 memsynth1			vvp_tests/memsynth1.json
@@ -1375,6 +1376,8 @@ sv_queue_ap_method		vvp_tests/sv_queue_ap_method.json
 sv_queue_assign_elem_fail		vvp_tests/sv_queue_assign_elem_fail.json
 sv_queue_assign_op		vvp_tests/sv_queue_assign_op.json
 sv_queue_assign_same_elem		vvp_tests/sv_queue_assign_same_elem.json
+sv_queue_class			vvp_tests/sv_queue_class.json
+sv_queue_class_fail		vvp_tests/sv_queue_class_fail.json
 sv_queue_dollar			vvp_tests/sv_queue_dollar.json
 sv_queue_dollar_fail		vvp_tests/sv_queue_dollar_fail.json
 sv_queue_empty_read		vvp_tests/sv_queue_empty_read.json
@@ -1382,6 +1385,7 @@ sv_queue_empty_with		vvp_tests/sv_queue_empty_with.json
 sv_queue_find			vvp_tests/sv_queue_find.json
 sv_queue_find_locators_ext	vvp_tests/sv_queue_find_locators_ext.json
 sv_queue_find_with		vvp_tests/sv_queue_find_with.json
+sv_queue_insert_elem_value	vvp_tests/sv_queue_insert_elem_value.json
 sv_queue_method_insert_too_few_arg_fail	vvp_tests/sv_queue_method_insert_too_few_arg_fail.json
 sv_queue_method_insert_too_many_arg_fail	vvp_tests/sv_queue_method_insert_too_many_arg_fail.json
 sv_queue_method_push_back_too_few_arg_fail	vvp_tests/sv_queue_method_push_back_too_few_arg_fail.json
@@ -1604,6 +1608,7 @@ sv_vif_case_eq_fail		vvp_tests/sv_vif_case_eq_fail.json
 sv_vif_class			vvp_tests/sv_vif_class.json
 sv_vif_class2			vvp_tests/sv_vif_class2.json
 sv_vif_class_array		vvp_tests/sv_vif_class_array.json
+sv_vif_class_array_chain	vvp_tests/sv_vif_class_array_chain.json
 sv_vif_class_array_fail		vvp_tests/sv_vif_class_array_fail.json
 sv_vif_class_array_fail2	vvp_tests/sv_vif_class_array_fail2.json
 sv_vif_class_wait		vvp_tests/sv_vif_class_wait.json
@@ -1627,6 +1632,7 @@ sv_vif_misc			vvp_tests/sv_vif_misc.json
 sv_vif_modport_fail		vvp_tests/sv_vif_modport_fail.json
 sv_vif_nb_auto			vvp_tests/sv_vif_nb_auto.json
 sv_vif_nested			vvp_tests/sv_vif_nested.json
+sv_vif_nested_path		vvp_tests/sv_vif_nested_path.json
 sv_vif_nested_write_fail	vvp_tests/sv_vif_nested_write_fail.json
 sv_vif_no_instance_fail		vvp_tests/sv_vif_no_instance_fail.json
 sv_vif_not_interface_fail	vvp_tests/sv_vif_not_interface_fail.json

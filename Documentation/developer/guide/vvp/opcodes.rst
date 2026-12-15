@@ -807,6 +807,13 @@ The %load/dar/str is similar, but the variable is a dynamic array of
 strings, and there is an index value in index register 3.
 (See also %store/dar/str)
 
+* %load/dar/obj <var-label>
+
+The %load/dar/obj pushes a class handle from a dynamic array or queue
+of class handles onto the object stack. The index is in index register
+3, and an index that is negative, undefined or out of range pushes a
+null handle. (See also %store/dar/obj)
+
 
 * %load/v <bit>, <functor-label>, <wid> (XXXX Old implementation)
 
@@ -930,6 +937,7 @@ The supported types are:
          "sb<N>"    - signed bool <N>-bits
 	 "r"        - real
 	 "S"        - SystemVerilog string
+	 "o"        - class handle
 
 * %nor
 
@@ -1103,8 +1111,11 @@ basically an implementation of <string>.putc(<muxr>, <val>) where
 * %qpop/f/str <functor-label>
 * %qpop/b/v <functor-label>
 * %qpop/f/v <functor-label>
+* %qpop/b/obj <functor-label>
+* %qpop/f/obj <functor-label>
 
-Pop values from a dynamic queue object.
+Pop values from a dynamic queue object. The /obj forms push the class
+handle onto the object stack.
 
 * %qslice
 
@@ -1312,6 +1323,17 @@ The %store/stra targets an array.
 
 The %store/dar/str is similar, but the target is a dynamic array of
 string string. The index is taken from signed index register 3.
+
+* %store/dar/obj <var-label>
+* %store/qdar/obj <var-label>, <max-idx>
+* %store/qf/obj <var-label>, <max-idx>
+* %store/qb/obj <var-label>, <max-idx>
+* %store/qobj/obj <var-label>, <max-idx>
+* %qinsert/obj <var-label>, <max-idx>
+
+These are the forms of the dynamic array and queue instructions for
+arrays of class handles. They pop the class handle (or for
+%store/qobj/obj the source array) from the object stack.
 
 * %store/vec4 <var-label>, <offset>, <wid>
 * %store/vec4a <var-label>, <addr>, <offset>

@@ -365,6 +365,7 @@ struct ivl_expr_s {
 		  ivl_signal_t sig;
 		  int prop_idx;
 		  ivl_expr_t index;
+		  ivl_expr_t base; // The object, if sig is nil
 	    } property_;
       } u_;
 };

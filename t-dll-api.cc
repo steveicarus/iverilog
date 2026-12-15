@@ -485,7 +485,8 @@ extern "C" const char* ivl_expr_name(ivl_expr_t net)
 
 	  case IVL_EX_PROPERTY:
 	      { ivl_signal_t sig = ivl_expr_signal(net);
-		ivl_type_t use_type = ivl_signal_net_type(sig);
+		ivl_type_t use_type = sig ? ivl_signal_net_type(sig)
+				      : ivl_expr_net_type(net->u_.property_.base);
 		int idx = ivl_expr_property_idx(net);
 		return ivl_type_prop_name(use_type, idx);
 	      }
@@ -566,6 +567,9 @@ extern "C" ivl_expr_t ivl_expr_oper2(ivl_expr_t net)
 
 	  case IVL_EX_NEW:
 	    return net->u_.new_.init_val;
+
+	  case IVL_EX_PROPERTY:
+	    return net->u_.property_.base;
 
 	  case IVL_EX_SELECT:
 	    return net->u_.select_.base_;

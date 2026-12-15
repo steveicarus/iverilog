@@ -388,7 +388,9 @@ static void draw_vpi_taskfunc_args(const char*call_string,
 		  break;
 
 		case IVL_EX_PROPERTY:
-		  if (ivl_expr_oper1(expr) == 0 &&
+		    /* A nested property (a.b.q) has no class signal to
+		       name, so it takes the general path below. */
+		  if (ivl_expr_oper1(expr) == 0 && ivl_expr_signal(expr) &&
 		      (ivl_expr_value(expr) == IVL_VT_QUEUE ||
 		       ivl_expr_value(expr) == IVL_VT_DARRAY)) {
 			ivl_signal_t clas = ivl_expr_signal(expr);

@@ -4470,22 +4470,27 @@ bool PEIdent::elaborate_vif_member(Design*des, NetScope*scope,
       ivl_type_t type = sr.type;
       NetNet*net = sr.net;
       int pidx = -1;
-      size_t tail_size = 1;
+	// The handle can be reached through a chain of class properties,
+	// such as cfg.vif.data. Each property but the last is the object
+	// of the next one. The last is the handle, the property pidx of
+	// obj, or of net if obj is nil. A static property starts the
+	// chain again at its own variable.
+      NetExpr::Ptr obj;
 	// The indices that select a word of an array variable of handles.
       const list<index_component_t>*word_index = &sr.path_head.back().index;
 	// The canonical index of an element of an array property.
       NetExpr::Ptr prop_index;
-      if (const netclass_t*class_type = dynamic_cast<const netclass_t*>(type)) {
-	    if (sr.path_tail.size() < 2)
+      auto cur = sr.path_tail.begin();
+      while (const netclass_t*class_type = dynamic_cast<const netclass_t*>(type)) {
+	    if (std::next(cur) == sr.path_tail.end())
 		  return false;
-	    tail_size = 2;
-	    const name_component_t&prop_comp = sr.path_tail.front();
+	    const name_component_t&prop_comp = *cur;
 	    perm_string prop_name = prop_comp.name;
-	    pidx = class_type->property_idx_from_name(prop_name);
-	    if (pidx < 0)
+	    int next_pidx = class_type->property_idx_from_name(prop_name);
+	    if (next_pidx < 0)
 		  return false;
-	    type = class_type->get_prop_type(pidx);
-	    const netuarray_t*array_type = dynamic_cast<const netuarray_t*>(type);
+	    ivl_type_t prop_type = class_type->get_prop_type(next_pidx);
+	    const netuarray_t*array_type = dynamic_cast<const netuarray_t*>(prop_type);
 	    if (array_type && dynamic_cast<const netvirtual_interface_t*>
 				(array_type->element_type())) {
 		  if (prop_comp.index.size() != array_type->static_dimensions().size()) {
@@ -4495,22 +4500,35 @@ bool PEIdent::elaborate_vif_member(Design*des, NetScope*scope,
 			des->errors += 1;
 			return true;
 		  }
-		  type = array_type->element_type();
+		  prop_type = array_type->element_type();
 	    } else {
 		  array_type = nullptr;
 	    }
-	    if (!array_type && dynamic_cast<const netvirtual_interface_t*>(type)
+	    if (!array_type && dynamic_cast<const netvirtual_interface_t*>(prop_type)
 		&& !prop_comp.index.empty()) {
 		  cerr << get_fileline() << ": error: Property " << prop_name
 		       << " is not an array, so it cannot be indexed." << endl;
 		  des->errors += 1;
 		  return true;
 	    }
+	      // Only a whole class property selects the next object.
+	    if (dynamic_cast<const netclass_t*>(prop_type)
+		&& !prop_comp.index.empty())
+		  return false;
+	    if (pidx >= 0) {
+		  NetExpr*tmp = obj ? new NetEProperty(obj.release(), pidx)
+				    : new NetEProperty(net, pidx);
+		  tmp->set_line(*this);
+		  obj.reset(tmp);
+	    }
+	    pidx = next_pidx;
+	    type = prop_type;
 	    if (class_type->get_prop_qual(pidx).test_static()) {
 		    // A static property is a variable. Its word is
 		    // selected as for any other array variable.
 		  net = class_type->find_static_property(prop_name);
 		  word_index = &prop_comp.index;
+		  obj.reset();
 		  pidx = -1;
 	    } else if (array_type) {
 		  prop_index.reset(make_canonical_index(des, scope, this,
@@ -4519,13 +4537,14 @@ bool PEIdent::elaborate_vif_member(Design*des, NetScope*scope,
 		  if (!prop_index)
 			return true;
 	    }
+	    ++cur;
       }
 
       const netvirtual_interface_t*vif = dynamic_cast<const netvirtual_interface_t*>(type);
       if (!vif)
 	    return false;
 
-      if (sr.path_tail.size() != tail_size) {
+      if (std::next(cur) != sr.path_tail.end()) {
 	    cerr << get_fileline() << ": sorry: Only a variable, net or named"
 		 << " event of the interface itself can be accessed through a"
 		 << " virtual interface (" << path_ << ")." << endl;
@@ -4533,7 +4552,7 @@ bool PEIdent::elaborate_vif_member(Design*des, NetScope*scope,
 	    return true;
       }
 
-      const name_component_t&comp = sr.path_tail.back();
+      const name_component_t&comp = *cur;
       if (!vif->instance()) {
 	    cerr << get_fileline() << ": sorry: Interface " << vif->name()
 		 << " has no instance with the default parameter values, so"
@@ -4620,6 +4639,8 @@ bool PEIdent::elaborate_vif_member(Design*des, NetScope*scope,
 
       if (handle)
 	    ;
+      else if (pidx >= 0 && obj)
+	    handle = new NetEProperty(obj.release(), pidx, prop_index.release());
       else if (pidx >= 0)
 	    handle = new NetEProperty(net, pidx, prop_index.release());
       else if (word)
@@ -4791,6 +4812,17 @@ NetExpr* PECallFunction::elaborate_expr_(Design*des, NetScope*scope,
 
 	    // Maybe this is a method of an object? Give it a try.
 	    if (!search_results.path_tail.empty()) {
+		  const NetNet*net = search_results.net;
+		  if (net && net->darray_type() &&
+		      dynamic_cast<const netclass_t*>(net->darray_type()->element_type()) &&
+		      !search_results.path_head.back().index.empty()) {
+			cerr << get_fileline() << ": sorry: Member access through a "
+			     << "dynamic array or queue element of class handles is "
+			     << "not supported yet. Assign the element to a class "
+			     << "variable first." << endl;
+			des->errors += 1;
+			return 0;
+		  }
 		  NetExpr*tmp = elaborate_expr_method_(des, scope, search_results);
 		  if (tmp) {
 			if (debug_elaborate) {
@@ -8340,6 +8372,33 @@ NetExpr* PEIdent::elaborate_expr(Design*des, NetScope*scope,
 		  net_ctype = at;
       }
 
+	// A word of a dynamic array or queue of class handles.
+      if (const netdarray_t*darray = net->darray_type()) {
+	    if (dynamic_cast<const netclass_t*>(darray->element_type()) &&
+		net->unpacked_dimensions() == 0 && use_comp.index.size() == 1 &&
+		use_comp.index.back().sel == index_component_t::SEL_BIT &&
+		sr.path_tail.empty()) {
+		  if (!ntype->type_compatible(darray->element_type())) {
+			cerr << get_fileline() << ": error: the type of the "
+			     << "element '" << path_ << "' doesn't match the "
+			     << "context type." << endl;
+			des->errors += 1;
+			return 0;
+		  }
+		  NetExpr*mux = elab_and_eval(des, scope,
+					      use_comp.index.back().msb, -1,
+					      need_const);
+		  if (mux == 0)
+			return 0;
+		  NetESignal*sig = new NetESignal(net);
+		  sig->set_line(*this);
+		  NetESelect*res = new NetESelect(sig, mux, 0,
+						  darray->element_type());
+		  res->set_line(*this);
+		  return res;
+	    }
+      }
+
       ivl_type_t check_type = ntype;
       if (const netdarray_t*array_type = dynamic_cast<const netdarray_t*> (ntype)) {
             if (array_type->type_compatible(net_ctype) &&
@@ -8753,6 +8812,15 @@ NetExpr* PEIdent::elaborate_expr_(Design*des, NetScope*scope,
 						expr, {});
 	    }
 	    // FIXME: Need to check for an unpacked array and then handle the reduction methods.
+
+	    if (! sr.path_tail.empty() && sr.net->darray_type() &&
+		dynamic_cast<const netclass_t*>(sr.net->darray_type()->element_type())) {
+		  cerr << get_fileline() << ": sorry: Member access through a dynamic array or queue element "
+		       "of class handles is not supported yet. Assign the element to "
+		       "a class variable first." << endl;
+		  des->errors += 1;
+		  return 0;
+	    }
 
 	    if (! sr.path_tail.empty()) {
 		  cerr << get_fileline() << ": error: Variable "

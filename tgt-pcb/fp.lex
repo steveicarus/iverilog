@@ -61,7 +61,7 @@ SPACE [ \t\f\r]
 }
 
 "\""[^\"]*"\"" {
-      size_t len = strlen(yytext)-2;
+      size_t len = yyleng-2;
       char*tmp = new char[len+1];
       memcpy(tmp, yytext+1, len);
       tmp[len] = 0;

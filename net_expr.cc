@@ -406,6 +406,22 @@ NetEProperty::NetEProperty(NetNet*net, size_t pidx, NetExpr*idx)
       }
 }
 
+NetEProperty::NetEProperty(NetExpr*base, size_t pidx, NetExpr*idx)
+: pidx_(pidx), index_(idx), base_(base)
+{
+      const netclass_t*use_type = dynamic_cast<const netclass_t*>(base->net_type());
+      ivl_assert(*this, use_type);
+
+      ivl_type_t prop_type = use_type->get_prop_type(pidx_);
+      if (idx) {
+	    auto array_type = dynamic_cast<const netarray_t*>(prop_type);
+	    ivl_assert(*this, array_type);
+	    set_net_type(array_type->element_type());
+      } else {
+	    set_net_type(prop_type);
+      }
+}
+
 NetEProperty::~NetEProperty() = default;
 
 NetESelect::NetESelect(NetExpr*exp, NetExpr*base, unsigned wid,

@@ -200,12 +200,12 @@ static int lookup_keyword(const char*text)
  */
 static void process_quoted_string(void)
 {
-      char*endp;
+      assert(yytext[yyleng-1] == '"');
 
-      yylval.string_val = strdup(yytext+1);
-      endp = yylval.string_val+strlen(yylval.string_val);
-      assert(endp[-1] == '"');
-      endp[-1] = 0;
+      size_t len = yyleng - 2;
+      yylval.string_val = malloc(len + 1);
+      memcpy(yylval.string_val, yytext+1, len);
+      yylval.string_val[len] = 0;
 }
 
 /*
