@@ -27,6 +27,7 @@
 # include  "parse.h"
 # include  <cstring>
 # include  <cassert>
+# include  <climits>
 # include  "ivl_alloc.h"
 
 # define YY_NO_INPUT
@@ -102,8 +103,15 @@ width_real ([0-9]+[.][0-9]*|[0-9]*[.][0-9]+)([eE][+-]?[0-9]+)?|[0-9]+[eE][+-]?[0
      string of binary 4-values in the yylval.vect.text string. This is
      preceded by an 's' if the vector is signed. */
 [1-9][0-9]*("'b"|"'sb")[01xz]+ {
-      yylval.vect.idx = strtoul(yytext, 0, 10);
-      yylval.vect.text = static_cast<char*>(malloc(yylval.vect.idx + 2));
+      uint64_t wid = strtouint64(yytext, 0, 10);
+      if (wid > UINT_MAX - 2) {
+	    yyerror("vector width is too large");
+	    compile_errors += 1;
+	    wid = 1;
+      }
+      yylval.vect.idx = (unsigned) wid;
+      yylval.vect.text = static_cast<char*>(malloc((size_t)yylval.vect.idx + 2));
+      assert(yylval.vect.text);
       char*dest = yylval.vect.text;
 
       const char*bits = strchr(yytext, '\'');
