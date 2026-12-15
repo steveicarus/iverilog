@@ -1626,6 +1626,8 @@ sv_vif_fail3			vvp_tests/sv_vif_fail3.json
 sv_vif_fail4			vvp_tests/sv_vif_fail4.json
 sv_vif_fail5			vvp_tests/sv_vif_fail5.json
 sv_vif_func_fail		vvp_tests/sv_vif_func_fail.json
+sv_vif_handle_path		vvp_tests/sv_vif_handle_path.json
+sv_vif_handle_path_fail		vvp_tests/sv_vif_handle_path_fail.json
 sv_vif_iface_item_fail		vvp_tests/sv_vif_iface_item_fail.json
 sv_vif_member_path_fail		vvp_tests/sv_vif_member_path_fail.json
 sv_vif_misc			vvp_tests/sv_vif_misc.json

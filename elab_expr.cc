@@ -634,8 +634,13 @@ NetExpr* elaborate_ref_argument(Design*des, NetScope*scope,
 	    if (!esig->word_index())
 		  sig = esig->sig();
       } else if (const NetEProperty*eprop = dynamic_cast<NetEProperty*>(res)) {
-	    if (!eprop->get_index())
-		  sig = eprop->get_sig();
+	    if (!eprop->get_index()) {
+		    // In a nested path (a.b.c) the variable is the head.
+		  while (eprop && !eprop->get_sig())
+			eprop = dynamic_cast<const NetEProperty*>(eprop->get_base());
+		  if (eprop)
+			sig = eprop->get_sig();
+	    }
       }
 
       if (sig == 0 || sig->unpacked_dimensions() > 0) {
@@ -4250,6 +4255,65 @@ static NetExpr* check_for_struct_members(const LineInfo*li,
       return sel;
 }
 
+/*
+ * A virtual interface handle that is reached through a chain of class
+ * properties, such as cfg.vif or e.drv.cfg.vif. Each property but the
+ * last selects the object of the next one. Return nil if the path is
+ * not such a chain.
+ */
+NetExpr* PEIdent::elaborate_vif_handle_path_(Design*des, NetScope*scope,
+					     const symbol_search_results&sr,
+					     unsigned expr_wid,
+					     unsigned flags) const
+{
+      ivl_type_t type = sr.type;
+      NetNet*net = sr.net;
+      NetExpr::Ptr obj;
+      int pidx = -1;
+      for (const name_component_t&comp : sr.path_tail) {
+	    const netclass_t*class_type = dynamic_cast<const netclass_t*>(type);
+	    if (!class_type || !comp.index.empty())
+		  return nullptr;
+	    int next_pidx = class_type->property_idx_from_name(comp.name);
+	    if (next_pidx < 0)
+		  return nullptr;
+	    if (pidx >= 0) {
+		  NetExpr*tmp = obj ? new NetEProperty(obj.release(), pidx)
+				    : new NetEProperty(net, pidx);
+		  tmp->set_line(*this);
+		  obj.reset(tmp);
+	    }
+	    pidx = next_pidx;
+	    type = class_type->get_prop_type(pidx);
+	    property_qualifier_t qual = class_type->get_prop_qual(pidx);
+	    if (qual.test_local() && !class_type->test_scope_is_method(scope)) {
+		  cerr << get_fileline() << ": error: "
+		       << "Local property " << class_type->get_prop_name(pidx)
+		       << " is not accessible in this context."
+		       << " (scope=" << scope_path(scope) << ")" << endl;
+		  des->errors += 1;
+	    }
+	    if (qual.test_static()) {
+		  net = class_type->find_static_property(comp.name);
+		  ivl_assert(*this, net);
+		  obj.reset();
+		  pidx = -1;
+	    }
+      }
+
+      if (!dynamic_cast<const netvirtual_interface_t*>(type))
+	    return nullptr;
+
+      if (pidx < 0)
+	    return elaborate_expr_net(des, scope, net, net->scope(),
+				      expr_wid, flags);
+
+      NetExpr*tmp = obj ? new NetEProperty(obj.release(), pidx)
+			: new NetEProperty(net, pidx);
+      tmp->set_line(*this);
+      return tmp;
+}
+
 NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 					      const symbol_search_results &sr,
 					      unsigned expr_wid,
@@ -4265,6 +4329,9 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
       }
 
       if (sr.path_tail.size() > 1) {
+	    if (NetExpr*tmp = elaborate_vif_handle_path_(des, scope, sr,
+							 expr_wid, flags))
+		  return tmp;
 	    cerr << get_fileline() << ": sorry: "
 		 << "Nested member path not yet supported for class properties."
 		 << endl;

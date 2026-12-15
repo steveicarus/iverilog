@@ -719,6 +719,10 @@ class PEIdent : public PExpr {
 					   const symbol_search_results &sr,
 					   unsigned expr_wid,
 					   unsigned flags) const;
+      NetExpr *elaborate_vif_handle_path_(Design*des, NetScope*scope,
+					  const symbol_search_results &sr,
+					  unsigned expr_wid,
+					  unsigned flags) const;
 
       NetExpr *elaborate_expr_vif_member_(Design*des, NetScope*scope,
 					  unsigned expr_wid, unsigned flags,
