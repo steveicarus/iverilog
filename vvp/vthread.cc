@@ -232,47 +232,31 @@ struct vthread_s {
 
 	/* Objects are also operated on in a stack. */
     private:
-      enum { STACK_OBJ_MAX_SIZE = 32 };
-      vvp_object_t stack_obj_[STACK_OBJ_MAX_SIZE];
-      unsigned stack_obj_size_;
+      vector<vvp_object_t> stack_obj_;
     public:
-      inline vvp_object_t& peek_object(void)
+      inline vvp_object_t& peek_object(unsigned depth = 0)
       {
-	    assert(stack_obj_size_ > 0);
-	    return stack_obj_[stack_obj_size_-1];
-      }
-      inline vvp_object_t& peek_object(unsigned depth)
-      {
-	    assert(stack_obj_size_ > depth);
-	    return stack_obj_[stack_obj_size_-1-depth];
+	    assert(stack_obj_.size() > depth);
+	    return stack_obj_[stack_obj_.size()-1-depth];
       }
       inline void pop_object(vvp_object_t&obj)
       {
-	    assert(stack_obj_size_ > 0);
-	    stack_obj_size_ -= 1;
-	    obj = stack_obj_[stack_obj_size_];
-	    stack_obj_[stack_obj_size_].reset(0);
+	    obj = peek_object();
+	    stack_obj_.pop_back();
       }
-      inline void pop_object(unsigned cnt, unsigned skip =0)
+      inline void pop_object(unsigned cnt, unsigned skip = 0)
       {
-	    assert((cnt+skip) <= stack_obj_size_);
-	    for (size_t idx = stack_obj_size_-skip-cnt ; idx < stack_obj_size_-skip ; idx += 1)
-		  stack_obj_[idx].reset(0);
-	    stack_obj_size_ -= cnt;
-	    for (size_t idx = stack_obj_size_-skip ; idx < stack_obj_size_ ; idx += 1)
-		  stack_obj_[idx] = stack_obj_[idx+skip];
-	    for (size_t idx = stack_obj_size_ ; idx < stack_obj_size_+skip ; idx += 1)
-		  stack_obj_[idx].reset(0);
+	    assert(cnt+skip <= stack_obj_.size());
+	    auto end = stack_obj_.end()-skip;
+	    stack_obj_.erase(end-cnt, end);
       }
       inline void push_object(const vvp_object_t&obj)
       {
-	    assert(stack_obj_size_ < STACK_OBJ_MAX_SIZE);
-	    stack_obj_[stack_obj_size_] = obj;
-	    stack_obj_size_ += 1;
+	    stack_obj_.push_back(obj);
       }
       inline bool object_stack_empty(void) const
       {
-	    return stack_obj_size_ == 0;
+	    return stack_obj_.empty();
       }
 
 	/* My parent sets this when it wants me to wake it up. */
@@ -316,20 +300,19 @@ struct vthread_s {
 		  stack_vec4_.clear();
 		  stack_real_.clear();
 		  stack_str_.clear();
-		  pop_object(stack_obj_size_);
+		  stack_obj_.clear();
 	    }
 	    free(filenm_);
 	    filenm_ = 0;
 	    assert(stack_vec4_.empty());
 	    assert(stack_real_.empty());
 	    assert(stack_str_.empty());
-	    assert(stack_obj_size_ == 0);
+	    assert(stack_obj_.empty());
       }
 };
 
 inline vthread_s::vthread_s()
 {
-      stack_obj_size_ = 0;
       filenm_ = 0;
       lineno_ = 0;
 }
@@ -367,7 +350,7 @@ void vthread_s::debug_dump(ostream&fd, const char*label)
       for (size_t idx = stack_vec4_.size() ; idx > 0 ; idx -= 1)
 	    fd << "    " << (stack_vec4_.size()-idx) << ": " << stack_vec4_[idx-1] << endl;
       fd << "**** str stack (" << stack_str_.size() << ")..." << endl;
-      fd << "**** obj stack (" << stack_obj_size_ << ")..." << endl;
+      fd << "**** obj stack (" << stack_obj_.size() << ")..." << endl;
       fd << "**** args_vec4 array (" << args_vec4.size() << ")..." << endl;
       for (size_t idx = 0 ; idx < args_vec4.size() ; idx += 1)
 	    fd << "    " << idx << ": " << args_vec4[idx] << endl;
@@ -3384,6 +3367,7 @@ bool of_DELETE_TAIL(vthread_t thr, vvp_code_t cp)
       vvp_fun_signal_object*obj = dynamic_cast<vvp_fun_signal_object*> (net->fun);
       assert(obj);
 
+      if (obj->get_object().test_nil()) return true;
       vvp_queue*queue = obj->get_object().peek<vvp_queue>();
       assert(queue);
 
