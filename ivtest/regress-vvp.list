@@ -993,6 +993,9 @@ sv_assoc_key_expr		vvp_tests/sv_assoc_key_expr.json
 sv_assoc_methods		vvp_tests/sv_assoc_methods.json
 sv_assoc_prop_fail		vvp_tests/sv_assoc_prop_fail.json
 sv_assoc_read_warn		vvp_tests/sv_assoc_read_warn.json
+sv_assoc_real_cast		vvp_tests/sv_assoc_real_cast.json
+sv_assoc_real_fail		vvp_tests/sv_assoc_real_fail.json
+sv_assoc_real_key_fail		vvp_tests/sv_assoc_real_key_fail.json
 sv_assoc_wild_fail		vvp_tests/sv_assoc_wild_fail.json
 sv_automatic_2state		vvp_tests/sv_automatic_2state.json
 sv_bad_member_lval_proc_fail	vvp_tests/sv_bad_member_lval_proc_fail.json

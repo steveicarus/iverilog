@@ -1,0 +1,4 @@
+ivltests/sv_assoc_real_fail.v:5: error: Associative array index type `real` is illegal (IEEE1800-2017 7.8.5).
+ivltests/sv_assoc_real_fail.v:6: error: Associative array index type `shortreal` is illegal (IEEE1800-2017 7.8.5).
+ivltests/sv_assoc_real_fail.v:7: error: Associative array index type `real` is illegal (IEEE1800-2017 7.8.5).
+3 error(s) during elaboration.

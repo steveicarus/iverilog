@@ -350,6 +350,17 @@ static ivl_type_t elaborate_assoc_type(Design *des, NetScope *scope,
 		       (key_type->base_type() == IVL_VT_BOOL ||
 			key_type->base_type() == IVL_VT_LOGIC)) {
 		  // integral index (7.8.4)
+	    } else if (key_type->base_type() == IVL_VT_REAL) {
+		  // real and shortreal index types are illegal (7.8.5)
+		  cerr << li.get_fileline() << ": error: "
+		       << "Associative array index type `";
+		  if (key_type == &netreal_t::type_shortreal)
+			cerr << "shortreal";
+		  else
+			cerr << *key_type;
+		  cerr << "` is illegal (IEEE1800-2017 7.8.5)." << endl;
+		  des->errors++;
+		  key_type = &netstring_t::type_string;
 	    } else {
 		  cerr << li.get_fileline() << ": sorry: "
 		       << "Associative array index type `" << *key_type

@@ -1,0 +1,6 @@
+{
+    "type"          : "CE",
+    "source"        : "sv_assoc_real_key_fail.v",
+    "iverilog-args" : [ "-g2012" ],
+    "gold"          : "sv_assoc_real_key_fail"
+}
