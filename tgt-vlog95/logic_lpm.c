@@ -566,6 +566,32 @@ void emit_nexus_port_driver_as_ca(ivl_scope_t scope, ivl_nexus_t nex)
       }
 }
 
+static ivl_signal_t unique_named_signal(ivl_nexus_t nex)
+{
+      ivl_signal_t found = 0;
+      unsigned count = ivl_nexus_ptrs(nex);
+      for (unsigned idx = 0; idx < count; idx += 1) {
+            ivl_nexus_ptr_t ptr = ivl_nexus_ptr(nex, idx);
+            ivl_signal_t sig = ivl_nexus_ptr_sig(ptr);
+            if (!sig || ivl_signal_local(sig)) continue;
+            if (found) return 0;
+            found = sig;
+      }
+      return found;
+}
+
+/* A child net can have several drivers or an active force. Read its
+ * declared name when the nexus identifies that name unambiguously. */
+static ivl_signal_t child_net(ivl_scope_t scope, ivl_nexus_t nex)
+{
+      ivl_signal_t sig = unique_named_signal(nex);
+      if (!sig || ivl_signal_dimensions(sig) || ivl_signal_port(sig) != IVL_SIP_NONE ||
+          ivl_scope_parent(ivl_signal_scope(sig)) != scope ||
+          ivl_scope_type(ivl_signal_scope(sig)) != IVL_SCT_MODULE)
+            return 0;
+      return sig;
+}
+
 void emit_nexus_as_ca(ivl_scope_t scope, ivl_nexus_t nex, unsigned allow_UD,
                       unsigned sign_extend)
 {
@@ -581,6 +607,12 @@ void emit_nexus_as_ca(ivl_scope_t scope, ivl_nexus_t nex, unsigned allow_UD,
 	    ivl_net_logic_t nlogic = 0;
 	    ivl_signal_t sig = 0;
 	    unsigned word = 0;
+	    ivl_signal_t child = child_net(scope, nex);
+	    if (child) {
+		  emit_scope_call_path(scope, ivl_signal_scope(child));
+		  emit_id(ivl_signal_basename(child));
+		  return;
+	    }
 	    for (idx = 0; idx < count; idx += 1) {
 		  ivl_nexus_ptr_t nex_ptr = ivl_nexus_ptr(nex, idx);
 		  ivl_lpm_t t_lpm = ivl_nexus_ptr_lpm(nex_ptr);
@@ -871,6 +903,7 @@ static ivl_signal_t nexus_is_signal(ivl_scope_t scope, ivl_nexus_t nex,
       }
 	/* Now look for an output signal driving into the local scope. */
       sig = find_output_signal(scope, nex, array_word);
+      if (!sig) sig = child_net(scope, nex);
       if (sig) {
 	    get_sig_msb_lsb(sig, msb, lsb);
 	    return sig;
@@ -1944,6 +1977,27 @@ void emit_lpm(ivl_scope_t scope, ivl_lpm_t lpm)
 	                      ivl_lpm_lineno(lpm));
       }
       fprintf(vlog_out, "\n");
+}
+
+/* A fixed select belongs to the scope containing its input net. If it
+ * drives a named wire in the parent directly, that assignment belongs in
+ * the parent module. Its output has no name in the child to emit there. */
+void emit_child_select_drivers(ivl_scope_t scope, ivl_signal_t sig)
+{
+      if (ivl_signal_local(sig) || ivl_signal_dimensions(sig) ||
+          ivl_scope_type(scope) != IVL_SCT_MODULE) return;
+      ivl_nexus_t out = ivl_signal_nex(sig, 0);
+      unsigned count = ivl_nexus_ptrs(out);
+      for (unsigned idx = 0; idx < count; idx += 1) {
+            ivl_lpm_t select = ivl_nexus_ptr_lpm(ivl_nexus_ptr(out, idx));
+            if (!select || ivl_lpm_type(select) != IVL_LPM_PART_VP ||
+                ivl_lpm_q(select) != out || ivl_lpm_data(select, 1) ||
+                ivl_scope_parent(ivl_lpm_scope(select)) != scope) continue;
+            ivl_signal_t source = child_net(scope, ivl_lpm_data(select, 0));
+            if (source && ivl_signal_scope(source) == ivl_lpm_scope(select) &&
+                unique_named_signal(out) == sig)
+                  emit_lpm(scope, select);
+      }
 }
 
 static void emit_logic_file_line(ivl_net_logic_t nlogic)
