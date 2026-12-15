@@ -1718,7 +1718,7 @@ extern "C" ivl_expr_t ivl_lval_idx(ivl_lval_t net)
 {
       assert(net);
 
-      if (net->type_ == IVL_LVAL_ARR)
+      if (net->type_ == IVL_LVAL_ARR || net->type_ == IVL_LVAL_LVAL)
 	    return net->idx;
       return 0x0;
 }

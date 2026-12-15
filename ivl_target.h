@@ -1600,9 +1600,9 @@ extern const char*ivl_lpm_string(ivl_lpm_t net);
  *    as zero. Otherwise, evaluate the expression to get the offset.
  *
  * ivl_lval_idx
- *    If the l-value is a memory, this method returns an
- *    ivl_expr_t that represents the index expression.  Otherwise, it
- *    returns 0.
+ *    If the l-value is a memory or an arrayed class property, this
+ *    method returns an ivl_expr_t that represents the index
+ *    expression.  Otherwise, it returns 0.
  *
  * ivl_lval_property_idx
  *    If the l-value is a class object, this is the name of a property
@@ -1632,6 +1632,8 @@ extern const char*ivl_lpm_string(ivl_lpm_t net);
  * If the l-value is a class property, then the ivl_lval_idx function
  * will return an expression if the property is in fact arrayed. The
  * expression is the canonical index for elements in the property.
+ * This is also true when the property is selected from a nested
+ * l-value (ivl_lval_nest).
  */
 
 extern unsigned    ivl_lval_width(ivl_lval_t net);
