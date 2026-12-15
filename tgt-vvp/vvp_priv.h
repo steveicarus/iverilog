@@ -286,6 +286,7 @@ extern ivl_type_t property_object_type(ivl_expr_t prop);
 extern int draw_queue_method_find_sfunc(ivl_expr_t expr);
 extern int draw_queue_sort_keys(ivl_statement_t net);
 extern int draw_fixed_array_sort_keys(ivl_statement_t net);
+extern int draw_fixed_array_method_sfunc(ivl_expr_t expr);
 
 extern int show_stmt_assign(ivl_statement_t net);
 extern void show_stmt_file_line(ivl_statement_t net, const char*desc);

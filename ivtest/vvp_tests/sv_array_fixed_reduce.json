@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_array_fixed_reduce.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+	"__comment"     : "Fixed-size array methods are not supported by vlog95.",
+	"type"          : "CE"
+    }
+}

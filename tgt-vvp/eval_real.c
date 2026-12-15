@@ -318,6 +318,8 @@ static void draw_sfunc_real(ivl_expr_t expr)
       if (draw_vif_load(expr))
 	    return;
 
+      if (draw_fixed_array_method_sfunc(expr) == 0) return;
+
       if ((strcmp(ivl_expr_name(expr), "$ivl_uparr_method$sum_real") == 0 ||
            strcmp(ivl_expr_name(expr), "$ivl_uparr_method$product_real") == 0) &&
           parm_count == 1) {
