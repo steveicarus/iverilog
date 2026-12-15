@@ -1,0 +1,4 @@
+ivltests/sv_vif_class_array_fail2.v:11: error: Array va needs 1 indices to select a virtual interface.
+ivltests/sv_vif_class_array_fail2.v:12: error: Property v is not an array, so it cannot be indexed.
+ivltests/sv_vif_class_array_fail2.v:13: error: Array va needs 1 indices to select a virtual interface.
+3 error(s) during elaboration.

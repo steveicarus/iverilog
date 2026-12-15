@@ -1,5 +1,6 @@
-// sorry: writing a member through an element of an array, queue or
-// dynamic array of virtual interfaces that is held in a class
+// sorry: writing a member through an element of a queue or dynamic
+// array of virtual interfaces that is held in a class (a fixed size
+// array works)
 interface bus_if;
   logic [7:0] data;
 endinterface
