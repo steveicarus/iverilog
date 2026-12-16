@@ -343,6 +343,88 @@ static vpiHandle selected_interconnect_bit(vpiHandle port, struct interconnect_p
       return bit;
 }
 
+static bool sdf_fill_interconnect(vpiHandle scope, s_vpi_time *values,
+                                  const struct sdf_delval_list_s *list,
+                                  bool increment, int lineno)
+{
+      double scale = sdf_delay_scale(scope);
+      for (int idx = 0; idx < list->count; ++idx) {
+            values[idx].type = vpiScaledRealTime;
+            if (!list->val[idx].defined) continue;
+
+            double value = list->val[idx].value * scale;
+            if (increment) value += values[idx].real;
+            if (sdf_flag_inform)
+                  vpi_printf("SDF INFO: %s:%d: Putting delay: %f for index %d\n",
+                             sdf_fname, lineno, value, idx);
+            if (increment && !sdf_effective_delay_ticks(value, scope, NULL)) {
+                  vpi_printf("SDF WARNING: %s:%d: INTERCONNECT increment "
+                             "is outside the simulation time range; delays unchanged.\n",
+                             sdf_fname, lineno);
+                  return false;
+            }
+            values[idx].real = value;
+      }
+      return true;
+}
+
+/* For a vector read/modify/write, read each matching receiver bit. A word
+ * read cannot express different retained values. Stage every new value so
+ * one out-of-range increment cannot partially update the receiving port. */
+static bool sdf_update_interconnect_bits(vpiHandle path, vpiHandle src, vpiHandle dst,
+                                         vpiHandle scope, const s_vpi_delay *layout,
+                                         const struct sdf_delval_list_s *list,
+                                         bool increment, int lineno)
+{
+      struct bit_update {
+            vpiHandle path;
+            s_vpi_time values[12];
+      };
+      unsigned width = vpi_get(vpiSize, dst);
+      struct bit_update *bits = calloc(width, sizeof *bits);
+      if (!bits) {
+            vpi_printf("SDF ERROR: %s:%d: Cannot allocate INTERCONNECT bit delays.\n",
+                       sdf_fname, lineno);
+            return true;
+      }
+      vpiHandle src_bits = vpi_iterate(vpiBit, src);
+      vpiHandle dst_bits = vpi_iterate(vpiBit, dst);
+      bool handled = false;
+      bool uniform = true;
+      s_vpi_delay delays = *layout;
+      for (unsigned idx = 0; idx < width; ++idx) {
+            vpiHandle a = src_bits ? vpi_scan(src_bits) : NULL;
+            vpiHandle b = dst_bits ? vpi_scan(dst_bits) : NULL;
+            if (!a) src_bits = NULL;
+            if (!b) dst_bits = NULL;
+            bits[idx].path = a && b ? vpi_handle_multi(vpiInterModPath, a, b) : NULL;
+            if (!bits[idx].path) goto done;
+      }
+      handled = true;
+      for (unsigned idx = 0; idx < width; ++idx) {
+            delays.da = bits[idx].values;
+            vpi_get_delays(bits[idx].path, &delays);
+            if (!sdf_fill_interconnect(scope, delays.da, list, increment, lineno))
+                  goto done;
+            for (int slot = 0; slot < list->count; ++slot)
+                  if (delays.da[slot].real != bits[0].values[slot].real) uniform = false;
+      }
+      if (uniform) {
+            delays.da = bits[0].values;
+            vpi_put_delays(path, &delays);
+      } else {
+            for (unsigned idx = 0; idx < width; ++idx) {
+                  delays.da = bits[idx].values;
+                  vpi_put_delays(bits[idx].path, &delays);
+            }
+      }
+done:
+      if (src_bits) vpi_free_object(src_bits);
+      if (dst_bits) vpi_free_object(dst_bits);
+      free(bits);
+      return handled;
+}
+
 static void sdf_interconnect_delays_cell(struct interconnect_port_s port1, struct interconnect_port_s port2,
                              const struct sdf_delval_list_s*delval_list,
                              bool increment,
@@ -379,60 +461,42 @@ static void sdf_interconnect_delays_cell(struct interconnect_port_s port1, struc
        * Do not create or rewrite a delay object for an all-null increment. */
       if (!any_defined) return;
 
-      if (port1_handle && port2_handle) {
-	      // Get interModPath for the two ports
-	    vpiHandle intermodpath = vpi_handle_multi(vpiInterModPath, port1_handle, port2_handle);
-
-	    if (intermodpath) {
-		  if (sdf_flag_inform) vpi_printf("SDF INFO: %s:%d: Created a vpiInterModPath\n", sdf_fname, sdf_lineno);
-
-		    // INTERCONNECT is applied at the receiving port. Its module
-		    // can have different units from the CELL naming the path.
-		  vpiHandle delay_scope = vpi_handle(vpiScope, intermodpath);
-
-		  s_vpi_delay delays;
-		  struct t_vpi_time delay_vals[12];
-
-		    // Initialize delay structure
-		  delays.da = delay_vals;
-		  delays.no_of_delays = delval_list->count;
-		  delays.time_type = vpiScaledRealTime;
-		  delays.mtm_flag = 0;
-		  delays.append_flag = 0;
-		  delays.pulsere_flag = 0;
-		  vpi_get_delays(intermodpath, &delays);
-
-		  for (int idx = 0 ; idx < delval_list->count ; idx += 1) {
-			delay_vals[idx].type = vpiScaledRealTime;
-			if (delval_list->val[idx].defined) {
-			      double val = delval_list->val[idx].value * sdf_delay_scale(delay_scope);
-			      // Accumulate before validation: SDF performs read/modify/write.
-			      if (increment) val += delay_vals[idx].real;
-			      if (sdf_flag_inform) vpi_printf("SDF INFO: %s:%d: Putting delay: %f for index %d\n",
-			                                      sdf_fname, sdf_lineno, val, idx);
-			      delay_vals[idx].real = val;
-			}
-		  }
-
-		    // Validate accumulated totals, not the individual increments.
-		  if (increment) {
-			for (int idx = 0; idx < delval_list->count; idx += 1) {
-			      if (!sdf_effective_delay_ticks(delay_vals[idx].real, delay_scope, NULL)) {
-				    vpi_printf("SDF WARNING: %s:%d: INTERCONNECT increment "
-				               "is outside the simulation time range; delays unchanged.\n",
-				               sdf_fname, sdf_lineno);
-				    return;
-			      }
-			}
-		  }
-		    // Replace with the computed totals; append_flag remains zero.
-		  vpi_put_delays(intermodpath, &delays);
-	    } else {
-		  vpi_printf("SDF ERROR: %s:%d: Could not find intermodpath!\n", sdf_fname, sdf_lineno);
-	    }
-      } else {
-	    vpi_printf("SDF ERROR: %s:%d: Could not find handles for both ports!\n", sdf_fname, sdf_lineno);
+      vpiHandle path = vpi_handle_multi(vpiInterModPath, port1_handle, port2_handle);
+      if (!path) {
+            vpi_printf("SDF ERROR: %s:%d: Could not find intermodpath!\n", sdf_fname, sdf_lineno);
+            return;
       }
+      if (sdf_flag_inform)
+            vpi_printf("SDF INFO: %s:%d: Created a vpiInterModPath\n", sdf_fname, sdf_lineno);
+
+      vpiHandle scope = vpi_handle(vpiScope, path);
+      s_vpi_time values[12] = {{0}};
+      s_vpi_delay delays = {0};
+      delays.da = values;
+      delays.no_of_delays = delval_list->count;
+      delays.time_type = vpiScaledRealTime;
+
+      bool needs_old = increment;
+      for (int idx = 0; idx < delval_list->count; ++idx)
+            if (!delval_list->val[idx].defined) needs_old = true;
+      if (needs_old) {
+            if (!port1.has_index && !port2.has_index &&
+                vpi_get(vpiSize, port2_handle) > 1 &&
+                vpi_get(vpiSize, port1_handle) == vpi_get(vpiSize, port2_handle) &&
+                sdf_update_interconnect_bits(path, port1_handle, port2_handle, scope, &delays,
+                                             delval_list, increment, sdf_lineno)) return;
+            /* A vector without individual paths can still be a single
+             * representable delay object. Preserve its existing fields. */
+            values[0].real = NAN;
+            vpi_get_delays(path, &delays);
+            if (!isfinite(values[0].real)) {
+                  vpi_printf("SDF ERROR: %s:%d: Cannot read INTERCONNECT; delays unchanged.\n",
+                             sdf_fname, sdf_lineno);
+                  return;
+            }
+      }
+      if (sdf_fill_interconnect(scope, values, delval_list, increment, sdf_lineno))
+            vpi_put_delays(path, &delays);
 }
 
 void sdf_interconnect_delays(struct interconnect_port_s port1, struct interconnect_port_s port2,

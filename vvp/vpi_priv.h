@@ -609,8 +609,6 @@ struct __vpiInterModPath : public __vpiHandle {
 
       __vpiScope   *scope ;
 
-      class vvp_fun_intermodpath*intermodpath;
-
       vvp_net_t *net;
 
       vpiPortInfo* port1;
