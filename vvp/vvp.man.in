@@ -154,6 +154,12 @@ to print information about the annotation.
 This is shorthand for \-sdf\-info \-sdf\-warn.
 
 .TP 8
+.B -notimingchecks
+Do not evaluate the timing checks of specify blocks. No violation is
+reported and no notifier toggles. Signals that a timing check delays
+keep their delays, and path delays are not affected.
+
+.TP 8
 .B -compatible
 This extended argument enables improved compatibility with other
 simulators. At present this only affects the display format for

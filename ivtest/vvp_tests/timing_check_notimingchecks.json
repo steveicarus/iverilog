@@ -1,0 +1,16 @@
+{
+    "type": "normal",
+    "source": "timing_check_notimingchecks.v",
+    "iverilog-args": [
+        "-g1995",
+        "-gspecify",
+        "-Ttyp",
+        "-s",
+        "tb"
+    ],
+    "vvp-args-extended": [
+        "-notimingchecks",
+        "+checks_off"
+    ],
+    "gold": "timing_check_notimingchecks"
+}
