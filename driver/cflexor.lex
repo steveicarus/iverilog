@@ -25,7 +25,9 @@
 # include  "cfparse_misc.h"
 # include  "cfparse.h"
 # include  "globals.h"
+# include  <stdlib.h>
 # include  <string.h>
+# include  "ivl_alloc.h"
 
 char *current_file = NULL;
 
@@ -229,7 +231,7 @@ int yywrap(void)
 
 void switch_to_command_file(const char *file)
 {
-      char path[4096];
+      char *path;
 
       if (cmdfile_stack_ptr >= MAX_CMDFILE_DEPTH) {
 	    fprintf(stderr, "Error: command files nested too deeply (%d) "
@@ -247,15 +249,14 @@ void switch_to_command_file(const char *file)
          * file name.
          */
       if (file[0] != '/') {
-	    char *cp;
-	    strcpy(path, current_file);
-	    cp = strrchr(path, '/');
-	    if (cp == 0) strcpy(path, file);  /* A base file. */
-	    else {
-	          *(cp+1) = '\0';
-	          strcat(path, file);
-	    }
-      } else strcpy(path, file);  /* An absolute path. */
+	      /* The name comes from the command file, so it is not
+	       * limited to the size of any fixed buffer. */
+	    const char *cp = strrchr(current_file, '/');
+	    size_t dir_len = cp ? (size_t)(cp - current_file) + 1 : 0;
+	    path = malloc(dir_len + strlen(file) + 1);
+	    memcpy(path, current_file, dir_len);  /* A base file copies none. */
+	    strcpy(path + dir_len, file);
+      } else path = strdup(file);  /* An absolute path. */
 
       yyin = fopen(path, "r");
       if (yyin == NULL) {
@@ -264,7 +265,7 @@ void switch_to_command_file(const char *file)
 	    exit(1);
       }
 
-      current_file = strdup(path);
+      current_file = path;
       yy_switch_to_buffer(yy_create_buffer(yyin, YY_BUF_SIZE));
       cflloc.first_line = 1;
 }
