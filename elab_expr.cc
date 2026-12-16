@@ -175,8 +175,10 @@ static NetNet* make_queue_iterator(NetScope*scope, const LineInfo&loc,
 
 static bool reduction_uses_with_type(const PExpr*expr, unsigned element_width)
 {
+	// Preserve the element width for one-bit predicates used as counts.
+      unsigned width = expr->expr_width();
       return (expr->expr_type() == IVL_VT_BOOL || expr->expr_type() == IVL_VT_LOGIC)
-	  && expr->expr_width() >= element_width;
+	  && (width > 1 || width >= element_width);
 }
 
 /* Elaborate `with (expr)` for array locator methods: implicit item/index nets. */
@@ -2852,7 +2854,6 @@ unsigned PECallFunction::test_width_reduction_(Design*des, NetScope*scope,
       width_mode_t mode = SIZED;
       with_expr_->test_width(des, queue_item_->scope(), mode);
 
-	// Preserve the element context for narrow predicates used as counts.
       unsigned ew = ivl_type_packed_width(element);
       bool use_with_type = reduction_uses_with_type(with_expr_, ew);
       expr_type_ = use_with_type ? with_expr_->expr_type() : element->base_type();

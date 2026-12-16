@@ -7,6 +7,7 @@ module test;
     logic [7:0] d[];
   endclass
 
+  typedef bit [3:0] nibble_t;
   C c;
   logic [7:0] q[$];
   logic [7:0] d[];
@@ -97,6 +98,26 @@ module test;
     if ((q.sum() with (-int'(item)) < 0) !== 1'b1 ||
         (d.sum() with (-int'(item)) < 0) !== 1'b1) begin
       $display("FAILED: signedness of wider sum with");
+      failed = 1;
+    end
+
+    // Only the two-state cast clears the unknown bits.
+    q = '{8'h0f, 8'b0000_xxx1};
+    if (q.sum() with (nibble_t'(item)) !== 0 ||
+        q.xor() with (item[3:0]) !== 4'bxxx0 ||
+        c.d.product() with (item[3:0]) !== 13) begin
+      $display("FAILED: narrow sum, xor or product");
+      failed = 1;
+    end
+    if ($bits(q.and() with (item[3:0])) != 4 ||
+        $bits(d.or() with (item[3:0])) != 4 ||
+        $bits(c.q.xor() with (item[3:0])) != 4) begin
+      $display("FAILED: narrow bitwise reduction width");
+      failed = 1;
+    end
+    q = '{8'h70, 8'h10};
+    if ((q.sum() with ($signed(item[7:4])) < 0) !== 1'b1) begin
+      $display("FAILED: signed high nibble sum");
       failed = 1;
     end
 
