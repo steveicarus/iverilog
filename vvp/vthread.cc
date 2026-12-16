@@ -8532,20 +8532,34 @@ bool of_PUSH_IX_VEC4(vthread_t thr, vvp_code_t cp)
       return true;
 }
 
-/* Create an empty accumulator queue. The element type operand selects
-   vec4 (0), real (1) or string (2); width applies to vec4 only. */
+/* The width applies to vec4 queues only. */
+static vvp_queue* new_empty_queue(const char*type, unsigned wid)
+{
+      if (type && strcmp(type, "real") == 0)
+	    return new vvp_queue_real();
+      if (type && strcmp(type, "string") == 0)
+	    return new vvp_queue_string();
+      if (type && strcmp(type, "object") == 0)
+	    return new vvp_queue_object();
+      return new vvp_queue_vec4(wid);
+}
+
 bool of_QUEUE_NEW_EMPTY(vthread_t thr, vvp_code_t cp)
 {
-      const char* type = cp->text;
-      vvp_queue* q;
-      if (type && strcmp(type, "real") == 0) {
-	    q = new vvp_queue_real();
-      } else if (type && strcmp(type, "string") == 0) {
-	    q = new vvp_queue_string();
-      } else {
-	    q = new vvp_queue_vec4(cp->bit_idx[0]);
-      }
-      thr->push_object(vvp_object_t(q));
+      thr->push_object(vvp_object_t(new_empty_queue(cp->text, cp->bit_idx[0])));
+      return true;
+}
+
+/* %queue/copy <wid>, <max-size>, <type>
+   Replace the source on the stack with a private queue of the target type. */
+bool of_QUEUE_COPY(vthread_t thr, vvp_code_t cp)
+{
+      vvp_object_t src;
+      thr->pop_object(src);
+      vvp_queue*queue = new_empty_queue(cp->text, cp->bit_idx[0]);
+      if (!src.test_nil())
+	    queue->copy_elems(src, cp->bit_idx[1]);
+      thr->push_object(vvp_object_t(queue));
       return true;
 }
 

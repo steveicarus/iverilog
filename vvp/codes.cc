@@ -124,6 +124,7 @@ void codespace_delete(void)
 		             ((cur+idx)->opcode == &of_LOAD_VIF) ||
 		             ((cur+idx)->opcode == &of_NEW_DARRAY) ||
 		             ((cur+idx)->opcode == &of_PUSHI_STR) ||
+		             ((cur+idx)->opcode == &of_QUEUE_COPY) ||
 		             ((cur+idx)->opcode == &of_STORE_VIF)) {
 			delete [] ((cur+idx)->text);
 		  }

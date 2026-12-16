@@ -549,6 +549,7 @@ pulse_sdf_cond_escaped		vvp_tests/pulse_sdf_cond_escaped.json
 pulse_sdf_cond_wildcard		vvp_tests/pulse_sdf_cond_wildcard.json
 pv_wr_fn_vec2			vvp_tests/pv_wr_fn_vec2.json
 pv_wr_fn_vec4			vvp_tests/pv_wr_fn_vec4.json
+queue_bounded_function		vvp_tests/queue_bounded_function.json
 queue_bounded_pattern_integer	vvp_tests/queue_bounded_pattern_integer.json
 queue_bounded_pattern_property	vvp_tests/queue_bounded_pattern_property.json
 queue_bounded_pattern_real	vvp_tests/queue_bounded_pattern_real.json
