@@ -82,6 +82,33 @@ int draw_eval_ref(ivl_expr_t expr)
       }
 }
 
+/* Copy a bounded queue while the value is still on the stack. The
+   destination of an automatic call may be in a different context. */
+static int draw_bounded_queue_copy(ivl_signal_t dst)
+{
+      ivl_type_t type, elem;
+      unsigned max_size;
+      const char*kind = "vec4";
+      unsigned wid = 0;
+
+      if (ivl_signal_data_type(dst) != IVL_VT_QUEUE)
+	    return 0;
+      type = ivl_signal_net_type(dst);
+      max_size = ivl_type_queue_max(type);
+      if (!max_size)
+	    return 0;
+
+      elem = ivl_type_element(type);
+      switch (ivl_type_base(elem)) {
+	  case IVL_VT_REAL:   kind = "real"; break;
+	  case IVL_VT_STRING: kind = "string"; break;
+	  case IVL_VT_CLASS:  kind = "object"; break;
+	  default: wid = ivl_type_packed_width(elem); break;
+      }
+      fprintf(vvp_out, "    %%queue/copy %u, %u, \"%s\";\n", wid, max_size, kind);
+      return 1;
+}
+
 static void draw_eval_function_argument(ivl_signal_t port, ivl_expr_t expr)
 {
       ivl_variable_type_t dtype = ivl_signal_data_type(port);
@@ -123,8 +150,10 @@ static void draw_eval_function_argument(ivl_signal_t port, ivl_expr_t expr)
 	  case IVL_VT_QUEUE:
 	      /* Pass by value: the function gets its own copy. */
 	    vvp_errors += draw_eval_object(expr);
-	    fprintf(vvp_out, "    %%dup/obj;\n");
-	    fprintf(vvp_out, "    %%pop/obj 1, 1;\n");
+	    if (!draw_bounded_queue_copy(port)) {
+		  fprintf(vvp_out, "    %%dup/obj;\n");
+		  fprintf(vvp_out, "    %%pop/obj 1, 1;\n");
+	    }
 	    break;
 	  default:
 	    fprintf(stderr, "XXXX function argument %s type=%d?!\n",
@@ -213,6 +242,7 @@ static void draw_copy_out_argument(ivl_signal_t port, ivl_expr_t expr)
 	    break;
 	  default:
 	    fprintf(vvp_out, "    %%load/obj v%p_0;\n", port);
+	    draw_bounded_queue_copy(sig);
 	    break;
       }
 

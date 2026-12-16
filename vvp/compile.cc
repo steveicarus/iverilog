@@ -321,6 +321,7 @@ static const struct opcode_table_s opcode_table[] = {
       { "%qpop/prop/f/v",   of_QPOP_PROP_F_V,    2, {OA_NUMBER, OA_BIT1, OA_NONE} },
       { "%qslice", of_QSLICE, 0, {OA_NONE, OA_NONE, OA_NONE} },
       { "%queue/append_word", of_QUEUE_APPEND_WORD, 1, {OA_BIT1, OA_NONE, OA_NONE} },
+      { "%queue/copy", of_QUEUE_COPY, 3, {OA_BIT1, OA_BIT2, OA_STRING} },
       { "%queue/find/index/prop/v", of_QUEUE_FIND_INDEX_PROP_V, 2, {OA_NUMBER, OA_BIT1, OA_NONE} },
       { "%queue/find/index/v", of_QUEUE_FIND_INDEX_V, 2, {OA_FUNC_PTR, OA_BIT1, OA_NONE} },
       { "%queue/find/prop/v", of_QUEUE_FIND_PROP_V, 2, {OA_NUMBER, OA_BIT1, OA_NONE} },

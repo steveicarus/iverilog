@@ -1156,6 +1156,14 @@ elements from the low to the high bound, inclusive. The bounds are
 signed and are clamped to the queue. If either bound is X/Z, or the
 low bound is above the high bound, the new queue is empty.
 
+* %queue/copy <wid>, <max-size>, <type>
+
+Pop a queue or dynamic array from the object stack and push an independent
+queue of the specified type ("vec4", "real", "string" or "object").
+Only "vec4" uses the element width <wid>. A null source gives an empty
+queue. A nonzero <max-size> limits the copy to the first <max-size>
+elements and issues a warning if any elements are discarded.
+
 * %ref/bind <var-label>
 * %ref/get <var-label>
 * %ref/net <var-label>

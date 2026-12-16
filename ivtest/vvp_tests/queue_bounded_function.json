@@ -1,0 +1,11 @@
+{
+    "type"          : "normal",
+    "source"        : "queue_bounded_function.v",
+    "iverilog-args" : [ "-g2012" ],
+    "gold"          : "queue_bounded_function",
+    "vlog95" : {
+        "__comment" : "Queues and functions with outputs are not supported",
+        "type"      : "CE",
+        "gold"      : ""
+    }
+}
