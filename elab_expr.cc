@@ -146,11 +146,8 @@ static bool lookup_ident(const PEIdent*id, Design*des, NetScope*scope,
       return true;
 }
 
-/* Elaborate `with (expr)` for array locator methods: implicit item/index nets. */
-static NetExpr* elab_queue_locator_with_predicate(
-    Design* des, NetScope* scope, const LineInfo& loc,
-    PExpr* with_expr, NetExpr* queue_arg, ivl_type_t element_type,
-    ivl_type_t result_type, perm_string method_suffix)
+static NetNet* make_queue_iterator(NetScope*scope, const LineInfo&loc,
+				   ivl_type_t element_type, NetNet*&index_net)
 {
       unsigned ew = ivl_type_packed_width(element_type);
       ivl_variable_type_t ebase = ivl_type_base(element_type);
@@ -169,10 +166,33 @@ static NetExpr* elab_queue_locator_with_predicate(
 						   perm_string::literal("item"));
       NetScope*ws = item_net->scope();
 
-      NetNet* index_net = new NetNet(ws, lex_strings.make("index"), NetNet::REG,
+      index_net = new NetNet(ws, lex_strings.make("index"), NetNet::REG,
 				     &netvector_t::atom2s32);
       index_net->set_line(loc);
       index_net->local_flag(true);
+      return item_net;
+}
+
+static bool reduction_uses_with_type(const PExpr*expr, unsigned element_width)
+{
+      return (expr->expr_type() == IVL_VT_BOOL || expr->expr_type() == IVL_VT_LOGIC)
+	  && expr->expr_width() >= element_width;
+}
+
+/* Elaborate `with (expr)` for array locator methods: implicit item/index nets. */
+static NetExpr* elab_queue_locator_with_predicate(
+    Design* des, NetScope* scope, const LineInfo& loc,
+    PExpr* with_expr, NetExpr* queue_arg, ivl_type_t element_type,
+    ivl_type_t result_type, perm_string method_suffix,
+    NetNet*item_net = nullptr, NetNet*index_net = nullptr)
+{
+      unsigned ew = ivl_type_packed_width(element_type);
+      bool is_real = ivl_type_base(element_type) == IVL_VT_REAL;
+      bool sized = item_net && item_net->scope()->parent() == scope;
+      if (!sized)
+	    item_net = make_queue_iterator(scope, loc, element_type, index_net);
+      NetScope*ws = item_net->scope();
+      bool use_with_type = false;
 
       NetExpr* pred = 0;
       if (method_suffix == "unique" || method_suffix == "unique_index") {
@@ -187,7 +207,14 @@ static NetExpr* elab_queue_locator_with_predicate(
 		  pred = elab_and_eval(des, ws, with_expr, 1, false, false,
 				       IVL_VT_REAL);
 	    } else {
-		  pred = elab_and_eval(des, ws, with_expr, (int)ew, false, false,
+		  if (!sized) {
+			PExpr::width_mode_t mode = PExpr::SIZED;
+			with_expr->test_width(des, ws, mode);
+		  }
+		  use_with_type = reduction_uses_with_type(with_expr, ew);
+		  pred = use_with_type
+		       ? elab_and_eval(des, ws, with_expr, -1)
+		       : elab_and_eval(des, ws, with_expr, (int)ew, false, false,
 				       ivl_type_base(element_type));
 	    }
       } else {
@@ -234,15 +261,10 @@ static NetExpr* elab_queue_locator_with_predicate(
 	    return 0;
       }
 
-      if (method_suffix == "sum" || method_suffix == "product" ||
-	  method_suffix == "and" || method_suffix == "or" ||
-	  method_suffix == "xor") {
-	    /* The reduction result is as wide as the with expression. */
+      if (use_with_type) {
 	    unsigned pw = pred->expr_width();
-	    if (!is_real && !is_string && pw != ew) {
-		  result_type = new netvector_t(pred->expr_type(),
-						(long)pw - 1, 0, false);
-	    }
+	    result_type = new netvector_t(pred->expr_type(), (long)pw - 1, 0,
+					  pred->has_sign());
       }
 
       NetESFunc* out = new NetESFunc(sfunc_name, result_type, 4);
@@ -405,17 +427,15 @@ static NetExpr* elab_array_reduction_method_real(Design* des, NetScope* scope,
       return sys_expr;
 }
 
-/*
- * Elaborate sum()/product()/and()/or()/xor() on a queue or dynamic array
- * expression. Returns an integral value with the element type/width.
- */
+/* Elaborate a reduction on a queue or dynamic array. */
 static NetExpr* elab_array_reduction_method(Design* des, NetScope* scope,
 					    const LineInfo& loc,
 					    perm_string method_name,
 					    NetExpr* array_arg,
 					    ivl_type_t element_type,
 					    const vector<named_pexpr_t>& parms,
-					    PExpr* with_expr, const char* kind)
+					    PExpr* with_expr, const char* kind,
+					    NetNet*item, NetNet*index)
 {
       if (element_type->base_type() == IVL_VT_STRING) {
 	    cerr << loc.get_fileline() << ": error: "  << method_name
@@ -453,7 +473,7 @@ static NetExpr* elab_array_reduction_method(Design* des, NetScope* scope,
 	    }
 	    return elab_queue_locator_with_predicate(des, scope, loc, with_expr,
 						     array_arg, element_type,
-						     element_type, method_name);
+						     element_type, method_name, item, index);
       }
 
       if (parms.size() != 0) {
@@ -2824,6 +2844,24 @@ static NetExpr* elab_fixed_array_reduction(Design*des, const LineInfo&loc,
       return result;
 }
 
+unsigned PECallFunction::test_width_reduction_(Design*des, NetScope*scope,
+					       ivl_type_t element)
+{
+      if (!queue_item_ || queue_item_->scope()->parent() != scope)
+	    queue_item_ = make_queue_iterator(scope, *this, element, queue_index_);
+      width_mode_t mode = SIZED;
+      with_expr_->test_width(des, queue_item_->scope(), mode);
+
+	// Preserve the element context for narrow predicates used as counts.
+      unsigned ew = ivl_type_packed_width(element);
+      bool use_with_type = reduction_uses_with_type(with_expr_, ew);
+      expr_type_ = use_with_type ? with_expr_->expr_type() : element->base_type();
+      expr_width_ = use_with_type ? with_expr_->expr_width() : ew;
+      signed_flag_ = use_with_type ? with_expr_->has_sign() : element->get_signed();
+      min_width_ = expr_width_;
+      return expr_width_;
+}
+
 unsigned PECallFunction::test_width_method_(Design*des, NetScope*scope,
 					    const symbol_search_results&search_results,
 					    width_mode_t&)
@@ -2867,8 +2905,15 @@ unsigned PECallFunction::test_width_method_(Design*des, NetScope*scope,
 		  perm_string prop_name = search_results.path_tail.front().name;
 		  int pidx = owner->property_idx_from_name(prop_name);
 		  if (pidx >= 0) {
+			ivl_type_t prop = owner->get_prop_type(pidx);
+			const auto*array = dynamic_cast<const netdarray_t*>(prop);
+			if (with_expr_ && array && !dynamic_cast<const netassoc_t*>(array) &&
+			    is_array_reduction_method(search_results.path_tail.back().name) &&
+			    method_supports_integral(array->element_type()))
+			      return test_width_reduction_(des, scope, array->element_type());
+
 			const netclass_t*prop_cls =
-			      dynamic_cast<const netclass_t*>(owner->get_prop_type(pidx));
+			      dynamic_cast<const netclass_t*>(prop);
 			if (prop_cls) {
 			      NetScope*meth = prop_cls->method_from_name(
 				    search_results.path_tail.back().name);
@@ -3042,9 +3087,10 @@ unsigned PECallFunction::test_width_method_(Design*des, NetScope*scope,
 		  return expr_width_;
 	    }
 
-	    if (method_name == "sum" || method_name == "product" ||
-	        method_name == "and" || method_name == "or" ||
-	        method_name == "xor") {
+	    if (is_array_reduction_method(method_name)) {
+		  if (with_expr_ && !dynamic_cast<const netassoc_t*>(darray) &&
+		      method_supports_integral(darray->element_type()))
+			return test_width_reduction_(des, scope, darray->element_type());
 		  expr_type_   = darray->element_base_type();
 		  expr_width_  = darray->element_width();
 		  min_width_   = expr_width_;
@@ -5901,7 +5947,8 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
 			      if (is_array_reduction_method(method_name)) {
 				    return elab_array_reduction_method(des, scope, *this,
 						method_name, prop, element_type,
-						parms_, with_expr_, kind);
+						parms_, with_expr_, kind,
+						queue_item_, queue_index_);
 			      }
 			}
 
@@ -6083,7 +6130,8 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
 	    if (is_array_reduction_method(method_name)) {
 		  return elab_array_reduction_method(des, scope, *this, method_name,
 						     sub_expr, element_type,
-						     parms_, with_expr_, kind);
+						     parms_, with_expr_, kind,
+						     queue_item_, queue_index_);
 	    }
 
 	    cerr << get_fileline() << ": error: Method " << method_name
