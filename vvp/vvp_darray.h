@@ -326,7 +326,7 @@ class vvp_queue_vec4 : public vvp_queue {
 };
 
 /*
- * An associative array (IEEE1800-2017 7.8). The entries live in slots,
+ * An associative array (IEEE1800-2017 7.8). The values live in slots,
  * and a sorted map takes a key to its slot. The darray word access
  * methods take a slot, so the %load/dar and %store/dar instructions work
  * on an associative array once %assoc/ix has looked up the key.
@@ -384,22 +384,28 @@ class vvp_assoc : public vvp_darray {
 	    bool by_length;
 	    bool operator() (const std::string&a, const std::string&b) const;
       };
-      struct slot_t {
-	    bool used = false;
-	    std::string key;
-	    vvp_vector4_t vec;
-	    double real = 0.0;
-	    std::string str;
-	    vvp_object_t obj;
-      };
-      void clear_slot_(slot_t&slot) const;
+      typedef std::map<std::string, unsigned, key_less> key_map_t;
+
+      bool slot_used_(unsigned slot) const;
+      void add_slot_();
+      void init_slot_(unsigned slot);
+      void free_slot_(unsigned slot);
 
       key_kind_t key_kind_;
       elem_kind_t elem_kind_;
       unsigned wid_;
-      std::map<std::string, unsigned, key_less> keys_;
-      std::vector<slot_t> slots_;
+	// The keys, each with its slot.
+      key_map_t keys_;
+	// The key of each slot, or keys_.end() if the slot is free.
+      std::vector<key_map_t::const_iterator> slot_keys_;
       std::vector<unsigned> free_;
+	// The values by slot. Only the vector that matches elem_kind_ is
+	// used (vec_ for both 4-state and 2-state elements), so an entry
+	// holds only its own element type.
+      std::vector<vvp_vector4_t> vec_;
+      std::vector<double> real_;
+      std::vector<std::string> str_;
+      std::vector<vvp_object_t> obj_;
 };
 
 extern std::string get_fileline();

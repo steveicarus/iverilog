@@ -1,0 +1,12 @@
+ivltests/sv_assoc_method_fail.v:10: error: Method foo is not an associative array method.
+ivltests/sv_assoc_method_fail.v:10: error: Object test.a has no method "foo(...)".
+ivltests/sv_assoc_method_fail.v:11: error: Method foo is not an associative array method.
+ivltests/sv_assoc_method_fail.v:12: error: Method pop_front is not an associative array method.
+ivltests/sv_assoc_method_fail.v:12: error: Object test.a has no method "pop_front(...)".
+ivltests/sv_assoc_method_fail.v:13: error: Method push_back is not an associative array method.
+ivltests/sv_assoc_method_fail.v:14: error: Method insert is not an associative array method.
+ivltests/sv_assoc_method_fail.v:15: error: Method len is not an associative array method.
+ivltests/sv_assoc_method_fail.v:15: error: Object test.a has no method "len(...)".
+ivltests/sv_assoc_method_fail.v:16: error: The delete() method of an associative array is a void function and cannot be used in an expression.
+ivltests/sv_assoc_method_fail.v:16: error: Object test.a has no method "delete(...)".
+11 error(s) during elaboration.

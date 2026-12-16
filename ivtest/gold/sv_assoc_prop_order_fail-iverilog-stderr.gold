@@ -1,0 +1,10 @@
+ivltests/sv_assoc_prop_order_fail.v:10: error: The sort() method is not allowed for an associative array (IEEE1800-2017 7.12.2).
+ivltests/sv_assoc_prop_order_fail.v:11: error: The rsort() method is not allowed for an associative array (IEEE1800-2017 7.12.2).
+ivltests/sv_assoc_prop_order_fail.v:19: error: The sort() method is not allowed for an associative array (IEEE1800-2017 7.12.2).
+ivltests/sv_assoc_prop_order_fail.v:20: error: The reverse() method is not allowed for an associative array (IEEE1800-2017 7.12.2).
+ivltests/sv_assoc_prop_order_fail.v:21: error: The shuffle() method is not allowed for an associative array (IEEE1800-2017 7.12.2).
+ivltests/sv_assoc_prop_order_fail.v:22: error: The rsort() method is not allowed for an associative array (IEEE1800-2017 7.12.2).
+ivltests/sv_assoc_prop_order_fail.v:23: error: The sort() method is not allowed for an associative array (IEEE1800-2017 7.12.2).
+ivltests/sv_assoc_prop_order_fail.v:24: sorry: The min() method of an associative array is not yet supported.
+ivltests/sv_assoc_prop_order_fail.v:25: error: Method foo is not an associative array method.
+9 error(s) during elaboration.

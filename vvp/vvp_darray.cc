@@ -1545,51 +1545,101 @@ bool vvp_assoc::find(const std::string&key, unsigned&slot) const
       return true;
 }
 
-void vvp_assoc::clear_slot_(slot_t&slot) const
+bool vvp_assoc::slot_used_(unsigned slot) const
 {
-      slot.real = 0.0;
-      slot.str.clear();
-      slot.obj = vvp_object_t();
-      if (elem_kind_ == ELEM_VEC4)
-	    slot.vec = vvp_vector4_t(wid_, BIT4_X);
-      else if (elem_kind_ == ELEM_VEC2)
-	    slot.vec = vvp_vector4_t(wid_, BIT4_0);
-      else
-	    slot.vec = vvp_vector4_t();
+      return slot < slot_keys_.size() && slot_keys_[slot] != keys_.end();
+}
+
+void vvp_assoc::add_slot_()
+{
+      slot_keys_.push_back(keys_.end());
+      switch (elem_kind_) {
+	  case ELEM_VEC4:
+	  case ELEM_VEC2:
+	    vec_.emplace_back();
+	    break;
+	  case ELEM_REAL:
+	    real_.push_back(0.0);
+	    break;
+	  case ELEM_STRING:
+	    str_.emplace_back();
+	    break;
+	  case ELEM_OBJECT:
+	    obj_.emplace_back();
+	    break;
+      }
+}
+
+/* Give a new entry the default value of its element type. */
+void vvp_assoc::init_slot_(unsigned slot)
+{
+      switch (elem_kind_) {
+	  case ELEM_VEC4:
+	    vec_[slot] = vvp_vector4_t(wid_, BIT4_X);
+	    break;
+	  case ELEM_VEC2:
+	    vec_[slot] = vvp_vector4_t(wid_, BIT4_0);
+	    break;
+	  case ELEM_REAL:
+	    real_[slot] = 0.0;
+	    break;
+	  case ELEM_STRING:
+	    str_[slot].clear();
+	    break;
+	  case ELEM_OBJECT:
+	    obj_[slot] = vvp_object_t();
+	    break;
+      }
+}
+
+/* Release what a deleted entry holds. */
+void vvp_assoc::free_slot_(unsigned slot)
+{
+      switch (elem_kind_) {
+	  case ELEM_VEC4:
+	  case ELEM_VEC2:
+	    vec_[slot] = vvp_vector4_t();
+	    break;
+	  case ELEM_REAL:
+	    break;
+	  case ELEM_STRING:
+	    std::string().swap(str_[slot]);
+	    break;
+	  case ELEM_OBJECT:
+	    obj_[slot] = vvp_object_t();
+	    break;
+      }
 }
 
 unsigned vvp_assoc::insert(const std::string&key)
 {
-      unsigned slot;
-      if (find(key, slot))
-	    return slot;
+      std::pair<key_map_t::iterator, bool> res = keys_.insert(std::make_pair(key, 0U));
+      if (!res.second)
+	    return res.first->second;
 
+      unsigned slot;
       if (free_.empty()) {
-	    slot = slots_.size();
-	    slots_.emplace_back();
+	    slot = slot_keys_.size();
+	    add_slot_();
       } else {
 	    slot = free_.back();
 	    free_.pop_back();
       }
 
-      slot_t&cur = slots_[slot];
-      clear_slot_(cur);
-      cur.used = true;
-      cur.key = key;
-      keys_[key] = slot;
+      res.first->second = slot;
+      slot_keys_[slot] = res.first;
+      init_slot_(slot);
       return slot;
 }
 
 void vvp_assoc::erase_slot(unsigned slot)
 {
-      if (slot >= slots_.size() || !slots_[slot].used)
+      if (!slot_used_(slot))
 	    return;
 
-      slot_t&cur = slots_[slot];
-      keys_.erase(cur.key);
-      cur.used = false;
-      cur.key.clear();
-      clear_slot_(cur);
+      keys_.erase(slot_keys_[slot]);
+      slot_keys_[slot] = keys_.end();
+      free_slot_(slot);
       free_.push_back(slot);
 }
 
@@ -1625,11 +1675,16 @@ bool vvp_assoc::step(int op, const std::string&from, std::string&to) const
       }
 }
 
+/*
+ * The word access methods take a slot from find() or insert(). A free
+ * slot, or a value of a type other than the element type, reads as the
+ * default value and is not written.
+ */
 void vvp_assoc::set_word(unsigned adr, const vvp_vector4_t&value)
 {
-      if (adr >= slots_.size() || !slots_[adr].used)
+      if (!slot_used_(adr) || (elem_kind_ != ELEM_VEC4 && elem_kind_ != ELEM_VEC2))
 	    return;
-      vvp_vector4_t&dst = slots_[adr].vec;
+      vvp_vector4_t&dst = vec_[adr];
       dst = value;
       if (dst.size() != wid_)
 	    dst.resize(wid_);
@@ -1642,59 +1697,59 @@ void vvp_assoc::set_word(unsigned adr, const vvp_vector4_t&value)
 
 void vvp_assoc::get_word(unsigned adr, vvp_vector4_t&value)
 {
-      if (adr >= slots_.size() || !slots_[adr].used) {
+      if (!slot_used_(adr) || (elem_kind_ != ELEM_VEC4 && elem_kind_ != ELEM_VEC2)) {
 	    value = vvp_vector4_t(wid_, elem_kind_ == ELEM_VEC2 ? BIT4_0 : BIT4_X);
 	    return;
       }
-      value = slots_[adr].vec;
+      value = vec_[adr];
 }
 
 void vvp_assoc::set_word(unsigned adr, double value)
 {
-      if (adr >= slots_.size() || !slots_[adr].used)
+      if (!slot_used_(adr) || elem_kind_ != ELEM_REAL)
 	    return;
-      slots_[adr].real = value;
+      real_[adr] = value;
 }
 
 void vvp_assoc::get_word(unsigned adr, double&value)
 {
-      if (adr >= slots_.size() || !slots_[adr].used) {
+      if (!slot_used_(adr) || elem_kind_ != ELEM_REAL) {
 	    value = 0.0;
 	    return;
       }
-      value = slots_[adr].real;
+      value = real_[adr];
 }
 
 void vvp_assoc::set_word(unsigned adr, const std::string&value)
 {
-      if (adr >= slots_.size() || !slots_[adr].used)
+      if (!slot_used_(adr) || elem_kind_ != ELEM_STRING)
 	    return;
-      slots_[adr].str = value;
+      str_[adr] = value;
 }
 
 void vvp_assoc::get_word(unsigned adr, std::string&value)
 {
-      if (adr >= slots_.size() || !slots_[adr].used) {
+      if (!slot_used_(adr) || elem_kind_ != ELEM_STRING) {
 	    value = "";
 	    return;
       }
-      value = slots_[adr].str;
+      value = str_[adr];
 }
 
 void vvp_assoc::set_word(unsigned adr, const vvp_object_t&value)
 {
-      if (adr >= slots_.size() || !slots_[adr].used)
+      if (!slot_used_(adr) || elem_kind_ != ELEM_OBJECT)
 	    return;
-      slots_[adr].obj = value;
+      obj_[adr] = value;
 }
 
 void vvp_assoc::get_word(unsigned adr, vvp_object_t&value)
 {
-      if (adr >= slots_.size() || !slots_[adr].used) {
+      if (!slot_used_(adr) || elem_kind_ != ELEM_OBJECT) {
 	    value = vvp_object_t();
 	    return;
       }
-      value = slots_[adr].obj;
+      value = obj_[adr];
 }
 
 void vvp_assoc::shallow_copy(const vvp_object*obj)
@@ -1705,8 +1760,16 @@ void vvp_assoc::shallow_copy(const vvp_object*obj)
       elem_kind_ = that->elem_kind_;
       wid_ = that->wid_;
       keys_ = that->keys_;
-      slots_ = that->slots_;
       free_ = that->free_;
+      vec_ = that->vec_;
+      real_ = that->real_;
+      str_ = that->str_;
+      obj_ = that->obj_;
+	// The copied slots point at the keys of this map.
+      key_map_t::const_iterator none = keys_.end();
+      slot_keys_.assign(that->slot_keys_.size(), none);
+      for (key_map_t::const_iterator cur = keys_.begin() ; cur != keys_.end() ; ++cur)
+	    slot_keys_[cur->second] = cur;
 }
 
 vvp_object* vvp_assoc::duplicate(void) const

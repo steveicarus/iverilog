@@ -254,7 +254,7 @@ static NetExpr* elab_queue_locator_with_predicate(
       return out;
 }
 
-static bool is_array_locator_method(perm_string name)
+bool is_array_locator_method(perm_string name)
 {
       return name == "find" || name == "find_index" ||
 	     name == "find_first" || name == "find_first_index" ||
@@ -346,10 +346,16 @@ static NetExpr* elab_array_locator_method(Design* des, NetScope* scope,
       return sys_expr;
 }
 
-static bool is_array_reduction_method(perm_string name)
+bool is_array_reduction_method(perm_string name)
 {
       return name == "sum" || name == "product" ||
              name == "and" || name == "or" || name == "xor";
+}
+
+bool is_array_ordering_method(perm_string name)
+{
+      return name == "reverse" || name == "sort" ||
+	     name == "rsort" || name == "shuffle";
 }
 
 /*
@@ -5649,7 +5655,10 @@ static bool arg_is_int(const NetExpr*expr)
 /*
  * The methods of an associative array (IEEE1800-2017 7.9). They all
  * return int. exists() takes a key; first(), last(), next() and prev()
- * take the key variable, which they read and write.
+ * take the key variable, which they read and write. The array locator
+ * and reduction methods (7.12.1, 7.12.3) also apply to associative
+ * arrays but are not supported yet. The ordering methods do not apply
+ * to associative arrays (7.12.2).
  */
 NetExpr* PECallFunction::elaborate_assoc_method_(Design*des, NetScope*scope,
 						 const netassoc_t*assoc,
@@ -5681,9 +5690,28 @@ NetExpr* PECallFunction::elaborate_assoc_method_(Design*des, NetScope*scope,
 	    sys_name = "$ivl_assoc_method$prev";
 	    nparms = 1;
 	    key_var = true;
+      } else if (is_array_ordering_method(method_name)) {
+	    cerr << get_fileline() << ": error: The " << method_name
+		 << "() method is not allowed for an associative array "
+		 << "(IEEE1800-2017 7.12.2)." << endl;
+	    des->errors += 1;
+	    return nullptr;
+      } else if (is_array_locator_method(method_name) ||
+		 is_array_reduction_method(method_name)) {
+	    cerr << get_fileline() << ": sorry: The " << method_name
+		 << "() method of an associative array is not yet supported."
+		 << endl;
+	    des->errors += 1;
+	    return nullptr;
+      } else if (method_name == "delete") {
+	    cerr << get_fileline() << ": error: The delete() method of an "
+		 << "associative array is a void function and cannot be used "
+		 << "in an expression." << endl;
+	    des->errors += 1;
+	    return nullptr;
       } else {
-	    cerr << get_fileline() << ": sorry: Method " << method_name
-		 << " of an associative array is not yet supported." << endl;
+	    cerr << get_fileline() << ": error: Method " << method_name
+		 << " is not an associative array method." << endl;
 	    des->errors += 1;
 	    return nullptr;
       }
