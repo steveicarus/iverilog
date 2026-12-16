@@ -10079,3 +10079,165 @@ bool of_REAP_UFUNC(vthread_t thr, vvp_code_t cp)
 
       return true;
 }
+
+/*
+ * Associative arrays (IEEE1800-2017 7.8). The %assoc/ix instructions
+ * turn the key on the stack into a slot of the array, so that the
+ * %load/dar and %store/dar instructions can then access the entry.
+ */
+static vvp_assoc* assoc_of(vvp_net_t*net)
+{
+      vvp_fun_signal_object*obj = dynamic_cast<vvp_fun_signal_object*> (net->fun);
+      assert(obj);
+      return obj->get_object().peek<vvp_assoc>();
+}
+
+static vvp_assoc* assoc_for_write(vthread_t thr, vvp_net_t*net, const char*code)
+{
+      vvp_assoc*aa = assoc_of(net);
+      if (aa == nullptr) {
+	    vvp_assoc*tmp = vvp_assoc::create(code);
+	    assert(tmp);
+	    vvp_object_t val (tmp);
+	    vvp_net_ptr_t ptr (net, 0);
+	    vvp_send_object(ptr, val, thr->wt_context);
+	    aa = assoc_of(net);
+	    assert(aa);
+      }
+      return aa;
+}
+
+static void assoc_set_slot(vthread_t thr, unsigned reg, const vvp_assoc*aa,
+			   const std::string*key, bool warn)
+{
+      unsigned slot;
+      if (aa && key && aa->find(*key, slot)) {
+	    thr->words[reg].w_int = slot;
+	    thr->flags[4] = BIT4_0;
+	    return;
+      }
+
+      thr->words[reg].w_int = 0;
+      thr->flags[4] = BIT4_1;
+      if (warn)
+	    cerr << thr->get_fileline()
+	         << "Warning: reading " << (key ? "a nonexistent" : "an undefined")
+	         << " associative array entry, returning the default value."
+	         << endl;
+}
+
+/*
+ * %assoc/ix/str <var>, <reg>, <warn>
+ * %assoc/ix/v <var>, <reg>, <warn>
+ *   Pop the key (string or vec4 stack) and look it up. If it is there,
+ *   put its slot in index register <reg> and clear flag 4. If not (or the
+ *   key has x or z bits), set flag 4, and when <warn> is 1 (a read)
+ *   print the warning IEEE1800-2017 7.8.6 asks for.
+ */
+bool of_ASSOC_IX_STR(vthread_t thr, vvp_code_t cp)
+{
+      std::string key = thr->pop_str();
+      assoc_set_slot(thr, cp->bit_idx[0], assoc_of(cp->net), &key,
+		     cp->bit_idx[1]);
+      return true;
+}
+
+bool of_ASSOC_IX_V(vthread_t thr, vvp_code_t cp)
+{
+      vvp_vector4_t val = thr->pop_vec4();
+      const vvp_assoc*aa = assoc_of(cp->net);
+      std::string key;
+      bool ok = !val.has_xz();
+      if (ok && aa) ok = aa->encode_key(val, key);
+      assoc_set_slot(thr, cp->bit_idx[0], aa, ok ? &key : nullptr,
+		     cp->bit_idx[1]);
+      return true;
+}
+
+/*
+ * %assoc/ix/str/w "<code>", <var>
+ * %assoc/ix/v/w "<code>", <var>
+ *   Pop the key and find or add its entry, making the array (of the type
+ *   <code>) if the variable is still null. The slot goes to index
+ *   register 3 and flag 4 is cleared. An integral key with x or z bits
+ *   sets flag 4 instead, so the following store warns and does nothing.
+ */
+bool of_ASSOC_IX_STR_W(vthread_t thr, vvp_code_t cp)
+{
+      std::string key = thr->pop_str();
+      vvp_assoc*aa = assoc_for_write(thr, cp->net2, cp->text);
+      thr->words[3].w_int = aa->insert(key);
+      thr->flags[4] = BIT4_0;
+      return true;
+}
+
+bool of_ASSOC_IX_V_W(vthread_t thr, vvp_code_t cp)
+{
+      vvp_vector4_t val = thr->pop_vec4();
+      vvp_assoc*aa = assoc_for_write(thr, cp->net2, cp->text);
+      std::string key;
+      if (aa->encode_key(val, key)) {
+	    thr->words[3].w_int = aa->insert(key);
+	    thr->flags[4] = BIT4_0;
+      } else {
+	    thr->words[3].w_int = 0;
+	    thr->flags[4] = BIT4_1;
+      }
+      return true;
+}
+
+/*
+ * %assoc/delete <var>
+ *   Remove the entry whose slot is in index register 3, unless flag 4
+ *   says that the key was not found.
+ */
+bool of_ASSOC_DELETE(vthread_t thr, vvp_code_t cp)
+{
+      vvp_assoc*aa = assoc_of(cp->net);
+      if (aa && thr->flags[4] == BIT4_0)
+	    aa->erase_slot(thr->words[3].w_int);
+      return true;
+}
+
+/*
+ * %assoc/iter/str <var>, <op>
+ * %assoc/iter/v <var>, <op>
+ *   Pop a key and push the first (op 0), last (1), next (2) or previous
+ *   (3) key of the array. Flag 4 is set if there is one; if not, the
+ *   popped key is pushed back unchanged and flag 4 is cleared.
+ */
+bool of_ASSOC_ITER_STR(vthread_t thr, vvp_code_t cp)
+{
+      std::string key = thr->pop_str();
+      const vvp_assoc*aa = assoc_of(cp->net);
+      std::string to;
+      if (aa && aa->step(cp->bit_idx[0], key, to)) {
+	    thr->push_str(to);
+	    thr->flags[4] = BIT4_1;
+      } else {
+	    thr->push_str(key);
+	    thr->flags[4] = BIT4_0;
+      }
+      return true;
+}
+
+bool of_ASSOC_ITER_V(vthread_t thr, vvp_code_t cp)
+{
+      vvp_vector4_t val = thr->pop_vec4();
+      const vvp_assoc*aa = assoc_of(cp->net);
+      int op = cp->bit_idx[0];
+      std::string from, to;
+      bool ok = false;
+      if (aa && (op < 2 || aa->encode_key(val, from)))
+	    ok = aa->step(op, from, to);
+      if (ok) {
+	    vvp_vector4_t res (val.size());
+	    aa->decode_key(to, res);
+	    thr->push_vec4(res);
+	    thr->flags[4] = BIT4_1;
+      } else {
+	    thr->push_vec4(val);
+	    thr->flags[4] = BIT4_0;
+      }
+      return true;
+}

@@ -462,6 +462,15 @@ extern NetExpr* elab_and_eval(Design*des, NetScope*scope,
 			      bool need_const);
 
 /*
+ * Elaborate the index of an associative array as a key of the array's
+ * index type: a string, a value of the integral index type, or a
+ * self-determined integral value for the wildcard index [*].
+ */
+class netassoc_t;
+extern NetExpr* elab_assoc_key(Design*des, NetScope*scope,
+			       const netassoc_t*assoc, PExpr*key);
+
+/*
  * This function is a variant of elab_and_eval that elaborates and
  * evaluates the arguments of a system task.
  */

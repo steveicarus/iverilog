@@ -1,0 +1,2 @@
+ivltests/sv_assoc_read_warn.v:12: Warning: reading a nonexistent associative array entry, returning the default value.
+ivltests/sv_assoc_read_warn.v:14: Warning: reading an undefined associative array entry, returning the default value.

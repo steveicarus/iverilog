@@ -666,7 +666,7 @@ static void draw_select_vec4(ivl_expr_t expr)
 		    || (ivl_signal_data_type(sig)==IVL_VT_QUEUE) );
 
 	    assert(base);
-	    draw_eval_expr_into_integer(base, 3);
+	    draw_eval_darray_word(sig, base, 3, DARRAY_WORD_READ);
 	    fprintf(vvp_out, "    %%load/dar/vec4 v%p_0;\n", sig);
 	    if (ivl_expr_value(expr) == IVL_VT_BOOL) {
 		  fprintf(vvp_out, "    %%cast2;\n");
@@ -847,6 +847,9 @@ static void draw_sfunc_vec4(ivl_expr_t expr)
 	    fprintf(vvp_out, "    %%uparr/%s/obj/v %u;\n", op, wid);
 	    return;
       }
+
+      if (draw_assoc_method_vec4(expr))
+	    return;
 
       if (strcmp(ivl_expr_name(expr), "$ivl_string_method$getc") == 0 ) {
 	    draw_string_getc(expr);

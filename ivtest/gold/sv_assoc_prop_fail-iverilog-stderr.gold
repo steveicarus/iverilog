@@ -1,0 +1,6 @@
+ivltests/sv_assoc_prop_fail.v:9: sorry: Writing to an associative array class property that is not static is not supported yet.
+ivltests/sv_assoc_prop_fail.v:19: sorry: Reading a word of an associative array class property that is not static is not supported yet.
+ivltests/sv_assoc_prop_fail.v:20: sorry: Calling methods of an associative array class property that is not static is not supported yet.
+ivltests/sv_assoc_prop_fail.v:20: error: Object test.m has no method "regs.num(...)".
+ivltests/sv_assoc_prop_fail.v:21: sorry: delete(index) of an associative array class property that is not static is not supported yet.
+5 error(s) during elaboration.

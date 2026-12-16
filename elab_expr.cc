@@ -3015,7 +3015,11 @@ unsigned PECallFunction::test_width_method_(Design*des, NetScope*scope,
 	    const netdarray_t*darray = net->darray_type();
 	    ivl_assert(*this, darray);
 
-	    if (method_name == "size") {
+	    if (method_name == "size" ||
+		(dynamic_cast<const netassoc_t*>(darray) &&
+		 (method_name == "num" || method_name == "exists" ||
+		  method_name == "first" || method_name == "last" ||
+		  method_name == "next" || method_name == "prev"))) {
 		  expr_type_  = IVL_VT_BOOL;
 		  expr_width_ = 32;
 		  min_width_  = expr_width_;
@@ -4570,6 +4574,14 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 		  des->errors++;
 	    } else {
 		  const index_component_t&use_index = idx_list->back();
+		  if (dynamic_cast<const netassoc_t*>(tmp_type)) {
+			cerr << get_fileline() << ": sorry: "
+			     << "Reading a word of an associative array class "
+			     << "property that is not static is not supported yet."
+			     << endl;
+			des->errors++;
+			return nullptr;
+		  }
 		  if (use_index.sel == index_component_t::SEL_PART ||
 		      use_index.sel == index_component_t::SEL_QUEUE_BOUND) {
 			cerr << get_fileline() << ": sorry: "
@@ -5635,6 +5647,107 @@ static bool arg_is_int(const NetExpr*expr)
 }
 
 /*
+ * The methods of an associative array (IEEE1800-2017 7.9). They all
+ * return int. exists() takes a key; first(), last(), next() and prev()
+ * take the key variable, which they read and write.
+ */
+NetExpr* PECallFunction::elaborate_assoc_method_(Design*des, NetScope*scope,
+						 const netassoc_t*assoc,
+						 NetExpr*sub_expr,
+						 perm_string method_name) const
+{
+      unsigned nparms = 0;
+      const char*sys_name = nullptr;
+      bool key_var = false;
+
+      if (method_name == "num" || method_name == "size") {
+	    sys_name = "$size";
+      } else if (method_name == "exists") {
+	    sys_name = "$ivl_assoc_method$exists";
+	    nparms = 1;
+      } else if (method_name == "first") {
+	    sys_name = "$ivl_assoc_method$first";
+	    nparms = 1;
+	    key_var = true;
+      } else if (method_name == "last") {
+	    sys_name = "$ivl_assoc_method$last";
+	    nparms = 1;
+	    key_var = true;
+      } else if (method_name == "next") {
+	    sys_name = "$ivl_assoc_method$next";
+	    nparms = 1;
+	    key_var = true;
+      } else if (method_name == "prev") {
+	    sys_name = "$ivl_assoc_method$prev";
+	    nparms = 1;
+	    key_var = true;
+      } else {
+	    cerr << get_fileline() << ": sorry: Method " << method_name
+		 << " of an associative array is not yet supported." << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
+
+      if (key_var && assoc->wildcard()) {
+	    cerr << get_fileline() << ": error: The " << method_name
+		 << "() method is not allowed for an associative array "
+		 << "with a wildcard index type." << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
+
+      if (parms_.size() != nparms ||
+	  (nparms == 1 && parms_[0].parm == nullptr)) {
+	    cerr << get_fileline() << ": error: " << method_name
+		 << "() method of an associative array takes "
+		 << (nparms ? "one argument." : "no arguments.") << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
+
+      NetESFunc*sys_expr = new NetESFunc(sys_name, &netvector_t::atom2s32,
+					 1 + nparms);
+      sys_expr->set_line(*this);
+      sys_expr->parm(0, sub_expr);
+      if (nparms == 0)
+	    return sys_expr;
+
+      PExpr*arg = parms_[0].parm;
+      NetExpr*key;
+      if (key_var) {
+	      // The key argument is a ref argument: a variable of the
+	      // index type that the method reads and writes.
+	    key = arg->elaborate_expr(des, scope, (unsigned)0, NO_FLAGS);
+	    const NetESignal*sig = dynamic_cast<NetESignal*>(key);
+	    bool ok = sig && sig->word_index() == nullptr
+		  && sig->sig()->unpacked_dimensions() == 0;
+	    if (ok) {
+		  ivl_variable_type_t ktype = sig->expr_type();
+		  if (assoc->string_key())
+			ok = ktype == IVL_VT_STRING;
+		  else
+			ok = ktype == IVL_VT_BOOL || ktype == IVL_VT_LOGIC;
+	    }
+	    if (key && !ok) {
+		  cerr << arg->get_fileline() << ": sorry: The argument of "
+		       << method_name << "() must be a variable of the "
+		       << "associative array index type." << endl;
+		  des->errors += 1;
+		  delete key;
+		  key = nullptr;
+	    }
+      } else {
+	    key = elab_assoc_key(des, scope, assoc, arg);
+      }
+      if (key == nullptr) {
+	    delete sys_expr;
+	    return nullptr;
+      }
+      sys_expr->parm(1, key);
+      return sys_expr;
+}
+
+/*
  * Look for a method of a given object. The search_results gives us the
  * information we need to look into this case: The net is the object that will
  * have its method applied, and the path_tail is the method we are looking
@@ -5699,6 +5812,19 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
 				    NetEProperty*eprop = new NetEProperty(search_results.net, pidx, nullptr);
 				    eprop->set_line(*this);
 				    prop = eprop;
+			      }
+			      if (auto assoc = dynamic_cast<const netassoc_t*>(ptype)) {
+				    perm_string mname = search_results.path_tail.back().name;
+				    if (static_net)
+					  return elaborate_assoc_method_(des, scope, assoc,
+									 prop, mname);
+				    cerr << get_fileline() << ": sorry: "
+				         << "Calling methods of an associative array class "
+				         << "property that is not static is not supported yet."
+				         << endl;
+				    des->errors += 1;
+				    delete prop;
+				    return nullptr;
 			      }
 			      perm_string method_name = search_results.path_tail.back().name;
 			      ivl_type_t element_type = ivl_type_element(ptype);
@@ -5868,6 +5994,11 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
 	  search_results.path_head.back().index.size()==0) {
 
 	    perm_string method_name = search_results.path_tail.back().name;
+
+	    if (const netassoc_t*assoc =
+		dynamic_cast<const netassoc_t*>(search_results.net->darray_type()))
+		  return elaborate_assoc_method_(des, scope, assoc, sub_expr,
+						 method_name);
 
 	    if (method_name == "size") {
 		  if (parms_.size() != 0) {
@@ -7865,7 +7996,8 @@ ivl_type_t PEIdent::resolve_type_(Design *des, const symbol_search_results &sr,
 		  else
 			return nullptr;
 	    } else if (dynamic_cast<const netdarray_t*>(type)) {
-		  if (name == "size")
+		  if (name == "size" ||
+		      (dynamic_cast<const netassoc_t*>(type) && name == "num"))
 			type = &netvector_t::atom2s32;
 		  else
 			return nullptr;
@@ -8577,6 +8709,26 @@ NetExpr* PEIdent::elaborate_expr(Design*des, NetScope*scope,
 
       const name_component_t&use_comp = path_.back();
 
+	// A word of an associative array of class handles or virtual
+	// interfaces: the context type is the element type.
+      if (const netassoc_t*assoc = dynamic_cast<const netassoc_t*>(net->darray_type())) {
+	    if (use_comp.index.size() == 1 && sr.path_tail.empty() &&
+		use_comp.index.back().sel == index_component_t::SEL_BIT &&
+		ntype->type_compatible(assoc->element_type())) {
+		  NetExpr*key = elab_assoc_key(des, scope, assoc,
+					       use_comp.index.back().msb);
+		  if (!key)
+			return 0;
+		  NetESignal*sig = new NetESignal(net);
+		  sig->set_line(*this);
+		  NetESelect*res = new NetESelect(sig, key,
+						  assoc->element_width(),
+						  assoc->element_type());
+		  res->set_line(*this);
+		  return res;
+	    }
+      }
+
       if (net->darray_type() && !use_comp.index.empty() &&
 	  (use_comp.index.back().sel == index_component_t::SEL_PART ||
 	   use_comp.index.back().sel == index_component_t::SEL_IDX_UP ||
@@ -9011,7 +9163,9 @@ NetExpr* PEIdent::elaborate_expr_(Design*des, NetScope*scope,
 
 		  ivl_assert(*this, sr.path_tail.size() == 1);
 		  const name_component_t member_comp = sr.path_tail.front();
-		  if (member_comp.name == "size") {
+		  if (member_comp.name == "size" ||
+		      (dynamic_cast<const netassoc_t*>(sr.net->darray_type()) &&
+		       member_comp.name == "num")) {
 			NetESFunc*fun = new NetESFunc("$size",
 						      &netvector_t::atom2s32,
 						      1);
@@ -10617,6 +10771,24 @@ NetExpr* PEIdent::elaborate_expr_net_bit_(Design*des, NetScope*scope,
       ivl_assert(*this, index_tail.msb != 0);
       ivl_assert(*this, index_tail.lsb == 0);
 
+      if (const netassoc_t*assoc =
+	  dynamic_cast<const netassoc_t*>(net->sig()->darray_type())) {
+	      // An associative array word: the select base is the key.
+	    if (need_const) {
+		  cerr << get_fileline() << ": error: An associative array "
+		       << "word is not a constant expression." << endl;
+		  des->errors += 1;
+		  return 0;
+	    }
+	    NetExpr*key = elab_assoc_key(des, scope, assoc, index_tail.msb);
+	    if (!key)
+		  return 0;
+	    NetESelect*res = new NetESelect(net, key, assoc->element_width(),
+					    assoc->element_type());
+	    res->set_line(*net);
+	    return res;
+      }
+
       NetExpr*mux = elab_and_eval(des, scope, index_tail.msb, -1, need_const);
       if (!mux)
 	    return 0;
@@ -11244,6 +11416,45 @@ NetExpr* PEQueueDimension::elaborate_expr(Design*des, NetScope*, unsigned,
 					  unsigned) const
 {
       return elaborate_last_index_(des, this);
+}
+
+PEAssocDimension::PEAssocDimension(PExpr*key_type)
+: key_type_(key_type)
+{
+}
+
+PEAssocDimension::~PEAssocDimension()
+{
+      delete key_type_;
+}
+
+unsigned PEAssocDimension::test_width(Design*, NetScope*, width_mode_t&)
+{
+      expr_type_   = IVL_VT_NO_TYPE;
+      expr_width_  = 1;
+      min_width_   = 1;
+      signed_flag_ = false;
+      return expr_width_;
+}
+
+static NetExpr* assoc_dimension_not_expr(Design*des, const LineInfo*li)
+{
+      cerr << li->get_fileline() << ": error: "
+	   << "An associative array index type is not an expression." << endl;
+      des->errors += 1;
+      return nullptr;
+}
+
+NetExpr* PEAssocDimension::elaborate_expr(Design*des, NetScope*, ivl_type_t,
+					  unsigned) const
+{
+      return assoc_dimension_not_expr(des, this);
+}
+
+NetExpr* PEAssocDimension::elaborate_expr(Design*des, NetScope*, unsigned,
+					  unsigned) const
+{
+      return assoc_dimension_not_expr(des, this);
 }
 
 unsigned PENumber::test_width(Design*, NetScope*, width_mode_t&mode)

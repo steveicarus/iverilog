@@ -115,7 +115,8 @@ static void get_vec_from_lval_slice(ivl_lval_t lval, struct vec_slice_info*slice
 	    assert(!ivl_lval_part_off(lval));
 	    slice->word_idx_reg = allocate_word();
 	    slice->x_flag = allocate_flag();
-	    draw_eval_expr_into_integer(word_ex, slice->word_idx_reg);
+	    draw_eval_darray_word(sig, word_ex, slice->word_idx_reg,
+				  DARRAY_WORD_WRITE);
 	    fprintf(vvp_out, "    %%flag_mov %u, 4;\n", slice->x_flag);
 	    fprintf(vvp_out, "    %%ix/mov 3, %d;\n", slice->word_idx_reg);
 	    fprintf(vvp_out, "    %%load/dar/vec4 v%p_0;\n", sig);
@@ -403,7 +404,10 @@ static void store_vec4_to_lval(ivl_lval_t lval, struct vec_slice_info*slice)
 			      ivl_signal_data_type(sig) == IVL_VT_QUEUE;
 			assert(!is_dynamic || part_ex == NULL);
 			slice->word_idx_reg = is_dynamic ? 3 : allocate_word();
-			draw_eval_expr_into_integer(word_ex, slice->word_idx_reg);
+			if (is_dynamic)
+			      draw_eval_darray_word(sig, word_ex, 3, DARRAY_WORD_WRITE);
+			else
+			      draw_eval_expr_into_integer(word_ex, slice->word_idx_reg);
 		  }
 		  if (part_ex) {
 			unsigned flag = 0;
@@ -826,7 +830,7 @@ static void get_real_from_lval(ivl_lval_t lval, struct real_lval_info*slice)
 	    unsigned flag = allocate_flag();
 	    slice->u_.memory_word_dynamic.word_idx_reg = index;
 	    slice->u_.memory_word_dynamic.x_flag = flag;
-	    draw_eval_expr_into_integer(word_ix, index);
+	    draw_eval_darray_word(sig, word_ix, index, DARRAY_WORD_WRITE);
 	    fprintf(vvp_out, "    %%flag_mov %u, 4;\n", flag);
 	    fprintf(vvp_out, "    %%ix/mov 3, %d;\n", index);
 	    fprintf(vvp_out, "    %%load/dar/r v%p_0;\n", sig);
@@ -999,7 +1003,7 @@ static void store_real_string_to_lval(ivl_lval_t lval, bool is_real)
       if (ivl_signal_data_type(sig) == IVL_VT_DARRAY ||
 	  ivl_signal_data_type(sig) == IVL_VT_QUEUE) {
 	    assert(word_ex);
-	    draw_eval_expr_into_integer(word_ex, 3);
+	    draw_eval_darray_word(sig, word_ex, 3, DARRAY_WORD_WRITE);
 	    store_to_dynamic_array(sig, suffix);
 	    return;
       }
@@ -1172,6 +1176,14 @@ static int show_stmt_assign_object(ivl_statement_t net)
       }
 
       int errors = draw_eval_object(rval);
+      if (ivl_lval_idx(lval) && ivl_signal_dimensions(sig) == 0 &&
+	  ivl_type_assoc_kind(ivl_signal_net_type(sig)) != IVL_ASSOC_NONE) {
+	      /* A word of an associative array of objects. */
+	    draw_eval_darray_word(sig, ivl_lval_idx(lval), 3,
+				  DARRAY_WORD_WRITE);
+	    fprintf(vvp_out, "    %%store/dar/obj v%p_0;\n", sig);
+	    return errors;
+      }
       ivl_variable_type_t sig_type = ivl_signal_data_type(sig);
       if ((sig_type == IVL_VT_DARRAY || sig_type == IVL_VT_QUEUE) &&
 	  ivl_lval_idx(lval)) {

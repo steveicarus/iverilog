@@ -61,8 +61,51 @@ bool netdarray_t::test_compatibility(ivl_type_t that) const
 {
       // This will match both queues and dynamic arrays
       const netdarray_t *that_da = dynamic_cast<const netdarray_t*>(that);
-      if (!that_da)
+      if (!that_da || dynamic_cast<const netassoc_t*>(that))
 	    return false;
 
       return element_type()->type_equivalent(that_da->element_type());
+}
+
+netassoc_t::netassoc_t(ivl_type_t vec, ivl_type_t key_type)
+: netdarray_t(vec), key_type_(key_type)
+{
+}
+
+netassoc_t::~netassoc_t()
+{
+}
+
+bool netassoc_t::string_key() const
+{
+      return key_type_ && key_type_->base_type() == IVL_VT_STRING;
+}
+
+bool netassoc_t::test_equivalence(ivl_type_t that) const
+{
+      return test_compatibility(that);
+}
+
+/*
+ * Two associative arrays match when their element types are equivalent
+ * and their index types are the same kind: both wildcard, both string, or
+ * both integral of the same width and signedness (IEEE1800-2017 7.9.9).
+ */
+bool netassoc_t::test_compatibility(ivl_type_t that) const
+{
+      const netassoc_t *that_aa = dynamic_cast<const netassoc_t*>(that);
+      if (!that_aa)
+	    return false;
+
+      if (!element_type()->type_equivalent(that_aa->element_type()))
+	    return false;
+
+      if (wildcard() || that_aa->wildcard())
+	    return wildcard() == that_aa->wildcard();
+
+      if (string_key() || that_aa->string_key())
+	    return string_key() == that_aa->string_key();
+
+      return key_type_->packed_width() == that_aa->key_type_->packed_width()
+	  && key_type_->get_signed() == that_aa->key_type_->get_signed();
 }

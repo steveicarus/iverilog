@@ -70,6 +70,7 @@ binary_nand_nor3		vvp_tests/binary_nand_nor3.json
 bits4				vvp_tests/bits4.json
 bitsel11			vvp_tests/bitsel11.json
 br_gh13a			vvp_tests/br_gh13a.json
+br_gh792			vvp_tests/br_gh792.json
 br_gh99c			vvp_tests/br_gh99c.json
 br_gh230			vvp_tests/br_gh230.json
 br_gh383a			vvp_tests/br_gh383a.json
@@ -994,6 +995,17 @@ sv_assign_pattern_typed_nontype_fail	vvp_tests/sv_assign_pattern_typed_nontype_f
 sv_assign_pattern_typed_prefix_fail	vvp_tests/sv_assign_pattern_typed_prefix_fail.json
 sv_assign_pattern_typed_unpacked_expr_fail	vvp_tests/sv_assign_pattern_typed_unpacked_expr_fail.json
 sv_assign_pattern_unbound_fail	vvp_tests/sv_assign_pattern_unbound_fail.json
+sv_assoc_basic			vvp_tests/sv_assoc_basic.json
+sv_assoc_class			vvp_tests/sv_assoc_class.json
+sv_assoc_iter_width		vvp_tests/sv_assoc_iter_width.json
+sv_assoc_key_expr		vvp_tests/sv_assoc_key_expr.json
+sv_assoc_methods		vvp_tests/sv_assoc_methods.json
+sv_assoc_prop_fail		vvp_tests/sv_assoc_prop_fail.json
+sv_assoc_read_warn		vvp_tests/sv_assoc_read_warn.json
+sv_assoc_real_cast		vvp_tests/sv_assoc_real_cast.json
+sv_assoc_real_fail		vvp_tests/sv_assoc_real_fail.json
+sv_assoc_real_key_fail		vvp_tests/sv_assoc_real_key_fail.json
+sv_assoc_wild_fail		vvp_tests/sv_assoc_wild_fail.json
 sv_automatic_2state		vvp_tests/sv_automatic_2state.json
 sv_bad_member_lval_proc_fail	vvp_tests/sv_bad_member_lval_proc_fail.json
 sv_block_prefix_label		vvp_tests/sv_block_prefix_label.json

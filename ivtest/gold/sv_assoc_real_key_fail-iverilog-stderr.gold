@@ -1,0 +1,12 @@
+ivltests/sv_assoc_real_key_fail.v:12: error: The index of an associative array with an integral index type must be integral.
+ivltests/sv_assoc_real_key_fail.v:12: error: The expression ''sd1' cannot be implicitly cast to the target type.
+ivltests/sv_assoc_real_key_fail.v:13: error: The index of an associative array with an integral index type must be integral.
+ivltests/sv_assoc_real_key_fail.v:13: error: The expression ''sd1' cannot be implicitly cast to the target type.
+ivltests/sv_assoc_real_key_fail.v:14: error: The index of an associative array with an integral index type must be integral.
+ivltests/sv_assoc_real_key_fail.v:14: error: The expression ''sd1' cannot be implicitly cast to the target type.
+ivltests/sv_assoc_real_key_fail.v:15: error: The index of an associative array with an integral index type must be integral.
+ivltests/sv_assoc_real_key_fail.v:16: error: The index of an associative array with an integral index type must be integral.
+ivltests/sv_assoc_real_key_fail.v:17: error: The index of an associative array with an integral index type must be integral.
+ivltests/sv_assoc_real_key_fail.v:17: error: Object test.i has no method "exists(...)".
+ivltests/sv_assoc_real_key_fail.v:17: error: Unable to elaborate condition expression.
+11 error(s) during elaboration.

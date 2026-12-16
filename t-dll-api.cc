@@ -3847,6 +3847,22 @@ extern "C" unsigned ivl_type_queue_max(ivl_type_t net)
       return 0;
 }
 
+extern "C" ivl_assoc_kind_t ivl_type_assoc_kind(ivl_type_t net)
+{
+      const netassoc_t*aa = dynamic_cast<const netassoc_t*>(net);
+      if (aa == 0) return IVL_ASSOC_NONE;
+      if (aa->wildcard()) return IVL_ASSOC_WILDCARD;
+      if (aa->string_key()) return IVL_ASSOC_STRING;
+      return IVL_ASSOC_INTEGRAL;
+}
+
+extern "C" ivl_type_t ivl_type_assoc_key(ivl_type_t net)
+{
+      const netassoc_t*aa = dynamic_cast<const netassoc_t*>(net);
+      if (aa == 0) return 0;
+      return aa->key_type();
+}
+
 extern "C" unsigned ivl_type_signed(ivl_type_t net)
 {
       assert(net);

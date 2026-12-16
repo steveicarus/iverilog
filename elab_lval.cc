@@ -816,7 +816,14 @@ bool PEIdent::elaborate_lval_darray_bit_(Design*des,
 
 	// Evaluate the select expression, or use the last element for [$].
       NetExpr*mux;
-      if (index_tail.sel == index_component_t::SEL_BIT_LAST) {
+      if (const netassoc_t*assoc =
+	  dynamic_cast<const netassoc_t*>(lv->sig()->darray_type())) {
+	      // An associative array word: the word is the key.
+	    ivl_assert(*this, index_tail.msb != 0);
+	    mux = elab_assoc_key(des, scope, assoc, index_tail.msb);
+	    if (!mux)
+		  return false;
+      } else if (index_tail.sel == index_component_t::SEL_BIT_LAST) {
 	    mux = new NetELast(lv->sig());
 	    mux->set_line(*this);
       } else {
@@ -1276,6 +1283,14 @@ NetAssign_* PEIdent::elaborate_lval_net_class_member_(Design*des, NetScope*scope
 
 	      // Now get the type of the property.
 	    ivl_type_t ptype = class_type->get_prop_type(pidx);
+	    if (dynamic_cast<const netassoc_t*>(ptype)) {
+		  cerr << get_fileline() << ": sorry: "
+		       << "Writing to an associative array class "
+		       << "property that is not static is not supported yet."
+		       << endl;
+		  des->errors++;
+		  return nullptr;
+	    }
 	    NetExpr *canon_index = nullptr;
 	    if (dynamic_cast<const netdarray_t*> (ptype)) {
 		    // Queue or dynamic array property: optional element index.

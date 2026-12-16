@@ -324,6 +324,55 @@ static ivl_type_t elaborate_darray_check_type(Design *des, const LineInfo &li,
       return new netvector_t(IVL_VT_LOGIC);
 }
 
+/*
+ * An associative array (IEEE1800-2017 7.8). The index type is a data type
+ * (string, an integral type) or nil for the wildcard [*]. The element type
+ * may also be a class or a virtual interface, so that a uvm_config_db style
+ * table of handles keyed by string works.
+ */
+static ivl_type_t elaborate_assoc_type(Design *des, NetScope *scope,
+				       const LineInfo &li, ivl_type_t base_type,
+				       const PEAssocDimension *dim)
+{
+      if (!(dynamic_cast<const netclass_t*>(base_type) ||
+	    dynamic_cast<const netvirtual_interface_t*>(base_type)))
+	    base_type = elaborate_darray_check_type(des, li, base_type,
+						    "Associative array");
+
+      ivl_type_t key_type = nullptr;
+      if (const PExpr *key = dim->key_type()) {
+	    key_type = key->elaborate_type(des, scope);
+	    if (!key_type)
+		  key_type = &netstring_t::type_string;
+	    if (dynamic_cast<const netstring_t*>(key_type)) {
+		  // string index (7.8.2)
+	    } else if (key_type->packed() && key_type->packed_width() > 0 &&
+		       (key_type->base_type() == IVL_VT_BOOL ||
+			key_type->base_type() == IVL_VT_LOGIC)) {
+		  // integral index (7.8.4)
+	    } else if (key_type->base_type() == IVL_VT_REAL) {
+		  // real and shortreal index types are illegal (7.8.5)
+		  cerr << li.get_fileline() << ": error: "
+		       << "Associative array index type `";
+		  if (key_type == &netreal_t::type_shortreal)
+			cerr << "shortreal";
+		  else
+			cerr << *key_type;
+		  cerr << "` is illegal (IEEE1800-2017 7.8.5)." << endl;
+		  des->errors++;
+		  key_type = &netstring_t::type_string;
+	    } else {
+		  cerr << li.get_fileline() << ": sorry: "
+		       << "Associative array index type `" << *key_type
+		       << "` is not yet supported." << endl;
+		  des->errors++;
+		  key_type = &netstring_t::type_string;
+	    }
+      }
+
+      return new netassoc_t(base_type, key_type);
+}
+
 static ivl_type_t elaborate_queue_type(Design *des, NetScope *scope,
 				       const LineInfo &li, ivl_type_t base_type,
 				       PExpr *ridx)
@@ -421,6 +470,10 @@ ivl_type_t elaborate_array_type(Design *des, NetScope *scope,
 		    // Special case: Detect the mark for a QUEUE declaration.
 		  type = elaborate_static_array_type(des, li, type, dimensions);
 		  type = elaborate_queue_type(des, scope, li, type, ridx);
+		  continue;
+	    } else if (auto adim = dynamic_cast<PEAssocDimension*>(lidx)) {
+		  type = elaborate_static_array_type(des, li, type, dimensions);
+		  type = elaborate_assoc_type(des, scope, li, type, adim);
 		  continue;
 	    }
 

@@ -431,6 +431,21 @@ make_dimensions(std::list<index_component_t> *components)
 		  dimensions->push_back(pform_range_t(nullptr, nullptr));
 		  break;
 		case index_component_t::SEL_BIT:
+		  if (dynamic_cast<PEAssocDimension*>(component.msb)) {
+			index_component_requires_sv(component,
+					"Associative array declaration");
+			dimensions->push_back(pform_range_t(component.msb,
+							 nullptr));
+			break;
+		  }
+		  if (dynamic_cast<PETypename*>(component.msb)) {
+			index_component_requires_sv(component,
+					"Associative array declaration");
+			PEAssocDimension*tmp = new PEAssocDimension(component.msb);
+			tmp->set_line(component);
+			dimensions->push_back(pform_range_t(tmp, nullptr));
+			break;
+		  }
 		  if (!gn_system_verilog()) {
 			warn_count += 1;
 			cerr << component.get_fileline()
@@ -3919,6 +3934,11 @@ index_component
       }
   | '[' ']'
       { $$ = make_index_component(@$, index_component_t::SEL_NONE);
+      }
+  | '[' '*' ']'
+      { PEAssocDimension*tmp = new PEAssocDimension(nullptr);
+	FILE_NAME(tmp, @2);
+	$$ = make_index_component(@$, index_component_t::SEL_BIT, tmp);
       }
   | '[' expression K_PO_POS expression ']'
       { $$ = make_index_component(@$, index_component_t::SEL_IDX_UP, $2, $4);

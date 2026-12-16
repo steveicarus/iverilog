@@ -3482,6 +3482,7 @@ bool NetSTask::check_synth(ivl_process_type_t pr_type,
       }
 
       if (strcmp(name(), "$ivl_darray_method$delete") == 0 ||
+          strcmp(name(), "$ivl_assoc_method$delete") == 0 ||
           strcmp(name(), "$ivl_darray_method$reverse") == 0 ||
           strcmp(name(), "$ivl_darray_method$sort") == 0 ||
           strcmp(name(), "$ivl_darray_method$rsort") == 0 ||

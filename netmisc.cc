@@ -1072,6 +1072,68 @@ NetExpr* elab_and_eval(Design*des, NetScope*scope, PExpr*pe,
       return tmp;
 }
 
+NetExpr* elab_assoc_key(Design*des, NetScope*scope,
+			const netassoc_t*assoc, PExpr*key)
+{
+      if (dynamic_cast<PEAssocDimension*>(key)) {
+	    cerr << key->get_fileline() << ": error: "
+		 << "An associative array index type is not an index." << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
+
+      if (assoc->string_key()) {
+	      // Elaborate the key as the r-value of an assignment to a
+	      // string, so that any string expression can be a key.
+	    NetExpr*tmp = elaborate_rval_expr(des, scope, assoc->key_type(), key);
+	      // A string literal is a vector constant.
+	    const NetEConst*ctmp = dynamic_cast<const NetEConst*>(tmp);
+	    if (ctmp && tmp->expr_type() != IVL_VT_STRING &&
+		ctmp->value().is_string()) {
+		  NetECString*stmp = new NetECString(ctmp->value().as_string());
+		  stmp->set_line(*tmp);
+		  delete tmp;
+		  tmp = stmp;
+	    }
+	    if (tmp && tmp->expr_type() != IVL_VT_STRING) {
+		  cerr << key->get_fileline() << ": error: "
+		       << "The index of an associative array with a string "
+		       << "index type must be a string." << endl;
+		  des->errors += 1;
+		  delete tmp;
+		  return nullptr;
+	    }
+	    return tmp;
+      }
+
+      NetExpr*tmp;
+      if (assoc->wildcard())
+	    tmp = elab_and_eval(des, scope, key, -1, false);
+      else
+	    tmp = elab_and_eval(des, scope, key,
+				assoc->key_type()->packed_width(), false);
+      if (tmp == nullptr)
+	    return nullptr;
+
+      if (tmp->expr_type() != IVL_VT_BOOL && tmp->expr_type() != IVL_VT_LOGIC) {
+	    cerr << key->get_fileline() << ": error: "
+		 << "The index of an associative array with an integral "
+		 << "index type must be integral." << endl;
+	    des->errors += 1;
+	    delete tmp;
+	    return nullptr;
+      }
+
+      if (!assoc->wildcard()) {
+	    ivl_type_t ktype = assoc->key_type();
+	    unsigned kwid = ktype->packed_width();
+	    if (tmp->expr_width() != kwid)
+		  tmp = cast_to_width(tmp, kwid, ktype->get_signed(), *key);
+      }
+
+      return tmp;
+}
+
 NetExpr* elab_and_eval(Design*des, NetScope*scope, PExpr*pe,
 		       ivl_type_t lv_net_type, bool need_const)
 {
@@ -1233,6 +1295,11 @@ bool evaluate_range(Design*des, NetScope*scope, const LineInfo*li,
       } else if (dynamic_cast<PEQueueDimension*>(range.first)) {
             cerr << li->get_fileline() << ": error: "
                     "A queue dimension is not allowed here." << endl;
+            dimension_ok = false;
+            des->errors += 1;
+      } else if (dynamic_cast<PEAssocDimension*>(range.first)) {
+            cerr << li->get_fileline() << ": error: "
+                    "An associative array dimension is not allowed here." << endl;
             dimension_ok = false;
             des->errors += 1;
       } else {

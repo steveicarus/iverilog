@@ -74,6 +74,184 @@ void darray_new(ivl_type_t element_type, unsigned size_reg)
       clr_word(size_reg);
 }
 
+/*
+ * The type code of an associative array for %assoc/ix/.../w, which
+ * creates the array on the first write: "<key>:<element>". The key code
+ * is S (string), u or s (unsigned or signed integral) or w (wildcard).
+ * The element code is that of %new/darray, or o for a class handle or a
+ * virtual interface.
+ */
+static void assoc_type_code(ivl_type_t type, char*buf, size_t len)
+{
+      const char*key;
+      switch (ivl_type_assoc_kind(type)) {
+	  case IVL_ASSOC_STRING:
+	    key = "S";
+	    break;
+	  case IVL_ASSOC_WILDCARD:
+	    key = "w";
+	    break;
+	  default:
+	    key = ivl_type_signed(ivl_type_assoc_key(type)) ? "s" : "u";
+	    break;
+      }
+
+      ivl_type_t elem = ivl_type_element(type);
+      int wid = ivl_type_packed_width(elem);
+      const char*sign = ivl_type_signed(elem) ? "s" : "";
+      switch (ivl_type_base(elem)) {
+	  case IVL_VT_REAL:
+	    snprintf(buf, len, "%s:r", key);
+	    break;
+	  case IVL_VT_STRING:
+	    snprintf(buf, len, "%s:S", key);
+	    break;
+	  case IVL_VT_BOOL:
+	    snprintf(buf, len, "%s:%sb%d", key, sign, wid);
+	    break;
+	  case IVL_VT_LOGIC:
+	    snprintf(buf, len, "%s:%sv%d", key, sign, wid);
+	    break;
+	  default:
+	    snprintf(buf, len, "%s:o", key);
+	    break;
+      }
+}
+
+/*
+ * Store the key that %assoc/iter/v left on the vec4 stack (kwid bits)
+ * into the index variable kvar (wid bits), extended by the sign of the
+ * index type or truncated. If no key was found (flag 4 is 0), the stack
+ * holds the variable's own value converted to the index type. That is
+ * stored back unchanged, except from a variable wider than the index
+ * type, which skips the store so that it stays unchanged (IEEE1800-2017
+ * 7.9.6).
+ */
+static void store_assoc_iter_key(ivl_signal_t kvar, ivl_type_t ktype,
+				 unsigned wid, unsigned kwid)
+{
+      unsigned lab_none = 0, lab_out = 0;
+      if (wid > kwid) {
+	    lab_none = local_count++;
+	    lab_out = local_count++;
+	    fprintf(vvp_out, "    %%jmp/0 T_%u.%u, 4;\n", thread_count, lab_none);
+      }
+      if (wid != kwid)
+	    fprintf(vvp_out, "    %%pad/%c %u;\n",
+		    ivl_type_signed(ktype) ? 's' : 'u', wid);
+      fprintf(vvp_out, "    %%store/vec4 v%p_0, 0, %u;\n", kvar, wid);
+      if (wid > kwid) {
+	    fprintf(vvp_out, "    %%jmp T_%u.%u;\n", thread_count, lab_out);
+	    fprintf(vvp_out, "T_%u.%u ;\n", thread_count, lab_none);
+	    fprintf(vvp_out, "    %%pop/vec4 1;\n");
+	    fprintf(vvp_out, "T_%u.%u ;\n", thread_count, lab_out);
+      }
+}
+
+void draw_eval_darray_word(ivl_signal_t sig, ivl_expr_t word_ex,
+			   unsigned reg, enum darray_word_mode mode)
+{
+      ivl_type_t type = ivl_signal_net_type(sig);
+      ivl_assoc_kind_t kind = ivl_type_assoc_kind(type);
+      if (kind == IVL_ASSOC_NONE) {
+	    draw_eval_expr_into_integer(word_ex, reg);
+	    return;
+      }
+
+      const char*key;
+      if (kind == IVL_ASSOC_STRING) {
+	    draw_eval_string(word_ex);
+	    key = "str";
+      } else {
+	    draw_eval_vec4(word_ex);
+	    key = "v";
+      }
+
+      if (mode == DARRAY_WORD_WRITE) {
+	      /* The write form always leaves the slot in index register 3
+		 (its operands are the type code and the variable). */
+	    char code[64];
+	    assoc_type_code(type, code, sizeof code);
+	    fprintf(vvp_out, "    %%assoc/ix/%s/w \"%s\", v%p_0;\n",
+		    key, code, sig);
+	    if (reg != 3)
+		  fprintf(vvp_out, "    %%ix/mov %u, 3;\n", reg);
+      } else {
+	    fprintf(vvp_out, "    %%assoc/ix/%s v%p_0, %u, %d;\n", key, sig,
+		    reg, mode == DARRAY_WORD_READ);
+      }
+}
+
+int draw_assoc_method_vec4(ivl_expr_t expr)
+{
+      const char*name = ivl_expr_name(expr);
+      if (strncmp(name, "$ivl_assoc_method$", 18) != 0)
+	    return 0;
+      name += 18;
+
+      assert(ivl_expr_parms(expr) == 2);
+      ivl_expr_t arr = ivl_expr_parm(expr, 0);
+      ivl_expr_t key = ivl_expr_parm(expr, 1);
+      if (ivl_expr_type(arr) != IVL_EX_SIGNAL) {
+	    fprintf(stderr, "%s:%u: tgt-vvp sorry: associative array "
+		    "methods of class properties are not supported yet.\n",
+		    ivl_expr_file(expr), ivl_expr_lineno(expr));
+	    vvp_errors += 1;
+	    fprintf(vvp_out, "    %%pushi/vec4 0, 0, 32;\n");
+	    return 1;
+      }
+      ivl_signal_t sig = ivl_expr_signal(arr);
+      ivl_type_t type = ivl_signal_net_type(sig);
+      int is_str = ivl_type_assoc_kind(type) == IVL_ASSOC_STRING;
+
+      if (strcmp(name, "exists") == 0) {
+	    draw_eval_darray_word(sig, key, 3, DARRAY_WORD_LOOKUP);
+	    fprintf(vvp_out, "    %%flag_get/vec4 4;\n");
+	    fprintf(vvp_out, "    %%inv;\n");
+	    fprintf(vvp_out, "    %%pad/u 32;\n");
+	    return 1;
+      }
+
+      int op;
+      if (strcmp(name, "first") == 0) op = 0;
+      else if (strcmp(name, "last") == 0) op = 1;
+      else if (strcmp(name, "next") == 0) op = 2;
+      else if (strcmp(name, "prev") == 0) op = 3;
+      else {
+	    assert(0);
+	    return 0;
+      }
+
+	/* The key argument is a variable: push its value, step to the
+	   wanted key (the value is unchanged when there is none), store
+	   it back, and return flag 4 (1 when a key was found). An
+	   integral variable is converted to the index type, and the key
+	   is truncated to fit it; if the variable is narrower than the
+	   index type the result is -1 instead of 1 (IEEE1800-2017 7.9.8). */
+      assert(ivl_expr_type(key) == IVL_EX_SIGNAL);
+      ivl_signal_t kvar = ivl_expr_signal(key);
+      int narrow = 0;
+      if (is_str) {
+	    fprintf(vvp_out, "    %%load/str v%p_0;\n", kvar);
+	    fprintf(vvp_out, "    %%assoc/iter/str v%p_0, %d;\n", sig, op);
+	    fprintf(vvp_out, "    %%store/str v%p_0;\n", kvar);
+      } else {
+	    ivl_type_t ktype = ivl_type_assoc_key(type);
+	    unsigned wid = ivl_signal_width(kvar);
+	    unsigned kwid = ktype ? ivl_type_packed_width(ktype) : wid;
+	    fprintf(vvp_out, "    %%load/vec4 v%p_0;\n", kvar);
+	    if (wid != kwid)
+		  fprintf(vvp_out, "    %%pad/%c %u;\n",
+			  ivl_signal_signed(kvar) ? 's' : 'u', kwid);
+	    fprintf(vvp_out, "    %%assoc/iter/v v%p_0, %d;\n", sig, op);
+	    store_assoc_iter_key(kvar, ktype, wid, kwid);
+	    narrow = wid < kwid;
+      }
+      fprintf(vvp_out, "    %%flag_get/vec4 4;\n");
+      fprintf(vvp_out, "    %%pad/%c 32;\n", narrow ? 's' : 'u');
+      return 1;
+}
+
 static int eval_darray_new(ivl_expr_t ex)
 {
       int errors = 0;
@@ -410,6 +588,29 @@ static int eval_object_queue_pop(ivl_expr_t ex)
       }
       fprintf(vvp_out, "    %%qpop/%s/obj v%p_0;\n", fb, ivl_expr_signal(arg));
       return 0;
+}
+
+/*
+ * A word of an associative array of objects (class handles or virtual
+ * interfaces).
+ */
+static int eval_object_select(ivl_expr_t ex)
+{
+      ivl_expr_t base = ivl_expr_oper1(ex);
+      ivl_expr_t word = ivl_expr_oper2(ex);
+      if (word && ivl_expr_type(base) == IVL_EX_SIGNAL) {
+	    ivl_signal_t sig = ivl_expr_signal(base);
+	    if (ivl_type_assoc_kind(ivl_signal_net_type(sig)) != IVL_ASSOC_NONE) {
+		  draw_eval_darray_word(sig, word, 3, DARRAY_WORD_READ);
+		  fprintf(vvp_out, "    %%load/dar/obj v%p_0;\n", sig);
+		  return 0;
+	    }
+      }
+      if (ivl_expr_value(ex) == IVL_VT_CLASS)
+	    return eval_object_darray_word(ex);
+      fprintf(vvp_out, "; ERROR: draw_eval_object: Invalid select type %d\n",
+	      ivl_expr_value(ex));
+      return 1;
 }
 
 static int eval_object_ufunc(ivl_expr_t ex)
@@ -1242,15 +1443,11 @@ int draw_eval_object(ivl_expr_t ex)
 	    fprintf(vvp_out, "    %%scope/vif S_%p;\n", ivl_expr_scope(ex));
 	    return 0;
 
+	  case IVL_EX_SELECT:
+	    return eval_object_select(ex);
+
 	  case IVL_EX_SHALLOWCOPY:
 	    return eval_object_shallowcopy(ex);
-
-	  case IVL_EX_SELECT:
-	    if (ivl_expr_value(ex) == IVL_VT_CLASS)
-		  return eval_object_darray_word(ex);
-	    fprintf(vvp_out, "; ERROR: draw_eval_object: Invalid select type %d\n",
-		    ivl_expr_value(ex));
-	    return 1;
 
 	  case IVL_EX_SIGNAL:
 	    return eval_object_signal(ex);
