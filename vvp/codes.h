@@ -352,6 +352,7 @@ extern bool of_QUEUE_UNIQUE_INDEX_V(vthread_t thr, vvp_code_t code);
 extern bool of_QUEUE_UNIQUE_PROP_V(vthread_t thr, vvp_code_t code);
 extern bool of_QUEUE_UNIQUE_V(vthread_t thr, vvp_code_t code);
 extern bool of_QUEUE_UNIQUE_INDEX_OBJ_R(vthread_t thr, vvp_code_t code);
+extern bool of_QUEUE_UNIQUE_INDEX_OBJ_S(vthread_t thr, vvp_code_t code);
 extern bool of_QUEUE_UNIQUE_WITH_V(vthread_t thr, vvp_code_t code);
 extern bool of_QUEUE_UNIQUE_WITH_PROP_V(vthread_t thr, vvp_code_t code);
 extern bool of_DELETE_PROP_ELEM(vthread_t thr, vvp_code_t code);

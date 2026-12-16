@@ -14,6 +14,7 @@ module test;
   class C;
     int q[$];
     int d[];
+    string sd[];
     static int sq[$];
   endclass
 
@@ -99,10 +100,18 @@ module test;
     rr = rq.unique() with (item > 2.0);
     `CHK(rr.size == 2);
     `CHK(rr[0] == 1.5 && rr[1] == 2.5);
-    sq2 = '{"a", "b", "a"};
+    sq2 = '{"a", "b", "a", "c"};
     sr = sq2.unique() with (item == "a");
     `CHK(sr.size == 2);
     `CHK(sr[0] == "a" && sr[1] == "b");
+
+    // A string key keeps the first occurrence of each distinct string.
+    sr = sq2.unique() with (item);
+    `CHK(sr.size == 3);
+    `CHK(sr[0] == "a" && sr[1] == "b" && sr[2] == "c");
+    r = sq2.unique_index() with (item);
+    `CHK(r.size == 3);
+    `CHK(r[0] == 0 && r[1] == 1 && r[2] == 3);
 
     // Class properties and static properties.
     c = new;
@@ -117,12 +126,24 @@ module test;
     r = c.d.unique() with (item > 2);
     `CHK(r.size == 2);
     `CHK(r[0] == 4 && r[1] == 2);
+    c.sd = '{"bb", "bb", "b"};
+    sr = c.sd.unique() with (item);
+    `CHK(sr.size == 2);
+    `CHK(sr[0] == "bb" && sr[1] == "b");
+    r = c.sd.unique_index() with (item);
+    `CHK(r.size == 2);
+    `CHK(r[0] == 0 && r[1] == 2);
     C::sq = '{4, 7, 2, 5, 7};
     r = C::sq.unique() with (item > 2);
     `CHK(r.size == 2);
     `CHK(r[0] == 4 && r[1] == 2);
 
     // Empty, single element and all-equal keys.
+    sq2.delete();
+    sr = sq2.unique() with (item);
+    `CHK(sr.size == 0);
+    r = sq2.unique_index() with (item);
+    `CHK(r.size == 0);
     q.delete();
     r = q.unique() with (item > 2);
     `CHK(r.size == 0);

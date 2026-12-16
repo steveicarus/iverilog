@@ -898,15 +898,17 @@ static void emit_queue_with_finish(enum queue_locator_with_mode_e mode,
 				   int is_prop, unsigned elem_wid,
 				   int is_real, int is_string, int item_signed,
 				   ivl_expr_t qarg, unsigned src_elem_wid,
-				   int key_is_real)
+				   ivl_variable_type_t key_type)
 {
       const char* tcode = is_real ? "r" : (is_string ? "s" : "v");
       if (mode == QUEUE_WITH_UNIQUE || mode == QUEUE_WITH_UNIQUE_INDEX) {
 	    /* The temporary queue holds the with-expression values. Group by
 	       key value and keep the first element of each group. */
 	    if (mode == QUEUE_WITH_UNIQUE_INDEX) {
-		  if (key_is_real) {
+		  if (key_type == IVL_VT_REAL) {
 			fprintf(vvp_out, "    %%queue/unique/index/obj/r;\n");
+		  } else if (key_type == IVL_VT_STRING) {
+			fprintf(vvp_out, "    %%queue/unique/index/obj/s;\n");
 		  } else {
 			fprintf(vvp_out, "    %%queue/unique/index/obj/v %u;\n",
 				elem_wid);
@@ -1001,8 +1003,10 @@ static int eval_queue_with(enum queue_locator_with_mode_e mode,
       int has_key = (mode == QUEUE_WITH_UNIQUE ||
 		     mode == QUEUE_WITH_UNIQUE_INDEX ||
 		     mode == QUEUE_WITH_SORT_KEYS);
-      int key_is_real = has_key && ivl_expr_value(pred) == IVL_VT_REAL;
-      int key_is_string = has_key && ivl_expr_value(pred) == IVL_VT_STRING;
+      ivl_variable_type_t key_type = has_key ? ivl_expr_value(pred)
+	    : IVL_VT_NO_TYPE;
+      int key_is_real = key_type == IVL_VT_REAL;
+      int key_is_string = key_type == IVL_VT_STRING;
       unsigned val_wid = elem_wid;
       if (has_key || (queue_with_expr_value(mode) && !is_real && !is_string))
 	    val_wid = ivl_expr_width(pred);
@@ -1113,13 +1117,13 @@ static int eval_queue_with(enum queue_locator_with_mode_e mode,
 	    fprintf(vvp_out, "T_%u.%u ; loop end (prop)\n", thread_count,
 		    lab_loop_end);
 	    emit_queue_with_finish(mode, 1, val_wid, is_real, is_string,
-				   item_signed, qarg, elem_wid, key_is_real);
+				   item_signed, qarg, elem_wid, key_type);
 	    fprintf(vvp_out, "T_%u.%u ; with end (prop)\n", thread_count, lab_end);
       } else {
 	    fprintf(vvp_out, "T_%u.%u ; loop end (var)\n", thread_count,
 		    lab_loop_end);
 	    emit_queue_with_finish(mode, 0, val_wid, is_real, is_string,
-				   item_signed, qarg, elem_wid, key_is_real);
+				   item_signed, qarg, elem_wid, key_type);
 	    fprintf(vvp_out, "T_%u.%u ; with end (var)\n", thread_count, lab_end);
       }
 

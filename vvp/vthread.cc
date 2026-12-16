@@ -7512,6 +7512,14 @@ static void queue_key_first_indices(vvp_darray* keys, unsigned key_wid,
 			keys->get_word(j, vj);
 			if (vi == vj) { seen = true; break; }
 		  }
+	    } else if (key_kind == 2) {
+		  std::string vi;
+		  keys->get_word(i, vi);
+		  for (size_t j = 0; j < i; j += 1) {
+			std::string vj;
+			keys->get_word(j, vj);
+			if (vi == vj) { seen = true; break; }
+		  }
 	    } else {
 		  vvp_vector4_t vi(key_wid);
 		  keys->get_word(i, vi);
@@ -8123,22 +8131,32 @@ bool of_QUEUE_UNIQUE_INDEX_OBJ_V(vthread_t thr, vvp_code_t cp)
       return true;
 }
 
-/* %queue/unique/index/obj/r
-   First-occurrence indices of distinct real key values. */
-bool of_QUEUE_UNIQUE_INDEX_OBJ_R(vthread_t thr, vvp_code_t cp)
+/* First-occurrence indices of distinct real or string key values. */
+static bool queue_unique_index_obj(vthread_t thr, int key_kind)
 {
-      (void) cp;
       vvp_object_t keys_obj;
       thr->pop_object(keys_obj);
       vvp_darray* keys = keys_obj.peek<vvp_darray>();
       std::vector<size_t> idx;
-      queue_key_first_indices(keys, 0, 1, idx);
+      queue_key_first_indices(keys, 0, key_kind, idx);
       vvp_queue_vec4* dst = new vvp_queue_vec4(32);
       for (size_t k = 0; k < idx.size(); k += 1) {
 	    dst->push_back(queue_unique_ulong_to_vec4((unsigned long)idx[k], 32), 0);
       }
       thr->push_object(vvp_object_t(dst));
       return true;
+}
+
+bool of_QUEUE_UNIQUE_INDEX_OBJ_R(vthread_t thr, vvp_code_t cp)
+{
+      (void) cp;
+      return queue_unique_index_obj(thr, 1);
+}
+
+bool of_QUEUE_UNIQUE_INDEX_OBJ_S(vthread_t thr, vvp_code_t cp)
+{
+      (void) cp;
+      return queue_unique_index_obj(thr, 2);
 }
 
 /* %queue/unique/with/v <elem_wid>, <key_wid>
