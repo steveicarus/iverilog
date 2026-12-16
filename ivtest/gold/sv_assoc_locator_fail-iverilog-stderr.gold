@@ -1,0 +1,15 @@
+ivltests/sv_assoc_locator_fail.v:11: sorry: The find() method of an associative array is not yet supported.
+ivltests/sv_assoc_locator_fail.v:11: error: Object test.a has no method "find(...)".
+ivltests/sv_assoc_locator_fail.v:12: sorry: The find_index() method of an associative array is not yet supported.
+ivltests/sv_assoc_locator_fail.v:12: error: Object test.a has no method "find_index(...)".
+ivltests/sv_assoc_locator_fail.v:13: sorry: The min() method of an associative array is not yet supported.
+ivltests/sv_assoc_locator_fail.v:13: error: Object test.a has no method "min(...)".
+ivltests/sv_assoc_locator_fail.v:14: sorry: The unique() method of an associative array is not yet supported.
+ivltests/sv_assoc_locator_fail.v:14: error: Object test.a has no method "unique(...)".
+ivltests/sv_assoc_locator_fail.v:15: sorry: The sum() method of an associative array is not yet supported.
+ivltests/sv_assoc_locator_fail.v:15: error: Object test.a has no method "sum(...)".
+ivltests/sv_assoc_locator_fail.v:16: sorry: The xor() method of an associative array is not yet supported.
+ivltests/sv_assoc_locator_fail.v:16: error: Object test.a has no method "xor(...)".
+ivltests/sv_assoc_locator_fail.v:17: sorry: The sum() method of an associative array is not yet supported.
+ivltests/sv_assoc_locator_fail.v:18: sorry: The max() method of an associative array is not yet supported.
+14 error(s) during elaboration.

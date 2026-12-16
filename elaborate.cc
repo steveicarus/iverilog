@@ -4189,6 +4189,13 @@ NetProc* PCallTask::elaborate_sort_with_(Design*des, NetScope*scope) const
       const auto*type = dynamic_cast<const netdarray_t*>(array->net_type());
       const auto*utype = dynamic_cast<const netuarray_t*>(array->net_type());
       const auto*prop = dynamic_cast<NetEProperty*>(array.get());
+      if (dynamic_cast<const netassoc_t*>(type)) {
+	    cerr << get_fileline() << ": error: The " << method
+		 << "() method is not allowed for an associative array "
+		 << "(IEEE1800-2017 7.12.2)." << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
       if ((!type && !utype) || (utype && !dynamic_cast<NetESignal*>(array.get())) ||
 	  (type && !(dynamic_cast<NetESignal*>(array.get()) || prop))) {
 	    cerr << get_fileline() << ": error: " << method
@@ -4245,6 +4252,62 @@ NetProc* PCallTask::elaborate_sort_with_(Design*des, NetScope*scope) const
 				  {array.release(), key.release(), new NetESignal(item)});
       sys->set_line(*this);
       return sys;
+}
+
+/*
+ * A method of an associative array called as a statement, other than
+ * delete(). The functions of 7.9 are elaborated as a call whose value
+ * is dropped (IEEE1800-2017 13.4.1). The ordering methods do not apply
+ * to an associative array (7.12.2).
+ */
+NetProc* PCallTask::elaborate_assoc_method_(Design*des, NetScope*scope,
+					    perm_string method_name) const
+{
+      if (is_array_ordering_method(method_name)) {
+	    cerr << get_fileline() << ": error: The " << method_name
+		 << "() method is not allowed for an associative array "
+		 << "(IEEE1800-2017 7.12.2)." << endl;
+	    des->errors += 1;
+	    return new NetBlock(NetBlock::SEQU, 0);
+      }
+
+      if (is_array_locator_method(method_name) ||
+	  is_array_reduction_method(method_name)) {
+	    cerr << get_fileline() << ": sorry: The " << method_name
+		 << "() method of an associative array is not yet supported."
+		 << endl;
+	    des->errors += 1;
+	    return new NetBlock(NetBlock::SEQU, 0);
+      }
+
+      if (method_name != "num" && method_name != "size" &&
+	  method_name != "exists" && method_name != "first" &&
+	  method_name != "last" && method_name != "next" &&
+	  method_name != "prev") {
+	    cerr << get_fileline() << ": error: Method " << method_name
+		 << " is not an associative array method." << endl;
+	    des->errors += 1;
+	    return new NetBlock(NetBlock::SEQU, 0);
+      }
+
+      if (!void_cast_) {
+	    cerr << get_fileline() << ": warning: method function '"
+		 << method_name << "' is being called as a task." << endl;
+      }
+
+	// These methods all return int. The value goes to a temporary
+	// that is not used.
+      auto rval = new PECallFunction(path_, parms_);
+      rval->set_line(*this);
+      NetExpr*rv = elaborate_rval_expr(des, scope, &netvector_t::atom2s32, rval);
+      if (rv == nullptr)
+	    return new NetBlock(NetBlock::SEQU, 0);
+      NetNet*tmp = new NetNet(scope, scope->local_symbol(), NetNet::REG,
+			      &netvector_t::atom2s32);
+      tmp->set_line(*this);
+      NetAssign*res = new NetAssign(new NetAssign_(tmp), rv);
+      res->set_line(*this);
+      return res;
 }
 
 NetProc* PCallTask::elaborate(Design*des, NetScope*scope) const
@@ -4858,6 +4921,12 @@ NetProc* PCallTask::elaborate_method_(Design*des, NetScope*scope,
 			      const netdarray_t*use_darray = dynamic_cast<const netdarray_t*>(ptype);
 			      ivl_assert(*this, use_darray);
 
+				// Methods of an associative array property,
+				// other than delete().
+			      if (dynamic_cast<const netassoc_t*>(ptype) &&
+				  method_name != "delete")
+				    return elaborate_assoc_method_(des, scope, method_name);
+
 			      NetNet*static_net = nullptr;
 			      if (cls->get_prop_qual(pidx).test_static()) {
 				    perm_string pname = lex_strings.make(cls->get_prop_name(pidx));
@@ -5073,6 +5142,12 @@ NetProc* PCallTask::elaborate_method_(Design*des, NetScope*scope,
 						    parm_names);
 	    }
       }
+
+	// Methods of an associative array, other than delete().
+      if (dynamic_cast<const netassoc_t*>(net->darray_type()) &&
+	  sr.path_tail.empty() && sr.path_head.back().index.empty() &&
+	  method_name != "delete")
+	    return elaborate_assoc_method_(des, scope, method_name);
 
 	// Is this a delete method for dynamic arrays or queues?
       if (net->darray_type()) {

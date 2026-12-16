@@ -1,0 +1,9 @@
+ivltests/sv_assoc_order_fail.v:12: error: The sort() method is not allowed for an associative array (IEEE1800-2017 7.12.2).
+ivltests/sv_assoc_order_fail.v:13: error: The rsort() method is not allowed for an associative array (IEEE1800-2017 7.12.2).
+ivltests/sv_assoc_order_fail.v:14: error: The reverse() method is not allowed for an associative array (IEEE1800-2017 7.12.2).
+ivltests/sv_assoc_order_fail.v:15: error: The shuffle() method is not allowed for an associative array (IEEE1800-2017 7.12.2).
+ivltests/sv_assoc_order_fail.v:16: error: The sort() method is not allowed for an associative array (IEEE1800-2017 7.12.2).
+ivltests/sv_assoc_order_fail.v:17: error: The rsort() method is not allowed for an associative array (IEEE1800-2017 7.12.2).
+ivltests/sv_assoc_order_fail.v:18: error: The sort() method is not allowed for an associative array (IEEE1800-2017 7.12.2).
+ivltests/sv_assoc_order_fail.v:18: error: Object test.a has no method "sort(...)".
+8 error(s) during elaboration.
