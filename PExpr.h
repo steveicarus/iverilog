@@ -1206,6 +1206,10 @@ class PECallFunction : public PExpr {
       mutable NetNet* fixed_index_ = nullptr;
       void prepare_fixed_iterator_(NetScope*scope, ivl_type_t element) const;
 
+      NetNet* queue_item_ = nullptr;
+      NetNet* queue_index_ = nullptr;
+      unsigned test_width_reduction_(Design*des, NetScope*scope, ivl_type_t element);
+
         // For system functions.
       bool is_overridden_;
 
