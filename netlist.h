@@ -508,7 +508,9 @@ class NexusSet {
 
     public:
       ~NexusSet();
-      NexusSet();
+      explicit NexusSet(bool track_static_parts = false);
+
+      bool track_static_parts() const { return track_static_parts_; }
 
       size_t size() const;
 
@@ -535,6 +537,8 @@ class NexusSet {
     private:
 	// NexSet items are canonical part selects of vectors.
       std::vector<struct elem_t*> items_;
+      bool track_static_parts_;
+      void subtract_(const elem_t&part);
 
       size_t bsearch_(const struct elem_t&that) const;
       void rem_(const struct elem_t*that);

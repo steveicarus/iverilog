@@ -388,7 +388,7 @@ NexusSet* NetBlock::nex_input(bool rem_out, bool always_sens, bool nested_func) 
 	/* This is the accumulated input set. */
       NexusSet*result = new NexusSet;
 	/* This is an accumulated output set. */
-      NexusSet*prev = new NexusSet;
+      NexusSet*prev = new NexusSet(always_sens);
 
       do {
 	      /* Get the inputs for the current statement. */

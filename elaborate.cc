@@ -6587,29 +6587,30 @@ NetProc* PEventStatement::elaborate_st(Design*des, NetScope*scope,
 		  unsigned vwid = nset->at(idx).lnk.nexus()->vector_width();
 		    // Is this a part select?
 		  if (always_sens_ && (wid != vwid)) {
-# if 0
-// Once this is fixed, enable constant bit/part select sensitivity in
-// NetESelect::nex_input().
+			// A static write to another slice of this vector
+			// must not wake the process.
+			Nexus*nex = nset->at(idx).lnk.nexus();
+			  // NetPartSelect connects to pin zero. An alias
+			  // on this nexus may be a different array word.
+			NetNet*sig = nullptr;
+			for (Link*lnk = nex->first_nlink() ; lnk ; lnk = lnk->next_nlink()) {
+			      sig = dynamic_cast<NetNet*>(lnk->get_obj());
+			      if (sig && sig->pin_count() == 1) break;
+			}
+			ivl_assert(*this, sig && sig->pin_count() == 1);
 			unsigned base = nset->at(idx).base;
-cerr << get_fileline() << ": base = " << base << endl;
-// FIXME: make this work with selects that go before the base.
-			ivl_assert(*this, base < vwid);
-			if (base + wid > vwid) wid = vwid - base;
-cerr << get_fileline() << ": base = " << base << ", width = " << wid
-     << ", expr width = " << vwid << endl;
-nset->at(idx).lnk.dump_link(cerr, 4);
-cerr << endl;
-// FIXME: Convert the link to the appropriate NetNet
-			netvector_t*tmp_vec = new netvector_t(IVL_VT_BOOL, vwid, 0);
-			NetNet*sig = new NetNet(scope, scope->local_symbol(), NetNet::IMPLICIT, tmp_vec);
-			NetPartSelect*tmp = new NetPartSelect(sig, base, wid, NetPartSelect::VP);
-			des->add_node(tmp);
+			ivl_assert(*this, wid && base < vwid && wid <= vwid-base);
+			NetPartSelect*part = new NetPartSelect(sig, base, wid,
+							       NetPartSelect::VP);
+			part->set_line(*this);
+			des->add_node(part);
+			auto vec = new netvector_t(sig->data_type(), wid-1, 0);
+			NetNet*tmp = new NetNet(scope, scope->local_symbol(),
+						NetNet::IMPLICIT, vec);
+			tmp->local_flag(true);
 			tmp->set_line(*this);
-// FIXME: create a part select to get the correct bits to connect.
-			connect(tmp->pin(1), nset->at(idx).lnk);
+			connect(tmp->pin(0), part->pin(0));
 			connect(tmp->pin(0), pr->pin(idx));
-# endif
-			connect(nset->at(idx).lnk, pr->pin(idx));
 		  } else {
 			connect(nset->at(idx).lnk, pr->pin(idx));
 		  }
