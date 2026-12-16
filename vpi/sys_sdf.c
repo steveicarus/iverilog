@@ -953,31 +953,138 @@ static void sdf_tchk_info(int lineno, const char *name, const char *from, const 
       vpi_printf(" (%s in %s)\n", kind, vpi_get_str(vpiFullName, scope));
 }
 
-/* A complete RECREM can carry a signed removal. The VPI object decides
- * whether its terminals can implement the pair. An unsigned object which
- * declines it still follows the existing SDF zero approximation. */
-static bool sdf_put_falling_recrem(vpiHandle check, vpiHandle scope,
-                                   double recovery, double removal, int lineno,
-                                   struct sdf_negative_reports *reported)
-{
-      vpiHandle control = vpi_handle(vpiTchkRefTerm, check);
-      vpiHandle clock = vpi_handle(vpiTchkDataTerm, check);
-      if (!control || !clock || vpi_get(vpiEdge, control) != vpiPosedge ||
-          vpi_get(vpiEdge, clock) != vpiNegedge || vpi_handle(vpiCondition, control) ||
-          vpi_handle(vpiCondition, clock) || !sdf_tchk_limit_valid(-removal, scope))
-            return false;
-      s_vpi_time rec = {0}, mag = {0};
-      sdf_tchk_limit_time(recovery, scope, &rec);
-      sdf_tchk_limit_time(-removal, scope, &mag);
-      /* VVP needs one tick strictly inside the delivered window. Avoid
-       * attempting a signed write when the rounded pair cannot fit. */
-      const PLI_UINT64 rec_ticks = sdf_ticks(&rec);
-      const PLI_UINT64 rem_ticks = sdf_ticks(&mag);
-      if (!rem_ticks || rec_ticks <= rem_ticks || rec_ticks - rem_ticks == 1)
-            return false;
+struct sdf_signed_limit {
+      PLI_UINT64 magnitude;
+      double real;
+      bool negative;
+};
 
-      /* The caller has an unsigned pair. Establishing the release shift
-       * after time zero is always rejected, even if the terminals are idle. */
+static bool sdf_real_magnitude(double value, vpiHandle scope, PLI_UINT64 *magnitude)
+{
+      s_vpi_time t;
+      if (!sdf_tchk_limit_valid(fabs(value), scope)) return false;
+      sdf_tchk_limit_time(fabs(value), scope, &t);
+      *magnitude = sdf_ticks(&t);
+      return true;
+}
+
+/* Unsigned reads retain every tick of positive limits. A zero slot can
+ * also represent a negative limit, whose magnitude is available as a real. */
+static bool sdf_get_limit_pair(vpiHandle check, vpiHandle scope, bool need_real,
+                               struct sdf_signed_limit limits[2])
+{
+      s_vpi_time values[2] = {{0}};
+      s_vpi_delay delays = {0};
+      delays.da = values;
+      delays.no_of_delays = 2;
+      delays.time_type = vpiSimTime;
+      vpi_get_delays(check, &delays);
+      for (unsigned i = 0; i < 2; ++i) {
+            limits[i].magnitude = sdf_ticks(&values[i]);
+            need_real |= !limits[i].magnitude;
+      }
+      if (need_real) {
+            delays.time_type = vpiScaledRealTime;
+            vpi_get_delays(check, &delays);
+            for (unsigned i = 0; i < 2; ++i) {
+                  limits[i].real = values[i].real;
+                  limits[i].negative = values[i].real < 0;
+                  if (limits[i].negative &&
+                      !sdf_real_magnitude(limits[i].real, scope, &limits[i].magnitude))
+                        return false;
+            }
+      }
+      return true;
+}
+
+static bool sdf_same_limit(struct sdf_signed_limit a, struct sdf_signed_limit b)
+{
+      return a.negative == b.negative && a.magnitude == b.magnitude;
+}
+
+static bool sdf_prepare_pair(vpiHandle scope, const struct sdf_signed_limit old[2],
+                             const struct sdf_delay_s input[2], struct sdf_signed_limit next[2])
+{
+      for (unsigned i = 0; i < 2; ++i) {
+            next[i] = old[i];
+            if (!input[i].defined) continue;
+            next[i].real = input[i].value;
+            if (!sdf_real_magnitude(next[i].real, scope, &next[i].magnitude)) return false;
+            next[i].negative = next[i].magnitude && next[i].real < 0;
+      }
+      return true;
+}
+
+/* The standard setter returns void. These outcomes describe both observed
+ * slots, not whether the setter accepted an idempotent request. */
+enum sdf_pair_result { PAIR_CHANGED, PAIR_SAME, PAIR_RETAINED, PAIR_ERROR };
+
+static enum sdf_pair_result sdf_write_pair(vpiHandle check, vpiHandle scope, int lineno,
+            const struct sdf_delay_s input[2], const struct sdf_signed_limit old[2],
+            const struct sdf_signed_limit next[2])
+{
+      s_vpi_time values[2] = {{0}};
+      s_vpi_delay delays = {0};
+      delays.da = values;
+      delays.no_of_delays = 2;
+      delays.time_type = next[0].negative || next[1].negative ? vpiScaledRealTime : vpiSimTime;
+      for (unsigned i = 0; i < 2; ++i) {
+            values[i].type = delays.time_type;
+            if (delays.time_type == vpiScaledRealTime) {
+                  /* A VPI pair has one time format for both slots. */
+                  PLI_UINT64 magnitude;
+                  if (!input[i].defined && (!sdf_real_magnitude(next[i].real, scope, &magnitude) ||
+                                            magnitude != next[i].magnitude)) {
+                        const bool sh = vpi_get(vpiTchkType, check) == vpiSetupHold;
+                        vpi_printf("SDF ERROR: %s:%d: signed %s update cannot preserve "
+                                   "the omitted %s limit exactly in %s.\n", sdf_fname, lineno,
+                                   sh ? (i ? "SETUP" : "HOLD") : "RECREM",
+                                   sh ? (i ? "HOLD" : "SETUP") : (i ? "REMOVAL" : "RECOVERY"),
+                                   vpi_get_str(vpiFullName, scope));
+                        return PAIR_ERROR;
+                  }
+                  values[i].real = next[i].real;
+            } else {
+                  values[i].high = next[i].magnitude >> 32;
+                  values[i].low = next[i].magnitude & 0xffffffff;
+            }
+      }
+
+      vpi_put_delays(check, &delays);
+      struct sdf_signed_limit actual[2] = {{0}};
+      if (sdf_get_limit_pair(check, scope, false, actual)) {
+            bool retained = sdf_same_limit(old[0], actual[0]) && sdf_same_limit(old[1], actual[1]);
+            if (sdf_same_limit(next[0], actual[0]) && sdf_same_limit(next[1], actual[1]))
+                  return retained ? PAIR_SAME : PAIR_CHANGED;
+            if (retained) return PAIR_RETAINED;
+      }
+      vpi_printf("SDF ERROR: %s:%d: cannot verify %s limit pair in %s.\n",
+                 sdf_fname, lineno, vpi_get(vpiTchkType, check) == vpiSetupHold ?
+                 "SETUPHOLD" : "RECREM", vpi_get_str(vpiFullName, scope));
+      return PAIR_ERROR;
+}
+
+/* SDF may approximate an unrepresentable pair on an unsigned object.
+ * Do not apply that recovery after a signed pair has been installed. */
+static enum sdf_pair_result sdf_try_recrem(vpiHandle check, vpiHandle scope,
+            const struct sdf_delay_s input[2], const struct sdf_signed_limit old[2],
+            int lineno, struct sdf_negative_reports *reported)
+{
+      vpiHandle release = vpi_handle(vpiTchkRefTerm, check);
+      vpiHandle clock = vpi_handle(vpiTchkDataTerm, check);
+      if (!release || !clock || vpi_get(vpiEdge, release) != vpiPosedge ||
+          vpi_handle(vpiCondition, release) || vpi_handle(vpiCondition, clock))
+            return PAIR_RETAINED;
+      if (vpi_get(vpiEdge, clock) != vpiNegedge ||
+          !input[0].defined || !input[1].defined || input[0].value < 0 || input[1].value >= 0)
+            return PAIR_RETAINED;
+      struct sdf_signed_limit next[2];
+      /* VVP needs a tick strictly inside the rounded window. */
+      if (!sdf_prepare_pair(scope, old, input, next) || !next[1].negative ||
+          next[0].magnitude <= next[1].magnitude ||
+          next[0].magnitude - next[1].magnitude == 1)
+            return PAIR_RETAINED;
+
       s_vpi_time now = {0};
       now.type = vpiSimTime;
       vpi_get_time(NULL, &now);
@@ -988,22 +1095,9 @@ static bool sdf_put_falling_recrem(vpiHandle check, vpiHandle scope,
                              sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
                   reported->combined[1] = true;
             }
-            return false;
+            return PAIR_RETAINED;
       }
-
-      s_vpi_time pair[2] = {{0}};
-      s_vpi_delay del = {0};
-      del.time_type = vpiScaledRealTime;
-      del.no_of_delays = 2;
-      del.da = pair;
-      pair[0].type = pair[1].type = vpiScaledRealTime;
-      pair[0].real = recovery;
-      pair[1].real = removal;
-      vpi_put_delays(check, &del);
-      vpi_get_delays(check, &del);
-      // The caller established that both old components were nonnegative.
-      // Only an accepted paired replacement can make this readback negative.
-      return pair[1].real < 0;
+      return sdf_write_pair(check, scope, lineno, input, old, next);
 }
 
 /* SDF lists asynchronous reference before clock/data for RECOVERY, REMOVAL
@@ -1070,34 +1164,41 @@ static void sdf_recovery_removal_values_cell(int check_type, struct sdf_tchk_por
             delays.no_of_delays = target == vpiRecrem ? 2 : 1;
             delays.time_type = vpiScaledRealTime;
             if (target == vpiRecrem) {
-                  delays.time_type = vpiSimTime;
-                  vpi_get_delays(check, &delays);
-                  /* A signed component reads as zero in unsigned ticks.
-                   * Protect the bound pair before filling omitted slots. */
-                  if ((!values[0].high && !values[0].low) ||
-                      (!values[1].high && !values[1].low)) {
-                        s_vpi_time real[2] = {{0}};
-                        s_vpi_delay scaled = delays;
-                        scaled.time_type = vpiScaledRealTime;
-                        scaled.da = real;
-                        vpi_get_delays(check, &scaled);
-                        if (real[0].real < 0 || real[1].real < 0) {
-                              vpi_printf("SDF ERROR: %s:%d: cannot reannotate a "
-                                         "bound signed RECREM in %s; limits unchanged.\n",
-                                         sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
-                              continue;
-                        }
+                  const bool negative = (recovery.defined && recovery.value < 0) ||
+                                        (removal.defined && removal.value < 0);
+                  struct sdf_signed_limit old[2] = {{0}};
+                  if (!sdf_get_limit_pair(check, scope, negative, old)) {
+                        vpi_printf("SDF ERROR: %s:%d: cannot read RECREM limits in %s.\n",
+                                   sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
+                        continue;
                   }
-                  if (check_type == vpiRecrem && recovery.defined && removal.defined &&
-                      recovery.value >= 0 && removal.value < 0 &&
-                      sdf_put_falling_recrem(check, scope, scaled_recovery, removal.value * scale,
-                                             lineno, &reported)) {
-                        if (sdf_flag_inform) {
+                  const bool was_signed = old[0].negative || old[1].negative;
+                  if (negative && !was_signed && check_type == vpiRecrem) {
+                        const struct sdf_delay_s input[] = {
+                              {recovery.defined, recovery.value * scale},
+                              {removal.defined, removal.value * scale}
+                        };
+                        enum sdf_pair_result result = sdf_try_recrem(check, scope, input, old,
+                              lineno, &reported);
+                        if (sdf_flag_inform && (result == PAIR_CHANGED || result == PAIR_SAME)) {
                               struct sdf_tchk_update update = {0};
+                              update.unchanged = result == PAIR_SAME;
                               sdf_tchk_info(lineno, name, reference.port.string_val,
                                             data.port.string_val, target, scope, update, NULL);
                         }
+                        if (result != PAIR_RETAINED) continue;
+                  }
+                  if (was_signed) {
+                        vpi_printf("SDF ERROR: %s:%d: cannot reannotate a bound signed "
+                                   "RECREM in %s; limits unchanged.\n",
+                                   sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
                         continue;
+                  }
+                  delays.time_type = vpiSimTime;
+                  for (unsigned i = 0; i < 2; ++i) {
+                        values[i].type = vpiSimTime;
+                        values[i].high = old[i].magnitude >> 32;
+                        values[i].low = old[i].magnitude & 0xffffffff;
                   }
                   if (recovery.defined)
                         sdf_tchk_limit_time(scaled_recovery, scope, &values[0]);
@@ -1159,116 +1260,135 @@ void sdf_recrem_limits(struct sdf_tchk_port_s reference,
       sdf_recovery_removal_values(vpiRecrem, reference, data, recovery, removal, lineno);
 }
 
-/* Nonnegative pairs preserve an omitted slot in exact simulation ticks.
- * Negative HOLD uses scaled-real VPI; an omitted SETUP must round-trip. */
 static bool sdf_put_setuphold_pair(vpiHandle check, vpiHandle scope,
                                    struct sdf_delay_s setup, struct sdf_delay_s *hold,
                                    int lineno, bool allow_signed_hold, bool late_qualified,
                                    struct sdf_tchk_update *update)
 {
-      s_vpi_time ticks[2] = {{0}};
-      s_vpi_delay delays = {0};
-      delays.da = ticks;
-      delays.no_of_delays = 2;
-      delays.time_type = vpiSimTime;
-      vpi_get_delays(check, &delays);
-      const PLI_UINT64 old_setup = sdf_ticks(&ticks[0]);
-      const PLI_UINT64 old_hold = sdf_ticks(&ticks[1]);
-      s_vpi_time reals[2] = {{0}};
-      /* Unsigned tick readback gives zero for either negative component. */
-      if (hold->value < 0 || !old_hold || !old_setup) {
-            delays.time_type = vpiScaledRealTime;
-            delays.da = reals;
-            vpi_get_delays(check, &delays);
-      }
-      if (reals[0].real < 0) {
-            vpi_printf("SDF ERROR: %s:%d: cannot reannotate a static negative SETUP "
-                       "in %s; limits unchanged.\n",
+      struct sdf_signed_limit old[2] = {{0}}, next[2];
+      const struct sdf_delay_s input[2] = {setup, *hold};
+      if (!sdf_get_limit_pair(check, scope, setup.value < 0 || hold->value < 0, old)) {
+            vpi_printf("SDF ERROR: %s:%d: cannot read SETUPHOLD limits in %s.\n",
                        sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
             return false;
       }
-      const double old_real_hold = reals[1].real;
-      if (setup.defined) sdf_tchk_limit_time(setup.value, scope, &ticks[0]);
-      if (hold->defined) sdf_tchk_limit_time(fabs(hold->value), scope, &ticks[1]);
-      bool negative = hold->defined ? hold->value < 0 : reals[1].real < 0;
-      if (negative) {
-            if (!hold->defined)
-                  sdf_tchk_limit_time(-old_real_hold, scope, &ticks[1]);
-            PLI_UINT64 h = sdf_ticks(&ticks[1]);
-            PLI_UINT64 s = sdf_ticks(&ticks[0]);
-            if (h && s <= h) {
+      if (!sdf_prepare_pair(scope, old, input, next)) return false;
+      if (next[0].negative && next[1].negative) {
+            if (old[0].negative) {
+                  vpi_printf("SDF ERROR: %s:%d: SETUPHOLD cannot have two negative limits "
+                             "in %s; limits unchanged.\n",
+                             sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
+                  return false;
+            }
+            // An unsigned SETUP used to be clamped before verifying HOLD.
+            // Preserve that recovery when both supplied limits are negative.
+            vpi_printf("SDF ERROR: %s:%d: SETUPHOLD cannot have two negative limits "
+                       "in %s; using zero for both.\n",
+                       sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
+            next[0] = (struct sdf_signed_limit){0};
+            next[1] = (struct sdf_signed_limit){0};
+            update->zero_first = true;
+            update->zero_second = true;
+      }
+      if (next[0].negative && next[0].magnitude >= next[1].magnitude) {
+            vpi_printf("SDF ERROR: %s:%d: nonpositive SETUPHOLD window in %s; "
+                       "negative SETUP exceeds or equals HOLD%s.\n", sdf_fname, lineno,
+                       vpi_get_str(vpiFullName, scope), old[0].negative ? "; limits unchanged" : "; using zero");
+            if (old[0].negative) return false;
+            update->zero_first = true;
+            next[0] = (struct sdf_signed_limit){0};
+      }
+      /* A positive window of one tick cannot accommodate a reference
+       * shift. Preserve an installed signed pair. Otherwise verify the
+       * zero approximation before reporting it. */
+      const bool narrow_setup = next[0].negative &&
+            next[1].magnitude - next[0].magnitude == 1;
+      if (narrow_setup) {
+            if (old[0].negative || old[1].negative) {
+                  vpi_printf("SDF ERROR: %s:%d: SETUPHOLD window in %s has no interior tick; "
+                             "limits unchanged.\n", sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
+                  return false;
+            }
+            next[0] = (struct sdf_signed_limit){0};
+      }
+      if (next[1].negative) {
+            if (next[0].magnitude <= next[1].magnitude) {
                   vpi_printf("SDF ERROR: %s:%d: nonpositive SETUPHOLD window in %s; "
                              "negative HOLD must be zero.\n", sdf_fname, lineno,
                              vpi_get_str(vpiFullName, scope));
-                  sdf_tchk_limit_time(0, scope, &ticks[1]);
-                  negative = false;
+                  next[1] = (struct sdf_signed_limit){0};
                   update->zero_second = true;
             } else if (hold->defined && (!allow_signed_hold ||
-                       (late_qualified && old_real_hold >= 0))) {
-                  /* An unsigned qualified check keeps its zero-HOLD fallback
-                   * when first annotated after time zero. */
+                       (late_qualified && !old[1].negative))) {
+                  /* Keep the unsigned qualified check's late zero-HOLD fallback. */
                   update->zero_second = true;
                   hold->value = 0;
-                  sdf_tchk_limit_time(0, scope, &ticks[1]);
-                  negative = false;
-            } else if (h && s - h == 1) {
+                  next[1] = (struct sdf_signed_limit){0};
+            } else if (next[0].magnitude - next[1].magnitude == 1) {
                   vpi_printf("SDF WARNING: %s:%d: SETUPHOLD window in %s contains "
                              "no simulation tick; these limits cannot trigger a violation.\n",
                              sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
             }
       }
-      if (negative) {
-            if (!setup.defined) {
-                  s_vpi_time roundtrip = {0};
-                  if (sdf_tchk_limit_valid(reals[0].real, scope))
-                        sdf_tchk_limit_time(reals[0].real, scope, &roundtrip);
-                  if (roundtrip.type != vpiSimTime ||
-                      sdf_ticks(&roundtrip) != sdf_ticks(&ticks[0])) {
-                        vpi_printf("SDF ERROR: %s:%d: signed HOLD update cannot preserve "
-                                   "the omitted SETUP limit exactly in %s.\n",
-                                   sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
-                        return false;
-                  }
-            }
-            if (setup.defined) reals[0].real = setup.value;
-            if (hold->defined) reals[1].real = hold->value;
-      } else {
-            delays.time_type = vpiSimTime;
-            delays.da = ticks;
-      }
-      vpi_put_delays(check, &delays);
 
-      /* The setter is void. A shared transport can reject even an unsigned
-       * replacement. Verify the resulting pair before reporting annotation
-       * or a compatibility approximation. */
-      s_vpi_time actual[2] = {{0}};
-      delays.time_type = vpiSimTime;
-      delays.da = actual;
-      vpi_get_delays(check, &delays);
-      bool expect_signed = negative && sdf_ticks(&ticks[1]);
-      bool matched = sdf_ticks(&actual[0]) == sdf_ticks(&ticks[0]) &&
-                     sdf_ticks(&actual[1]) == (expect_signed ? 0 : sdf_ticks(&ticks[1]));
-      update->unchanged = old_setup == sdf_ticks(&actual[0]) && old_hold == sdf_ticks(&actual[1]);
-      if (matched && !sdf_ticks(&actual[1])) {
-            delays.time_type = vpiScaledRealTime;
-            vpi_get_delays(check, &delays);
-            update->unchanged = update->unchanged && old_real_hold == actual[1].real;
-            if (expect_signed && actual[1].real < 0) {
-                  s_vpi_time magnitude = {0};
-                  if (sdf_tchk_limit_valid(-actual[1].real, scope))
-                        sdf_tchk_limit_time(-actual[1].real, scope, &magnitude);
-                  matched = magnitude.type == vpiSimTime &&
-                            sdf_ticks(&magnitude) == sdf_ticks(&ticks[1]);
-            } else matched = !expect_signed && actual[1].real == 0;
+      enum sdf_pair_result result = sdf_write_pair(check, scope, lineno, input, old, next);
+      if (result == PAIR_ERROR) return false;
+      update->unchanged = result != PAIR_CHANGED;
+      if (result != PAIR_RETAINED) {
+            if (narrow_setup) {
+                  vpi_printf("SDF WARNING: %s:%d: SETUPHOLD window in %s has no interior tick; "
+                             "using zero for negative SETUP.\n",
+                             sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
+                  update->zero_first = true;
+                  return true;
+            }
+            if (!next[0].magnitude && !next[1].magnitude)
+                  vpi_printf("SDF WARNING: %s:%d: both SETUPHOLD limits in %s are zero; "
+                             "these limits cannot trigger a violation.\n", sdf_fname, lineno,
+                             vpi_get_str(vpiFullName, scope));
+            return true;
       }
-      if (!matched)
-            vpi_printf("SDF ERROR: %s:%d: SETUPHOLD limit update did not take effect in %s.\n",
-                       sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
-      else if (!sdf_ticks(&ticks[0]) && !sdf_ticks(&ticks[1]))
-            vpi_printf("SDF WARNING: %s:%d: both SETUPHOLD limits in %s are zero; "
-                       "these limits cannot trigger a violation.\n", sdf_fname, lineno,
-                       vpi_get_str(vpiFullName, scope));
-      return matched;
+      // SDF historically applies the nonnegative companion on an unsigned
+      // object. Direct VPI has no such fallback. Never retry a signed pair.
+      if (next[0].negative && !old[0].negative && !old[1].negative) {
+            next[0] = (struct sdf_signed_limit){0};
+            result = sdf_write_pair(check, scope, lineno, input, old, next);
+            if (result == PAIR_ERROR) return false;
+            if (result != PAIR_RETAINED) {
+                  vpi_printf("SDF WARNING: %s:%d: negative SETUP on combined SETUPHOLD in %s "
+                             "is zero; effective HOLD is %llu ticks.\n",
+                             sdf_fname, lineno, vpi_get_str(vpiFullName, scope),
+                             (unsigned long long)next[1].magnitude);
+                  update->zero_first = true;
+                  update->unchanged = result == PAIR_SAME;
+                  return true;
+            }
+      }
+      vpi_printf("SDF ERROR: %s:%d: SETUPHOLD limit update did not take effect in %s.\n",
+                 sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
+      return false;
+}
+
+/* A standalone check on the same clock always needs the original event.
+ * Skip the signed trial write in this case, even when the standalone
+ * check follows the combined one in the iterator. VVP checks aliases,
+ * other timing roles and any pending delivery when it receives a write. */
+static bool sdf_has_standalone_clock_check(vpiHandle scope, vpiHandle ref)
+{
+      vpiHandle clock = vpi_handle(vpiExpr, ref);
+      vpiHandle checks = vpi_iterate(vpiTchk, scope);
+      vpiHandle check;
+      while (checks && (check = vpi_scan(checks))) {
+            int type = vpi_get(vpiTchkType, check);
+            if (type != vpiSetup && type != vpiHold) continue;
+            vpiHandle term = vpi_handle(vpiTchkRefTerm, check);
+            vpiHandle signal = term ? vpi_handle(vpiExpr, term) : NULL;
+            if (signal && vpi_compare_objects(clock, signal)) {
+                  vpi_free_object(checks);
+                  return true;
+            }
+      }
+      return false;
 }
 
 /* SDF lists data before reference for SETUP, HOLD and SETUPHOLD.
@@ -1322,29 +1442,33 @@ static void sdf_setup_hold_values_cell(int check_type, struct sdf_tchk_port_s da
             double scaled_hold = fmax(0.0, hold.value) * scale;
             bool signed_hold = false;
             bool late_qualified = false;
-            if (target == vpiSetupHold && hold.value < 0 && setup.value >= 0) {
-                  vpiHandle ref_term = vpi_handle(vpiTchkRefTerm, check);
-                  vpiHandle data_term = vpi_handle(vpiTchkDataTerm, check);
-                  if (!vpi_handle(vpiCondition, ref_term) && !vpi_handle(vpiCondition, data_term))
-                        signed_hold = true;
-                  else if (vpi_get(vpiEdge, ref_term) != vpiNoEdge &&
-                           vpi_get(vpiEdge, data_term) != vpiNoEdge) {
-                        signed_hold = true;
+            if (target == vpiSetupHold && (setup.value < 0 || hold.value < 0)) {
+                  vpiHandle ref = vpi_handle(vpiTchkRefTerm, check);
+                  vpiHandle dat = vpi_handle(vpiTchkDataTerm, check);
+                  bool qualified = vpi_handle(vpiCondition, ref) || vpi_handle(vpiCondition, dat);
+                  bool edges = vpi_get(vpiEdge, ref) != vpiNoEdge &&
+                               vpi_get(vpiEdge, dat) != vpiNoEdge;
+                  if (setup.value < 0 && !qualified && edges &&
+                      !sdf_has_standalone_clock_check(scope, ref))
+                        scaled_setup = setup.value * scale;
+                  scaled_hold = hold.value * scale;
+                  signed_hold = setup.value >= 0 && (!qualified || edges);
+                  if (signed_hold && qualified) {
                         s_vpi_time now = {0};
                         now.type = vpiSimTime;
                         vpi_get_time(NULL, &now);
                         late_qualified = now.high || now.low;
                   }
             }
-            if (target == vpiSetupHold) scaled_hold = hold.value * scale;
-            if ((setup.defined && !sdf_tchk_limit_valid(scaled_setup, scope)) ||
+            if ((setup.defined && !sdf_tchk_limit_valid(fabs(scaled_setup), scope)) ||
                 (hold.defined && !sdf_tchk_limit_valid(fabs(scaled_hold), scope))) {
                   vpi_printf("SDF ERROR: %s:%d: unrepresentable %s limit\n",
                              sdf_fname, lineno, name);
                   continue;
             }
             struct sdf_tchk_update update = {0};
-            update.zero_first = target != vpiHold && setup.defined && setup.value < 0;
+            update.zero_first = target != vpiHold && setup.defined &&
+                                setup.value < 0 && scaled_setup >= 0;
             if (target == vpiSetupHold) {
                   struct sdf_delay_s setup_limit = {setup.defined, scaled_setup};
                   struct sdf_delay_s hold_limit = {hold.defined, scaled_hold};
@@ -1352,7 +1476,8 @@ static void sdf_setup_hold_values_cell(int check_type, struct sdf_tchk_port_s da
                                               lineno, signed_hold, late_qualified, &update))
                         continue;
                   scaled_hold = hold_limit.value;
-                  sdf_report_negative_limits(target, scope, lineno, setup.value,
+                  sdf_report_negative_limits(target, scope, lineno,
+                                             scaled_setup < 0 ? 0.0 : setup.value,
                                              scaled_hold < 0 ? 0.0 : hold.value,
                                              &reported, update.unchanged);
             } else {

@@ -21,6 +21,7 @@
 # include  "config.h"
 # include  "delay.h"
 # include  "tchk.h"
+# include <algorithm>
 # include <map>
 # include <set>
 # include <string>
@@ -1236,6 +1237,28 @@ static bool link_signed_recrem(const signed_recrem_link& link, const std::set<vp
       return true;
 }
 
+// A startup annotation may move a named clock only when all of its local
+// timing consumers are compatible. A static shift already owns its links.
+static void prepare_annotatable_setuphold_references(const std::set<vpiHandle>& aliases)
+{
+      for (auto& group : setuphold_references) {
+            auto pos = timing_delays.find(group.first);
+            if (pos == timing_delays.end() || restricted_timing_sources.count(group.first)) continue;
+            auto*stream = static_cast<vvp_fun_tchk_delay*>(pos->second->fun);
+            if (!stream->has_named_terminal || stream->shift || !stream->checks.empty()) continue;
+            auto*clock = dynamic_cast<__vpiSignal*>(vvp_lookup_handle(group.first.c_str()));
+            if (!clock || !clock->node || aliases.count(clock)) continue;
+            // An unqualified event observes transitions on both polarities.
+            if (std::any_of(group.second.begin(), group.second.end(), [](vvp_net_t*net) {
+                  auto*check = static_cast<vvp_fun_tchk_setuphold*>(net->fun);
+                  return !check->has_edge_qualifiers();
+            })) continue;
+            stream->reference_checks.swap(group.second);
+            for (auto*net : stream->reference_checks)
+                  static_cast<vvp_fun_tchk_setuphold*>(net->fun)->annotatable_reference = stream;
+      }
+}
+
 void compile_cleanup(void)
 {
       int lnerrs = -1;
@@ -1287,7 +1310,7 @@ void compile_cleanup(void)
                   compile_errors += 1;
             }
       }
-      if (!signed_recrem_links.empty()) {
+      if (!signed_recrem_links.empty() || !setuphold_references.empty()) {
             const auto aliases = aliased_timing_sources();
             for (const auto& link : signed_recrem_links) {
                   auto*rr = static_cast<vvp_fun_tchk_recrem*>(link.net->fun);
@@ -1295,6 +1318,7 @@ void compile_cleanup(void)
                       (rr->negative_recovery || rr->negative_removal))
                         rr->approximate_signed();
             }
+            prepare_annotatable_setuphold_references(aliases);
       }
       signed_recrem_links.clear();
       setuphold_references.clear();

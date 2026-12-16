@@ -391,11 +391,6 @@ vpiHandle __vpiTchkRecRem::vpi_handle(int code)
 
 // The real format carries the sign. Unsigned simulation time preserves
 // every positive tick and reads a negative component as zero.
-struct tchk_limit {
-      vvp_time64_t ticks;
-      bool negative;
-};
-
 static void get_tchk_pair(p_vpi_delay delays, __vpiScope*scope, tchk_limit first, tchk_limit second)
 {
       if (!delays || delays->no_of_delays != 2 || !delays->da) return;
@@ -535,13 +530,19 @@ void __vpiTchkSetupHold::vpi_put_delays(p_vpi_delay delays)
           delays->mtm_flag || delays->append_flag || delays->pulsere_flag) return;
       // Replacing this static negative limit can require a different clock
       // delay for every sibling declaration and named terminal.
-      if (fun_->negative_setup) {
+      if (fun_->static_negative_setup()) {
             vpi_printf("VPI ERROR: cannot reannotate a static negative SETUP in %s\n",
                        scope_->vpi_get_str(vpiFullName));
             return;
       }
       tchk_limit pair[2];
-      if (!decode_tchk_pair(delays, scope_, vpiSetupHold, false, true, pair)) return;
-      if (const char*error = fun_->configure(pair[0].ticks, pair[1].ticks, pair[1].negative))
+      // A negative request can round to zero. Check permission before
+      // losing its sign so a refused write cannot replace HOLD alone.
+      const bool signed_setup = delays->time_type == vpiScaledRealTime &&
+            delays->da[0].real < 0;
+      const bool allow_setup = signed_setup &&
+            (fun_->negative_setup || fun_->reference_annotation_open());
+      if (!decode_tchk_pair(delays, scope_, vpiSetupHold, allow_setup, true, pair)) return;
+      if (const char*error = fun_->configure(pair[0], pair[1]))
             vpi_printf("VPI ERROR: %s\n", error);
 }

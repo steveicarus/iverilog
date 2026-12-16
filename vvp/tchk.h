@@ -31,6 +31,12 @@ class __vpiTchkTwoEvent;
 class __vpiTchkRecRem;
 class __vpiTchkSetupHold;
 
+// Keep the sign with its quantized magnitude when committing both limits.
+struct tchk_limit {
+      vvp_time64_t ticks;
+      bool negative;
+};
+
 // The record values use the declaring module's units. Reject values that
 // cannot be rounded to its precision and represented in simulator ticks.
 bool vpip_tchk_delay_to_ticks(double value, const __vpiScope* scope,
@@ -158,11 +164,15 @@ class vvp_fun_tchk_delay : public vvp_net_fun_t {
       const char* configure(const vvp_fun_tchk_setuphold*changed, vvp_time64_t setup,
                      vvp_time64_t hold, bool negative);
       const char* configure_initial();
+      const char* configure_reference(vvp_fun_tchk_setuphold*changed,
+                     vvp_time64_t setup, vvp_time64_t hold, bool negative);
       std::vector<vvp_fun_tchk_setuphold*> checks;
+      std::vector<vvp_net_t*> reference_checks;
       vvp_time64_t shift = 0;
       bool unsupported_consumer = false;
       bool joint_recrem = false;
       bool has_named_terminal = false;
+      bool delivered_or_queued() const { return data_delivered_or_queued_; }
     private:
       vvp_net_t*output_;
       vvp_bit4_t last_raw_ = BIT4_X;
@@ -173,17 +183,19 @@ class vvp_fun_tchk_delay : public vvp_net_fun_t {
 
 class vvp_fun_tchk_setuphold : public vvp_net_fun_t {
     public:
-      // A nonzero reference shift is selected once while linking all
-      // declarations sharing the same HDL reference signal.
+      // All checks on the same clock use the same reference delivery.
       vvp_time64_t reference_shift = 0;
       bool negative_setup = false;
+      vvp_fun_tchk_delay* annotatable_reference = nullptr;
+      bool has_edge_qualifiers() const { return reference_edge_ && data_edge_; }
+      bool static_negative_setup() const { return negative_setup && !annotatable_reference; }
       vvp_time64_t negative_setup_magnitude() const
       { return negative_setup ? setup_limit_ : 0; }
       bool accepts_reference_shift(vvp_time64_t shift) const;
       bool joint_data_pair(const vvp_fun_tchk_setuphold& peer, bool falling_clock) const;
       void approximate_negative_setup();
       vvp_fun_tchk_delay* data_transport = nullptr;
-      const char* configure(vvp_time64_t setup, vvp_time64_t hold, bool negative);
+      const char* configure(tchk_limit setup, tchk_limit hold);
       bool negative_hold = false;
       vvp_fun_tchk_setuphold(int reference_edge, int data_edge,
                              vvp_time64_t setup_limit, vvp_time64_t hold_limit,
@@ -200,6 +212,7 @@ class vvp_fun_tchk_setuphold : public vvp_net_fun_t {
       vvp_time64_t setup_limit_, hold_limit_;
       vvp_time64_t reference_time_, data_time_;
       bool have_reference_, have_data_;
+      bool reference_annotation_open() const;
       void process_events(bool reference_event, bool data_event);
       void violation(vvp_time64_t now, bool setup, vvp_time64_t interval,
                      vvp_time64_t limit);
