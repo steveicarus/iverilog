@@ -1,0 +1,8 @@
+{
+    "type": "normal",
+    "gold": "recrem_sdf_startup_signed_reject",
+    "vlog95": {"gold": "recrem_sdf_startup_signed_reject-vlog95"},
+    "source": "recrem_shared_signed_clock.v",
+    "iverilog-args": ["-g2012", "-gspecify", "-Ttyp", "-DSTARTUP_RR", "-DREJECT_RR", "-s", "tb"],
+    "vpi-sources": ["vpi/recrem_audit.c"]
+}

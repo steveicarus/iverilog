@@ -1182,7 +1182,7 @@ static bool link_signed_recrem(const signed_recrem_link& link, const std::set<vp
       auto*clk = static_cast<vvp_fun_tchk_delay*>(clock_stream->fun);
       auto*async = static_cast<vvp_fun_tchk_delay*>(control_stream->fun);
       if (!clk->checks.empty() || !async->checks.empty() || data->checks.size() != 2 ||
-          !first->joint_data_pair(*other, link.falling_clock)) return false;
+          !first->joint_data_pair(*other, link.falling_clock, startup)) return false;
 
       if (link.falling_clock) {
             // Only the asynchronous input moves. Leave both SH event roles and
@@ -1205,8 +1205,9 @@ static bool link_signed_recrem(const signed_recrem_link& link, const std::set<vp
             auto*raw = vvp_net_lookup(link.control.c_str());
             if (!raw) return false;
             if (startup) {
-                  rr->startup_group.reset(new falling_removal_group{
-                        link.net, raw, control_stream, clk, data, first->vpi_tchk->data_, control_widths});
+                  rr->bind_startup_group({link.net, clock_stream, control_stream,
+                                          {group->second[0], group->second[1]}, 0,
+                                          control_widths, raw});
                   return true;
             }
             for (auto*net : control_widths) {
@@ -1223,6 +1224,14 @@ static bool link_signed_recrem(const signed_recrem_link& link, const std::set<vp
       if (restricted_timing_sources.at(link.clock).total != 1 ||
           restricted_timing_sources.at(link.control).total != 1 || data->unsupported_consumer ||
           data->shift > UINT64_MAX - clock) return false;
+      if (startup) {
+            if (!clk->has_named_terminal || !async->has_named_terminal ||
+                !data->has_named_terminal || clk->shift || async->shift) return false;
+            rr->bind_startup_group({link.net, clock_stream, control_stream,
+                                    {group->second[0], group->second[1]}, 0,
+                                    {}, nullptr});
+            return true;
+      }
       clk->shift = clock;
       async->shift = control;
       data->shift += clock;
@@ -2851,9 +2860,10 @@ void compile_tchk_recrem(unsigned file_idx, unsigned lineno,
             timing_delay(reference.text);
             timing_delay(data.text);
             signed_recrem_links.push_back({net, reference.text, data.text, eligible, falling_clock});
-      } else if (reference_edge == 1 && data_edge == -1 &&
-                 !reference_condition_label && !data_condition_label) {
-            signed_recrem_links.push_back({net, reference.text, data.text, true, true});
+      } else if (reference_edge == 1 && (data_edge == 1 || data_edge == -1) &&
+                 !reference_condition_label && !data_condition_label &&
+                 !(stamp && *stamp) && !(enable && *enable)) {
+            signed_recrem_links.push_back({net, reference.text, data.text, true, data_edge == -1});
       }
       ++restricted_timing_sources[reference.text].total;
       input_connect(net, 0, strdup(reference.text));

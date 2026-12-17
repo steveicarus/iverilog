@@ -1,0 +1,4 @@
+ivltests/recrem_shared_signed_clock.v:25: warning: $setuphold window in tb.p contains no simulation tick; these limits cannot trigger a violation.
+ivltests/recrem_shared_signed_clock.v:26: warning: $setuphold window in tb.p contains no simulation tick; these limits cannot trigger a violation.
+ivltests/recrem_shared_signed_clock.v:25: warning: $setuphold window in tb.n contains no simulation tick; these limits cannot trigger a violation.
+ivltests/recrem_shared_signed_clock.v:26: warning: $setuphold window in tb.n contains no simulation tick; these limits cannot trigger a violation.

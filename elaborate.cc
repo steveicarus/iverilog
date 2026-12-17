@@ -9119,8 +9119,8 @@ void PRecRem::elaborate(Design*des, NetScope*scope) const
             check->timestamp_gate = stamp;
             check->timecheck_gate = enable;
             const bool use_transport = recovery_limit < 0 || removal_limit < 0 ||
-                  (named_edges && !timestamp_cond_ && !timecheck_cond_ &&
-                   reference_edge == 1 && data_edge == -1);
+                  (named_edges && reference_edge == 1 && (data_edge == 1 || data_edge == -1) &&
+                   !timestamp_cond_ && !timecheck_cond_);
             if (!timing_check_copy(des, scope, reference, delayed_reference_.get(),
                                    *this, "$recrem",
                                    use_transport ? &check->delayed_reference : nullptr) ||

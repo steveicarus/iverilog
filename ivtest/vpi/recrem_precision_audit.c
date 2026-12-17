@@ -24,7 +24,7 @@ static PLI_UINT32 integer_arg(vpiHandle args)
       return (PLI_UINT32)value.value.integer;
 }
 
-static vpiHandle object_arg(vpiHandle args)
+static vpiHandle object_arg(vpiHandle args, unsigned *setupholds)
 {
       vpiHandle arg = vpi_scan(args), scope, iter, check, found = NULL;
       s_vpi_value value = {0};
@@ -36,6 +36,10 @@ static vpiHandle object_arg(vpiHandle args)
       if (!scope) { fail("scope missing"); return NULL; }
       iter = vpi_iterate(vpiTchk, scope);
       while (iter && (check = vpi_scan(iter))) {
+            if (vpi_get(vpiTchkType, check) == vpiSetupHold) {
+                  *setupholds += 1;
+                  continue;
+            }
             if (vpi_get(vpiTchkType, check) != vpiRecrem) {
                   fail("unexpected timing object type"); return NULL;
             }
@@ -74,15 +78,25 @@ static PLI_INT32 limits(PLI_BYTE8 *mode)
       vpiHandle check;
       s_vpi_time expected[2] = {{0}, {0}};
       s_vpi_delay delays = {0};
-      unsigned idx;
+      unsigned idx, setupholds = 0, expected_setupholds = 0;
       if (!args) { fail("missing arguments"); return 0; }
-      check = object_arg(args);
+      check = object_arg(args, &setupholds);
       for (idx = 0; idx < 2; idx += 1) {
             expected[idx].type = vpiSimTime;
             expected[idx].high = integer_arg(args);
             expected[idx].low = integer_arg(args);
       }
-      if (vpi_scan(args)) { fail("extra argument"); return 0; }
+      /* Signed RR models share the local clock with a specified number
+       * of SETUPHOLD declarations. The ordinary precision model has none. */
+      vpiHandle peers = vpi_scan(args);
+      if (peers) {
+            s_vpi_value value = {0};
+            value.format = vpiIntVal;
+            vpi_get_value(peers, &value);
+            expected_setupholds = (unsigned)value.value.integer;
+            if (vpi_scan(args)) { fail("extra argument"); return 0; }
+      }
+      if (setupholds != expected_setupholds) { fail("unexpected SETUPHOLD population"); return 0; }
       if (!check || failures) return 0;
       if (!strcmp((const char *)mode, "set")) {
             delays.da = expected;

@@ -24,6 +24,7 @@
 # include "vpi_priv.h"
 # include "vvp_net_sig.h"
 # include <cmath>
+# include <utility>
 
 bool vpip_tchk_delay_to_ticks(double value, const __vpiScope* scope,
                                vvp_time64_t& ticks)
@@ -314,25 +315,66 @@ vvp_fun_tchk_recrem::vvp_fun_tchk_recrem(int reference_edge, int data_edge,
       assert(reference_condition_value <= 1 && data_condition_value <= 1);
 }
 
-static bool interior_shift(vvp_time64_t magnitude, vvp_time64_t companion, vvp_time64_t&shift)
+// After a clock shift c and a control shift a, the delivered REC/REM
+// window is (REC + c - a, REM + a - c). Choose an interior tick.
+static bool recrem_shifts(vvp_time64_t recovery, vvp_time64_t removal,
+                          bool neg_recovery, bool neg_removal,
+                          vvp_time64_t&clock, vvp_time64_t&control)
 {
-      if (magnitude == UINT64_MAX || companion <= magnitude + 1) return false;
-      shift = magnitude + 1;
+      if (neg_recovery == neg_removal) return false;
+      const auto magnitude = neg_recovery ? recovery : removal;
+      if (magnitude == UINT64_MAX) return false;
+      const auto shift = magnitude + 1;
+      if ((neg_recovery ? removal : recovery) <= shift) return false;
+      clock = neg_recovery ? shift : 0;
+      control = neg_removal ? shift : 0;
       return true;
 }
 
-// After a clock shift c and a control shift a, the delivered REC/REM
-// window is (REC + c - a, REM + a - c). Choose an interior tick.
+static void select_delayed_port(vvp_net_t*stream, vvp_net_ptr_t target,
+                                vvp_time64_t old_shift, vvp_time64_t new_shift)
+{
+      if (!old_shift && new_shift) stream->link(target);
+      if (old_shift && !new_shift) stream->unlink(target);
+}
+
+void vvp_fun_tchk_recrem::set_group_shifts(const vvp_recrem_group& group,
+                   vvp_time64_t clock, vvp_time64_t control, vvp_time64_t data, bool signed_rr)
+{
+      // A falling-clock group can move only the release. Its WIDTHs
+      // follow that terminal without acquiring a second measurement port.
+      if (data_edge_ == -1) {
+            assert(!clock && group.raw_control);
+            if (bool(control_shift_) != bool(control)) {
+                  auto*old_source = control ? group.raw_control : group.control;
+                  auto*new_source = control ? group.control : group.raw_control;
+                  for (auto*width : group.control_pulses) {
+                        vvp_net_ptr_t input(width, 0);
+                        old_source->unlink(input);
+                        new_source->link(input);
+                  }
+            }
+      }
+      select_delayed_port(group.control, vvp_net_ptr_t(group.rr, 2), control_shift_, control);
+      control_shift_ = static_cast<vvp_fun_tchk_delay*>(group.control->fun)->shift = control;
+      if (data_edge_ == -1) return;
+
+      // Only a rising-clock group can move the clock and both SH data edges.
+      select_delayed_port(group.clock, vvp_net_ptr_t(group.rr, 3), clock_shift_, clock);
+      for (auto*net : group.sh) {
+            select_delayed_port(group.clock, vvp_net_ptr_t(net, 3), clock_shift_, clock);
+            static_cast<vvp_fun_tchk_setuphold*>(net->fun)->reference_shift = clock;
+      }
+      clock_shift_ = static_cast<vvp_fun_tchk_delay*>(group.clock->fun)->shift = clock;
+      auto*sh = static_cast<vvp_fun_tchk_setuphold*>(group.sh[0]->fun);
+      sh->data_transport->shift = data;
+      sh->data_transport->joint_recrem = signed_rr;
+}
+
 bool vvp_fun_tchk_recrem::joint_shifts(vvp_time64_t&clock, vvp_time64_t&control) const
 {
-      if (negative_recovery == negative_removal) return false;
-      const vvp_time64_t magnitude = negative_recovery ? recovery_limit_ : removal_limit_;
-      vvp_time64_t shift;
-      if (!interior_shift(magnitude, negative_recovery ? removal_limit_ : recovery_limit_, shift))
-            return false;
-      clock = negative_recovery ? shift : 0;
-      control = negative_removal ? shift : 0;
-      return true;
+      return recrem_shifts(recovery_limit_, removal_limit_, negative_recovery, negative_removal,
+                           clock, control);
 }
 
 void vvp_fun_tchk_recrem::bind_joint(vvp_time64_t clock, vvp_time64_t control)
@@ -341,52 +383,74 @@ void vvp_fun_tchk_recrem::bind_joint(vvp_time64_t clock, vvp_time64_t control)
       control_shift_ = control;
 }
 
-const char* vvp_fun_tchk_recrem::replace_limits(vvp_time64_t recovery,
-                                                vvp_time64_t removal, bool negative)
+void vvp_fun_tchk_recrem::bind_startup_group(vvp_recrem_group group)
 {
-      if (negative || negative_removal) {
-            if (!startup_group) return "no compatible release transport for negative REMOVAL";
-            // A negative request is subject to the startup restriction even
-            // if its magnitude rounds to zero and only RECOVERY changes.
-            negative = negative && removal != 0;
-            vvp_time64_t shift = 0;
-            if (negative && !interior_shift(removal, recovery, shift))
-                  return "RECREM limits do not admit a positive delivered window";
-            auto&group = *startup_group;
-            auto*release = static_cast<vvp_fun_tchk_delay*>(group.release->fun);
-            if (shift != control_shift_ || recovery != recovery_limit_ || removal != removal_limit_) {
-                  if (schedule_simtime() || have_reference_ || have_data_ ||
-                      release->data_delivered_or_queued_ || group.clock->data_delivered_or_queued_ ||
-                      group.data->data_delivered_or_queued_)
-                        return "cannot change signed RECREM limits after terminal activity";
-                  // A VPI value-change callback may run before the transport receives the value.
-                  for (auto*signal : {vpi_tchk->reference_, vpi_tchk->data_, group.raw_data}) {
-                        s_vpi_value value = {};
-                        value.format = vpiScalarVal;
-                        vpi_get_value(signal, &value);
-                        if (value.value.scalar != vpiX)
-                              return "cannot change signed RECREM limits after terminal activity";
-                  }
-            }
-            if (shift != control_shift_) {
-                  if (!control_shift_ || !shift) {
-                        auto*old_source = shift ? group.raw : group.release;
-                        auto*new_source = shift ? group.release : group.raw;
-                        for (auto*width : group.widths) {
-                              vvp_net_ptr_t input(width, 0);
-                              old_source->unlink(input);
-                              new_source->link(input);
-                        }
-                        vvp_net_ptr_t input(group.check, 2);
-                        if (shift) group.release->link(input);
-                        else group.release->unlink(input);
-                  }
-                  release->shift = control_shift_ = shift;
-            }
+      assert(!startup_group_ && (data_edge_ == -1) == (group.raw_control != nullptr));
+      startup_group_.reset(new vvp_recrem_group(std::move(group)));
+      if (data_edge_ == -1) return;
+      auto*sh = static_cast<vvp_fun_tchk_setuphold*>(startup_group_->sh[0]->fun);
+      sh->data_transport->startup_recrem = this;
+}
+
+bool vvp_fun_tchk_recrem::can_change_shifts(vvp_time64_t next_data_shift) const
+{
+      assert(startup_group_);
+      if (schedule_simtime() || have_reference_ || have_data_) return false;
+      auto*sh = static_cast<vvp_fun_tchk_setuphold*>(startup_group_->sh[0]->fun);
+      auto*data = sh->data_transport;
+      // An HDL negative HOLD may already have queued its initial X. Retain
+      // that event: a future known value must not overtake it. Once data
+      // has ever left X the named terminal may have observable history.
+      if (data->data_delivered_or_queued_ && (!startup_group_->initial_data_x_due ||
+          data->transport_started_ || data->last_raw_ != BIT4_X ||
+          next_data_shift < startup_group_->initial_data_x_due)) return false;
+      if (static_cast<vvp_fun_tchk_delay*>(startup_group_->clock->fun)->data_delivered_or_queued_ ||
+          static_cast<vvp_fun_tchk_delay*>(startup_group_->control->fun)->data_delivered_or_queued_)
+            return false;
+      // A value-change callback can reenter the setter before the delivery
+      // reaches this timing node. The raw value is already observable.
+      for (auto*signal : {vpi_tchk->reference_, vpi_tchk->data_, sh->vpi_tchk->data_}) {
+            s_vpi_value value = {};
+            value.format = vpiScalarVal;
+            vpi_get_value(signal, &value);
+            if (value.value.scalar != vpiX) return false;
       }
-      recovery_limit_ = recovery;
-      removal_limit_ = removal;
-      negative_removal = negative;
+      return true;
+}
+
+const char* vvp_fun_tchk_recrem::configure(tchk_limit recovery, tchk_limit removal, bool signed_request)
+{
+      if (static_signed()) return "cannot reannotate a statically signed RECREM";
+      if (recovery.negative && removal.negative) return "RECREM cannot have two negative limits";
+      const bool needs_shift = recovery.negative || removal.negative;
+      if (signed_request && !startup_group_) return "no compatible shared group for signed RECREM";
+      if (signed_request || negative_recovery || negative_removal) {
+            if (recovery.ticks == recovery_limit_ && removal.ticks == removal_limit_ &&
+                recovery.negative == negative_recovery && removal.negative == negative_removal)
+                  return nullptr;
+            const bool falling = data_edge_ == -1;
+            vvp_time64_t clock = 0, control = 0, relative = 0;
+            if (needs_shift && !recrem_shifts(recovery.ticks, removal.ticks,
+                                            recovery.negative, removal.negative, clock, control))
+                  return falling ? "RECREM limits do not admit a positive delivered window"
+                                 : "replacement limits do not fit the shared RECREM delays";
+            if (falling) {
+                  if (clock) return "a falling RECREM clock cannot move";
+            } else {
+                  auto*sh = static_cast<vvp_fun_tchk_setuphold*>(startup_group_->sh[0]->fun);
+                  if (sh->data_transport->relative_shift(nullptr, 0, 0, false, relative) ||
+                      relative > UINT64_MAX - clock)
+                        return "replacement limits do not fit the shared RECREM delays";
+            }
+            if (!can_change_shifts(relative + clock))
+                  return falling ? "cannot change signed RECREM limits after terminal activity"
+                                 : "cannot change signed RECREM after time or terminal activity";
+            set_group_shifts(*startup_group_, clock, control, relative + clock, needs_shift);
+      }
+      recovery_limit_ = recovery.ticks;
+      removal_limit_ = removal.ticks;
+      negative_recovery = recovery.negative;
+      negative_removal = removal.negative;
       return nullptr;
 }
 
@@ -527,11 +591,44 @@ void vvp_fun_tchk_delay::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t& valu
       // terminal. Even an X is pending once it has been scheduled.
       data_delivered_or_queued_ |= next != BIT4_X || shift != 0;
       if (shift) {
+            if (startup_recrem && next == BIT4_X && !transport_started_ && !schedule_simtime()) {
+                  auto& due = startup_recrem->startup_group_->initial_data_x_due;
+                  due = std::max(due, shift);
+            }
             // Copy the value now. Do not reread the source when the event fires.
             schedule_propagate_vector(port.ptr(), shift, value);
       } else {
             port.ptr()->send_vec4(value, context);
       }
+}
+
+// Distance between the paired data and reference deliveries. A joint RR
+// adds the same clock shift to both, leaving this SH window unchanged.
+const char* vvp_fun_tchk_delay::relative_shift(const vvp_fun_tchk_setuphold* changed,
+                           vvp_time64_t setup, vvp_time64_t hold, bool negative,
+                           vvp_time64_t& next) const
+{
+      const char*refused = "incompatible or late signed SETUPHOLD update";
+      next = 0;
+      for (auto*check : checks) {
+            const auto h = check == changed ? hold : check->hold_limit_;
+            if (!(check == changed ? negative : check->negative_hold)) continue;
+            // Use an interior tick, so zero-width and simultaneous-event
+            // policies of nonnegative SETUPHOLD remain unchanged.
+            if (h == UINT64_MAX || unsupported_consumer) return refused;
+            next = std::max(next, h + 1);
+      }
+      if (next) {
+            for (auto*check : checks) {
+                  const auto s = check == changed ? setup : check->setup_limit_;
+                  const auto h = check == changed ? hold : check->hold_limit_;
+                  const bool neg = check == changed ? negative : check->negative_hold;
+                  if (check->reference_shift && !joint_recrem) return refused;
+                  if (!s && !h) continue; // disabled until a nonzero limit is applied
+                  if (s <= next || (!neg && h > UINT64_MAX - next)) return refused;
+            }
+      }
+      return nullptr;
 }
 
 const char* vvp_fun_tchk_delay::configure_initial()
@@ -553,9 +650,23 @@ const char* vvp_fun_tchk_delay::configure(const vvp_fun_tchk_setuphold*changed,
                                    bool negative)
 {
       const char*refused = "incompatible or late signed SETUPHOLD update";
+      if (startup_recrem && joint_recrem) {
+            // RR may have been annotated before the corresponding SH slots.
+            // Move only the paired data stream relative to the common clock.
+            vvp_time64_t relative;
+            if (const char*error = relative_shift(changed, setup, hold, negative, relative))
+                  return error;
+            if (relative > UINT64_MAX - changed->reference_shift) return refused;
+            const auto next = relative + changed->reference_shift;
+            if (next != shift) {
+                  if (!startup_recrem->can_change_shifts(next)) return refused;
+                  shift = next;
+                  return nullptr;
+            }
+      }
       if (joint_recrem) {
             // The RR and its functional clock keep their assigned transport.
-            // A cold replacement can use any window that fits those same
+            // A replacement at time zero can use any window that fits those same
             // offsets, without moving the sibling's events.
             assert(changed && shift >= changed->reference_shift);
             const auto relative = shift - changed->reference_shift;
@@ -568,25 +679,8 @@ const char* vvp_fun_tchk_delay::configure(const vvp_fun_tchk_setuphold*changed,
                   if (check->have_reference_) return refused;
             return nullptr;
       }
-      vvp_time64_t next = 0;
-      for (auto*check : checks) {
-            const auto h = check == changed ? hold : check->hold_limit_;
-            if (!(check == changed ? negative : check->negative_hold)) continue;
-            // Use an interior tick, so zero-width and simultaneous-event
-            // policies of nonnegative SETUPHOLD remain unchanged.
-            if (h == UINT64_MAX || unsupported_consumer) return refused;
-            next = std::max(next, h + 1);
-      }
-      if (next) {
-            for (auto*check : checks) {
-                  const auto s = check == changed ? setup : check->setup_limit_;
-                  const auto h = check == changed ? hold : check->hold_limit_;
-                  const bool neg = check == changed ? negative : check->negative_hold;
-                  if (check->reference_shift) return refused;
-                  if (!s && !h) continue; // disabled until a nonzero limit is applied
-                  if (s <= next || (!neg && h > UINT64_MAX - next)) return refused;
-            }
-      }
+      vvp_time64_t next;
+      if (const char*error = relative_shift(changed, setup, hold, negative, next)) return error;
       bool deliver_initial_value = false;
       if (changed && (next || shift)) {
             if (next != shift && data_delivered_or_queued_) {
@@ -633,13 +727,13 @@ bool vvp_fun_tchk_setuphold::accepts_reference_shift(vvp_time64_t shift) const
       return reference_limits_fit(shift, setup_limit_, negative_setup, hold_limit_);
 }
 
-bool vvp_fun_tchk_setuphold::joint_data_pair(const vvp_fun_tchk_setuphold& peer, bool falling_clock) const
+bool vvp_fun_tchk_setuphold::joint_data_pair(const vvp_fun_tchk_setuphold& peer, bool falling_clock, bool startup) const
 {
       const int clock_edge = falling_clock ? -1 : 1;
       return data_transport == peer.data_transport && reference_edge_ == clock_edge &&
              peer.reference_edge_ == clock_edge && data_edge_ != 0 && data_edge_ == -peer.data_edge_ &&
              !negative_setup && !peer.negative_setup &&
-             (falling_clock || (setup_limit_ && peer.setup_limit_ && hold_limit_ && peer.hold_limit_));
+             (falling_clock || startup || (setup_limit_ && peer.setup_limit_ && hold_limit_ && peer.hold_limit_));
 }
 
 void vvp_fun_tchk_setuphold::approximate_negative_setup()

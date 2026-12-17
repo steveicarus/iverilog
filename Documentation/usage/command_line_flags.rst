@@ -274,14 +274,27 @@ These flags affect the general behavior of the compiler.
     window must contain an interior simulation tick. Separate RECOVERY and
     REMOVAL records retain their per-record handling.
 
+    At simulation time zero, a rising release and rising clock can
+    share a signed RECREM update with two unconditional SETUPHOLD checks
+    on opposite edges of one data input. Name the delayed clock, data
+    and release terminals and apply a paired RECREM record before driving
+    the inputs. Negative RECOVERY moves clock and data together. Negative
+    REMOVAL moves the release. An omitted field keeps its previous value.
+    An update that invalidates an installed signed window or would change
+    a pending delivery leaves both limits unchanged.
+    A signed window must contain an interior simulation tick. A negative
+    VPI request is subject to the startup restriction even if it rounds
+    to zero.
+
     Scaled-real VPI reads of a bound ``$recrem`` return its signed limits.
-    Unsigned tick reads return zero for the negative component. SDF keeps
-    an already signed pair unchanged. A direct VPI write can replace a
-    pair installed at startup while the group is still idle at time zero.
-    Static signed pairs remain protected. On an unsigned object outside
-    the supported topology, SDF reports the zero approximation for a
-    negative SETUP, RECOVERY or REMOVAL. Standalone checks require nonnegative
-    HDL limits. If a negative SDF limit matches a ``$setup``, ``$hold``,
+    Unsigned tick reads return zero for the negative component. On a
+    falling clock, SDF keeps an installed signed pair unchanged. A direct
+    VPI write can replace a pair installed at startup while the group is
+    still idle at time zero. Static signed pairs remain protected. On an
+    unsigned object outside the supported topology, SDF reports the zero
+    approximation for a negative SETUP, RECOVERY or REMOVAL. Standalone
+    checks require nonnegative HDL limits. If a negative SDF limit
+    matches a ``$setup``, ``$hold``,
     ``$recovery`` or ``$removal`` check, the annotator reports an SDF error and
     sets the limit to zero. For WIDTH and PERIOD, it reports an SDF error
     and retains the previous limit. An unmatched SDF timing check reports
