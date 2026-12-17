@@ -173,8 +173,12 @@ static NetNet* make_queue_iterator(NetScope*scope, const LineInfo&loc,
       return item_net;
 }
 
-static bool reduction_uses_with_type(const PExpr*expr, unsigned element_width)
+static bool reduction_uses_with_type(const PExpr*expr, unsigned element_width,
+				     perm_string method)
 {
+      if (expr->expr_type() == IVL_VT_REAL)
+	    return method == "sum" || method == "product";
+
 	// Preserve the element width for one-bit predicates used as counts.
       unsigned width = expr->expr_width();
       return (expr->expr_type() == IVL_VT_BOOL || expr->expr_type() == IVL_VT_LOGIC)
@@ -213,7 +217,8 @@ static NetExpr* elab_queue_locator_with_predicate(
 			PExpr::width_mode_t mode = PExpr::SIZED;
 			with_expr->test_width(des, ws, mode);
 		  }
-		  use_with_type = reduction_uses_with_type(with_expr, ew);
+		  use_with_type = reduction_uses_with_type(with_expr, ew,
+							   method_suffix);
 		  pred = use_with_type
 		       ? elab_and_eval(des, ws, with_expr, -1)
 		       : elab_and_eval(des, ws, with_expr, (int)ew, false, false,
@@ -263,7 +268,9 @@ static NetExpr* elab_queue_locator_with_predicate(
 	    return 0;
       }
 
-      if (use_with_type) {
+      if (use_with_type && pred->expr_type() == IVL_VT_REAL) {
+	    result_type = &netreal_t::type_real;
+      } else if (use_with_type) {
 	    unsigned pw = pred->expr_width();
 	    result_type = new netvector_t(pred->expr_type(), (long)pw - 1, 0,
 					  pred->has_sign());
@@ -2855,7 +2862,8 @@ unsigned PECallFunction::test_width_reduction_(Design*des, NetScope*scope,
       with_expr_->test_width(des, queue_item_->scope(), mode);
 
       unsigned ew = ivl_type_packed_width(element);
-      bool use_with_type = reduction_uses_with_type(with_expr_, ew);
+      bool use_with_type = reduction_uses_with_type(with_expr_, ew,
+						    peek_tail_name(path_));
       expr_type_ = use_with_type ? with_expr_->expr_type() : element->base_type();
       expr_width_ = use_with_type ? with_expr_->expr_width() : ew;
       signed_flag_ = use_with_type ? with_expr_->has_sign() : element->get_signed();
