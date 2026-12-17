@@ -1,0 +1,6 @@
+(DELAYFILE (SDFVERSION "3.0") (DIVIDER /) (TIMESCALE 1ps)
+  (CELL (CELLTYPE "inverter") (INSTANCE)
+    (DELAY (ABSOLUTE
+      (INTERCONNECT d u/a (7))
+      (INTERCONNECT d v/a (13))
+      (INTERCONNECT u/z y (13))))))

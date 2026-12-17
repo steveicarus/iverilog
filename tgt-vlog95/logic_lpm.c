@@ -580,6 +580,26 @@ static ivl_signal_t unique_named_signal(ivl_nexus_t nex)
       return found;
 }
 
+/* An input with an INTERCONNECT delay changes after its driver. Keep
+ * the receiver's name for a downward event reference when unambiguous. */
+void emit_event_nexus(ivl_scope_t scope, ivl_nexus_t nex)
+{
+      ivl_signal_t port = nex ? unique_named_signal(nex) : 0;
+      if (port && ivl_signal_port(port) == IVL_SIP_INPUT &&
+          ivl_signal_width(port) == 1 && !ivl_signal_dimensions(port) &&
+          ivl_scope_type(ivl_signal_scope(port)) == IVL_SCT_MODULE) {
+            ivl_scope_t mod = get_module_scope(scope);
+            ivl_scope_t parent = ivl_scope_parent(ivl_signal_scope(port));
+            for (; parent; parent = ivl_scope_parent(parent)) {
+                  if (parent != mod) continue;
+                  emit_scope_call_path(scope, ivl_signal_scope(port));
+                  emit_id(ivl_signal_basename(port));
+                  return;
+            }
+      }
+      emit_nexus_as_ca(scope, nex, 1, 0);
+}
+
 /* A child net can have several drivers or an active force. Read its
  * declared name when the nexus identifies that name unambiguously. */
 static ivl_signal_t child_net(ivl_scope_t scope, ivl_nexus_t nex)
