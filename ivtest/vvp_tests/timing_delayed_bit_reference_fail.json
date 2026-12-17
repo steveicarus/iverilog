@@ -1,0 +1,11 @@
+{
+    "type": "CE",
+    "gold": "timing_delayed_bit_reference_fail",
+    "source": "timing_delayed_bit_alias_reject.v",
+    "iverilog-args": [
+        "-gspecify",
+        "-s",
+        "tb",
+        "-DSELECTED_REFERENCE"
+    ]
+}

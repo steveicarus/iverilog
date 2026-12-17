@@ -1,0 +1,2 @@
+ivltests/timing_delayed_bit_alias_reject.v:19: error: $setuphold data must be a local scalar logic or bit signal.
+1 error(s) during elaboration.

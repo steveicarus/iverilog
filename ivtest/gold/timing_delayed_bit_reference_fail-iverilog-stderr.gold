@@ -1,0 +1,2 @@
+ivltests/timing_delayed_bit_alias_reject.v:21: error: $recrem reference must be an unselected local scalar signal.
+1 error(s) during elaboration.

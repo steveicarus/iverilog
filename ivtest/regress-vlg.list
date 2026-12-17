@@ -950,7 +950,7 @@ pr1492075		normal			ivltests gold=pr1492075.gold
 pr1508882		normal			ivltests
 pr1510724		normal			ivltests
 pr1515168		normal			ivltests
-pr1520314		CO			ivltests
+pr1520314		CE			ivltests gold=pr1520314.gold
 pr1522570		normal			ivltests
 pr1530426		normal			ivltests
 pr1561597		normal			ivltests
