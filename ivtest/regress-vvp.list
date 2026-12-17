@@ -4,6 +4,7 @@
 
 always4A			vvp_tests/always4A.json
 always4B			vvp_tests/always4B.json
+always_comb_part_read		vvp_tests/always_comb_part_read.json
 always_comb_part_write		vvp_tests/always_comb_part_write.json
 analog1				vvp_tests/analog1.json
 analog2				vvp_tests/analog2.json
