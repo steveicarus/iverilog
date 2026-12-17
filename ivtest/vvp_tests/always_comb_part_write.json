@@ -1,5 +1,9 @@
 {
     "type"          : "normal",
     "source"        : "always_comb_part_write.v",
-    "iverilog-args" : [ "-g2012" ]
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+	"__comment" : "Cannot CA/PA to the same vector.",
+	"type"      : "TE"
+    }
 }
