@@ -141,29 +141,34 @@ NexusSet* NetEScope::nex_input(bool, bool, bool) const
 NexusSet* NetESelect::nex_input(bool rem_out, bool always_sens, bool nested_func) const
 {
       NexusSet*result = base_? base_->nex_input(rem_out, always_sens, nested_func) : new NexusSet();
-      NexusSet*tmp = expr_->nex_input(rem_out, always_sens, nested_func);
       bool const_select = result->size() == 0;
       if (always_sens && const_select) {
-	    if (/* const NetEConst *val = */ dynamic_cast <NetEConst*> (base_.get())) {
+	    if (const NetEConst *val = dynamic_cast<NetEConst*> (base_.get())) {
 		  assert(select_type() == IVL_SEL_OTHER);
 		  if (const NetESignal *sig = dynamic_cast<NetESignal*> (expr_.get())) {
+			  // The implicit event probe can watch a bounded slice
+			  // of a packed signal, but not an unpacked array word.
+			long off;
+			unsigned width = sig->vector_width();
+			if (!sig->word_index() && sig->sig()->pin_count() == 1
+			    && expr_width() > 0
+			    && val->value().try_long(off) && off >= 0
+			    && (unsigned long)off < width && expr_width() <= width - off) {
+			      delete result;
+			      return sig->nex_input_base(rem_out, always_sens, nested_func,
+							 off, expr_width());
+			}
 			cerr << get_fileline() << ": sorry: constant selects "
 			        "in always_* processes are not fully supported "
 			        "(the process will be sensitive to all bits in '"
                              << *sig << "')." << endl;
-#if 0
-// Enable this code once PEventStatement::elaborate_st() has been enhanced to
-// support bit/part select sensitivity.
-			delete tmp;
-			tmp = sig->nex_input_base(rem_out, always_sens, nested_func,
-                                                  val->value().as_unsigned(), expr_width());
-#endif
 		  } else {
 			cerr << get_fileline() << ": Sorry, cannot determine the sensitivity "
 			     << "for the select of " << *expr_ << ", using all bits." << endl;
 		  }
 	    }
       }
+      NexusSet*tmp = expr_->nex_input(rem_out, always_sens, nested_func);
       result->add(*tmp);
       delete tmp;
 	/* See the comment for NetESignal below. */
@@ -207,12 +212,8 @@ NexusSet* NetESignal::nex_input(bool rem_out, bool always_sens, bool nested_func
 NexusSet* NetESignal::nex_input_base(bool rem_out, bool always_sens, bool nested_func,
                                      unsigned base, unsigned width) const
 {
-	/*
-	 * This is not what I would expect for the various selects (bit,
-	 * part, index, array). This code adds all the bits/array words
-	 * instead of building the appropriate select and then using it
-	 * as the trigger. Other simulators also add everything.
-	 */
+      // A zero base and width request the entire vector. A static
+      // packed select can instead supply its canonical base and width.
       bool const_select = false;
       unsigned const_word = 0;
       NexusSet*result = new NexusSet;
@@ -276,8 +277,8 @@ static void func_always_sens(NetFuncDef *func, NexusSet *result,
 	      return;
 
 	std::unique_ptr<NexusSet> tmp(func->proc()->nex_input(rem_out, true, true));
-	  // Remove the function inputs
-	std::unique_ptr<NexusSet> in(new NexusSet);
+	  // A read may cover just part of a formal. Remove all its slices.
+	std::unique_ptr<NexusSet> in(new NexusSet(true));
 	for (unsigned idx = 0; idx < func->port_count(); idx++) {
 	      NetNet *net = func->port(idx);
 		// A port with unpacked dimensions has one pin per word, so
@@ -548,7 +549,8 @@ NexusSet* NetForLoop::nex_input(bool rem_out, bool always_sens, bool nested_func
       }
 
       if (gn_shared_loop_index_flag) {
-	    NexusSet*tmp = new NexusSet();
+	      // Exclude part selects of the loop index as well.
+	    NexusSet*tmp = new NexusSet(always_sens);
 	    for (unsigned idx = 0 ; idx < index_->pin_count() ; idx += 1)
 		tmp->add(index_->pin(idx).nexus(), 0, index_->vector_width());
 
