@@ -1,0 +1,11 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_class_queue_prop_bounded.v",
+    "iverilog-args" : [ "-g2005-sv" ],
+    "gold"          : "sv_class_queue_prop_bounded",
+    "vlog95" : {
+        "__comment" : "Class scopes are not currently translated",
+        "type"      : "CE",
+        "gold"      : ""
+    }
+}
