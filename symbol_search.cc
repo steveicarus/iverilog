@@ -67,7 +67,7 @@ static scope_object_search_result_t symbol_search_scope_objects(
 
       // Special case `super` keyword. Return the `this` object, but
       // with the type of the base class.
-      if (path_tail.name == "#") {
+      if (path_tail.name == perm_string::literal(SUPER_TOKEN)) {
 	    if (NetNet *net = scope->find_signal(
 		      perm_string::literal(THIS_TOKEN))) {
 		  const netclass_t *class_type =
@@ -91,7 +91,7 @@ static scope_object_search_result_t symbol_search_scope_objects(
 		  res->path_head = path_head;
 		  return scope_object_search_result_t::found;
 	    }
-	    return scope_object_search_result_t::failed;
+	    return scope_object_search_result_t::not_found;
       }
 
       if (path_tail.name == perm_string::literal(THIS_TOKEN)

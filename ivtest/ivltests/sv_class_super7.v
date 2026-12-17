@@ -6,6 +6,11 @@ module test;
   class B;
     int x = 10;
     int log_val = 0;
+    int calls = 0;
+
+    virtual function void bump();
+      calls = calls + 1;
+    endfunction
 
     virtual task set_log(input int v);
       log_val = v;
@@ -18,6 +23,14 @@ module test;
 
   class D extends B;
     int x = 99;
+
+    function void bump();
+      begin
+        int tmp = 1;
+        super.bump();
+        calls = calls + tmp;
+      end
+    endfunction
 
     task set_log(input int v);
       begin
@@ -38,9 +51,17 @@ module test;
     endfunction
   endclass
 
+  D d;
+  int res;
+
   initial begin
-    D d = new;
-    int res;
+    d = new;
+
+    d.bump();
+    if (d.calls !== 2) begin
+      $display("FAILED: calls=%0d, expected 2", d.calls);
+      $finish;
+    end
 
     d.set_log(20);
     if (d.log_val !== 25) begin
