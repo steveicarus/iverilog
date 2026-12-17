@@ -1,16 +1,20 @@
-// sum()/product() with a `with` clause on real queues and dynamic arrays.
+// Real-valued sum() and product() with a `with` clause.
 
 module test;
 
   class C;
     real q[$];
     real d[];
+    int counts[$];
+    int samples[];
   endclass
 
   C c;
   real q[$];
   real d[];
   real eq[$];
+  int counts[$];
+  logic signed [7:0] samples[];
   real s;
   real p;
   integer failed = 0;
@@ -63,6 +67,20 @@ module test;
     p = eq.product() with (item > 1.0);
     check(s, 0.0, "empty queue sum");
     check(p, 1.0, "empty queue product");
+
+    check(counts.sum() with (item * 0.25), 0.0, "empty integer queue sum");
+    counts = '{1, 3};
+    samples = new[2];
+    samples[0] = -1;
+    samples[1] = 3;
+    c.counts = counts;
+    c.samples = new[1];
+    c.samples[0] = 1;
+
+    check(counts.sum() with (item * 0.5), 2.0, "integer queue sum");
+    check(samples.product() with (item * 0.5), -0.75, "signed array product");
+    check(c.counts.product() with (item * 0.5), 0.75, "property queue product");
+    check(c.samples.sum() with (item * 0.25), 0.25, "property array sum");
 
     if (!failed)
       $display("PASSED");

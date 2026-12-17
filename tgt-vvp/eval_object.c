@@ -989,16 +989,20 @@ static int eval_queue_with(enum queue_locator_with_mode_e mode,
       ivl_signal_t item_sig = ivl_expr_signal(item);
       unsigned elem_wid = queue_unique_src_elem_wid(qarg);
       ivl_variable_type_t elem_base = ivl_signal_data_type(item_sig);
-      int is_real = (elem_base == IVL_VT_REAL);
+      int item_is_real = (elem_base == IVL_VT_REAL);
       int is_string = (elem_base == IVL_VT_STRING);
-      if (elem_wid == 0 && !is_real && !is_string) return 1;
+      if (elem_wid == 0 && !item_is_real && !is_string) return 1;
       int item_signed = 0;
-      if (!is_real && !is_string) {
+      if (!item_is_real && !is_string) {
 	    item_signed = ivl_type_signed(ivl_signal_net_type(item_sig)) ? 1 : 0;
       }
 
       if (is_string && (mode == UPARR_WITH_SUM || mode == UPARR_WITH_PRODUCT))
 	    return 1;
+      /* The iterator keeps the element type even for a real reduction. */
+      int is_real = item_is_real ||
+	    ((mode == UPARR_WITH_SUM || mode == UPARR_WITH_PRODUCT) &&
+	     ivl_expr_value(pred) == IVL_VT_REAL);
       /* Both unique and sort collect keys with their own width and type. */
       int has_key = (mode == QUEUE_WITH_UNIQUE ||
 		     mode == QUEUE_WITH_UNIQUE_INDEX ||
@@ -1010,7 +1014,7 @@ static int eval_queue_with(enum queue_locator_with_mode_e mode,
       unsigned val_wid = elem_wid;
       if (has_key || (queue_with_expr_value(mode) && !is_real && !is_string))
 	    val_wid = ivl_expr_width(pred);
-      unsigned word_wid = (is_real || is_string) ? 0
+      unsigned word_wid = (item_is_real || is_string) ? 0
 	    : (has_key ? elem_wid : val_wid);
       unsigned empty_wid = queue_with_as_index(mode) ? 32
 	    : ((is_real || is_string) ? 0 : val_wid);
@@ -1069,7 +1073,7 @@ static int eval_queue_with(enum queue_locator_with_mode_e mode,
 		    i_reg);
       }
 
-      if (is_real) {
+      if (item_is_real) {
 	    fprintf(vvp_out, "    %%store/real v%p_0;\n", item_sig);
       } else if (is_string) {
 	    fprintf(vvp_out, "    %%store/str v%p_0;\n", item_sig);
@@ -1085,9 +1089,6 @@ static int eval_queue_with(enum queue_locator_with_mode_e mode,
 
       if (queue_with_expr_value(mode)) {
 	    int val_real = has_key ? key_is_real : is_real;
-	    unsigned append_wid = word_wid;
-	    if (has_key)
-		  append_wid = (key_is_real || key_is_string) ? 0 : val_wid;
 	    if (val_real) {
 		  draw_eval_real(pred);
 	    } else if (key_is_string) {
@@ -1095,7 +1096,7 @@ static int eval_queue_with(enum queue_locator_with_mode_e mode,
 	    } else {
 		  draw_eval_vec4(pred);
 	    }
-	    fprintf(vvp_out, "    %%queue/append_word %u;\n", append_wid);
+	    fprintf(vvp_out, "    %%queue/append_word %u;\n", empty_wid);
 	    fprintf(vvp_out, "    %%jmp T_%u.%u;\n", thread_count, lab_nom);
       } else {
 	    int pf = draw_eval_condition(pred);
