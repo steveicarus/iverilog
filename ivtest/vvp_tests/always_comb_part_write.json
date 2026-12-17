@@ -1,0 +1,5 @@
+{
+    "type"          : "normal",
+    "source"        : "always_comb_part_write.v",
+    "iverilog-args" : [ "-g2012" ]
+}

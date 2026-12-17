@@ -561,7 +561,8 @@ const char* Nexus::name() const
 }
 
 
-NexusSet::NexusSet()
+NexusSet::NexusSet(bool track_static_parts)
+: track_static_parts_(track_static_parts)
 {
 }
 
@@ -626,10 +627,36 @@ void NexusSet::rem_(const NexusSet::elem_t*that)
       items_.pop_back();
 }
 
+// Removing a static write can leave a read on either side of it.
+void NexusSet::subtract_(const elem_t&part)
+{
+      for (size_t idx = items_.size() ; idx > 0 ; --idx) {
+	    elem_t*cur = items_[idx-1];
+	    if (!cur->lnk.is_linked(part.lnk)) continue;
+
+	    unsigned end = cur->base + cur->wid;
+	    unsigned limit = part.base + part.wid;
+	    if (limit <= cur->base || end <= part.base) continue;
+
+	      // Reinsert through add() so a nested block that already
+	      // contributed the same slice does not add a second probe.
+	    items_.erase(items_.begin() + (idx - 1));
+	    if (cur->base < part.base)
+		  add(cur->lnk.nexus(), cur->base, part.base - cur->base);
+	    if (limit < end)
+		  add(cur->lnk.nexus(), limit, end - limit);
+	    delete cur;
+      }
+}
+
 void NexusSet::rem(const NexusSet&that)
 {
-      for (size_t idx = 0 ;  idx < that.items_.size() ;  idx += 1)
-	    rem_(that.items_[idx]);
+      for (size_t idx = 0 ;  idx < that.items_.size() ;  idx += 1) {
+	    if (that.track_static_parts())
+		  subtract_(*that.items_[idx]);
+	    else
+		  rem_(that.items_[idx]);
+      }
 }
 
 unsigned NexusSet::find_nexus(const NexusSet::elem_t&that) const

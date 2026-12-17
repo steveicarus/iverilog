@@ -68,17 +68,17 @@ void NetAssign_::nex_output(NexusSet&out)
       Nexus*nex = sig_->pin(use_word).nexus();
       if (base_) {
 
-	      // Unable to evaluate the bit/part select of
-	      // the l-value, so this is a mux. Pretty
-	      // sure I don't know how to handle this yet
-	      // in synthesis, so punt for now.
-
-	      // Even with constant bit/part select, we want to
-	      // return the entire signal as an output. The
-	      // context will need to sort out which bits are
-	      // actually assigned.
-	    use_base = 0;
-	    use_wid = nex->vector_width();
+	      // Only the implicit always_comb/latch input set needs
+	      // individual writes. Synthesis still wants the whole vector.
+	    long off;
+	    unsigned width = nex->vector_width();
+	    if (out.track_static_parts() && sig_->pin_count() == 1
+		&& eval_as_long(off, base_) && off >= 0
+		&& (unsigned long)off < width && use_wid <= width - off) {
+		  use_base = off;
+	    } else {
+		  use_wid = width;
+	    }
       }
       out.add(nex, use_base, use_wid);
 }
