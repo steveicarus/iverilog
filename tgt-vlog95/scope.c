@@ -415,6 +415,41 @@ static int find_process(ivl_process_t proc, ivl_scope_t scope)
       return 0;
 }
 
+static bool named_scalar(ivl_signal_t sig)
+{
+      return !ivl_signal_local(sig) && !ivl_signal_dimensions(sig) &&
+             ivl_signal_width(sig) == 1 &&
+             ivl_signal_data_type(sig) == IVL_VT_LOGIC;
+}
+
+/* With specify disabled a delayed terminal can share an input's nexus.
+ * Expressions and hierarchical references can still read the terminal by
+ * name, so its declaration needs a driver in the translated module. */
+static void emit_input_alias(ivl_scope_t scope, ivl_signal_t sig)
+{
+      if (ivl_scope_type(scope) != IVL_SCT_MODULE ||
+          ivl_signal_port(sig) != IVL_SIP_NONE || !named_scalar(sig) ||
+          (ivl_signal_type(sig) != IVL_SIT_TRI &&
+           ivl_signal_type(sig) != IVL_SIT_UWIRE))
+            return;
+
+      ivl_nexus_t nex = ivl_signal_nex(sig, 0);
+      unsigned count = ivl_nexus_ptrs(nex);
+      for (unsigned idx = 0; idx < count; idx += 1) {
+            ivl_signal_t input = ivl_nexus_ptr_sig(ivl_nexus_ptr(nex, idx));
+            if (!input || ivl_signal_scope(input) != scope ||
+                ivl_signal_port(input) != IVL_SIP_INPUT ||
+                !named_scalar(input)) continue;
+
+            fprintf(vlog_out, "%*cassign ", indent, ' ');
+            emit_id(ivl_signal_basename(sig));
+            fprintf(vlog_out, " = ");
+            emit_id(ivl_signal_basename(input));
+            fprintf(vlog_out, ";\n");
+            return;
+      }
+}
+
 void emit_scope_variables(ivl_scope_t scope)
 {
       unsigned idx, count;
@@ -460,6 +495,7 @@ void emit_scope_variables(ivl_scope_t scope)
 		  emit_var_def(sig);
 	    } else {
 		  emit_net_def(scope, sig);
+		  emit_input_alias(scope, sig);
 		  emit_child_select_drivers(scope, sig);
 	    }
       }
