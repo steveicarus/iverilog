@@ -1152,11 +1152,21 @@ static int show_stmt_assign_object(ivl_statement_t net)
       assert(ivl_stmt_opcode(net) == 0);
 
       if (prop_idx >= 0) {
-	    draw_lval_expr(lval);
+	    ivl_type_t sig_type = draw_lval_expr(lval);
 	    int errors = draw_eval_object(rval);
 	    ivl_variable_type_t lval_type = ivl_lval_data_type(lval);
+	    int copied = 0;
+
+	      /* Even a private result, such as a slice, may exceed the bound.
+	         Array patterns already apply the bound during construction. */
+	    if (lval_type == IVL_VT_QUEUE && !ivl_lval_idx(lval) &&
+		ivl_expr_type(rval) != IVL_EX_ARRAY_PATTERN &&
+		ivl_expr_type(rval) != IVL_EX_NULL) {
+		  ivl_type_t type = ivl_type_prop_type(sig_type, prop_idx);
+		  copied = draw_bounded_queue_copy(type);
+	    }
 	    if ((lval_type == IVL_VT_DARRAY || lval_type == IVL_VT_QUEUE) &&
-		rval_shares_array_object(rval)) {
+		!copied && rval_shares_array_object(rval)) {
 		  fprintf(vvp_out, "    %%dup/obj;\n");
 		  fprintf(vvp_out, "    %%pop/obj 1, 1;\n");
 	    }
