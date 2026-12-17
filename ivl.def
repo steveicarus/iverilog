@@ -191,6 +191,7 @@ ivl_nexus_ptr_switch
 ivl_parameter_basename
 ivl_parameter_expr
 ivl_parameter_file
+ivl_parameter_is_specparam
 ivl_parameter_is_type
 ivl_parameter_lineno
 ivl_parameter_local
@@ -299,6 +300,7 @@ ivl_scope_file
 ivl_scope_func_type
 ivl_scope_func_signed
 ivl_scope_func_width
+ivl_scope_has_hierarchical_name
 ivl_scope_hold
 ivl_scope_holds
 ivl_scope_is_auto

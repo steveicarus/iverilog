@@ -440,6 +440,7 @@ void dll_target::make_scope_parameters(ivl_scope_t scop, const NetScope*net)
 	    cur_par->basename = cur_pit->first;
 	    cur_par->local = cur_pit->second.local_flag ||
 			     !cur_pit->second.overridable;
+	    cur_par->is_specparam = cur_pit->second.is_specparam;
 	    cur_par->is_type = cur_pit->second.type_flag;
 
 	    if (cur_pit->second.ivl_type == 0) {
@@ -556,6 +557,7 @@ void dll_target::add_root(const NetScope *s)
       root_->attr  = fill_in_attributes(s);
       root_->is_auto = 0;
       root_->is_cell = s->is_cell();
+      root_->has_hierarchical_name = s->has_hierarchical_name();
       switch (s->type()) {
 	  case NetScope::PACKAGE:
 	    root_->type_ = IVL_SCT_PACKAGE;
@@ -2494,6 +2496,7 @@ void dll_target::scope(const NetScope*net)
 	    scop->attr = fill_in_attributes(net);
 	    scop->is_auto = net->is_auto();
 	    scop->is_cell = net->is_cell();
+	    scop->has_hierarchical_name = net->has_hierarchical_name();
 
 	    switch (net->type()) {
 		case NetScope::PACKAGE:

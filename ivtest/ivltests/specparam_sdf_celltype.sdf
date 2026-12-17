@@ -1,0 +1,9 @@
+(DELAYFILE
+  (SDFVERSION "3.0")
+  (TIMESCALE 10ps)
+  (CELL (CELLTYPE "timed_cell") (INSTANCE fast)
+    (TIMINGCHECK (SETUP (posedge D) (posedge CLK) (0.6))))
+  (CELL (CELLTYPE "timed_cell") (INSTANCE tied)
+    (TIMINGCHECK (SETUP (posedge D) (posedge CLK) (0.6))))
+  (CELL (CELLTYPE "timed_cell") (INSTANCE slow)
+    (TIMINGCHECK (SETUP (posedge D) (posedge CLK) (1.5)))))

@@ -1,0 +1,5 @@
+{
+    "type"          : "normal",
+    "source"        : "specparam_nested_instances.v",
+    "iverilog-args" : [ "-g2012", "-gspecify", "-s", "tb" ]
+}

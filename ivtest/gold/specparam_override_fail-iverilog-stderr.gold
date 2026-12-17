@@ -1,0 +1,3 @@
+ivltests/specparam_override_fail.v:12: error: Cannot override specparam `BLOCK` in `tb.by_instance`.
+ivltests/specparam_override_fail.v:13: error: Cannot override specparam `BODY` in `tb.by_name`.
+3 error(s) during elaboration.

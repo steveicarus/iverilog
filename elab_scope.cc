@@ -73,7 +73,7 @@ typedef map<perm_string,LexicalScope::param_expr_t*>::const_iterator mparm_it_t;
 
 static void collect_parm_item(Design*des, NetScope*scope, perm_string name,
 			      const LexicalScope::param_expr_t&cur,
-			      bool is_annotatable)
+			      bool is_specparam)
 {
       if (debug_scopes) {
 	    cerr << cur.get_fileline() << ": " << __func__  << ": "
@@ -130,7 +130,7 @@ static void collect_parm_item(Design*des, NetScope*scope, perm_string name,
       // not yet known, don't try to guess here, put the type guess off. Also
       // don't try to elaborate it here, because there may be references to
       // other parameters still being located during scope elaboration.
-      scope->set_parameter(name, is_annotatable, cur, range_list);
+      scope->set_parameter(name, is_specparam, cur, range_list);
 }
 
 static void collect_scope_parameters(Design*des, NetScope*scope,
@@ -1236,6 +1236,7 @@ bool Module::elaborate_scope(Design*des, NetScope*scope,
       elaborate_scope_events_(des, scope, events);
 
       scope->is_cell(is_cell);
+      scope->has_hierarchical_name(has_hierarchical_name);
 
       return des->errors == 0;
 }

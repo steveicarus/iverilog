@@ -1,0 +1,6 @@
+{
+    "type"          : "normal",
+    "source"        : "specparam_sdf_celltype.v",
+    "vpi-sources"   : [ "vpi/setup_hold_audit.c" ],
+    "iverilog-args" : [ "-g2012", "-gspecify", "-Ttyp", "-s", "tb" ]
+}

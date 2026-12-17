@@ -1,0 +1,7 @@
+(DELAYFILE
+  (SDFVERSION "3.0")
+  (TIMESCALE 1ps)
+  (CELL (CELLTYPE "checked") (INSTANCE *)
+    (TIMINGCHECK (WIDTH (posedge a) (15))))
+  (CELL (CELLTYPE "delayed") (INSTANCE *)
+    (DELAY (ABSOLUTE (IOPATH a y (7) (8))))))

@@ -1782,6 +1782,9 @@ extern ivl_signal_t ivl_nexus_ptr_sig(ivl_nexus_ptr_t net);
  *    Return whether parameter was local (localparam, implicit genvar etc)
  *    or not.
  *
+ * ivl_parameter_is_specparam
+ *    Return whether the source declaration was a specparam.
+ *
  * ivl_parameter_is_type
  *    Return whether the parameter is a type parameter or not.
  *
@@ -1797,6 +1800,7 @@ extern int         ivl_parameter_lsb(ivl_parameter_t net);
 extern unsigned    ivl_parameter_width(ivl_parameter_t net);
 extern int         ivl_parameter_signed(ivl_parameter_t net);
 extern int         ivl_parameter_local(ivl_parameter_t net);
+extern int         ivl_parameter_is_specparam(ivl_parameter_t net);
 extern int         ivl_parameter_is_type(ivl_parameter_t net);
 extern const char* ivl_parameter_file(ivl_parameter_t net);
 extern unsigned    ivl_parameter_lineno(ivl_parameter_t net);
@@ -1922,6 +1926,11 @@ extern ivl_scope_t  ivl_period_scope(ivl_period_t check);
  *    virtual declaration that the method implements. That is the scope
  *    itself if the method is the first virtual declaration. Otherwise
  *    this is nil.
+ *
+ * ivl_scope_has_hierarchical_name
+ *    Did the source module contain a dotted identifier? A reference
+ *    may resolve differently in different instances. This syntactic
+ *    test does not distinguish a local member from an upward reference.
  *
  * ivl_scope_is_cell
  *    Is the module defined to be a cell?
@@ -2131,6 +2140,7 @@ extern ivl_timing_gate_t ivl_recrem_timestamp_gate(ivl_recrem_t check);
 extern unsigned     ivl_scope_events(ivl_scope_t net);
 extern ivl_event_t  ivl_scope_event(ivl_scope_t net, unsigned idx);
 extern const char* ivl_scope_file(ivl_scope_t net);
+extern unsigned ivl_scope_has_hierarchical_name(ivl_scope_t net);
 extern unsigned ivl_scope_is_auto(ivl_scope_t net);
 extern ivl_scope_t ivl_scope_virtual_root(ivl_scope_t net);
 extern unsigned ivl_scope_is_cell(ivl_scope_t net);

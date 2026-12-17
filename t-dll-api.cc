@@ -1904,6 +1904,12 @@ extern "C" int ivl_parameter_local(ivl_parameter_t net)
       return net->local;
 }
 
+extern "C" int ivl_parameter_is_specparam(ivl_parameter_t net)
+{
+      assert(net);
+      return net->is_specparam;
+}
+
 extern "C" int ivl_parameter_is_type(ivl_parameter_t net)
 {
       assert(net);
@@ -2535,6 +2541,12 @@ extern "C" unsigned ivl_scope_func_width(ivl_scope_t net)
       assert(net->type_ == IVL_SCT_FUNCTION);
       assert(net->func_type==IVL_VT_LOGIC || net->func_type==IVL_VT_BOOL);
       return net->func_width;
+}
+
+extern "C" unsigned ivl_scope_has_hierarchical_name(ivl_scope_t net)
+{
+      assert(net);
+      return net->has_hierarchical_name;
 }
 
 extern "C" unsigned ivl_scope_is_auto(ivl_scope_t net)

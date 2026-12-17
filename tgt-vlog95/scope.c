@@ -293,15 +293,18 @@ static ivl_signal_t get_port_from_nexus(const ivl_scope_t scope, ivl_nexus_t nex
       return sig;
 }
 
-static bool scope_is_unique(ivl_scope_t scope)
+static bool module_body_is_reusable(ivl_scope_t scope)
 {
       unsigned int count = ivl_scope_params(scope);
 
       for (unsigned int idx = 0; idx < count; idx++) {
 	    ivl_parameter_t par = ivl_scope_param(scope, idx);
-	    if (!ivl_parameter_local(par)) {
-		  return false;
-	    }
+	    if (ivl_parameter_local(par)) continue;
+	    /* A fixed specify limit does not require a new module name.
+	     * Keep separate bodies if a dotted reference could resolve
+	     * to a different parent in each instance. */
+	    if (!ivl_parameter_is_specparam(par) ||
+	        ivl_scope_has_hierarchical_name(scope)) return false;
       }
 
       /* A caller can tie independent input ports together. The emitted
@@ -325,6 +328,56 @@ static bool scope_is_unique(ivl_scope_t scope)
             }
       }
 
+      return true;
+}
+
+/* A reused definition also reuses the module names in its instance calls.
+ * A specialized descendant therefore needs a specialized wrapper. */
+static int requires_specialization(ivl_scope_t scope, void *unused)
+{
+      (void)unused;
+      if (ivl_scope_type(scope) == IVL_SCT_MODULE &&
+          !module_body_is_reusable(scope)) return 1;
+      return ivl_scope_children(scope, requires_specialization, 0);
+}
+
+static bool has_timing_checks(ivl_scope_t scope)
+{
+      return ivl_scope_widths(scope) || ivl_scope_periods(scope) ||
+          ivl_scope_setups(scope) || ivl_scope_holds(scope) ||
+          ivl_scope_recoveries(scope) || ivl_scope_removals(scope) ||
+          ivl_scope_recrems(scope) || ivl_scope_setupholds(scope);
+}
+
+static bool has_module_paths(ivl_scope_t scope)
+{
+      for (unsigned idx = 0; idx < ivl_scope_sigs(scope); ++idx) {
+            if (ivl_signal_npath(ivl_scope_sig(scope, idx))) return true;
+      }
+      return false;
+}
+
+static bool scope_is_unique(ivl_scope_t scope)
+{
+      if (!module_body_is_reusable(scope)) return false;
+      if (!ivl_scope_childs(scope)) return true;
+
+      /* Ignoring a specparam permits a previously specialized wrapper to
+       * share its definition. Check the calls in that wrapper and its
+       * descendants. Keep the existing names of unrelated module types:
+       * their SDF CELLTYPE may name them even when a child has parameters. */
+      for (ivl_scope_t owner = scope; owner; owner = ivl_scope_parent(owner)) {
+            for (unsigned i = 0; i < ivl_scope_params(owner); ++i) {
+                  ivl_parameter_t par = ivl_scope_param(owner, i);
+                  if (!ivl_parameter_is_specparam(par)) continue;
+                  /* Do not give an intervening timing model a new
+                   * CELLTYPE solely because an ancestor has a specparam.
+                   * Wildcard SDF would silently skip that model. */
+                  if (owner != scope && (has_timing_checks(scope) ||
+                                         has_module_paths(scope))) return true;
+                  return !ivl_scope_children(scope, requires_specialization, 0);
+            }
+      }
       return true;
 }
 
@@ -1236,10 +1289,7 @@ static void emit_specify(ivl_scope_t scope)
 {
       unsigned word, idx, count = ivl_scope_ports(scope);
       unsigned need_specify = 0;
-      if (ivl_scope_widths(scope) || ivl_scope_periods(scope) ||
-          ivl_scope_setups(scope) || ivl_scope_holds(scope) ||
-          ivl_scope_recoveries(scope) || ivl_scope_removals(scope) ||
-          ivl_scope_recrems(scope) || ivl_scope_setupholds(scope)) {
+      if (has_timing_checks(scope)) {
             fprintf(vlog_out, "\n%*cspecify\n", indent, ' ');
             need_specify = 1;
             indent += indent_incr;

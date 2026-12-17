@@ -657,6 +657,7 @@ struct ivl_parameter_s {
       long          lsb;
       bool  signed_flag;
       bool        local;
+      bool is_specparam;
       bool      is_type;
       perm_string file;
       unsigned lineno;
@@ -737,6 +738,7 @@ struct ivl_scope_s {
       unsigned func_width;
 
       unsigned is_cell;
+      bool has_hierarchical_name;
 
       // Ports of Module scope (just introspection data for VPI) - actual connections
       // are nets defined in u_.net (may be > 1 per module port)
