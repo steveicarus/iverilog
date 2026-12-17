@@ -1511,6 +1511,7 @@ sv_string_idx_err1		vvp_tests/sv_string_idx_err1.json
 sv_string_idx_err2		vvp_tests/sv_string_idx_err2.json
 sv_string_len_err		vvp_tests/sv_string_len_err.json
 sv_string_method_substr_too_few_arg_fail	vvp_tests/sv_string_method_substr_too_few_arg_fail.json
+sv_string_param_override	vvp_tests/sv_string_param_override.json
 sv_string_tolower_err		vvp_tests/sv_string_tolower_err.json
 sv_string_toupper_err		vvp_tests/sv_string_toupper_err.json
 sv_string_toupper_tolower	vvp_tests/sv_string_toupper_tolower.json

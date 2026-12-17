@@ -6526,7 +6526,7 @@ NetExpr* PECallFunction::elaborate_expr_method_par_(Design*des, NetScope*scope,
 
 	    const NetECString*par_string = dynamic_cast<const NetECString*>(par_val);
 	    ivl_assert(*par_val, par_string);
-	    string par_value = par_string->value().as_string();
+	    string par_value = par_string->value().as_string(true);
 
 	    if (method_name == "len") {
 		  check_number_of_args(des, method_name, *this, 0, parms_.size());
