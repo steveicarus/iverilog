@@ -1,0 +1,2 @@
+ivltests/timing_delayed_bit_alias_reject.v:23: error: $setuphold delayed terminal dd must be a net, not a variable.
+1 error(s) during elaboration.

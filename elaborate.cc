@@ -8669,7 +8669,13 @@ static NetNet* timing_check_bit_terminal(Design*des, NetScope*scope, NetNet*sour
       if (term.index.size() == 1 && term.index.front().sel == index_component_t::SEL_BIT)
             expr.reset(elab_and_eval(des, scope, term.index.front().msb, -1, true));
       const auto*constant = dynamic_cast<const NetEConst*>(expr.get());
-      if (!dest || dest->type() == NetNet::REG || dest->packed_dimensions() != 1 ||
+      if (dest && dest->type() == NetNet::REG) {
+            cerr << loc.get_fileline() << ": error: " << kind << " delayed terminal "
+                 << term.name << " must be a net, not a variable." << endl;
+            des->errors += 1;
+            return nullptr;
+      }
+      if (!dest || dest->packed_dimensions() != 1 ||
           dest->unpacked_dimensions() || (dest->data_type() != IVL_VT_LOGIC &&
           dest->data_type() != IVL_VT_BOOL) || !constant ||
           !constant->value().try_long(index) || !dest->sb_is_valid({}, index)) {
@@ -8774,10 +8780,27 @@ static NetNet* timing_data_bit(Design*des, NetScope*scope, NetNet*source,
       return value;
 }
 
+// The scalar source a delayed terminal copies: a scalar signal or, where a
+// data bit is allowed, one bit of a data vector.
+static NetNet* timing_check_source(Design*des, NetScope*scope, const pform_name_t&name,
+                                   const LineInfo&loc, const char*kind,
+                                   const char*role, bool allow_bit)
+{
+      bool selected = false;
+      int index = 0;
+      NetNet*source = allow_bit
+            ? timing_check_data_port(des, scope, name, loc, kind, selected, index)
+            : timing_check_signal(des, scope, name, loc, kind, false, role);
+      if (selected) source = timing_data_bit(des, scope, source, index, loc);
+      return source;
+}
+
 // Without specify timing a delayed terminal is an alias of its source. A
-// bit-select terminal must alias only that bit, never the whole vector.
+// bit-select terminal takes the source the specify path accepts and aliases
+// only that bit, never the whole vector.
 static void timing_check_alias(Design*des, NetScope*scope, const LineInfo&loc,
-                               const char*kind, const pform_name_t&source_name,
+                               const char*kind, const char*role, bool allow_bit,
+                               const pform_name_t&source_name,
                                const pform_name_t&delayed_name)
 {
       if (debug_elaborate) {
@@ -8785,20 +8808,22 @@ static void timing_check_alias(Design*des, NetScope*scope, const LineInfo&loc,
                  << source_name << " to " << delayed_name << endl;
       }
 
+      if (delayed_name.size() == 1 && !delayed_name.front().index.empty()) {
+            NetNet*source = timing_check_source(des, scope, source_name, loc, kind,
+                                                role, allow_bit);
+            if (source == nullptr) return;
+            NetNet*terminal = timing_check_bit_terminal(des, scope, source,
+                                                        delayed_name.front(),
+                                                        loc, kind);
+            if (terminal) connect(source->pin(0), terminal->pin(0));
+            return;
+      }
+
       NetNet*sig = des->find_signal(scope, source_name);
       if (sig == nullptr) {
             cerr << loc.get_fileline() << ": error: Cannot find: "
                  << source_name << endl;
             des->errors += 1;
-            return;
-      }
-
-      if (delayed_name.size() == 1 && !delayed_name.front().index.empty()
-          && source_name.back().index.empty() && sig->vector_width() == 1) {
-            NetNet*terminal = timing_check_bit_terminal(des, scope, sig,
-                                                        delayed_name.front(),
-                                                        loc, kind);
-            if (terminal) connect(sig->pin(0), terminal->pin(0));
             return;
       }
 
@@ -8829,12 +8854,8 @@ static void skip_conditioned_timing_check(Design*des, NetScope*scope,
       auto copy_terminal = [&](const PTimingCheck::event_t&event,
                                const pform_name_t*dest, const char*role, bool allow_bit) {
             if (!dest) return;
-            bool selected = false;
-            int index = 0;
-            NetNet*source = allow_bit
-                  ? timing_check_data_port(des, scope, event.name, loc, kind, selected, index)
-                  : timing_check_signal(des, scope, event.name, loc, kind, false, role);
-            if (selected) source = timing_data_bit(des, scope, source, index, loc);
+            NetNet*source = timing_check_source(des, scope, event.name, loc, kind,
+                                                role, allow_bit);
             if (source) timing_check_copy(des, scope, source, dest, loc, kind);
       };
       copy_terminal(reference, delayed_reference, "reference", false);
@@ -8943,10 +8964,10 @@ void PRecRem::elaborate(Design*des, NetScope*scope) const
       // is disabled. They do not create a runtime timing check.
 
       if (delayed_reference_)
-            timing_check_alias(des, scope, *this, "$recrem",
+            timing_check_alias(des, scope, *this, "$recrem", "reference", false,
                                reference_event_->name, *delayed_reference_);
       if (delayed_data_)
-            timing_check_alias(des, scope, *this, "$recrem",
+            timing_check_alias(des, scope, *this, "$recrem", "data", false,
                                data_event_->name, *delayed_data_);
 }
 
@@ -9050,10 +9071,10 @@ void PSetupHold::elaborate(Design*des, NetScope*scope) const
       // is disabled. They do not create a runtime timing check.
 
       if (delayed_reference_)
-            timing_check_alias(des, scope, *this, "$setuphold",
+            timing_check_alias(des, scope, *this, "$setuphold", "reference", false,
                                reference_event_->name, *delayed_reference_);
       if (delayed_data_)
-            timing_check_alias(des, scope, *this, "$setuphold",
+            timing_check_alias(des, scope, *this, "$setuphold", "data", true,
                                data_event_->name, *delayed_data_);
 }
 
