@@ -900,7 +900,28 @@ void NetScope::evaluate_parameter_string_(Design*des, param_ref_t cur)
       ivl_assert(cur->second, val_expr);
       ivl_assert(cur->second, param_type);
 
-      NetExpr*expr = elab_and_eval(des, val_scope, val_expr, param_type, true);
+      NetExpr*expr;
+      if (dynamic_cast<PEIdent*>(val_expr) || dynamic_cast<PEConcat*>(val_expr)) {
+	      // Fold parameter references and concatenations at their natural
+	      // width, then keep the string type for parameter methods.
+	    expr = elab_and_eval(des, val_scope, val_expr, -1, true);
+	    if (!expr)
+		  return;
+	    const NetEConst*tmp = dynamic_cast<const NetEConst*>(expr);
+	    if (!tmp || !tmp->value().is_string()) {
+		  cerr << val_expr->get_fileline() << ": error: "
+		       << "The expression '" << *val_expr << "' cannot be "
+		       << "implicitly cast to the target type." << endl;
+		  des->errors += 1;
+		  delete expr;
+		  return;
+	    }
+	    expr = new NetECString(tmp->value().as_string(true));
+	    expr->set_line(*tmp);
+	    delete tmp;
+      } else {
+	    expr = elab_and_eval(des, val_scope, val_expr, param_type, true);
+      }
       if (! expr)
 	    return;
 
@@ -1028,8 +1049,10 @@ void NetScope::evaluate_parameter_(Design*des, param_ref_t cur)
         // If we have failed to evaluate the expression, create a dummy
         // value. This prevents spurious error messages being output.
       if (cur->second.val == 0) {
-            verinum val(verinum::Vx);
-            cur->second.val = new NetEConst(val);
+            if (use_type == IVL_VT_STRING)
+                  cur->second.val = new NetECString("");
+            else
+                  cur->second.val = new NetEConst(verinum(verinum::Vx));
       }
 
         // Flag that the expression has been evaluated.

@@ -558,7 +558,7 @@ double verinum::as_double() const
       return val;
 }
 
-string verinum::as_string() const
+string verinum::as_string(bool skip_nul) const
 {
       assert( nbits_%8 == 0 );
       if (nbits_ == 0)
@@ -577,6 +577,11 @@ string verinum::as_string() const
 	    if (*(--bp) == V1) char_val |= 0x04;
 	    if (*(--bp) == V1) char_val |= 0x02;
 	    if (*(--bp) == V1) char_val |= 0x01;
+
+	      // A packed empty string has one zero byte. A SystemVerilog
+	      // string cannot contain NUL characters.
+	    if (skip_nul && char_val == 0)
+		  continue;
 
 	    if (char_val == '"' || char_val == '\\') {
 		  char tmp[5];

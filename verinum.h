@@ -113,7 +113,7 @@ class verinum {
       bool try_long(long&value) const;
 
       double as_double() const;
-      std::string as_string() const;
+      std::string as_string(bool skip_nul = false) const;
     private:
       void signed_trim();
       bool convert_long(long&val, bool warn) const;

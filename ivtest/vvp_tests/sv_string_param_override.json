@@ -1,0 +1,5 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_string_param_override.v",
+    "iverilog-args" : [ "-g2012" ]
+}
