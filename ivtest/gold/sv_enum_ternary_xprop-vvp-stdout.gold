@@ -1,0 +1,23 @@
+WARNING: ivltests/sv_enum_ternary_xprop.v:47: An x or z condition blended the enum values of a conditional operator.
+         Time: 0  Scope: test
+blocking x:    01xx
+WARNING: ivltests/sv_enum_ternary_xprop.v:50: An x or z condition blended the enum values of a conditional operator.
+         Time: 0  Scope: test
+nonblocking x: 01xx
+continuous x:  01xx
+WARNING: ivltests/sv_enum_ternary_xprop.v:62: An x or z condition blended the enum values of a conditional operator.
+         Time: 2  Scope: test
+blocking z:    xxxx
+WARNING: ivltests/sv_enum_ternary_xprop.v:65: An x or z condition blended the enum values of a conditional operator.
+         Time: 2  Scope: test
+nonblocking z: 01xx
+continuous z:  01xx
+WARNING: ivltests/sv_enum_ternary_xprop.v:75: An x or z condition blended the enum values of a conditional operator.
+         Time: 3  Scope: test
+WARNING: ivltests/sv_enum_ternary_xprop.v:96: An x or z condition blended the enum values of a conditional operator.
+         Time: 3  Scope: test
+WARNING: ivltests/sv_enum_ternary_xprop.v:98: An x or z condition blended the enum values of a conditional operator.
+         Time: 3  Scope: test
+WARNING: ivltests/sv_enum_ternary_xprop.v:100: An x or z condition blended the enum values of a conditional operator.
+         Time: 3  Scope: test
+PASSED

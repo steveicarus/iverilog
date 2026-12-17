@@ -509,6 +509,63 @@ static NetBranch* find_existing_implicit_branch(NetNet*sig, NetNet*gnd)
       return 0;
 }
 
+/*
+ * The operands of a conditional operator are the same if they are the
+ * same constant or the same whole variable. Blending them then gives
+ * that value, whatever the condition.
+ */
+static bool same_ternary_operands(const NetExpr*left, const NetExpr*right)
+{
+      const NetEConst*left_const = dynamic_cast<const NetEConst*>(left);
+      const NetEConst*right_const = dynamic_cast<const NetEConst*>(right);
+      if (left_const || right_const) {
+	    if (!left_const || !right_const)
+		  return false;
+	    const verinum&left_val = left_const->value();
+	    const verinum&right_val = right_const->value();
+	    if (left_val.len() != right_val.len())
+		  return false;
+	    for (unsigned idx = 0 ; idx < left_val.len() ; idx += 1) {
+		  if (left_val.get(idx) != right_val.get(idx))
+			return false;
+	    }
+	    return true;
+      }
+
+      const NetESignal*left_sig = dynamic_cast<const NetESignal*>(left);
+      const NetESignal*right_sig = dynamic_cast<const NetESignal*>(right);
+      return left_sig && right_sig && left_sig->sig() == right_sig->sig()
+	  && left_sig->word_index() == 0 && right_sig->word_index() == 0;
+}
+
+/*
+ * An x or z condition makes a conditional operator blend its operands
+ * bit by bit (IEEE 1800-2023 11.4.11), which can give a value that is
+ * not in the enumeration. NetETernary::enumeration() keeps the enum type
+ * of a conditional with a 4-state condition if the enum has a 4-state
+ * base type, so warn about it here, and have the code generator warn at
+ * run time when the condition is x or z.
+ */
+static void check_enum_ternary(NetExpr*expr)
+{
+      NetETernary*ternary = dynamic_cast<NetETernary*>(expr);
+      if (!ternary)
+	    return;
+
+      if (ternary->cond_expr()->expr_type() != IVL_VT_BOOL
+	  && !same_ternary_operands(ternary->true_expr(),
+				    ternary->false_expr())) {
+	    cerr << ternary->get_fileline() << ": warning: An x or z "
+		    "condition blends the enum values of this conditional "
+		    "operator into a value that may not be in the "
+		    "enumeration." << endl;
+	    ternary->set_blend_warning(true);
+      }
+
+      check_enum_ternary(ternary->true_expr());
+      check_enum_ternary(ternary->false_expr());
+}
+
 NetExpr* elaborate_rval_expr(Design *des, NetScope *scope, ivl_type_t lv_net_type,
 			     PExpr *expr, bool need_const, bool force_unsigned)
 {
@@ -592,6 +649,8 @@ NetExpr* elaborate_rval_expr(Design*des, NetScope*scope, ivl_type_t lv_net_type,
 	      cerr << expr->get_fileline() << ": error: "
 			      "Enumeration type mismatch in assignment." << endl;
 	      des->errors += 1;
+	    } else if (warn_enum_conditional) {
+		  check_enum_ternary(rval);
 	    }
       }
 

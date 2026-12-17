@@ -2545,6 +2545,16 @@ const NetExpr* NetETernary::false_expr() const
       return false_val_.get();
 }
 
+NetExpr* NetETernary::true_expr()
+{
+      return true_val_.get();
+}
+
+NetExpr* NetETernary::false_expr()
+{
+      return false_val_.get();
+}
+
 ivl_variable_type_t NetETernary::expr_type() const
 {
       ivl_assert(*this, true_val_);

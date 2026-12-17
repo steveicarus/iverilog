@@ -587,6 +587,13 @@ extern "C" ivl_expr_t ivl_expr_oper2(ivl_expr_t net)
       return 0;
 }
 
+extern "C" unsigned ivl_expr_blend_warning(ivl_expr_t net)
+{
+      assert(net);
+      assert(net->type_ == IVL_EX_TERNARY);
+      return net->u_.ternary_.blend_warning;
+}
+
 extern "C" ivl_expr_t ivl_expr_oper3(ivl_expr_t net)
 {
       assert(net);

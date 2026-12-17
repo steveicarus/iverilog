@@ -5301,6 +5301,14 @@ class NetETernary  : public NetExpr {
       const NetExpr*cond_expr() const;
       const NetExpr*true_expr() const;
       const NetExpr*false_expr() const;
+      NetExpr*true_expr();
+      NetExpr*false_expr();
+
+	// True if the code generator should print a warning when the
+	// condition is x or z and the result is a blend of the two
+	// values of an enum type.
+      bool blend_warning() const { return blend_warning_; }
+      void set_blend_warning(bool flag) { blend_warning_ = flag; }
 
       virtual NetETernary* dup_expr() const override;
       virtual NetExpr* eval_tree() override;
@@ -5322,6 +5330,7 @@ class NetETernary  : public NetExpr {
       NetExpr::Ptr cond_;
       NetExpr::Ptr true_val_;
       NetExpr::Ptr false_val_;
+      bool blend_warning_ = false;
 };
 
 /*

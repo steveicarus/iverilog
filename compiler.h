@@ -110,6 +110,10 @@ extern bool warn_decl_after_use;
 /* Warn about nets that are references but not driven. */
 extern bool warn_floating_nets;
 
+/* Warn about a conditional operator with a 4-state condition that
+   selects between two values of an enum type. */
+extern bool warn_enum_conditional;
+
 /* This is true if verbose output is requested. */
 extern bool verbose_flag;
 
