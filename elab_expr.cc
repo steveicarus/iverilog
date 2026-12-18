@@ -149,17 +149,13 @@ static bool lookup_ident(const PEIdent*id, Design*des, NetScope*scope,
 static NetNet* make_queue_iterator(NetScope*scope, const LineInfo&loc,
 				   ivl_type_t element_type, NetNet*&index_net)
 {
-      unsigned ew = ivl_type_packed_width(element_type);
       ivl_variable_type_t ebase = ivl_type_base(element_type);
-      bool is_real = ebase == IVL_VT_REAL;
-      bool is_string = ebase == IVL_VT_STRING;
-      ivl_type_t item_type;
-      if (is_real) {
+      ivl_type_t item_type = element_type;
+      if (ebase == IVL_VT_REAL) {
 	    item_type = &netreal_t::type_real;
-      } else if (is_string) {
-	    item_type = &netstring_t::type_string;
-      } else {
-	    item_type = new netvector_t(ebase, (long)ew - 1, 0,
+      } else if (type_is_vectorable(ebase) && element_type->get_scalar()) {
+	      // Keep item[0] valid for scalar elements.
+	    item_type = new netvector_t(ebase, 0, 0,
 					ivl_type_signed(element_type));
       }
       NetNet*item_net = make_array_method_iterator(scope, loc, item_type,

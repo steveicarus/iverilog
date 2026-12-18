@@ -12,6 +12,7 @@ module test;
   logic [7:0] q[$];
   logic [7:0] d[];
   logic signed [7:0] sq[$];
+  logic [15:8] bytes[];
   logic [7:0] r;
   integer failed = 0;
 
@@ -120,6 +121,10 @@ module test;
       $display("FAILED: signed high nibble sum");
       failed = 1;
     end
+
+    bytes = '{8'h81, 8'h42};
+    r = bytes.or() with (item[15:12]);
+    check(r, 8'h0c, "high nibble with nonzero bounds");
 
     if (!failed) $display("PASSED");
   end

@@ -96,6 +96,20 @@ module test;
     ir = c.rd.find_index() with (item > 1.5);
     check_int(ir.size(), 1, "prop darray real find_index size");
 
+    sq[0] = "ba";
+    sq[1] = "ab";
+    sq[2] = "b";
+    ir = sq.find_index() with (item[1] == "b");
+    check_int(ir.size(), 1, "local queue string item[1] find_index size");
+    check_int(ir[0], 1, "local queue string item[1] find_index value");
+
+    sd[0] = "ba";
+    sd[1] = "ab";
+    sd[2] = "b";
+    sr = sd.find() with (item[1] == 0);
+    check_int(sr.size(), 1, "local darray string item[1] find size");
+    check_str(sr[0], "b", "local darray string item[1] find value");
+
     if (!failed)
       $display("PASSED");
   end
