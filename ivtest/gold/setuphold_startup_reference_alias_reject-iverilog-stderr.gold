@@ -1,0 +1,2 @@
+ivltests/setuphold_startup_reference_alias.v:15: warning: $setuphold window in tb.distinct contains no simulation tick; these limits cannot trigger a violation.
+ivltests/setuphold_startup_reference_alias.v:15: warning: $setuphold window in tb.tied contains no simulation tick; these limits cannot trigger a violation.

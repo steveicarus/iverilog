@@ -1,0 +1,3 @@
+SDF ERROR: ivltests/setuphold_sdf_startup_reference_precision.sdf:3: signed SETUP update cannot preserve the omitted HOLD limit exactly in tb.odd.
+SDF ERROR: ivltests/setuphold_sdf_startup_reference_precision.sdf:9: SETUPHOLD cannot have two negative limits in tb.invalid; using zero for both.
+SDF WARNING: ivltests/setuphold_sdf_startup_reference_precision.sdf:9: both SETUPHOLD limits in tb.invalid are zero; these limits cannot trigger a violation.

@@ -1,0 +1,7 @@
+{
+    "type": "normal",
+    "source": "setuphold_startup_reference_alias.v",
+    "iverilog-args": ["-g2012", "-gspecify", "-Ttyp", "-DCHECK_DIAGNOSTICS", "-DFRACTIONAL_ONLY", "-s", "tb"],
+    "vpi-sources": ["vpi/setuphold_audit.c"],
+    "gold": "setuphold_startup_reference_alias_reject"
+}
