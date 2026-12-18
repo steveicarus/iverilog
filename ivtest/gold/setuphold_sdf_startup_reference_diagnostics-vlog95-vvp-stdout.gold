@@ -1,0 +1,18 @@
+SDF ERROR: ivltests/setuphold_sdf_startup_reference_reject.sdf:4: nonpositive SETUPHOLD window in tb.a; negative SETUP exceeds or equals HOLD; limits unchanged.
+SDF ERROR: ivltests/setuphold_sdf_startup_reference_reject.sdf:5: SETUPHOLD window in tb.a has no interior tick; limits unchanged.
+VPI ERROR: replacement limits do not fit the shared SETUPHOLD reference shift
+SDF ERROR: ivltests/setuphold_sdf_startup_reference_reject.sdf:6: SETUPHOLD limit update did not take effect in tb.a.
+SDF WARNING: ivltests/setuphold_sdf_startup_reference_reject.sdf:8: SETUPHOLD window in tb.legacy has no interior tick; using zero for negative SETUP.
+VPI ERROR: invalid SETUPHOLD setup limit
+SDF WARNING: ivltests/setuphold_sdf_startup_reference_reject.sdf:9: negative SETUP on combined SETUPHOLD in tb.legacy is zero; effective HOLD is 236 ticks.
+VPI ERROR: invalid SETUPHOLD setup limit
+SDF WARNING: ivltests/setuphold_sdf_startup_reference_reject.sdf:10: negative SETUP on combined SETUPHOLD in tb.legacy is zero; effective HOLD is 236 ticks.
+VPI ERROR: cannot change signed SETUPHOLD reference after time advances or clock delivery
+SDF ERROR: ivltests/setuphold_sdf_startup_reference_late.sdf:4: SETUPHOLD limit update did not take effect in tb.b.
+Timing violation: $setuphold hold at 101 (module units), interval=1 limit=236, work/vlog95.v:144, scope=tb.legacy
+Timing violation: $setuphold hold at 5006 (module units), interval=1 limit=231, work/vlog95.v:126, scope=tb.a
+Timing violation: $setuphold hold at 6008 (module units), interval=3 limit=231, work/vlog95.v:126, scope=tb.a
+Timing violation: $setuphold hold at 7240 (module units), interval=231 limit=245, work/vlog95.v:126, scope=tb.b
+Timing violation: $setuphold hold at 8236 (module units), interval=227 limit=245, work/vlog95.v:126, scope=tb.b
+Timing violation: $setuphold setup at 12005 (module units), interval=15 limit=104, work/vlog95.v:125, scope=tb.a
+Timing violation: $setuphold setup at 12009 (module units), interval=19 limit=118, work/vlog95.v:125, scope=tb.b
