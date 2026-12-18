@@ -1064,31 +1064,75 @@ static enum sdf_pair_result sdf_write_pair(vpiHandle check, vpiHandle scope, int
       return PAIR_ERROR;
 }
 
-/* SDF may approximate an unrepresentable pair on an unsigned object.
- * Do not apply that recovery after a signed pair has been installed. */
+/* A rising RECREM needs two SETUPHOLD checks on its clock. Avoid
+ * issuing a speculative negative VPI write when that pair is absent.
+ * VVP checks the remaining transport and event constraints. */
+static bool sdf_has_recrem_clock_pair(vpiHandle scope, vpiHandle term)
+{
+      vpiHandle clock = vpi_handle(vpiExpr, term);
+      vpiHandle checks = vpi_iterate(vpiTchk, scope);
+      vpiHandle check;
+      unsigned matches = 0;
+      while (checks && (check = vpi_scan(checks))) {
+            if (vpi_get(vpiTchkType, check) != vpiSetupHold) continue;
+            vpiHandle ref = vpi_handle(vpiTchkRefTerm, check);
+            if (!ref || vpi_get(vpiEdge, ref) != vpiPosedge) continue;
+            vpiHandle signal = vpi_handle(vpiExpr, ref);
+            if (signal && vpi_compare_objects(clock, signal) && ++matches == 2) {
+                  vpi_free_object(checks);
+                  return true;
+            }
+      }
+      return false;
+}
+
+/* On a shared rising clock the VPI pair holds the requested limits.
+ * An omitted field must survive a temporary zero approximation. */
 static enum sdf_pair_result sdf_try_recrem(vpiHandle check, vpiHandle scope,
             const struct sdf_delay_s input[2], const struct sdf_signed_limit old[2],
-            int lineno, struct sdf_negative_reports *reported)
+            int lineno, struct sdf_negative_reports *reported,
+            struct sdf_tchk_update *update)
 {
       vpiHandle release = vpi_handle(vpiTchkRefTerm, check);
       vpiHandle clock = vpi_handle(vpiTchkDataTerm, check);
       if (!release || !clock || vpi_get(vpiEdge, release) != vpiPosedge ||
           vpi_handle(vpiCondition, release) || vpi_handle(vpiCondition, clock))
             return PAIR_RETAINED;
-      if (vpi_get(vpiEdge, clock) != vpiNegedge ||
-          !input[0].defined || !input[1].defined || input[0].value < 0 || input[1].value >= 0)
-            return PAIR_RETAINED;
-      struct sdf_signed_limit next[2];
-      /* VVP needs a tick strictly inside the rounded window. */
-      if (!sdf_prepare_pair(scope, old, input, next) || !next[1].negative ||
-          next[0].magnitude <= next[1].magnitude ||
-          next[0].magnitude - next[1].magnitude == 1)
-            return PAIR_RETAINED;
+      const bool falling = vpi_get(vpiEdge, clock) == vpiNegedge;
+      const bool was_signed = old[0].negative || old[1].negative;
+      if (falling) {
+            // A falling clock permits only an initial, complete RECREM.
+            if (was_signed || !input[0].defined || !input[1].defined ||
+                input[0].value < 0 || input[1].value >= 0) return PAIR_RETAINED;
+      } else if (vpi_get(vpiEdge, clock) != vpiPosedge) return PAIR_RETAINED;
 
       s_vpi_time now = {0};
       now.type = vpiSimTime;
       vpi_get_time(NULL, &now);
-      if (now.high || now.low) {
+      if (!falling && !was_signed &&
+          (now.high || now.low || !sdf_has_recrem_clock_pair(scope, clock)))
+            return PAIR_RETAINED;
+
+      struct sdf_signed_limit next[2];
+      if (!sdf_prepare_pair(scope, old, input, next)) {
+            if (falling) return PAIR_RETAINED;
+            vpi_printf("SDF ERROR: %s:%d: unrepresentable RECREM limit in %s.\n",
+                       sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
+            return PAIR_ERROR;
+      }
+      const bool has_negative = next[0].negative || next[1].negative;
+      if (!was_signed && !has_negative) return PAIR_RETAINED;
+
+      /* Compare magnitudes before subtracting. A window one tick wide
+       * has distinct endpoints but no place for the delayed event. */
+      const unsigned neg = next[0].negative ? 0 : 1;
+      const struct sdf_signed_limit *other = &next[1 - neg];
+      const bool closed = has_negative &&
+                          (other->negative || other->magnitude <= next[neg].magnitude);
+      const bool narrow = has_negative && !closed &&
+                          other->magnitude - next[neg].magnitude == 1;
+      if (falling && (closed || narrow)) return PAIR_RETAINED;
+      if (falling && (now.high || now.low)) {
             if (!reported->combined[1]) {
                   vpi_printf("SDF WARNING: %s:%d: cannot establish negative REMOVAL "
                              "on combined RECREM in %s after time zero; using zero.\n",
@@ -1097,7 +1141,23 @@ static enum sdf_pair_result sdf_try_recrem(vpiHandle check, vpiHandle scope,
             }
             return PAIR_RETAINED;
       }
-      return sdf_write_pair(check, scope, lineno, input, old, next);
+      enum sdf_pair_result result = sdf_write_pair(check, scope, lineno, input, old, next);
+      if (result == PAIR_RETAINED && was_signed) {
+            vpi_printf("SDF ERROR: %s:%d: RECREM limit update did not take effect in %s; "
+                       "limits unchanged.\n", sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
+            return PAIR_ERROR;
+      }
+      if ((result == PAIR_CHANGED || result == PAIR_SAME) && (closed || narrow)) {
+            update->zero_first = next[0].negative;
+            update->zero_second = next[1].negative;
+            const char *component = neg ? "REMOVAL" : "RECOVERY";
+            if (other->negative) component = "RECOVERY and REMOVAL";
+            vpi_printf("SDF %s: %s:%d: RECREM window in %s has no interior tick; "
+                       "using zero for %s and retaining the requested limits.\n",
+                       closed ? "ERROR" : "WARNING", sdf_fname, lineno,
+                       vpi_get_str(vpiFullName, scope), component);
+      }
+      return result;
 }
 
 /* SDF lists asynchronous reference before clock/data for RECOVERY, REMOVAL
@@ -1173,15 +1233,15 @@ static void sdf_recovery_removal_values_cell(int check_type, struct sdf_tchk_por
                         continue;
                   }
                   const bool was_signed = old[0].negative || old[1].negative;
-                  if (negative && !was_signed && check_type == vpiRecrem) {
+                  if ((negative || was_signed) && check_type == vpiRecrem) {
                         const struct sdf_delay_s input[] = {
                               {recovery.defined, recovery.value * scale},
                               {removal.defined, removal.value * scale}
                         };
+                        struct sdf_tchk_update update = {0};
                         enum sdf_pair_result result = sdf_try_recrem(check, scope, input, old,
-                              lineno, &reported);
+                              lineno, &reported, &update);
                         if (sdf_flag_inform && (result == PAIR_CHANGED || result == PAIR_SAME)) {
-                              struct sdf_tchk_update update = {0};
                               update.unchanged = result == PAIR_SAME;
                               sdf_tchk_info(lineno, name, reference.port.string_val,
                                             data.port.string_val, target, scope, update, NULL);
@@ -1189,7 +1249,7 @@ static void sdf_recovery_removal_values_cell(int check_type, struct sdf_tchk_por
                         if (result != PAIR_RETAINED) continue;
                   }
                   if (was_signed) {
-                        vpi_printf("SDF ERROR: %s:%d: cannot reannotate a bound signed "
+                        vpi_printf("SDF ERROR: %s:%d: cannot replace the bound signed "
                                    "RECREM in %s; limits unchanged.\n",
                                    sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
                         continue;

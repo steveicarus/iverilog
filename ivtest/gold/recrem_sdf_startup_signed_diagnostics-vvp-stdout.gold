@@ -1,0 +1,7 @@
+SDF WARNING: ivltests/recrem_sdf_startup_signed_reject.sdf:4: RECREM window in tb.p has no interior tick; using zero for RECOVERY and retaining the requested limits.
+SDF ERROR: ivltests/recrem_sdf_startup_signed_reject.sdf:9: RECREM window in tb.n has no interior tick; using zero for REMOVAL and retaining the requested limits.
+SDF ERROR: ivltests/recrem_sdf_startup_signed_reject.sdf:10: RECREM window in tb.n has no interior tick; using zero for REMOVAL and retaining the requested limits.
+VPI ERROR: cannot change signed RECREM after time or terminal activity in tb.p
+SDF ERROR: ivltests/recrem_sdf_startup_signed_late.sdf:3: RECREM limit update did not take effect in tb.p; limits unchanged.
+VPI ERROR: cannot change signed RECREM after time or terminal activity in tb.n
+SDF ERROR: ivltests/recrem_sdf_startup_signed_late.sdf:5: RECREM limit update did not take effect in tb.n; limits unchanged.

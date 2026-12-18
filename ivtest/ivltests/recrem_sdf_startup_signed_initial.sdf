@@ -1,0 +1,5 @@
+(DELAYFILE (SDFVERSION "3.0") (TIMESCALE 1ps)
+  (CELL (CELLTYPE "startup_initial_ff") (INSTANCE u)
+    (TIMINGCHECK
+      (RECREM (posedge rst_n) (posedge clk) (-1) (176))
+      (HOLD (posedge d) (posedge clk) (1)))))

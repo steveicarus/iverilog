@@ -109,12 +109,17 @@ class vvp_fun_tchk_two_event : public vvp_net_fun_t {
       friend class __vpiTchkTwoEvent;
 };
 
+class vvp_fun_tchk_setuphold;
 class vvp_fun_tchk_delay;
-struct falling_removal_group {
-      vvp_net_t *check, *raw, *release;
-      vvp_fun_tchk_delay *clock, *data;
-      vpiHandle raw_data;
-      std::vector<vvp_net_t*> widths;
+
+// The timing nodes and named transports owned by one cell. The two
+// SETUPHOLDs use opposite data edges and share the RECREM clock.
+struct vvp_recrem_group {
+      vvp_net_t *rr, *clock, *control, *sh[2];
+      vvp_time64_t initial_data_x_due;
+      std::vector<vvp_net_t*> control_pulses;
+      // Only falling-clock groups rewire control WIDTH on its original port.
+      vvp_net_t*raw_control;
 };
 
 /* A combined declaration is one observable timing check, with independent
@@ -131,12 +136,19 @@ class vvp_fun_tchk_recrem : public vvp_net_fun_t {
       bool negative_recovery = false, negative_removal = false;
       bool joint_shifts(vvp_time64_t&clock, vvp_time64_t&control) const;
       void bind_joint(vvp_time64_t clock, vvp_time64_t control);
+      void bind_startup_group(vvp_recrem_group group);
+      bool static_signed() const
+      { return !startup_group_ && (negative_recovery || negative_removal); }
+      const char* configure(tchk_limit recovery, tchk_limit removal, bool signed_request);
       void approximate_signed();
-      std::unique_ptr<falling_removal_group> startup_group;
 
     private:
+      std::unique_ptr<vvp_recrem_group> startup_group_;
       vvp_time64_t clock_shift_ = 0, control_shift_ = 0;
-      const char* replace_limits(vvp_time64_t recovery, vvp_time64_t removal, bool negative);
+      bool can_change_shifts(vvp_time64_t next_data_shift) const;
+      void set_group_shifts(const vvp_recrem_group& group, vvp_time64_t clock,
+                            vvp_time64_t control, vvp_time64_t data, bool signed_rr);
+      friend class vvp_fun_tchk_delay;
       vvp_time64_t effective_recovery() const;
       vvp_time64_t effective_removal() const;
       vvp_bit4_t previous_[2];
@@ -149,10 +161,6 @@ class vvp_fun_tchk_recrem : public vvp_net_fun_t {
       void violation(vvp_time64_t now, bool recovery, vvp_time64_t interval);
       friend class __vpiTchkRecRem;
 };
-
-/* A combined declaration is one observable timing check, with independent
- * reference/data histories and setup/hold limits. */
-class vvp_fun_tchk_setuphold;
 
 // A raw signal has one transport stream per instance, independent of how many
 // timing declarations or explicitly named delayed wires receive that stream.
@@ -171,12 +179,16 @@ class vvp_fun_tchk_delay : public vvp_net_fun_t {
       vvp_time64_t shift = 0;
       bool unsupported_consumer = false;
       bool joint_recrem = false;
+      vvp_fun_tchk_recrem* startup_recrem = nullptr;
       bool has_named_terminal = false;
       bool delivered_or_queued() const { return data_delivered_or_queued_; }
     private:
+      const char* relative_shift(const vvp_fun_tchk_setuphold* changed,
+                    vvp_time64_t setup, vvp_time64_t hold, bool negative,
+                    vvp_time64_t& next) const;
+      friend class vvp_fun_tchk_recrem;
       vvp_net_t*output_;
       vvp_bit4_t last_raw_ = BIT4_X;
-      friend class vvp_fun_tchk_recrem;
       bool data_delivered_or_queued_ = false;
       bool transport_started_ = false;
 };
@@ -192,7 +204,7 @@ class vvp_fun_tchk_setuphold : public vvp_net_fun_t {
       vvp_time64_t negative_setup_magnitude() const
       { return negative_setup ? setup_limit_ : 0; }
       bool accepts_reference_shift(vvp_time64_t shift) const;
-      bool joint_data_pair(const vvp_fun_tchk_setuphold& peer, bool falling_clock) const;
+      bool joint_data_pair(const vvp_fun_tchk_setuphold& peer, bool falling_clock, bool startup) const;
       void approximate_negative_setup();
       vvp_fun_tchk_delay* data_transport = nullptr;
       const char* configure(tchk_limit setup, tchk_limit hold);

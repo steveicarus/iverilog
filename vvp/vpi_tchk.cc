@@ -456,16 +456,19 @@ void __vpiTchkRecRem::vpi_put_delays(p_vpi_delay delays)
 {
       if (!delays || delays->no_of_delays != 2 || !delays->da ||
           delays->mtm_flag || delays->append_flag || delays->pulsere_flag) return;
-      if (fun_->negative_recovery || (fun_->negative_removal && !fun_->startup_group)) {
+      if (fun_->static_signed()) {
             vpi_printf("VPI ERROR: cannot reannotate a statically signed RECREM in %s\n",
                        scope_->vpi_get_str(vpiFullName));
             return;
       }
       tchk_limit pair[2];
-      if (!decode_tchk_pair(delays, scope_, vpiRecrem, false, fun_->startup_group != nullptr, pair))
-            return;
-      const bool negative = delays->time_type == vpiScaledRealTime && delays->da[1].real < 0;
-      if (const char*error = fun_->replace_limits(pair[0].ticks, pair[1].ticks, negative))
+      const bool startup = fun_->startup_group_ != nullptr;
+      if (!decode_tchk_pair(delays, scope_, vpiRecrem, startup && fun_->data_edge_ == 1,
+                            startup, pair)) return;
+      // Rounded zero still requires permission to write a negative limit.
+      const bool signed_request = delays->time_type == vpiScaledRealTime &&
+            (delays->da[0].real < 0 || delays->da[1].real < 0);
+      if (const char*error = fun_->configure(pair[0], pair[1], signed_request))
             vpi_printf("VPI ERROR: %s in %s\n", error, scope_->vpi_get_str(vpiFullName));
 }
 
