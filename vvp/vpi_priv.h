@@ -216,6 +216,30 @@ class value_callback : public __vpiCallback {
 	// user supplied callback data
       struct t_vpi_time cb_time;
       struct t_vpi_value cb_value;
+	// The list of the object this callback watches, or nil if it
+	// is in no list (the object has no value changes).
+      struct __vpiCallback**list;
+};
+
+/*
+ * Value change callbacks are kept in a list on the object they watch.
+ * vpi_remove_cb() unlinks and deletes a callback at once, unless its
+ * list is being run: then it only clears cb_rtn, and the loop that runs
+ * the list reaps it. The loop holds on to the next entry while it calls
+ * a callback, so must make a vpip_callback_list_run while it does.
+ */
+extern void vpip_add_value_callback(struct __vpiCallback**list, value_callback*cb);
+
+class vpip_callback_list_run {
+    public:
+      explicit vpip_callback_list_run(struct __vpiCallback**list);
+      ~vpip_callback_list_run();
+
+      vpip_callback_list_run(const vpip_callback_list_run&) = delete;
+      vpip_callback_list_run& operator=(const vpip_callback_list_run&) = delete;
+
+    private:
+      struct __vpiCallback**list_;
 };
 
 extern void callback_execute(struct __vpiCallback*cur);
@@ -834,10 +858,8 @@ class __vpiNamedEvent : public __vpiHandle {
       vpiHandle vpi_put_value(p_vpi_value val, int flags) override;
       vpiHandle vpi_handle(int code) override;
 
-      inline void add_vpi_callback(__vpiCallback*cb)
-      { cb->next = callbacks_;
-	callbacks_ = cb;
-      }
+      inline void add_vpi_callback(value_callback*cb)
+      { vpip_add_value_callback(&callbacks_, cb); }
 
       void run_vpi_callbacks(void);
 
