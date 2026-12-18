@@ -1,0 +1,2 @@
+work/vlog95.v:60: warning: $setuphold window in tb.distinct contains no simulation tick; these limits cannot trigger a violation.
+work/vlog95.v:60: warning: $setuphold window in tb.tied contains no simulation tick; these limits cannot trigger a violation.

@@ -1,0 +1,4 @@
+ivltests/setuphold_sdf_startup_reference_precision.v:6: warning: $setuphold window in tb.odd contains no simulation tick; these limits cannot trigger a violation.
+ivltests/setuphold_sdf_startup_reference_precision.v:6: warning: $setuphold window in tb.even contains no simulation tick; these limits cannot trigger a violation.
+ivltests/setuphold_sdf_startup_reference_precision.v:6: warning: $setuphold window in tb.tiny contains no simulation tick; these limits cannot trigger a violation.
+ivltests/setuphold_sdf_startup_reference_precision.v:6: warning: $setuphold window in tb.invalid contains no simulation tick; these limits cannot trigger a violation.

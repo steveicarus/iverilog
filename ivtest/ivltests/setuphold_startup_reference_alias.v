@@ -21,10 +21,17 @@ module tb;
   wire q0,q1;
   observed distinct(clk,other,d,q0), tied(clk,clk,d,q1);
   initial begin
+    // The two tied-clock writes report the same error. Check each
+    // separately and keep both in the readback test.
+`ifndef FRACTIONAL_ONLY
     // A second formal pin consumes the same physical clock inside tied only.
     $shc_put("tb.tied",-4,236,"real");
+`endif
+`ifndef INTEGER_ONLY
     // Rounding SETUP to zero must not let HOLD change on the tied clock.
     $shc_put("tb.tied",-0.4,236,"real");
+`endif
+`ifndef CHECK_DIAGNOSTICS
     $shc_put("tb.distinct",-4,236,"real");
     clk=0; other=0; d=1;
     #1;
@@ -42,6 +49,7 @@ module tb;
       $display("FAILED: clock=%0d/%0d Q=%b%b",tied.last_clock,distinct.last_clock,q0,q1);
     else
       $shc_finish;
+`endif
     $finish(0);
   end
 endmodule

@@ -1,0 +1,7 @@
+{
+    "type": "normal",
+    "source": "setuphold_sdf_startup_reference_precision.v",
+    "iverilog-args": ["-g2012", "-gspecify", "-Ttyp", "-DCHECK_DIAGNOSTICS", "-s", "tb"],
+    "vpi-sources": ["vpi/setuphold_precision_audit.c"],
+    "gold": "setuphold_sdf_inexact_hold"
+}

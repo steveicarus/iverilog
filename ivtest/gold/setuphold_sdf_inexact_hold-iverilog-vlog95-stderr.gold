@@ -1,0 +1,4 @@
+work/vlog95.v:74: warning: $setuphold window in tb.even contains no simulation tick; these limits cannot trigger a violation.
+work/vlog95.v:74: warning: $setuphold window in tb.invalid contains no simulation tick; these limits cannot trigger a violation.
+work/vlog95.v:74: warning: $setuphold window in tb.odd contains no simulation tick; these limits cannot trigger a violation.
+work/vlog95.v:74: warning: $setuphold window in tb.tiny contains no simulation tick; these limits cannot trigger a violation.
