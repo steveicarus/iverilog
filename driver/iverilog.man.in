@@ -396,14 +396,26 @@ after a \fB\-Wall\fP argument to suppress isolated warning types.
 
 .TP 8
 .B all
-This enables the anachronisms, implicit, macro-replacement, portbind,
-select\-range, timescale, and sensitivity\-entire\-array warning
-categories.
+This enables the anachronisms, enum\-conditional, implicit,
+macro-replacement, portbind, select\-range, timescale, and
+sensitivity\-entire\-array warning categories.
 
 .TP 8
 .B anachronisms
 This enables warnings for use of features that have been deprecated
 or removed in the selected generation of the Verilog language.
+
+.TP 8
+.B enum-conditional
+This enables warnings for a conditional operator whose operands are two
+different values of the same enum type with a 4-state base type, when
+its condition is 4-state and the result is assigned to a variable of
+that enum type. An x or z condition blends the two operands bit by bit,
+which can give a value that is not in the enumeration. The compiler
+then warns, and the simulation prints a warning when the condition of
+such a conditional operator in procedural code is x or z. Division,
+modulus and power are 4-state conditions even for 2-state operands. This
+warning is off by default and is enabled by \fB\-Wall\fP.
 
 .TP 8
 .B implicit

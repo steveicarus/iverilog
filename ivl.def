@@ -55,6 +55,7 @@ ivl_event_scope
 
 ivl_expr_type
 ivl_expr_bits
+ivl_expr_blend_warning
 ivl_expr_branch
 ivl_expr_def
 ivl_expr_delay_val

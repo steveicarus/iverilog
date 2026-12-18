@@ -1,0 +1,7 @@
+blocking x:    01xx
+nonblocking x: 01xx
+continuous x:  01xx
+blocking z:    xxxx
+nonblocking z: 01xx
+continuous z:  01xx
+PASSED

@@ -1026,6 +1026,10 @@ extern ivl_expr_t  ivl_expr_oper1(ivl_expr_t net);
 extern ivl_expr_t  ivl_expr_oper2(ivl_expr_t net);
   /* IVL_EX_TERNARY */
 extern ivl_expr_t  ivl_expr_oper3(ivl_expr_t net);
+  /* IVL_EX_TERNARY: true if the code generator should print a warning
+     when the condition is x or z, because the result is a blend of two
+     values of an enum type that may not be in the enumeration. */
+extern unsigned    ivl_expr_blend_warning(ivl_expr_t net);
   /* and expression */
 extern ivl_parameter_t ivl_expr_parameter(ivl_expr_t net);
   /* IVL_EX_ARRAY_PATTERN IVL_EX_CONCAT IVL_EX_UFUNC */

@@ -324,6 +324,7 @@ struct ivl_expr_s {
 		  ivl_expr_t cond;
 		  ivl_expr_t true_e;
 		  ivl_expr_t false_e;
+		  unsigned blend_warning;
 	    } ternary_;
 
 	    struct {
