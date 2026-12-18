@@ -5,5 +5,7 @@
       (RECREM (posedge rst_n) (posedge clk) (-1) ())))
   (CELL (CELLTYPE "reset_ff") (INSTANCE n)
     (TIMINGCHECK
+      (RECREM (posedge rst_n) (posedge clk) (391) (-47))
+      (RECREM (posedge rst_n) (posedge clk) (47) ())
       (RECREM (posedge rst_n) (posedge clk) (46) ())
       (RECREM (posedge rst_n) (posedge clk) (391) ()))))
