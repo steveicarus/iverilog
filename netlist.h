@@ -751,6 +751,10 @@ class NetNet  : public NetObj, public PortType {
       int get_module_port_index() const;                // -1 Not connected to port...
       void set_module_port_index(unsigned idx);
 
+	// Index in the target scope's signal list.
+      unsigned signal_index() const { return signal_index_; }
+      void signal_index(unsigned idx) const { signal_index_ = idx; }
+
       ivl_variable_type_t data_type() const;
 
 	/* If a NetNet is signed, then its value is to be treated as
@@ -899,6 +903,7 @@ class NetNet  : public NetObj, public PortType {
 
       std::vector<class NetDelaySrc*> delay_paths_;
       int       port_index_ = -1;
+      mutable unsigned signal_index_ = UINT_MAX;
 };
 
 /*
