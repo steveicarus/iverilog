@@ -41,6 +41,15 @@ module top;
     `CHK(ix[1] == 2);
     `CHK(ix[2] == 3);
 
+    begin : declared_index
+      int index;
+      index = 2;
+      ix = q.find_index() with (item == index);
+      `CHK(ix.size == 2);
+      `CHK(ix[0] == 0);
+      `CHK(ix[1] == 2);
+    end
+
     ff = q.find_first() with (item == 3);
     `CHK(ff.size == 1);
     `CHK(ff[0] == 3);
