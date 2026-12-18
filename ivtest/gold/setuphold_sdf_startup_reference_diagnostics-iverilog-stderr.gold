@@ -2,4 +2,4 @@ ivltests/setuphold_sdf_startup_reference.v:14: warning: $setuphold window in tb.
 ivltests/setuphold_sdf_startup_reference.v:15: warning: $setuphold window in tb.a contains no simulation tick; these limits cannot trigger a violation.
 ivltests/setuphold_sdf_startup_reference.v:14: warning: $setuphold window in tb.b contains no simulation tick; these limits cannot trigger a violation.
 ivltests/setuphold_sdf_startup_reference.v:15: warning: $setuphold window in tb.b contains no simulation tick; these limits cannot trigger a violation.
-ivltests/setuphold_sdf_startup_reference.v:119: warning: $setuphold window in tb.legacy contains no simulation tick; these limits cannot trigger a violation.
+ivltests/setuphold_sdf_startup_reference.v:125: warning: $setuphold window in tb.legacy contains no simulation tick; these limits cannot trigger a violation.

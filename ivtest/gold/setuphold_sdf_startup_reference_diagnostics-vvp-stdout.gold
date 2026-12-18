@@ -9,24 +9,10 @@ VPI ERROR: invalid SETUPHOLD setup limit
 SDF WARNING: ivltests/setuphold_sdf_startup_reference_reject.sdf:10: negative SETUP on combined SETUPHOLD in tb.legacy is zero; effective HOLD is 236 ticks.
 VPI ERROR: cannot change signed SETUPHOLD reference after time advances or clock delivery
 SDF ERROR: ivltests/setuphold_sdf_startup_reference_late.sdf:4: SETUPHOLD limit update did not take effect in tb.b.
-SHC_OBJECT tb.a setuphold clk/posedge d/posedge limit=99 ticks=99 limit=64 ticks=64 events=1
-SHC_OBJECT tb.a setuphold clk/posedge d/negedge limit=-4 ticks=0 limit=236 ticks=236 events=2
-SHC_OBJECT tb.b setuphold clk/posedge d/posedge limit=109 ticks=109 limit=60 ticks=60 events=1
-SHC_OBJECT tb.b setuphold clk/posedge d/negedge limit=-8 ticks=0 limit=254 ticks=254 events=2
-SHC_OBJECT tb.legacy setuphold clk/posedge d/negedge limit=0 ticks=0 limit=236 ticks=236 events=1
-Timing violation: $setuphold hold at 101 (module units), interval=1 limit=236, ivltests/setuphold_sdf_startup_reference.v:119, scope=tb.legacy
-SHC_VIOLATION 4 101
+Timing violation: $setuphold hold at 101 (module units), interval=1 limit=236, ivltests/setuphold_sdf_startup_reference.v:125, scope=tb.legacy
 Timing violation: $setuphold hold at 5006 (module units), interval=1 limit=231, ivltests/setuphold_sdf_startup_reference.v:15, scope=tb.a
-SHC_VIOLATION 1 5006
 Timing violation: $setuphold hold at 6008 (module units), interval=3 limit=231, ivltests/setuphold_sdf_startup_reference.v:15, scope=tb.a
-SHC_VIOLATION 1 6008
 Timing violation: $setuphold hold at 7240 (module units), interval=231 limit=245, ivltests/setuphold_sdf_startup_reference.v:15, scope=tb.b
-SHC_VIOLATION 3 7240
 Timing violation: $setuphold hold at 8236 (module units), interval=227 limit=245, ivltests/setuphold_sdf_startup_reference.v:15, scope=tb.b
-SHC_VIOLATION 3 8236
 Timing violation: $setuphold setup at 12005 (module units), interval=15 limit=104, ivltests/setuphold_sdf_startup_reference.v:14, scope=tb.a
-SHC_VIOLATION 0 12005
 Timing violation: $setuphold setup at 12009 (module units), interval=19 limit=118, ivltests/setuphold_sdf_startup_reference.v:14, scope=tb.b
-SHC_VIOLATION 2 12009
-SHC_COMPLETE objects=5 callbacks=7
-PASSED

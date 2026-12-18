@@ -1,0 +1,7 @@
+{
+    "type": "normal",
+    "source": "setuphold_sdf_startup_reference.v",
+    "iverilog-args": ["-g2012", "-gspecify", "-Ttyp", "-DREJECT_UPDATES", "-DCHECK_DIAGNOSTICS", "-s", "tb"],
+    "vlog95": {"gold": "setuphold_sdf_startup_reference_diagnostics-vlog95"},
+    "gold": "setuphold_sdf_startup_reference_diagnostics"
+}

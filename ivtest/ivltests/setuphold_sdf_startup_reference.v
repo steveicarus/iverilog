@@ -67,6 +67,8 @@ module tb;
 `else
       #2;
 `endif
+      // Check simulator diagnostics on the same stimulus without VPI trace output.
+`ifndef CHECK_DIAGNOSTICS
       $shc_population("tb.a",2);
       $shc_watch("tb.a","setuphold","clk","posedge","d","posedge",
                  99,99,64,64,"nr",1'b0,1,12005);
@@ -85,6 +87,7 @@ module tb;
                  0,0,236,236,"n",1'b0,1,101);
 `endif
       $shc_start;
+`endif
 
       #8;
       if (a.clock_low_time !== 6 || b.clock_low_time !== 10) begin
@@ -105,7 +108,10 @@ module tb;
 
       // Separate violation on each rising-data sibling, at its own clock.
       d=0; #990 d=1; #10 clk=1;
-      #200; if (!failed) $shc_finish;
+      #200;
+`ifndef CHECK_DIAGNOSTICS
+      if (!failed) $shc_finish;
+`endif
       $finish(0);
    end
 endmodule
