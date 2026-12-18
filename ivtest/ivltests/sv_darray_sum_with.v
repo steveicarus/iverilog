@@ -18,6 +18,23 @@ module top;
     s = a.sum() with (item + 1);
     `CHK(s === 15);
 
+    s = a.sum() with (item * index);
+    `CHK(s === 7);
+
+    begin : nested_index
+      int pair[2];
+      pair = '{1, 2};
+      s = a.sum() with (pair.sum() with (item * index));
+      `CHK(s === 9);
+    end
+
+    begin : declared_index
+      int index;
+      index = 2;
+      s = a.sum() with (item * index);
+      `CHK(s === 24);
+    end
+
     if (!failed)
       $display("PASSED");
   end

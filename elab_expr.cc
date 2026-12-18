@@ -134,8 +134,13 @@ static bool lookup_ident(const PEIdent*id, Design*des, NetScope*scope,
 
 	// Keep bare index as a fallback only when no user declaration is visible.
       NetNet*idx = fixed_array_index(sr);
-      if (!found && path.size() == 1 && !path.is_scoped())
-	    idx = scope->find_signal(perm_string::literal("$ivl_array_index"));
+      if (!found && path.size() == 1 && !path.is_scoped()) {
+	      // A queue index was visible even inside a nested fixed-array method.
+	    for (NetScope*cur = scope ; cur && !idx ; cur = cur->parent())
+		  idx = cur->find_signal(perm_string::literal("$ivl_queue_index"));
+	    if (!idx)
+		  idx = scope->find_signal(perm_string::literal("$ivl_array_index"));
+      }
       if (!idx) return found;
 
       sr.net = idx;
@@ -166,8 +171,8 @@ static NetNet* make_queue_iterator(NetScope*scope, const LineInfo&loc,
 						   perm_string::literal("item"));
       NetScope*ws = item_net->scope();
 
-      index_net = new NetNet(ws, lex_strings.make("index"), NetNet::REG,
-				     &netvector_t::atom2s32);
+      index_net = new NetNet(ws, perm_string::literal("$ivl_queue_index"),
+			     NetNet::REG, &netvector_t::atom2s32);
       index_net->set_line(loc);
       index_net->local_flag(true);
       return item_net;
