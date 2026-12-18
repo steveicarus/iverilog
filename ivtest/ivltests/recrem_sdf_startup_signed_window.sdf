@@ -1,0 +1,9 @@
+(DELAYFILE (SDFVERSION "3.0") (TIMESCALE 1ps)
+  (CELL (CELLTYPE "window_ff") (INSTANCE *)
+    (TIMINGCHECK
+      (RECREM (posedge rn) (posedge clk) (391) (-47))
+      (RECREM (posedge rn) (posedge clk) (47) ())))
+  (CELL (CELLTYPE "window_ff") (INSTANCE rem)
+    (TIMINGCHECK (RECREM (posedge rn) (posedge clk) () (-40))))
+  (CELL (CELLTYPE "window_ff") (INSTANCE rec)
+    (TIMINGCHECK (RECREM (posedge rn) (posedge clk) (60) ()))))

@@ -280,11 +280,16 @@ These flags affect the general behavior of the compiler.
     and release terminals and apply a paired RECREM record before driving
     the inputs. Negative RECOVERY moves clock and data together. Negative
     REMOVAL moves the release. An omitted field keeps its previous value.
-    An update that invalidates an installed signed window or would change
-    a pending delivery leaves both limits unchanged.
-    A signed window must contain an interior simulation tick. A negative
-    VPI request is subject to the startup restriction even if it rounds
-    to zero.
+    If the window contains no interior simulation tick, the check uses
+    zero for each negative limit. SDF reports the approximation. A
+    scaled-real VPI read and the next partial update still use the
+    requested pair. For example, changing only recovery from 391 to
+    47 ps with removal at -47 ps gives an effective pair of 47/0 ps.
+    Changing only removal to -40 ps then gives 47/-40 ps.
+
+    An update that would change a pending delivery leaves both limits
+    unchanged. A negative VPI request is subject to the startup
+    restriction even if it rounds to zero.
 
     Scaled-real VPI reads of a bound ``$recrem`` return its signed limits.
     Unsigned tick reads return zero for the negative component. On a

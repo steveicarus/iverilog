@@ -1086,11 +1086,12 @@ static bool sdf_has_recrem_clock_pair(vpiHandle scope, vpiHandle term)
       return false;
 }
 
-/* SDF may approximate an unrepresentable pair on an unsigned object.
- * Do not apply that recovery after a signed pair has been installed. */
+/* On a shared rising clock the VPI pair holds the requested limits.
+ * An omitted field must survive a temporary zero approximation. */
 static enum sdf_pair_result sdf_try_recrem(vpiHandle check, vpiHandle scope,
             const struct sdf_delay_s input[2], const struct sdf_signed_limit old[2],
-            int lineno, struct sdf_negative_reports *reported)
+            int lineno, struct sdf_negative_reports *reported,
+            struct sdf_tchk_update *update)
 {
       vpiHandle release = vpi_handle(vpiTchkRefTerm, check);
       vpiHandle clock = vpi_handle(vpiTchkDataTerm, check);
@@ -1119,23 +1120,18 @@ static enum sdf_pair_result sdf_try_recrem(vpiHandle check, vpiHandle scope,
                        sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
             return PAIR_ERROR;
       }
-      if (!was_signed && !next[0].negative && !next[1].negative) return PAIR_RETAINED;
-      if ((next[0].negative && next[1].negative) ||
-          (next[0].negative && next[0].magnitude > next[1].magnitude) ||
-          (next[1].negative && next[1].magnitude > next[0].magnitude)) {
-            if (!was_signed) return PAIR_RETAINED;
-            vpi_printf("SDF ERROR: %s:%d: negative RECREM window in %s (%g, %g); limits unchanged.\n",
-                       sdf_fname, lineno, vpi_get_str(vpiFullName, scope), next[0].real, next[1].real);
-            return PAIR_ERROR;
-      }
-      /* VVP needs an interior tick for the shifted clock or release. */
-      if ((next[0].negative && next[1].magnitude - next[0].magnitude <= 1) ||
-          (next[1].negative && next[0].magnitude - next[1].magnitude <= 1)) {
-            if (!was_signed) return PAIR_RETAINED;
-            vpi_printf("SDF ERROR: %s:%d: RECREM window in %s has no interior tick; "
-                       "limits unchanged.\n", sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
-            return PAIR_ERROR;
-      }
+      const bool has_negative = next[0].negative || next[1].negative;
+      if (!was_signed && !has_negative) return PAIR_RETAINED;
+
+      /* Compare magnitudes before subtracting. A window one tick wide
+       * has distinct endpoints but no place for the delayed event. */
+      const unsigned neg = next[0].negative ? 0 : 1;
+      const struct sdf_signed_limit *other = &next[1 - neg];
+      const bool closed = has_negative &&
+                          (other->negative || other->magnitude <= next[neg].magnitude);
+      const bool narrow = has_negative && !closed &&
+                          other->magnitude - next[neg].magnitude == 1;
+      if (falling && (closed || narrow)) return PAIR_RETAINED;
       if (falling && (now.high || now.low)) {
             if (!reported->combined[1]) {
                   vpi_printf("SDF WARNING: %s:%d: cannot establish negative REMOVAL "
@@ -1150,6 +1146,16 @@ static enum sdf_pair_result sdf_try_recrem(vpiHandle check, vpiHandle scope,
             vpi_printf("SDF ERROR: %s:%d: RECREM limit update did not take effect in %s; "
                        "limits unchanged.\n", sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
             return PAIR_ERROR;
+      }
+      if ((result == PAIR_CHANGED || result == PAIR_SAME) && (closed || narrow)) {
+            update->zero_first = next[0].negative;
+            update->zero_second = next[1].negative;
+            const char *component = neg ? "REMOVAL" : "RECOVERY";
+            if (other->negative) component = "RECOVERY and REMOVAL";
+            vpi_printf("SDF %s: %s:%d: RECREM window in %s has no interior tick; "
+                       "using zero for %s and retaining the requested limits.\n",
+                       closed ? "ERROR" : "WARNING", sdf_fname, lineno,
+                       vpi_get_str(vpiFullName, scope), component);
       }
       return result;
 }
@@ -1232,10 +1238,10 @@ static void sdf_recovery_removal_values_cell(int check_type, struct sdf_tchk_por
                               {recovery.defined, recovery.value * scale},
                               {removal.defined, removal.value * scale}
                         };
+                        struct sdf_tchk_update update = {0};
                         enum sdf_pair_result result = sdf_try_recrem(check, scope, input, old,
-                              lineno, &reported);
+                              lineno, &reported, &update);
                         if (sdf_flag_inform && (result == PAIR_CHANGED || result == PAIR_SAME)) {
-                              struct sdf_tchk_update update = {0};
                               update.unchanged = result == PAIR_SAME;
                               sdf_tchk_info(lineno, name, reference.port.string_val,
                                             data.port.string_val, target, scope, update, NULL);

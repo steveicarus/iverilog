@@ -421,8 +421,6 @@ bool vvp_fun_tchk_recrem::can_change_shifts(vvp_time64_t next_data_shift) const
 const char* vvp_fun_tchk_recrem::configure(tchk_limit recovery, tchk_limit removal, bool signed_request)
 {
       if (static_signed()) return "cannot reannotate a statically signed RECREM";
-      if (recovery.negative && removal.negative) return "RECREM cannot have two negative limits";
-      const bool needs_shift = recovery.negative || removal.negative;
       if (signed_request && !startup_group_) return "no compatible shared group for signed RECREM";
       if (signed_request || negative_recovery || negative_removal) {
             if (recovery.ticks == recovery_limit_ && removal.ticks == removal_limit_ &&
@@ -430,11 +428,13 @@ const char* vvp_fun_tchk_recrem::configure(tchk_limit recovery, tchk_limit remov
                   return nullptr;
             const bool falling = data_edge_ == -1;
             vvp_time64_t clock = 0, control = 0, relative = 0;
-            if (needs_shift && !recrem_shifts(recovery.ticks, removal.ticks,
-                                            recovery.negative, removal.negative, clock, control))
-                  return falling ? "RECREM limits do not admit a positive delivered window"
-                                 : "replacement limits do not fit the shared RECREM delays";
+            // With no interior tick, remove the shifts on a rising clock.
+            // Keep the signed limits for VPI reads and partial updates.
+            const bool shifted = recrem_shifts(recovery.ticks, removal.ticks,
+                                               recovery.negative, removal.negative, clock, control);
             if (falling) {
+                  if (!shifted && (recovery.negative || removal.negative))
+                        return "RECREM limits do not admit a positive delivered window";
                   if (clock) return "a falling RECREM clock cannot move";
             } else {
                   auto*sh = static_cast<vvp_fun_tchk_setuphold*>(startup_group_->sh[0]->fun);
@@ -445,7 +445,7 @@ const char* vvp_fun_tchk_recrem::configure(tchk_limit recovery, tchk_limit remov
             if (!can_change_shifts(relative + clock))
                   return falling ? "cannot change signed RECREM limits after terminal activity"
                                  : "cannot change signed RECREM after time or terminal activity";
-            set_group_shifts(*startup_group_, clock, control, relative + clock, needs_shift);
+            set_group_shifts(*startup_group_, clock, control, relative + clock, shifted);
       }
       recovery_limit_ = recovery.ticks;
       removal_limit_ = removal.ticks;
@@ -472,13 +472,15 @@ void vvp_fun_tchk_recrem::approximate_signed()
 
 vvp_time64_t vvp_fun_tchk_recrem::effective_recovery() const
 {
-      if (negative_recovery) return clock_shift_ - recovery_limit_;
+      if (negative_recovery)
+            return clock_shift_ ? clock_shift_ - recovery_limit_ : 0;
       return recovery_limit_ - control_shift_;
 }
 
 vvp_time64_t vvp_fun_tchk_recrem::effective_removal() const
 {
-      if (negative_removal) return control_shift_ - removal_limit_;
+      if (negative_removal)
+            return control_shift_ ? control_shift_ - removal_limit_ : 0;
       return removal_limit_ - clock_shift_;
 }
 

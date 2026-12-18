@@ -5,7 +5,6 @@
       (SETUPHOLD (negedge d) (posedge clk) (205) (45))
       (RECREM (posedge rst_n) (posedge clk) () (176))
       (RECREM (posedge rst_n) (posedge clk) (-3) ())
-      (RECREM (posedge rst_n) (posedge clk) () (0))
       (RECREM (posedge rst_n) (posedge clk) (-1) ())))
   (CELL (CELLTYPE "reset_ff") (INSTANCE n)
     (TIMINGCHECK
@@ -13,5 +12,4 @@
       (SETUPHOLD (posedge d) (posedge clk) (408) (-133))
       (SETUPHOLD (negedge d) (posedge clk) (580) (-244))
       (RECREM (posedge rst_n) (posedge clk) (391) ())
-      (RECREM (posedge rst_n) (posedge clk) (46) ())
       (RECREM (posedge rst_n) (posedge clk) () (-47)))))
