@@ -916,6 +916,7 @@ sf_isunknown_fail		vvp_tests/sf_isunknown_fail.json
 sf_onehot_fail			vvp_tests/sf_onehot_fail.json
 sf_onehot0_fail			vvp_tests/sf_onehot0_fail.json
 shift6				vvp_tests/shift6.json
+signal_index			vvp_tests/signal_index.json
 single_element_array		vvp_tests/single_element_array.json
 specify6			vvp_tests/specify6.json
 specparam_nested_instances	vvp_tests/specparam_nested_instances.json

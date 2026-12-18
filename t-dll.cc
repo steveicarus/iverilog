@@ -213,15 +213,16 @@ ivl_scope_t dll_target::lookup_scope_(const NetScope*cur)
       return find_scope(des_, cur);
 }
 
-/*
- * This is a convenience function to locate an ivl_signal_t object
- * given the NetESignal that has the signal name.
- */
 ivl_signal_t dll_target::find_signal(ivl_design_s &des, const NetNet*net)
 {
       ivl_scope_t scop = find_scope(des, net->scope());
       assert(scop);
 
+      if (net->signal_index() != UINT_MAX)
+	    return ivl_scope_sig(scop, net->signal_index());
+
+	// Synthesis can replace a signal in the scope while a port
+	// still refers to the original net. Look it up by name.
       perm_string nname = net->name();
 
       for (unsigned idx = 0 ;  idx < scop->sigs_.size() ;  idx += 1) {
@@ -2579,6 +2580,7 @@ void dll_target::signal(const NetNet*net)
       assert(obj->scope_);
       FILE_NAME(obj, net);
 
+      net->signal_index(ivl_scope_sigs(obj->scope_));
       obj->scope_->sigs_.push_back(obj);
 
 
