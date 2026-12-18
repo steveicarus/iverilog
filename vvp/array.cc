@@ -1371,6 +1371,7 @@ void __vpiArray::word_change(unsigned long addr, bool changed)
 	    cur->check_word_change(addr);
 
 	// Run callbacks attached to the array itself.
+      vpip_callback_list_run running (&vpi_callbacks);
       struct __vpiCallback *next = vpi_callbacks;
       struct __vpiCallback *prev = 0;
 
@@ -1592,8 +1593,7 @@ value_callback*vpip_array_word_change(p_cb_data data)
 
       assert(cbh);
       assert(parent);
-      cbh->next = parent->vpi_callbacks;
-      parent->vpi_callbacks = cbh;
+      vpip_add_value_callback(&parent->vpi_callbacks, cbh);
 
       return cbh;
 }
@@ -1604,8 +1604,7 @@ value_callback* vpip_array_change(p_cb_data data)
       assert(data->obj);
 
       struct __vpiArray*arr = dynamic_cast<__vpiArray*>(data->obj);
-      cbh->next = arr->vpi_callbacks;
-      arr->vpi_callbacks = cbh;
+      vpip_add_value_callback(&arr->vpi_callbacks, cbh);
       return cbh;
 }
 
