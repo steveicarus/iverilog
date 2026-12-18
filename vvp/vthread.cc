@@ -3632,68 +3632,98 @@ static unsigned long* divide_bits(unsigned long*ap, const unsigned long*bp, unsi
       if (btop==0 && bp[0]==0)
 	    return 0;
 
+	// Normalize the operands: shift both left until the most
+	// significant bit of the top divisor word is set. Only then
+	// is a quotient word estimated from the top divisor word at
+	// most 2 too large (Knuth, TAOCP Vol. 2, 4.3.1, Algorithm D).
+	// Without this, a small top divisor word (e.g. 65'h1_ffff...)
+	// gives a wildly large estimate and the correction loop below
+	// effectively never ends. The shifted dividend needs one more
+	// word than the input.
+      unsigned shift = 0;
+      while (((bp[btop] << shift) >> (CPU_WORD_BITS-1)) == 0)
+	    shift += 1;
+
+      unsigned long*an = new unsigned long[words+1];
+      unsigned long*bn = new unsigned long[words+1];
+      for (unsigned idx = 0 ; idx <= words ; idx += 1) {
+	    unsigned long a_hi = idx < words ? ap[idx] : 0;
+	    unsigned long b_hi = idx < words ? bp[idx] : 0;
+	    if (shift == 0) {
+		  an[idx] = a_hi;
+		  bn[idx] = b_hi;
+	    } else {
+		  unsigned long a_lo = idx > 0 ? ap[idx-1] : 0;
+		  unsigned long b_lo = idx > 0 ? bp[idx-1] : 0;
+		  an[idx] = (a_hi << shift) | (a_lo >> (CPU_WORD_BITS-shift));
+		  bn[idx] = (b_hi << shift) | (b_lo >> (CPU_WORD_BITS-shift));
+	    }
+      }
+
 	// The result array will eventually accumulate the result. The
 	// diff array is a difference that we use in the intermediate.
-      unsigned long*diff  = new unsigned long[words];
+      unsigned long*diff  = new unsigned long[btop+2];
       unsigned long*result= new unsigned long[words];
       for (unsigned idx = 0 ; idx < words ; idx += 1)
 	    result[idx] = 0;
 
       for (unsigned cur = words-btop ; cur > 0 ; cur -= 1) {
 	    unsigned cur_ptr = cur-1;
+
+	      // The partial remainder an[cur_ptr..] is less than
+	      // bn<<(cur_ptr+1), so its top word is <= bn[btop].
+	    unsigned long high = an[cur_ptr+btop+1];
 	    unsigned long cur_res;
-	    if (ap[cur_ptr+btop] >= bp[btop]) {
-		  unsigned long high = 0;
-		  if (cur_ptr+btop+1 < words)
-			high = ap[cur_ptr+btop+1];
-		  cur_res = divide2words(ap[cur_ptr+btop], bp[btop], high);
+	    if (high >= bn[btop])
+		  cur_res = ULONG_MAX;
+	    else
+		  cur_res = divide2words(an[cur_ptr+btop], bn[btop], high);
 
-	    } else if (cur_ptr+btop+1 >= words) {
+	    if (cur_res == 0)
 		  continue;
-
-	    } else if (ap[cur_ptr+btop+1] == 0) {
-		  continue;
-
-	    } else {
-		  cur_res = divide2words(ap[cur_ptr+btop], bp[btop],
-					 ap[cur_ptr+btop+1]);
-	    }
 
 	      // cur_res is a guesstimate of the result this far. It
-	      // may be 1 too big. (But it will also be >0) Try it,
-	      // and if the difference comes out negative, then adjust.
+	      // may be up to 2 too big. Try it, and if the difference
+	      // comes out negative, then adjust.
 
-	      // diff = (bp * cur_res)  << cur_ptr;
-	    multiply_array_imm(diff+cur_ptr, bp, words-cur_ptr, cur_res);
-	      // ap -= diff
+	      // diff = bn * cur_res;
+	    multiply_array_imm(diff, bn, btop+2, cur_res);
+	      // an -= diff << cur_ptr
 	    unsigned long carry = 1;
-	    for (unsigned idx = cur_ptr ; idx < words ; idx += 1)
-		  ap[idx] = add_with_carry(ap[idx], ~diff[idx], carry);
+	    for (unsigned idx = 0 ; idx < btop+2 ; idx += 1)
+		  an[cur_ptr+idx] = add_with_carry(an[cur_ptr+idx], ~diff[idx], carry);
 
-	      // ap has the diff subtracted out of it. If cur_res was
-	      // too large, then ap will turn negative. (We easily
-	      // tell that ap turned negative by looking at
+	      // an has the diff subtracted out of it. If cur_res was
+	      // too large, then an will turn negative. (We easily
+	      // tell that an turned negative by looking at
 	      // carry&1. If it is 0, then it is *negative*.) In that
-	      // case, we know that cur_res was too large by 1. Correct by
-	      // adding 1b back in and reducing cur_res.
+	      // case, add bn back in and reduce cur_res.
 	    if ((carry&1) == 0) {
 		    // Keep adding b back in until the remainder
 		    // becomes positive again.
 		  do {
 			cur_res -= 1;
 			carry = 0;
-			for (unsigned idx = cur_ptr ; idx < words ; idx += 1)
-			      ap[idx] = add_with_carry(ap[idx], bp[idx-cur_ptr], carry);
+			for (unsigned idx = 0 ; idx < btop+2 ; idx += 1)
+			      an[cur_ptr+idx] = add_with_carry(an[cur_ptr+idx], bn[idx], carry);
 		  } while (carry == 0);
 	    }
 
 	    result[cur_ptr] = cur_res;
       }
 
-	// Now ap contains the remainder and result contains the
-	// desired result. We should find that:
+	// Undo the normalization to leave the remainder in ap. We
+	// should find that:
 	//  input-a = bp * result + ap;
+      for (unsigned idx = 0 ; idx < words ; idx += 1) {
+	    if (shift == 0)
+		  ap[idx] = an[idx];
+	    else
+		  ap[idx] = (an[idx] >> shift) | (an[idx+1] << (CPU_WORD_BITS-shift));
+      }
 
+      delete[]an;
+      delete[]bn;
       delete[]diff;
       return result;
 }
