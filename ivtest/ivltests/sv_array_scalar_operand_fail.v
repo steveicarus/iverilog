@@ -26,6 +26,14 @@ module test;
     x = c.q >> 1;
     x = c.q && 1;
     x = c.q[c.q];
+
+    if (!q) x = 1;
+    if (-q) x = 1;
+    $display("%b", |q);
+    case (!q)
+      1'b1: x = 1;
+    endcase
+    if (!c.q) x = 1;
   end
 
 endmodule

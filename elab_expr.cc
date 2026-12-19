@@ -12114,6 +12114,16 @@ NetExpr* PEUnary::elaborate_expr(Design*des, NetScope*scope,
       NetExpr*ip = expr_->elaborate_expr(des, scope, sub_width, flags);
       if (ip == 0) return 0;
 
+      if (is_whole_unpacked_array_expr(ip)) {
+	    cerr << get_fileline() << ": error: an unpacked array cannot be "
+		    "used as an operand of this operator." << endl;
+	    cerr << get_fileline() << ":      : use an element, .size(), or a "
+		    "reduction method to get a scalar value." << endl;
+	    des->errors += 1;
+	    delete ip;
+	    return 0;
+      }
+
       ivl_assert(*expr_, expr_type_ != IVL_VT_NO_TYPE);
 
       NetExpr*tmp;

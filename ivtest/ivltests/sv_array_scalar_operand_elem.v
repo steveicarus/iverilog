@@ -45,6 +45,11 @@ module test;
     if (q.size()) x = 1;
     if (c.q.size()) x = 1;
 
+    `CHK(|q[0]);
+    `CHK(|c.q[0]);
+    `CHK(q.size());
+    `CHK(c.q.sum());
+
     if (!failed) $display("PASSED");
   end
 
