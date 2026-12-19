@@ -120,14 +120,14 @@ static void assoc_type_code(ivl_type_t type, char*buf, size_t len)
 
 /*
  * Store the key that %assoc/iter/v left on the vec4 stack (kwid bits)
- * into the index variable kvar (wid bits), extended by the sign of the
+ * into the index variable key (wid bits), extended by the sign of the
  * index type or truncated. If no key was found (flag 4 is 0), the stack
  * holds the variable's own value converted to the index type. That is
  * stored back unchanged, except from a variable wider than the index
  * type, which skips the store so that it stays unchanged (IEEE1800-2017
  * 7.9.6).
  */
-static void store_assoc_iter_key(ivl_signal_t kvar, ivl_type_t ktype,
+static void store_assoc_iter_key(ivl_expr_t key, ivl_type_t ktype,
 				 unsigned wid, unsigned kwid)
 {
       unsigned lab_none = 0, lab_out = 0;
@@ -139,7 +139,12 @@ static void store_assoc_iter_key(ivl_signal_t kvar, ivl_type_t ktype,
       if (wid != kwid)
 	    fprintf(vvp_out, "    %%pad/%c %u;\n",
 		    ivl_type_signed(ktype) ? 's' : 'u', wid);
-      fprintf(vvp_out, "    %%store/vec4 v%p_0, 0, %u;\n", kvar, wid);
+      if (ivl_expr_type(key) == IVL_EX_PROPERTY)
+	    fprintf(vvp_out, "    %%store/prop/v %d, %u;\n",
+		    ivl_expr_property_idx(key), wid);
+      else
+	    fprintf(vvp_out, "    %%store/vec4 v%p_0, 0, %u;\n",
+		    ivl_expr_signal(key), wid);
       if (wid > kwid) {
 	    fprintf(vvp_out, "    %%jmp T_%u.%u;\n", thread_count, lab_out);
 	    fprintf(vvp_out, "T_%u.%u ;\n", thread_count, lab_none);
@@ -228,25 +233,39 @@ int draw_assoc_method_vec4(ivl_expr_t expr)
 	   integral variable is converted to the index type, and the key
 	   is truncated to fit it; if the variable is narrower than the
 	   index type the result is -1 instead of 1 (IEEE1800-2017 7.9.8). */
-      assert(ivl_expr_type(key) == IVL_EX_SIGNAL);
-      ivl_signal_t kvar = ivl_expr_signal(key);
+      int is_prop = ivl_expr_type(key) == IVL_EX_PROPERTY;
+      if (is_prop) {
+	      /* Keep the same object on the stack through writeback. */
+	    draw_property_object_base(key);
+	    fprintf(vvp_out, "    %%prop/%s %d;\n", is_str ? "str" : "v",
+		    ivl_expr_property_idx(key));
+      } else {
+	    assert(ivl_expr_type(key) == IVL_EX_SIGNAL);
+	    fprintf(vvp_out, "    %%load/%s v%p_0;\n", is_str ? "str" : "vec4",
+		    ivl_expr_signal(key));
+      }
+
       int narrow = 0;
       if (is_str) {
-	    fprintf(vvp_out, "    %%load/str v%p_0;\n", kvar);
 	    fprintf(vvp_out, "    %%assoc/iter/str v%p_0, %d;\n", sig, op);
-	    fprintf(vvp_out, "    %%store/str v%p_0;\n", kvar);
+	    if (is_prop)
+		  fprintf(vvp_out, "    %%store/prop/str %d;\n",
+			  ivl_expr_property_idx(key));
+	    else
+		  fprintf(vvp_out, "    %%store/str v%p_0;\n", ivl_expr_signal(key));
       } else {
 	    ivl_type_t ktype = ivl_type_assoc_key(type);
-	    unsigned wid = ivl_signal_width(kvar);
+	    unsigned wid = ivl_expr_width(key);
 	    unsigned kwid = ktype ? ivl_type_packed_width(ktype) : wid;
-	    fprintf(vvp_out, "    %%load/vec4 v%p_0;\n", kvar);
 	    if (wid != kwid)
 		  fprintf(vvp_out, "    %%pad/%c %u;\n",
-			  ivl_signal_signed(kvar) ? 's' : 'u', kwid);
+			  ivl_expr_signed(key) ? 's' : 'u', kwid);
 	    fprintf(vvp_out, "    %%assoc/iter/v v%p_0, %d;\n", sig, op);
-	    store_assoc_iter_key(kvar, ktype, wid, kwid);
+	    store_assoc_iter_key(key, ktype, wid, kwid);
 	    narrow = wid < kwid;
       }
+      if (is_prop)
+	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
       fprintf(vvp_out, "    %%flag_get/vec4 4;\n");
       fprintf(vvp_out, "    %%pad/%c 32;\n", narrow ? 's' : 'u');
       return 1;
