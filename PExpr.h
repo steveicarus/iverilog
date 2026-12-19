@@ -1243,6 +1243,10 @@ class PECallFunction : public PExpr {
       unsigned test_width_method_(Design*des, NetScope*scope,
 				  const symbol_search_results&search_results,
 				  width_mode_t&mode);
+      unsigned test_width_string_method_(perm_string method_name);
+      NetExpr* elaborate_string_method_(Design*des, NetScope*scope,
+					NetExpr*sub_expr,
+					perm_string method_name) const;
 
       NetExpr*elaborate_base_(Design*des, NetScope*scope, NetScope*dscope,
 			      unsigned flags) const;
