@@ -1388,6 +1388,18 @@ vpiHandle vpi_handle_by_index(vpiHandle ref, PLI_INT32 idx)
       return ref->vpi_index(idx);
 }
 
+/*
+ * The name of an array word is the name of the array followed by the
+ * index in brackets, so only an array whose name prefixes the wanted
+ * name followed by a '[' can hold a word with that name.
+ */
+static bool is_word_of(const char *name, const char *array_name)
+{
+      if (array_name == 0) return true;
+      size_t len = strlen(array_name);
+      return strncmp(name, array_name, len) == 0 && name[len] == '[';
+}
+
 static vpiHandle find_name(const char *name, vpiHandle handle)
 {
       vpiHandle rtn = 0;
@@ -1407,8 +1419,9 @@ static vpiHandle find_name(const char *name, vpiHandle handle)
 	    if (nm && !strcmp(name, nm)) {
 		  rtn = ref->intern[i];
 		  break;
-	    } else if (vpi_get(vpiType, ref->intern[i]) == vpiMemory ||
-	               vpi_get(vpiType, ref->intern[i]) == vpiNetArray) {
+	    } else if ((vpi_get(vpiType, ref->intern[i]) == vpiMemory ||
+	                vpi_get(vpiType, ref->intern[i]) == vpiNetArray) &&
+	               is_word_of(name, nm)) {
 		  /* We need to iterate on the words */
 		  vpiHandle word_i, word_h;
 		  word_i = vpi_iterate(vpiMemoryWord, ref->intern[i]);
