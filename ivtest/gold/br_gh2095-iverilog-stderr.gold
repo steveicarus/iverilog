@@ -9,5 +9,5 @@ ivltests/br_gh2095.v:16: sorry: String variable `s` is not supported in a contin
 ivltests/br_gh2095.v:17: sorry: String variable `s` is not supported in a continuous assignment or other net expression.
 ivltests/br_gh2095.v:18: sorry: String variable `s` is not supported in a continuous assignment or other net expression.
 ivltests/br_gh2095.v:18: error: Unable to synthesize port 0 of call to f.
-ivltests/br_gh2095.v:20: sorry: String variable `s` is not supported in a continuous assignment or other net expression.
+ivltests/br_gh2095.v:20: sorry: Continuous assignment to string variable `k9` is not supported.
 12 error(s) during elaboration.

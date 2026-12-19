@@ -1,0 +1,7 @@
+ivltests/br_gh2101.v:8: sorry: Continuous assignment to string variable `k1` is not supported.
+ivltests/br_gh2101.v:9: sorry: Continuous assignment to string variable `k2` is not supported.
+ivltests/br_gh2101.v:10: sorry: Continuous assignment to string variable `k3` is not supported.
+ivltests/br_gh2101.v:11: sorry: Continuous assignment to string variable `k4` is not supported.
+ivltests/br_gh2101.v:12: sorry: Continuous assignment to string variable `k5` is not supported.
+ivltests/br_gh2101.v:13: sorry: Continuous assignment to string variable `sa` is not supported.
+6 error(s) during elaboration.
