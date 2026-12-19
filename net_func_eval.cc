@@ -1009,6 +1009,9 @@ NetExpr* NetESelect::evaluate_function(const LineInfo&loc,
       ivl_assert(loc, sub_exp);
 
       verinum sub = sub_const->value();
+	// A select from a string is a character select: index 0 is the
+	// leftmost character, and an index out of range gives 8'h00.
+      bool char_sel = base_ && expr_->expr_type() == IVL_VT_STRING;
       delete sub_exp;
 
       verinum::V pad = expr_type() == IVL_VT_BOOL ? verinum::V0 : verinum::Vx;
@@ -1025,6 +1028,12 @@ NetExpr* NetESelect::evaluate_function(const LineInfo&loc,
 	    bool valid = base_const->value().try_long(base);
 	    delete base_val;
 	    if (!valid) return new NetEConst(res);
+	    if (char_sel) {
+		  long nchar = sub.len() / 8;
+		  if (base < 0 || base >= nchar)
+			return new NetEConst(verinum(verinum::V0, expr_width()));
+		  base = (nchar - 1 - base) * 8;
+	    }
       } else {
 	    sub.has_sign(has_sign());
 	    sub = pad_to_width(sub, expr_width());

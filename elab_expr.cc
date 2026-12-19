@@ -8432,14 +8432,17 @@ unsigned PEIdent::test_width(Design*des, NetScope*scope, width_mode_t&mode)
       // unpacked array parameter or of a packed array of a typedef: its
       // stored value is the whole (flattened) array, but an element select
       // has the width and signedness of a single element, which are computed
-      // from the resolved element type below.
+      // from the resolved element type below. A bit select of a string
+      // parameter is the same: it selects a character (a byte).
       if (sr.par_val != 0) {
 	    bool unpacked_elem_sel = use_sel != index_component_t::SEL_NONE
 		  && dynamic_cast<const netsarray_t*>(sr.type)
 		  && !dynamic_cast<const netparray_t*>(sr.type);
 	    bool packed_elem_sel = use_sel == index_component_t::SEL_BIT
 		  && dynamic_cast<const netparray_t*>(sr.type);
-	    if (!unpacked_elem_sel && !packed_elem_sel)
+	    bool string_char_sel = use_sel == index_component_t::SEL_BIT
+		  && sr.par_val->expr_type() == IVL_VT_STRING;
+	    if (!unpacked_elem_sel && !packed_elem_sel && !string_char_sel)
 		  return test_width_parameter_(sr.par_val, mode);
       }
 
@@ -9945,6 +9948,33 @@ NetExpr* PEIdent::elaborate_expr_param_bit_(Design*des, NetScope*scope,
 	    cerr << " value." << endl;
 	    des->errors += 1;
 	    return 0;
+      }
+
+	// A bit select of a string parameter selects a character, as for a
+	// string variable: index 0 is the leftmost character, and an index
+	// out of range gives 8'h00.
+      if (par_ex->expr_type() == IVL_VT_STRING) {
+	    const verinum&par_v = par_ex->value();
+	    if (const NetEConst*sel_c = dynamic_cast<NetEConst*>(sel)) {
+		  long nchar = par_v.len() / 8;
+		  long idx = sel_c->value().is_defined() ?
+			sel_c->value().as_long() : -1;
+		  verinum ch (verinum::V0, 8);
+		  if (idx >= 0 && idx < nchar) {
+			unsigned base = (nchar - 1 - idx) * 8;
+			for (unsigned bit = 0 ; bit < 8 ; bit += 1)
+			      ch.set(bit, par_v[base + bit]);
+		  }
+		  delete sel;
+		  NetEConst*res = new NetEConst(ch);
+		  res->set_line(*this);
+		  return res;
+	    }
+	    NetECString*ptmp = new NetECString(par_v.as_string(true));
+	    ptmp->set_line(found_in->get_parameter_line_info(name));
+	    NetESelect*res = new NetESelect(ptmp, sel, 8);
+	    res->set_line(*this);
+	    return res;
       }
 
 	// An index select of an array parameter selects a whole element, not
