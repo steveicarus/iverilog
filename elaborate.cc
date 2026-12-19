@@ -8991,6 +8991,15 @@ static void timing_check_alias(Design*des, NetScope*scope, const LineInfo&loc,
             return;
       }
 
+      // A selected source needs a scalar driver. Looking up its name
+      // alone would alias the delayed terminal to the entire vector.
+      if (allow_bit && source_name.size() == 1 && !source_name.front().index.empty()) {
+            NetNet*source = timing_check_source(des, scope, source_name, loc, kind,
+                                                role, allow_bit);
+            if (source) timing_check_copy(des, scope, source, &delayed_name, loc, kind);
+            return;
+      }
+
       NetNet*sig = des->find_signal(scope, source_name);
       if (sig == nullptr) {
             cerr << loc.get_fileline() << ": error: Cannot find: "

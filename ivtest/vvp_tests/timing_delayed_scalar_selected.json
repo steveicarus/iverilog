@@ -1,0 +1,5 @@
+{
+    "type"          : "normal",
+    "source"        : "timing_delayed_scalar_selected.v",
+    "iverilog-args" : [ "-gno-specify", "-s", "tb" ]
+}

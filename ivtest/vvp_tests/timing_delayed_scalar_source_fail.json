@@ -1,0 +1,6 @@
+{
+    "type"          : "CE",
+    "source"        : "timing_delayed_scalar_source_fail.v",
+    "gold"          : "timing_delayed_scalar_source_fail",
+    "iverilog-args" : [ "-gno-specify", "-s", "tb" ]
+}
