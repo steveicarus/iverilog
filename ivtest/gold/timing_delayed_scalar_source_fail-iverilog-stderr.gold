@@ -1,0 +1,2 @@
+ivltests/timing_delayed_scalar_source_fail.v:8: error: $setuphold delayed terminal dd used for different source signals.
+1 error(s) during elaboration.
