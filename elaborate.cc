@@ -133,6 +133,16 @@ void PGAssign::elaborate(Design*des, NetScope*scope) const
 	    return;
       }
 
+	// The net functors cannot carry string values, so a string
+	// variable (or array of strings) cannot be driven here.
+      if (lval->data_type() == IVL_VT_STRING) {
+	    cerr << get_fileline() << ": sorry: Continuous assignment to"
+	         << " string variable `" << lval->name() << "` is not"
+	         << " supported." << endl;
+	    des->errors += 1;
+	    return;
+      }
+
 	// If this turns out to be an assignment to an unpacked array,
 	// then handle that special case elsewhere.
       if (lval->unpacked_dimensions() > 0) {
