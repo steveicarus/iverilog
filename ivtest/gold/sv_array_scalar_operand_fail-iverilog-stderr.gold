@@ -18,4 +18,18 @@ ivltests/sv_array_scalar_operand_fail.v:27: error: a whole unpacked array cannot
 ivltests/sv_array_scalar_operand_fail.v:27:      : use .size() or a reduction method to get a scalar value.
 ivltests/sv_array_scalar_operand_fail.v:28: error: An array index cannot be an unpacked array.
 ivltests/sv_array_scalar_operand_fail.v:28:      : use an element of the array as the index.
-10 error(s) during elaboration.
+ivltests/sv_array_scalar_operand_fail.v:30: error: an unpacked array cannot be used as an operand of this operator.
+ivltests/sv_array_scalar_operand_fail.v:30:      : use an element, .size(), or a reduction method to get a scalar value.
+ivltests/sv_array_scalar_operand_fail.v:30: error: Unable to elaborate condition expression.
+ivltests/sv_array_scalar_operand_fail.v:31: error: an unpacked array cannot be used as an operand of this operator.
+ivltests/sv_array_scalar_operand_fail.v:31:      : use an element, .size(), or a reduction method to get a scalar value.
+ivltests/sv_array_scalar_operand_fail.v:31: error: Unable to elaborate condition expression.
+ivltests/sv_array_scalar_operand_fail.v:32: error: an unpacked array cannot be used as an operand of this operator.
+ivltests/sv_array_scalar_operand_fail.v:32:      : use an element, .size(), or a reduction method to get a scalar value.
+ivltests/sv_array_scalar_operand_fail.v:33: error: an unpacked array cannot be used as an operand of this operator.
+ivltests/sv_array_scalar_operand_fail.v:33:      : use an element, .size(), or a reduction method to get a scalar value.
+ivltests/sv_array_scalar_operand_fail.v:33: error: Unable to elaborate this case expression.
+ivltests/sv_array_scalar_operand_fail.v:36: error: an unpacked array cannot be used as an operand of this operator.
+ivltests/sv_array_scalar_operand_fail.v:36:      : use an element, .size(), or a reduction method to get a scalar value.
+ivltests/sv_array_scalar_operand_fail.v:36: error: Unable to elaborate condition expression.
+18 error(s) during elaboration.
