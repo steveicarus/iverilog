@@ -1,0 +1,12 @@
+Compiling vpi/vpi_string_var.c...
+Making vpi_string_var.vpi from  vpi_string_var.o...
+type is vpiStringVar
+vpiName      s
+vpiFullName  test.s
+vpiSize      5
+vpiSigned    0
+vpiAutomatic 0
+vpiScope     test
+vpiModule    test
+value        hello
+at 2 s=delayed
