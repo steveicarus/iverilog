@@ -211,6 +211,8 @@ br_gh1983			vvp_tests/br_gh1983.json
 br_gh1983b			vvp_tests/br_gh1983b.json
 br_gh1993			vvp_tests/br_gh1993.json
 br_gh2086			vvp_tests/br_gh2086.json
+br_gh2095			vvp_tests/br_gh2095.json
+br_gh2095b			vvp_tests/br_gh2095b.json
 ca_func2			vvp_tests/ca_func2.json
 ca_time_real			vvp_tests/ca_time_real.json
 case1				vvp_tests/case1.json
