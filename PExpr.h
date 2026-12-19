@@ -650,11 +650,16 @@ class PEIdent : public PExpr {
 				    ivl_type_t par_type,
 				    unsigned expr_wid,
                                     unsigned flags) const;
+      NetExpr*elaborate_expr_param_member_(Design*des,
+					   NetScope*scope,
+					   const symbol_search_results&sr,
+					   bool need_const) const;
       NetExpr*elaborate_expr_param_bit_(Design*des,
 					NetScope*scope,
 					const NetExpr*par,
 					const NetScope*found_in,
 					ivl_type_t par_type,
+					const name_component_t&name_tail,
                                         bool need_const) const;
       NetExpr*elaborate_expr_param_part_(Design*des,
 					 NetScope*scope,
@@ -681,8 +686,8 @@ class PEIdent : public PExpr {
 					   const NetEConst*par_ex,
 					   const NetScope*found_in,
 					   const netsarray_t*par_arr,
-					   bool need_const,
-					   perm_string name) const;
+					   const name_component_t&name_tail,
+					   bool need_const) const;
       NetExpr*elaborate_expr_net(Design*des,
 				 NetScope*scope,
 				 NetNet*net,
