@@ -2872,6 +2872,76 @@ unsigned PECallFunction::test_width_reduction_(Design*des, NetScope*scope,
       return expr_width_;
 }
 
+/*
+ * Set the type and width of a call of a built-in string method and
+ * return the width, or return 0 if method_name is not a string method.
+ */
+unsigned PECallFunction::test_width_string_method_(perm_string method_name)
+{
+	// These string methods return an int.
+      if ((method_name == "len") ||
+	  (method_name == "compare") ||
+	  (method_name == "icompare")) {
+	    expr_type_  = IVL_VT_BOOL;
+	    min_width_  = expr_width_ = 32;
+	    signed_flag_= true;
+	    return expr_width_;
+      }
+
+	// These string methods return a void.
+	// They also cannot be used on a parameter.
+      if ((method_name == "putc") ||
+	  (method_name == "itoa") ||
+	  (method_name == "hextoa") ||
+	  (method_name == "octtoa") ||
+	  (method_name == "bintoa") ||
+	  (method_name == "realtoa")) {
+	    expr_type_  = IVL_VT_VOID;
+	    min_width_  = expr_width_ = 1;
+	    signed_flag_= false;
+	    return expr_width_;
+      }
+
+	// This string method returns a byte.
+      if (method_name == "getc") {
+	    expr_type_  = IVL_VT_BOOL;
+	    min_width_  = expr_width_ = 8;
+	    signed_flag_= true;
+	    return expr_width_;
+      }
+
+	// These string methods return a string.
+      if ((method_name == "toupper") ||
+	  (method_name == "tolower") ||
+	  (method_name == "substr")) {
+	    expr_type_  = IVL_VT_STRING;
+	    min_width_  = expr_width_ = 1;
+	    signed_flag_= false;
+	    return expr_width_;
+      }
+
+	// These string methods return an integer.
+      if ((method_name == "atoi") ||
+	  (method_name == "atohex") ||
+	  (method_name == "atooct") ||
+	  (method_name == "atobin")) {
+	    expr_type_  = IVL_VT_LOGIC;
+	    min_width_  = expr_width_ = integer_width;
+	    signed_flag_= true;
+	    return expr_width_;
+      }
+
+	// This string methods return a real.
+      if (method_name == "atoreal") {
+	    expr_type_   = IVL_VT_REAL;
+	    min_width_   = expr_width_  = 1;
+	    signed_flag_ = true;
+	    return expr_width_;
+      }
+
+      return 0;
+}
+
 unsigned PECallFunction::test_width_method_(Design*des, NetScope*scope,
 					    const symbol_search_results&search_results,
 					    width_mode_t&)
@@ -2921,6 +2991,12 @@ unsigned PECallFunction::test_width_method_(Design*des, NetScope*scope,
 			    is_array_reduction_method(search_results.path_tail.back().name) &&
 			    method_supports_integral(array->element_type()))
 			      return test_width_reduction_(des, scope, array->element_type());
+
+			if (prop && prop->base_type() == IVL_VT_STRING) {
+			      if (unsigned wid = test_width_string_method_(
+					search_results.path_tail.back().name))
+				    return wid;
+			}
 
 			const netclass_t*prop_cls =
 			      dynamic_cast<const netclass_t*>(prop);
@@ -3001,67 +3077,8 @@ unsigned PECallFunction::test_width_method_(Design*des, NetScope*scope,
 	// Set the return value for a parameter or variable string method.
       if ((search_results.par_val && (search_results.par_val->expr_type() == IVL_VT_STRING)) ||
           (search_results.net     && (search_results.net->data_type()     == IVL_VT_STRING))) {
-
-	      // These string methods return an int.
-	    if ((method_name == "len") ||
-	        (method_name == "compare") ||
-	        (method_name == "icompare")) {
-		  expr_type_  = IVL_VT_BOOL;
-		  min_width_  = expr_width_ = 32;
-		  signed_flag_= true;
-		  return expr_width_;
-	    }
-
-	      // These string methods return a void.
-	      // They also cannot be used on a parameter.
-	    if ((method_name == "putc") ||
-	        (method_name == "itoa") ||
-	        (method_name == "hextoa") ||
-	        (method_name == "octtoa") ||
-	        (method_name == "bintoa") ||
-	        (method_name == "realtoa")) {
-		  expr_type_  = IVL_VT_VOID;
-		  min_width_  = expr_width_ = 1;
-		  signed_flag_= false;
-		  return expr_width_;
-	    }
-
-	      // This string method returns a byte.
-	    if (method_name == "getc") {
-		  expr_type_  = IVL_VT_BOOL;
-		  min_width_  = expr_width_ = 8;
-		  signed_flag_= true;
-		  return expr_width_;
-	    }
-
-	      // These string methods return a string.
-	    if ((method_name == "toupper") ||
-	        (method_name == "tolower") ||
-	        (method_name == "substr")) {
-		  expr_type_  = IVL_VT_STRING;
-		  min_width_  = expr_width_ = 1;
-		  signed_flag_= false;
-		  return expr_width_;
-	    }
-
-	      // These string methods return an integer.
-	    if ((method_name == "atoi") ||
-	        (method_name == "atohex") ||
-	        (method_name == "atooct") ||
-	        (method_name == "atobin")) {
-		  expr_type_  = IVL_VT_LOGIC;
-		  min_width_  = expr_width_ = integer_width;
-		  signed_flag_= true;
-		  return expr_width_;
-	    }
-
-	      // This string methods return a real.
-	    if (method_name == "atoreal") {
-		  expr_type_   = IVL_VT_REAL;
-		  min_width_   = expr_width_  = 1;
-                  signed_flag_ = true;
-		  return expr_width_;
-	    }
+	    if (unsigned wid = test_width_string_method_(method_name))
+		  return wid;
       }
 
       // Dynamic array variable without a select expression. The method
@@ -5962,6 +5979,26 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
 			      }
 			}
 
+			// c.p.m() where p is a string property: call the built-in
+			// string method on the property value.
+			if (ptype && ptype->base_type() == IVL_VT_STRING) {
+			      NetExpr*prop;
+			      if (cls->get_prop_qual(pidx).test_static()) {
+				    perm_string pname = lex_strings.make(cls->get_prop_name(pidx));
+				    NetNet*static_net = cls->find_static_property(pname);
+				    ivl_assert(*this, static_net);
+				    NetESignal*sig = new NetESignal(static_net);
+				    sig->set_line(*this);
+				    prop = sig;
+			      } else {
+				    NetEProperty*eprop = new NetEProperty(search_results.net, pidx, nullptr);
+				    eprop->set_line(*this);
+				    prop = eprop;
+			      }
+			      return elaborate_string_method_(des, scope, prop,
+							      search_results.path_tail.back().name);
+			}
+
 			// c.p.m() where p is a class-typed property: call m in the
 			// property's class, using the property access as "this".
 			if (const netclass_t*prop_cls = dynamic_cast<const netclass_t*>(ptype)) {
@@ -6181,188 +6218,195 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
       }
 
       // String methods.
-      if (sub_expr->expr_type()==IVL_VT_STRING) {
+      if (sub_expr->expr_type()==IVL_VT_STRING)
+	    return elaborate_string_method_(des, scope, sub_expr,
+					    search_results.path_tail.back().name);
 
-	    // Get the method name that we are looking for.
-	    perm_string method_name = search_results.path_tail.back().name;
+      return 0;
+}
 
-	    if (method_name == "len") {
-		  check_number_of_args(des, method_name, *this, 0, parms_.size());
-		  NetESFunc*sys_expr = new NetESFunc("$ivl_string_method$len",
-						     &netvector_t::atom2s32, 1);
-		  sys_expr->set_line(*this);
-		  sys_expr->parm(0, sub_expr);
-		  return sys_expr;
-	    }
+/*
+ * Elaborate a call of a built-in string method on the string
+ * expression sub_expr.
+ */
+NetExpr* PECallFunction::elaborate_string_method_(Design*des, NetScope*scope,
+						  NetExpr*sub_expr,
+						  perm_string method_name) const
+{
+      if (method_name == "len") {
+	    check_number_of_args(des, method_name, *this, 0, parms_.size());
+	    NetESFunc*sys_expr = new NetESFunc("$ivl_string_method$len",
+					       &netvector_t::atom2s32, 1);
+	    sys_expr->set_line(*this);
+	    sys_expr->parm(0, sub_expr);
+	    return sys_expr;
+      }
 
-	    if (method_name == "putc") {
-		  check_number_of_args(des, method_name, *this, 2, parms_.size());
-		  cerr << get_fileline() << ": sorry: String method 'putc()' "
-		          "is not currently supported." << endl;
-		  return nullptr;
-	    }
+      if (method_name == "putc") {
+	    check_number_of_args(des, method_name, *this, 2, parms_.size());
+	    cerr << get_fileline() << ": sorry: String method 'putc()' "
+		    "is not currently supported." << endl;
+	    return nullptr;
+      }
 
-	    if (method_name == "getc") {
-		  check_number_of_args(des, method_name, *this, 1, parms_.size());
+      if (method_name == "getc") {
+	    check_number_of_args(des, method_name, *this, 1, parms_.size());
 
-		  NetESFunc*sys_expr = new NetESFunc("$ivl_string_method$getc",
-		                                     &netvector_t::atom2s8,
-						     parms_.size() > 0 ? 2 : 1);
-		  sys_expr->set_line(*this);
-		  sys_expr->parm(0, sub_expr);
-		  if (parms_.size() > 0) {
-			static const std::vector<perm_string> parm_names = {
-			      perm_string::literal("i"),
-			};
-			auto args = map_named_args(des, parm_names, parms_);
-			auto expr = elaborate_rval_expr(des, scope, &netvector_t::atom4s32,
-			                                args[0], false);
-			if (! arg_is_int(expr) ) {
-			      cerr << get_fileline() << ": error: string method '"
-			           << method_name << "()' argument (" << *parms_[0].parm
-			           << ") cannot be converted to an int." << endl;
-			      des->errors += 1;
-			}
-			sys_expr->parm(1, expr);
-		  }
-		  return sys_expr;
-	    }
-
-	    if (method_name == "toupper") {
-		  check_number_of_args(des, method_name, *this, 0, parms_.size());
-		  NetESFunc*sys_expr = new NetESFunc("$ivl_string_method$toupper",
-						     &netstring_t::type_string, 1);
-		  sys_expr->set_line(*this);
-		  sys_expr->parm(0, sub_expr);
-		  return sys_expr;
-	    }
-
-	    if (method_name == "tolower") {
-		  check_number_of_args(des, method_name, *this, 0, parms_.size());
-		  NetESFunc*sys_expr = new NetESFunc("$ivl_string_method$tolower",
-						     &netstring_t::type_string, 1);
-		  sys_expr->set_line(*this);
-		  sys_expr->parm(0, sub_expr);
-		  return sys_expr;
-	    }
-
-	    if ((method_name == "compare") ||
-	        (method_name == "icompare")) {
-		  check_number_of_args(des, method_name, *this, 1, parms_.size());
-		  const char* name = (method_name ==
-		                      "compare") ? "$ivl_string_method$compare" :
-		                                   "$ivl_string_method$icompare";
-		  NetESFunc*sys_expr = new NetESFunc(name, &netvector_t::atom2s32,
-						     parms_.size() > 0 ? 2 : 1);
-		  sys_expr->set_line(*this);
-		  sys_expr->parm(0, sub_expr);
-		  if (parms_.size() > 0) {
-			static const std::vector<perm_string> parm_names = {
-			      perm_string::literal("s"),
-			};
-			auto args = map_named_args(des, parm_names, parms_);
-			auto expr = elaborate_rval_expr(des, scope,
-			                                &netstring_t::type_string,
-			                                args[0], false);
-			if (! arg_is_string(expr)) {
-			      cerr << get_fileline() << ": error: string method '"
-			           << method_name << "()' argument (" << *parms_[0].parm
-			           << ") cannot be converted to a string." << endl;
-			      des->errors += 1;
-			}
-			sys_expr->parm(1, expr);
-		  }
-		  return sys_expr;
-	    }
-
-	    if (method_name == "substr") {
-		  check_number_of_args(des, method_name, *this, 2, parms_.size());
-
+	    NetESFunc*sys_expr = new NetESFunc("$ivl_string_method$getc",
+					       &netvector_t::atom2s8,
+					       parms_.size() > 0 ? 2 : 1);
+	    sys_expr->set_line(*this);
+	    sys_expr->parm(0, sub_expr);
+	    if (parms_.size() > 0) {
 		  static const std::vector<perm_string> parm_names = {
 			perm_string::literal("i"),
-			perm_string::literal("j")
 		  };
 		  auto args = map_named_args(des, parm_names, parms_);
+		  auto expr = elaborate_rval_expr(des, scope, &netvector_t::atom4s32,
+						  args[0], false);
+		  if (! arg_is_int(expr) ) {
+			cerr << get_fileline() << ": error: string method '"
+			     << method_name << "()' argument (" << *parms_[0].parm
+			     << ") cannot be converted to an int." << endl;
+			des->errors += 1;
+		  }
+		  sys_expr->parm(1, expr);
+	    }
+	    return sys_expr;
+      }
 
-		  NetESFunc*sys_expr = new NetESFunc("$ivl_string_method$substr",
-						     &netstring_t::type_string, 3);
-		  sys_expr->set_line(*this);
-		  sys_expr->parm(0, sub_expr);
+      if (method_name == "toupper") {
+	    check_number_of_args(des, method_name, *this, 0, parms_.size());
+	    NetESFunc*sys_expr = new NetESFunc("$ivl_string_method$toupper",
+					       &netstring_t::type_string, 1);
+	    sys_expr->set_line(*this);
+	    sys_expr->parm(0, sub_expr);
+	    return sys_expr;
+      }
 
-		  for (int i = 0; i < 2; i++) {
-			if (!args[i]) {
-			      NetEConst*expr = make_const_0(32);
-			      expr->set_line(*this);
-			      sys_expr->parm(i + 1, expr);
-			      continue;
-			}
+      if (method_name == "tolower") {
+	    check_number_of_args(des, method_name, *this, 0, parms_.size());
+	    NetESFunc*sys_expr = new NetESFunc("$ivl_string_method$tolower",
+					       &netstring_t::type_string, 1);
+	    sys_expr->set_line(*this);
+	    sys_expr->parm(0, sub_expr);
+	    return sys_expr;
+      }
 
-			auto expr = elaborate_rval_expr(des, scope,
-						        &netvector_t::atom4s32,
-						        args[i], false);
+      if ((method_name == "compare") ||
+	  (method_name == "icompare")) {
+	    check_number_of_args(des, method_name, *this, 1, parms_.size());
+	    const char* name = (method_name ==
+				"compare") ? "$ivl_string_method$compare" :
+					     "$ivl_string_method$icompare";
+	    NetESFunc*sys_expr = new NetESFunc(name, &netvector_t::atom2s32,
+					       parms_.size() > 0 ? 2 : 1);
+	    sys_expr->set_line(*this);
+	    sys_expr->parm(0, sub_expr);
+	    if (parms_.size() > 0) {
+		  static const std::vector<perm_string> parm_names = {
+			perm_string::literal("s"),
+		  };
+		  auto args = map_named_args(des, parm_names, parms_);
+		  auto expr = elaborate_rval_expr(des, scope,
+						  &netstring_t::type_string,
+						  args[0], false);
+		  if (! arg_is_string(expr)) {
+			cerr << get_fileline() << ": error: string method '"
+			     << method_name << "()' argument (" << *parms_[0].parm
+			     << ") cannot be converted to a string." << endl;
+			des->errors += 1;
+		  }
+		  sys_expr->parm(1, expr);
+	    }
+	    return sys_expr;
+      }
+
+      if (method_name == "substr") {
+	    check_number_of_args(des, method_name, *this, 2, parms_.size());
+
+	    static const std::vector<perm_string> parm_names = {
+		  perm_string::literal("i"),
+		  perm_string::literal("j")
+	    };
+	    auto args = map_named_args(des, parm_names, parms_);
+
+	    NetESFunc*sys_expr = new NetESFunc("$ivl_string_method$substr",
+					       &netstring_t::type_string, 3);
+	    sys_expr->set_line(*this);
+	    sys_expr->parm(0, sub_expr);
+
+	    for (int i = 0; i < 2; i++) {
+		  if (!args[i]) {
+			NetEConst*expr = make_const_0(32);
+			expr->set_line(*this);
 			sys_expr->parm(i + 1, expr);
+			continue;
 		  }
 
-		  return sys_expr;
+		  auto expr = elaborate_rval_expr(des, scope,
+						  &netvector_t::atom4s32,
+						  args[i], false);
+		  sys_expr->parm(i + 1, expr);
 	    }
 
-	    if (method_name == "atoi") {
-		  check_number_of_args(des, method_name, *this, 0, parms_.size());
-		  NetESFunc*sys_expr = new NetESFunc("$ivl_string_method$atoi",
-						     netvector_t::integer_type(), 1);
-		  sys_expr->parm(0, sub_expr);
-		  return sys_expr;
-	    }
+	    return sys_expr;
+      }
 
-	    if (method_name == "atohex") {
-		  check_number_of_args(des, method_name, *this, 0, parms_.size());
-		  NetESFunc*sys_expr = new NetESFunc("$ivl_string_method$atohex",
-						     netvector_t::integer_type(), 1);
-		  sys_expr->parm(0, sub_expr);
-		  return sys_expr;
-	    }
+      if (method_name == "atoi") {
+	    check_number_of_args(des, method_name, *this, 0, parms_.size());
+	    NetESFunc*sys_expr = new NetESFunc("$ivl_string_method$atoi",
+					       netvector_t::integer_type(), 1);
+	    sys_expr->parm(0, sub_expr);
+	    return sys_expr;
+      }
 
-	    if (method_name == "atooct") {
-		  check_number_of_args(des, method_name, *this, 0, parms_.size());
-		  NetESFunc*sys_expr = new NetESFunc("$ivl_string_method$atooct",
-						     netvector_t::integer_type(), 1);
-		  sys_expr->parm(0, sub_expr);
-		  return sys_expr;
-	    }
+      if (method_name == "atohex") {
+	    check_number_of_args(des, method_name, *this, 0, parms_.size());
+	    NetESFunc*sys_expr = new NetESFunc("$ivl_string_method$atohex",
+					       netvector_t::integer_type(), 1);
+	    sys_expr->parm(0, sub_expr);
+	    return sys_expr;
+      }
 
-	    if (method_name == "atobin") {
-		  check_number_of_args(des, method_name, *this, 0, parms_.size());
-		  NetESFunc*sys_expr = new NetESFunc("$ivl_string_method$atobin",
-						     netvector_t::integer_type(), 1);
-		  sys_expr->parm(0, sub_expr);
-		  return sys_expr;
-	    }
+      if (method_name == "atooct") {
+	    check_number_of_args(des, method_name, *this, 0, parms_.size());
+	    NetESFunc*sys_expr = new NetESFunc("$ivl_string_method$atooct",
+					       netvector_t::integer_type(), 1);
+	    sys_expr->parm(0, sub_expr);
+	    return sys_expr;
+      }
 
-	    if (method_name == "atoreal") {
-		  check_number_of_args(des, method_name, *this, 0, parms_.size());
-		  NetESFunc*sys_expr = new NetESFunc("$ivl_string_method$atoreal",
-						     &netreal_t::type_real, 1);
-		  sys_expr->parm(0, sub_expr);
-		  return sys_expr;
-	    }
+      if (method_name == "atobin") {
+	    check_number_of_args(des, method_name, *this, 0, parms_.size());
+	    NetESFunc*sys_expr = new NetESFunc("$ivl_string_method$atobin",
+					       netvector_t::integer_type(), 1);
+	    sys_expr->parm(0, sub_expr);
+	    return sys_expr;
+      }
 
-	    if ((method_name == "itoa")   ||
-	        (method_name == "hextoa") ||
-	        (method_name == "octtoa") ||
-	        (method_name == "bintoa") ||
-	        (method_name == "realtoa")) {
-		  check_number_of_args(des, method_name, *this, 1, parms_.size());
-		  cerr << get_fileline() << ": sorry: String method '"
-		       << method_name << "()' is not currently supported." << endl;
-		  return 0;
-	    }
+      if (method_name == "atoreal") {
+	    check_number_of_args(des, method_name, *this, 0, parms_.size());
+	    NetESFunc*sys_expr = new NetESFunc("$ivl_string_method$atoreal",
+					       &netreal_t::type_real, 1);
+	    sys_expr->parm(0, sub_expr);
+	    return sys_expr;
+      }
 
-	    cerr << get_fileline() << ": error: Unknown string method '"
-	         << method_name << "()'." << endl;
-	    des->errors += 1;
+      if ((method_name == "itoa")   ||
+	  (method_name == "hextoa") ||
+	  (method_name == "octtoa") ||
+	  (method_name == "bintoa") ||
+	  (method_name == "realtoa")) {
+	    check_number_of_args(des, method_name, *this, 1, parms_.size());
+	    cerr << get_fileline() << ": sorry: String method '"
+		 << method_name << "()' is not currently supported." << endl;
 	    return 0;
       }
 
+      cerr << get_fileline() << ": error: Unknown string method '"
+	   << method_name << "()'." << endl;
+      des->errors += 1;
       return 0;
 }
 
