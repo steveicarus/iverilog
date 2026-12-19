@@ -1444,6 +1444,17 @@ NetNet* NetETernary::synthesize(Design *des, NetScope*scope, NetExpr*root)
  */
 NetNet* NetESignal::synthesize(Design*des, NetScope*scope, NetExpr*root)
 {
+	// The net functors and structural system functions do not
+	// handle string values, so a string variable cannot be read
+	// here.
+      if (net_->data_type() == IVL_VT_STRING) {
+	    cerr << get_fileline() << ": sorry: String variable `"
+	         << net_->name() << "` is not supported in a continuous"
+	         << " assignment or other net expression." << endl;
+	    des->errors += 1;
+	    return 0;
+      }
+
 	// If this is a synthesis with a specific value for the
 	// signal, then replace it (here) with a constant value.
       if (net_->scope()==scope && net_->name()==scope->genvar_tmp) {

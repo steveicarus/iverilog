@@ -6730,7 +6730,16 @@ NetProc* PEventStatement::elaborate_st(Design*des, NetScope*scope,
 		  continue;
 	    }
 
-	    NetNet*expr = tmp->synthesize(des, scope, tmp);
+	      // A string variable can be waited on directly. Synthesis
+	      // does not accept strings, since the net functors cannot
+	      // process them.
+	    NetNet*expr = 0;
+	    NetESignal*str_sig = dynamic_cast<NetESignal*>(tmp);
+	    if (str_sig && str_sig->expr_type() == IVL_VT_STRING
+		&& str_sig->word_index() == 0)
+		  expr = str_sig->sig();
+	    else
+		  expr = tmp->synthesize(des, scope, tmp);
 	    if (expr == 0) {
 		  expr_[idx]->dump(cerr);
 		  cerr << endl;

@@ -1,0 +1,13 @@
+ivltests/br_gh2095.v:12: sorry: String variable `s` is not supported in a continuous assignment or other net expression.
+ivltests/br_gh2095.v:12: error: Unable to elaborate argument 0 of call to $ivl_string_method$len.
+ivltests/br_gh2095.v:13: sorry: String variable `s` is not supported in a continuous assignment or other net expression.
+ivltests/br_gh2095.v:13: error: Unable to elaborate argument 0 of call to $size.
+ivltests/br_gh2095.v:14: sorry: String variable `s` is not supported in a continuous assignment or other net expression.
+ivltests/br_gh2095.v:15: sorry: String variable `s` is not supported in a continuous assignment or other net expression.
+ivltests/br_gh2095.v:15: sorry: String variable `s2` is not supported in a continuous assignment or other net expression.
+ivltests/br_gh2095.v:16: sorry: String variable `s` is not supported in a continuous assignment or other net expression.
+ivltests/br_gh2095.v:17: sorry: String variable `s` is not supported in a continuous assignment or other net expression.
+ivltests/br_gh2095.v:18: sorry: String variable `s` is not supported in a continuous assignment or other net expression.
+ivltests/br_gh2095.v:18: error: Unable to synthesize port 0 of call to f.
+ivltests/br_gh2095.v:20: sorry: String variable `s` is not supported in a continuous assignment or other net expression.
+12 error(s) during elaboration.
