@@ -422,10 +422,10 @@ static bool named_scalar(ivl_signal_t sig)
              ivl_signal_data_type(sig) == IVL_VT_LOGIC;
 }
 
-/* With specify disabled a delayed terminal can share an input's nexus.
- * Expressions and hierarchical references can still read the terminal by
- * name, so its declaration needs a driver in the translated module. */
-static void emit_input_alias(ivl_scope_t scope, ivl_signal_t sig)
+/* With specify disabled a delayed wire can share a nexus with an input
+ * or an internal register. A reference to the wire by name still needs
+ * a driver in the translated module. */
+static void emit_scalar_alias(ivl_scope_t scope, ivl_signal_t sig)
 {
       if (ivl_scope_type(scope) != IVL_SCT_MODULE ||
           ivl_signal_port(sig) != IVL_SIP_NONE || !named_scalar(sig) ||
@@ -435,19 +435,30 @@ static void emit_input_alias(ivl_scope_t scope, ivl_signal_t sig)
 
       ivl_nexus_t nex = ivl_signal_nex(sig, 0);
       unsigned count = ivl_nexus_ptrs(nex);
+      ivl_signal_t source = 0;
+      unsigned registers = 0;
       for (unsigned idx = 0; idx < count; idx += 1) {
-            ivl_signal_t input = ivl_nexus_ptr_sig(ivl_nexus_ptr(nex, idx));
-            if (!input || ivl_signal_scope(input) != scope ||
-                ivl_signal_port(input) != IVL_SIP_INPUT ||
-                !named_scalar(input)) continue;
-
-            fprintf(vlog_out, "%*cassign ", indent, ' ');
-            emit_id(ivl_signal_basename(sig));
-            fprintf(vlog_out, " = ");
-            emit_id(ivl_signal_basename(input));
-            fprintf(vlog_out, ";\n");
-            return;
+            ivl_signal_t driver = ivl_nexus_ptr_sig(ivl_nexus_ptr(nex, idx));
+            if (!driver || ivl_signal_scope(driver) != scope ||
+                !named_scalar(driver)) continue;
+            if (ivl_signal_port(driver) == IVL_SIP_INPUT) {
+                  source = driver;
+                  break;
+            }
+            if (ivl_signal_port(driver) == IVL_SIP_NONE &&
+                ivl_signal_type(driver) == IVL_SIT_REG) {
+                  source = driver;
+                  registers += 1;
+            }
       }
+      if (!source || (ivl_signal_port(source) != IVL_SIP_INPUT && registers != 1))
+            return;
+
+      fprintf(vlog_out, "%*cassign ", indent, ' ');
+      emit_id(ivl_signal_basename(sig));
+      fprintf(vlog_out, " = ");
+      emit_id(ivl_signal_basename(source));
+      fprintf(vlog_out, ";\n");
 }
 
 void emit_scope_variables(ivl_scope_t scope)
@@ -495,10 +506,12 @@ void emit_scope_variables(ivl_scope_t scope)
 		  emit_var_def(sig);
 	    } else {
 		  emit_net_def(scope, sig);
-		  emit_input_alias(scope, sig);
 		  emit_child_select_drivers(scope, sig);
 	    }
       }
+	/* A wire may precede the register it aliases in declaration order. */
+      for (idx = 0; idx < count; idx += 1)
+	    emit_scalar_alias(scope, ivl_scope_sig(scope, idx));
       if (count) fprintf(vlog_out, "\n");
 
 	/* Output the named events for this scope. */

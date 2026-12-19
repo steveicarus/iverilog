@@ -1,0 +1,5 @@
+{
+    "type"          : "normal",
+    "source"        : "vlog95_delayed_register.v",
+    "iverilog-args" : [ "-gno-specify", "-s", "tb" ]
+}

@@ -1796,6 +1796,7 @@ vams_min_max_default_argument	vvp_tests/vams_min_max_default_argument.json
 vardly_undefined_vec		vvp_tests/vardly_undefined_vec.json
 vcd_scalar_vector		vvp_tests/vcd_scalar_vector.json
 vlog95_delayed_inputs		vvp_tests/vlog95_delayed_inputs.json
+vlog95_delayed_register		vvp_tests/vlog95_delayed_register.json
 vlog95_hier_events		vvp_tests/vlog95_hier_events.json
 vlog95_hier_inputs		vvp_tests/vlog95_hier_inputs.json
 vlog95_hier_net_reads		vvp_tests/vlog95_hier_net_reads.json
