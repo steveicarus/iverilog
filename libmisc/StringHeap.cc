@@ -68,15 +68,10 @@ const char* StringHeap::add(const char*text)
 	// the current string, then set it aside and get another cell
 	// to put the string into.
       if (rem < (len+1)) {
-	      // release any unused memory. This assumes that a
-	      // realloc shrink of the memory region will return the
-	      // same pointer.
-	    if (rem > 0) {
-		  const char*old = cell_base_;
-		  cell_base_ = static_cast<char*>(realloc(cell_base_, cell_ptr_));
-		  assert(cell_base_ != 0);
-		  assert(cell_base_ == old);
-	    }
+	      // The unused end of the old cell is not released: the
+	      // strings already in it are in use, and a realloc() to
+	      // shrink the cell is allowed to move it.
+
 	      // start new cell
 	    cell_base_ = static_cast<char*>(malloc(DEFAULT_CELL_SIZE));
 	    cell_ptr_  = 0;
