@@ -606,6 +606,18 @@ unsigned long count_time_pool(void) { return event_time_heap.pool; }
 static struct event_time_s* sched_list = 0;
 
 /*
+ * This is the last event_time in sched_list and its absolute time. An
+ * event at or after that time is appended here without walking the
+ * list. That keeps scheduling cheap when many distinct future times
+ * are pending, for example timeouts that are each scheduled further
+ * out than the last and rarely fire.
+ */
+static struct event_time_s* sched_tail = 0;
+static vvp_time64_t sched_tail_time = 0;
+
+static vvp_time64_t schedule_time;
+
+/*
  * This is a list of initialization events. The setup puts
  * initializations in this list so that they happen before the
  * simulation as a whole starts. This prevents time-0 triggers of
@@ -742,13 +754,29 @@ static void schedule_event_(struct event_s*cur, vvp_time64_t delay,
       cur->next = cur;
       struct event_time_s*ctim = sched_list;
 
-      if (sched_list == 0) {
+      if (sched_tail && delay >= sched_tail_time - schedule_time) {
+	      /* Is the event at or after the last event_time? If so,
+		 use the last one or append a new one after it. */
+	    vvp_time64_t past_tail = delay - (sched_tail_time - schedule_time);
+	    if (past_tail > 0) {
+		  struct event_time_s*tmp = new struct event_time_s;
+		  tmp->delay = past_tail;
+		  tmp->next  = 0;
+		  sched_tail->next = tmp;
+		  sched_tail = tmp;
+		  sched_tail_time += past_tail;
+	    }
+	    ctim = sched_tail;
+
+      } else if (sched_list == 0) {
 	      /* Is the event_time list completely empty? Create the
 		 first event_time object. */
 	    ctim = new struct event_time_s;
 	    ctim->delay = delay;
 	    ctim->next  = 0;
 	    sched_list = ctim;
+	    sched_tail = ctim;
+	    sched_tail_time = schedule_time + delay;
 
       } else if (sched_list->delay > delay) {
 
@@ -783,10 +811,13 @@ static void schedule_event_(struct event_s*cur, vvp_time64_t delay,
 
 	    } else {
 		  assert(ctim->next == 0);
+		  assert(ctim == sched_tail);
 		  struct event_time_s*tmp = new struct event_time_s;
 		  tmp->delay = delay - ctim->delay;
 		  tmp->next = 0;
 		  ctim->next = tmp;
+		  sched_tail = tmp;
+		  sched_tail_time += tmp->delay;
 
 		  ctim = tmp;
 	    }
@@ -1124,7 +1155,6 @@ void schedule_at_end_of_simtime(vvp_gen_event_t obj, vvp_time64_t delay)
       schedule_event_(cur, delay, SEQ_RWSYNC);
 }
 
-static vvp_time64_t schedule_time;
 vvp_time64_t schedule_simtime(void)
 { return schedule_time; }
 
@@ -1288,6 +1318,8 @@ void schedule_simulate(void)
 			      if (ctim->active == 0) {
 				    run_rosync(ctim);
 				    sched_list = ctim->next;
+				    if (ctim == sched_tail)
+					  sched_tail = 0;
 				    delete ctim;
 				    continue;
 			      }

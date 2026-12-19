@@ -290,6 +290,7 @@ defparam_mintypmax_max		vvp_tests/defparam_mintypmax_max.json
 defparam_mintypmax_min		vvp_tests/defparam_mintypmax_min.json
 defparam_mintypmax_typ		vvp_tests/defparam_mintypmax_typ.json
 defparam_part_select_fail	vvp_tests/defparam_part_select_fail.json
+delay_schedule_order		vvp_tests/delay_schedule_order.json
 delayed_sfunc			vvp_tests/delayed_sfunc.json
 dffsynth			vvp_tests/dffsynth.json
 dffsynth-S			vvp_tests/dffsynth-S.json
