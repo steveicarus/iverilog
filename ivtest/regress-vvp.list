@@ -1025,6 +1025,7 @@ sv_assoc_basic			vvp_tests/sv_assoc_basic.json
 sv_assoc_class			vvp_tests/sv_assoc_class.json
 sv_assoc_iter_width		vvp_tests/sv_assoc_iter_width.json
 sv_assoc_key_expr		vvp_tests/sv_assoc_key_expr.json
+sv_assoc_key_property		vvp_tests/sv_assoc_key_property.json
 sv_assoc_locator_fail		vvp_tests/sv_assoc_locator_fail.json
 sv_assoc_method_fail		vvp_tests/sv_assoc_method_fail.json
 sv_assoc_method_void		vvp_tests/sv_assoc_method_void.json

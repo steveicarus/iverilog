@@ -5805,8 +5805,17 @@ NetExpr* PECallFunction::elaborate_assoc_method_(Design*des, NetScope*scope,
 	    const NetESignal*sig = dynamic_cast<NetESignal*>(key);
 	    bool ok = sig && sig->word_index() == nullptr
 		  && sig->sig()->unpacked_dimensions() == 0;
+	    if (const auto*prop = dynamic_cast<const NetEProperty*>(key)) {
+		    // Only a whole, writable property of a single object.
+		  const NetNet*obj = prop->get_sig();
+		  if (obj && obj->unpacked_dimensions() == 0 && !prop->get_index()
+		      && !is_whole_unpacked_array_expr(prop)) {
+			const auto*cls = dynamic_cast<const netclass_t*>(obj->net_type());
+			ok = cls && !cls->get_prop_qual(prop->property_idx()).test_const();
+		  }
+	    }
 	    if (ok) {
-		  ivl_variable_type_t ktype = sig->expr_type();
+		  ivl_variable_type_t ktype = key->expr_type();
 		  if (assoc->string_key())
 			ok = ktype == IVL_VT_STRING;
 		  else
