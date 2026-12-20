@@ -1223,7 +1223,8 @@ NetAssign_* PEIdent::elaborate_lval_net_class_member_(Design*des, NetScope*scope
 	    }
 
 	    property_qualifier_t qual = class_type->get_prop_qual(pidx);
-	    if (qual.test_local() && ! class_type->test_scope_is_method(scope)) {
+	    if (qual.test_local() &&
+		!class_type->get_prop_owner(pidx)->test_scope_is_method(scope)) {
 		  cerr << get_fileline() << ": error: "
 		       << "Local property " << class_type->get_prop_name(pidx)
 		       << " is not accessible (l-value) in this context."

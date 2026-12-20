@@ -4545,7 +4545,8 @@ NetExpr* PEIdent::elaborate_vif_handle_path_(Design*des, NetScope*scope,
 	    pidx = next_pidx;
 	    type = class_type->get_prop_type(pidx);
 	    property_qualifier_t qual = class_type->get_prop_qual(pidx);
-	    if (qual.test_local() && !class_type->test_scope_is_method(scope)) {
+	    if (qual.test_local() &&
+		!class_type->get_prop_owner(pidx)->test_scope_is_method(scope)) {
 		  cerr << get_fileline() << ": error: "
 		       << "Local property " << class_type->get_prop_name(pidx)
 		       << " is not accessible in this context."
@@ -4634,7 +4635,8 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
       }
 
       property_qualifier_t qual = class_type->get_prop_qual(pidx);
-      if (qual.test_local() && ! class_type->test_scope_is_method(scope)) {
+      if (qual.test_local() &&
+	  !class_type->get_prop_owner(pidx)->test_scope_is_method(scope)) {
 	    cerr << get_fileline() << ": error: "
 		 << "Local property " << class_type->get_prop_name(pidx)
 		 << " is not accessible in this context."
@@ -5944,7 +5946,8 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
 		  int pidx = cls->property_idx_from_name(prop_name);
 		  if (pidx >= 0) {
 			property_qualifier_t qual = cls->get_prop_qual(pidx);
-			if (qual.test_local() && !cls->test_scope_is_method(scope)) {
+			if (qual.test_local() &&
+			    !cls->get_prop_owner(pidx)->test_scope_is_method(scope)) {
 			      cerr << get_fileline() << ": error: "
 				   << "Local property " << cls->get_prop_name(pidx)
 				   << " is not accessible in this context."

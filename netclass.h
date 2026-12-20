@@ -106,6 +106,7 @@ class netclass_t : public ivl_type_s {
       size_t get_properties(void) const;
 	// Get information about each property.
       const char*get_prop_name(size_t idx) const;
+      const netclass_t* get_prop_owner(size_t idx) const;
       property_qualifier_t get_prop_qual(size_t idx) const;
       ivl_type_t get_prop_type(size_t idx) const;
 

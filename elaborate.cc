@@ -6238,7 +6238,8 @@ static bool test_class_event(Design*des, const NetScope*scope,
 	    return true;
 
       property_qualifier_t qual = class_type->get_prop_qual(pidx);
-      if (qual.test_local() && ! class_type->test_scope_is_method(scope)) {
+      if (qual.test_local() &&
+	  !class_type->get_prop_owner(pidx)->test_scope_is_method(scope)) {
 	    cerr << loc.get_fileline() << ": error: "
 		 << "Local property " << name.name
 		 << " is not accessible in this context."

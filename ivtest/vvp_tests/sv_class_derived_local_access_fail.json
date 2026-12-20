@@ -1,0 +1,10 @@
+{
+    "type"          : "CE",
+    "source"        : "sv_class_derived_local_access_fail.v",
+    "iverilog-args" : [ "-g2012" ],
+    "gold"          : "sv_class_derived_local_access_fail",
+    "vlog95" : {
+        "__comment"     : "Classes are not supported",
+        "type"          : "CE"
+    }
+}

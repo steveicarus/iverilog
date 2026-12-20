@@ -1,0 +1,6 @@
+ivltests/sv_class_derived_local_access_fail.v:14: error: Local property s is not accessible in this context. (scope=test.Derived.check)
+ivltests/sv_class_derived_local_access_fail.v:15: error: Local property x is not accessible (l-value) in this context. (scope=test.Derived.check)
+ivltests/sv_class_derived_local_access_fail.v:16: error: Local property s is not accessible in this context. (scope=test.Derived.check)
+ivltests/sv_class_derived_local_access_fail.v:17: error: Local property q is not accessible in this context. (scope=test.Derived.check)
+ivltests/sv_class_derived_local_access_fail.v:18: error: Local property e is not accessible in this context. (scope=test.Derived.check)
+5 error(s) during elaboration.
