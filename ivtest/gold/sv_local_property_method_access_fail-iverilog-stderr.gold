@@ -1,0 +1,5 @@
+ivltests/sv_local_property_method_access_fail.v:22: error: Local property s is not accessible in this context. (scope=test)
+ivltests/sv_local_property_method_access_fail.v:23: error: Local property q is not accessible in this context. (scope=test)
+ivltests/sv_local_property_method_access_fail.v:24: error: Local property d is not accessible in this context. (scope=test)
+ivltests/sv_local_property_method_access_fail.v:25: error: Local property in is not accessible in this context. (scope=test)
+4 error(s) during elaboration.
