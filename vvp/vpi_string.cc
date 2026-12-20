@@ -42,6 +42,24 @@ int __vpiStringVar::get_type_code(void) const
 
 int __vpiStringVar::vpi_get(int code)
 {
+      switch (code) {
+	  case vpiLineNo:
+	    return 0;  // Not implemented for now!
+	  case vpiSigned:
+	  case vpiArray:
+	    return 0;
+	  case vpiAutomatic:
+	    return scope_->is_automatic() ? 1 : 0;
+	  case vpiSize:
+	  case vpiLeftRange:
+	  case vpiRightRange:
+	    break;
+	  default:
+	    fprintf(stderr, "VPI error: unknown string variable property %d.\n",
+		    code);
+	    return vpiUndefined;
+      }
+
       vvp_fun_signal_string*fun = dynamic_cast<vvp_fun_signal_string*> (get_net()->fun);
       assert(fun);
       string str = fun->get_string();
@@ -53,13 +71,33 @@ int __vpiStringVar::vpi_get(int code)
 	    return str.size();
 	  case vpiLeftRange:
 	    return 0;
-	  case vpiRightRange:
+	  default: // vpiRightRange
             return str.size() - 1;
-	  default:
-	    fprintf(stderr, "vpi sorry: property is not implemented");
-	    assert(false);
-	    return 0;
       }
+}
+
+char* __vpiStringVar::vpi_get_str(int code)
+{
+      if (code == vpiFile) {  // Not implemented for now!
+	    return simple_set_rbuf_str(file_names[0]);
+      }
+
+      if (name_ == 0) return 0;
+
+      return generic_get_str(code, scope_, name_, NULL);
+}
+
+vpiHandle __vpiStringVar::vpi_handle(int code)
+{
+      switch (code) {
+	  case vpiScope:
+	    return scope_;
+
+	  case vpiModule:
+	    return vpip_module(scope_);
+      }
+
+      return 0;
 }
 
 void __vpiStringVar::vpi_get_value(p_vpi_value val)

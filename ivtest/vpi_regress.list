@@ -147,6 +147,7 @@ value_change_cb2	normal,-g2009		value_change_cb2.c	value_change_cb2.gold
 value_change_cb3	normal,-g2009		value_change_cb3.c	value_change_cb3.gold
 value_change_cb4	normal,-g2009		value_change_cb4.c	value_change_cb4.gold
 vpi_control		normal			vpi_control.c		vpi_control.log
+vpi_string_var		normal,-g2009		vpi_string_var.c	vpi_string_var.gold
 
 # Add new tests in alphabetic/numeric order. If the test needs
 # a compile option or a different log file to run with an older
