@@ -1,0 +1,5 @@
+{
+    "type": "normal",
+    "source": "recrem_sdf_startup_signed_pulses.v",
+    "iverilog-args": ["-g2012", "-gspecify", "-s", "tb"]
+}

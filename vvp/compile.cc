@@ -42,6 +42,7 @@
 # include  "schedule.h"
 # include  <iostream>
 # include  <list>
+# include  <utility>
 # include  <cstdlib>
 # include  <cstring>
 # include  <cassert>
@@ -1060,6 +1061,7 @@ struct indexed_timing_use {
 };
 static std::map<std::pair<std::string, unsigned>, indexed_timing_use> indexed_timing_uses;
 static std::map<std::string, std::vector<vvp_net_t*> > width_sources;
+static std::map<std::string, std::vector<vvp_net_t*> > period_sources;
 static std::map<std::string,std::vector<vvp_net_t*> > setuphold_references;
 
 struct signed_recrem_link {
@@ -1157,6 +1159,15 @@ static std::set<vpiHandle> aliased_timing_sources()
       return aliases;
 }
 
+// A pulse check has one input for both measurement edges.
+static std::vector<vvp_net_t*> startup_pulse_checks(const std::string& signal)
+{
+      auto checks = width_sources[signal];
+      const auto& periods = period_sources[signal];
+      checks.insert(checks.end(), periods.begin(), periods.end());
+      return checks;
+}
+
 // A falling-clock group can delay the release independently. For a rising
 // clock, shift the paired data and clock together to preserve both
 // SETUPHOLD windows and supply the same clock to the RECREM check.
@@ -1213,7 +1224,7 @@ static bool link_signed_recrem(const signed_recrem_link& link, const std::set<vp
             if (startup) {
                   rr->bind_startup_group({link.net, clock_stream, control_stream,
                                           {group->second[0], group->second[1]}, 0,
-                                          control_widths, raw});
+                                          {}, control_widths, raw});
                   return true;
             }
             for (auto*net : control_widths) {
@@ -1227,15 +1238,21 @@ static bool link_signed_recrem(const signed_recrem_link& link, const std::set<vp
             return true;
       }
 
-      if (restricted_timing_sources.at(link.clock).total != clock_roles ||
-          restricted_timing_sources.at(link.control).total != 1 || data->unsupported_consumer ||
+      std::vector<vvp_net_t*> clock_pulses, control_pulses;
+      if (startup) {
+            clock_pulses = startup_pulse_checks(link.clock);
+            control_pulses = startup_pulse_checks(link.control);
+      }
+      if (restricted_timing_sources.at(link.clock).total != clock_roles + clock_pulses.size() ||
+          restricted_timing_sources.at(link.control).total != 1 + control_pulses.size() ||
+          data->unsupported_consumer ||
           data->shift > UINT64_MAX - clock) return false;
       if (startup) {
             if (!clk->has_named_terminal || !async->has_named_terminal ||
                 !data->has_named_terminal || clk->shift || async->shift) return false;
             rr->bind_startup_group({link.net, clock_stream, control_stream,
                                     {group->second[0], group->second[1]}, 0,
-                                    {}, nullptr});
+                                    std::move(clock_pulses), std::move(control_pulses), nullptr});
             return true;
       }
       clk->shift = clock;
@@ -1341,6 +1358,7 @@ void compile_cleanup(void)
       timing_delays.clear();
       restricted_timing_sources.clear();
       width_sources.clear();
+      period_sources.clear();
 
       if (verbose_flag) {
 	    fprintf(stderr, " ... Removing symbol tables\n");
@@ -2705,6 +2723,7 @@ void compile_tchk_period(unsigned file_idx, unsigned lineno, char* edge_nm,
       net->fun = fun;
       __vpiTchkPeriod* obj = new __vpiTchkPeriod(scope, file_idx, lineno, fun, condition_form);
       fun->vpi_tchk = obj;
+      period_sources[reference.text].push_back(net);
       ++restricted_timing_sources[reference.text].total;
       input_connect(net, 0, strdup(reference.text));
       compile_vpi_lookup(&obj->reference_, reference.text);

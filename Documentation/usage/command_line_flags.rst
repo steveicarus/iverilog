@@ -279,10 +279,11 @@ These flags affect the general behavior of the compiler.
     edges of one data input. Each SETUPHOLD event may have its own scalar
     ``&&&`` qualifier. VVP samples the named signal when that event
     arrives. A qualifier on the original release can therefore differ
-    from one on the delayed release. An additional WIDTH or PERIOD
-    check on the clock or release prevents this rising-clock update.
-    Name the delayed clock, data
-    and release terminals and apply a paired RECREM record before driving
+    from one on the delayed release. WIDTH and PERIOD checks on
+    the clock or release measure the delivered edges. Both edges shift
+    equally, so the pulse limits stay the same. Each check samples its
+    declared condition at those edges. Name the delayed clock, data and
+    release terminals and apply a paired RECREM record before driving
     the inputs. Negative RECOVERY moves clock and data together. Negative
     REMOVAL moves the release. An omitted field keeps its previous value.
     If the window contains no interior simulation tick, the check uses

@@ -76,7 +76,8 @@ vvp_fun_tchk_width::vvp_fun_tchk_width(int start_edge,
 void vvp_fun_tchk_width::recv_vec4(vvp_net_ptr_t port,
                                   const vvp_vector4_t& value, vvp_context_t)
 {
-      assert(port.port() == 0 && value.size() == 1);
+      assert(port.port() <= 1 && value.size() == 1);
+      if (!accepts_input(port)) return;
       int transition = edge(previous_, value.value(0));
       previous_ = value.value(0);
       if (!timing_condition_satisfied(vpi_tchk->condition_, condition_code_))
@@ -143,7 +144,8 @@ vvp_fun_tchk_period::vvp_fun_tchk_period(int reference_edge, vvp_time64_t limit,
 void vvp_fun_tchk_period::recv_vec4(vvp_net_ptr_t port,
                                    const vvp_vector4_t& value, vvp_context_t)
 {
-      assert(port.port() == 0 && value.size() == 1);
+      assert(port.port() <= 1 && value.size() == 1);
+      if (!accepts_input(port)) return;
       int transition = edge(previous_, value.value(0));
       previous_ = value.value(0);
       if (transition != reference_edge_ ||
@@ -338,6 +340,31 @@ static void select_delayed_port(vvp_net_t*stream, vvp_net_ptr_t target,
       if (old_shift && !new_shift) stream->unlink(target);
 }
 
+// Both edges of a pulse use the same transport, so its limit is unchanged.
+// Keep the declared VPI terminal and its condition on their original signals.
+static void select_pulse_source(const std::vector<vvp_net_t*>& checks, vvp_net_t* delayed,
+                                vvp_time64_t old_shift, vvp_time64_t new_shift)
+{
+      if (checks.empty() || bool(old_shift) == bool(new_shift)) return;
+      // A qualifier can read a named delayed terminal on this same edge.
+      // Deliver through the existing terminal fanout before sampling it.
+      auto*tail = &delayed->out_;
+      if (new_shift)
+            while (!tail->nil())
+                  tail = &tail->ptr()->port[tail->port()];
+      for (auto*net : checks) {
+            static_cast<vvp_fun_tchk_pulse*>(net->fun)->use_delayed_input = bool(new_shift);
+            const vvp_net_ptr_t target(net, 1);
+            if (new_shift) {
+                  assert(net->port[1].nil());
+                  *tail = target;
+                  tail = &net->port[1];
+            } else {
+                  delayed->unlink(target);
+            }
+      }
+}
+
 void vvp_fun_tchk_recrem::set_group_shifts(const vvp_recrem_group& group,
                    vvp_time64_t clock, vvp_time64_t control, vvp_time64_t data, bool signed_rr)
 {
@@ -354,6 +381,9 @@ void vvp_fun_tchk_recrem::set_group_shifts(const vvp_recrem_group& group,
                         new_source->link(input);
                   }
             }
+      } else {
+            select_pulse_source(group.clock_pulses, group.clock, clock_shift_, clock);
+            select_pulse_source(group.control_pulses, group.control, control_shift_, control);
       }
       select_delayed_port(group.control, vvp_net_ptr_t(group.rr, 2), control_shift_, control);
       control_shift_ = static_cast<vvp_fun_tchk_delay*>(group.control->fun)->shift = control;

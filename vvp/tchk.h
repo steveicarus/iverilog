@@ -42,7 +42,17 @@ struct tchk_limit {
 bool vpip_tchk_delay_to_ticks(double value, const __vpiScope* scope,
                                vvp_time64_t& ticks);
 
-class vvp_fun_tchk_width : public vvp_net_fun_t {
+// Keep the raw input on port 0 so removing a startup shift restores the
+// original fanout order. A shifted pulse arrives at port 1.
+class vvp_fun_tchk_pulse : public vvp_net_fun_t {
+    public:
+      bool use_delayed_input = false;
+    protected:
+      bool accepts_input(vvp_net_ptr_t port) const
+      { return port.port() == (use_delayed_input ? 1U : 0U); }
+};
+
+class vvp_fun_tchk_width : public vvp_fun_tchk_pulse {
     public:
       vvp_fun_tchk_width(int start_edge, vvp_time64_t limit,
                          vvp_time64_t threshold, unsigned condition_code);
@@ -63,7 +73,7 @@ class vvp_fun_tchk_width : public vvp_net_fun_t {
       friend class __vpiTchkWidth;
 };
 
-class vvp_fun_tchk_period : public vvp_net_fun_t {
+class vvp_fun_tchk_period : public vvp_fun_tchk_pulse {
     public:
       vvp_fun_tchk_period(int reference_edge, vvp_time64_t limit,
                           unsigned condition_code);
@@ -117,7 +127,7 @@ class vvp_fun_tchk_delay;
 struct vvp_recrem_group {
       vvp_net_t *rr, *clock, *control, *sh[2];
       vvp_time64_t initial_data_x_due;
-      std::vector<vvp_net_t*> control_pulses;
+      std::vector<vvp_net_t*> clock_pulses, control_pulses;
       // Only falling-clock groups rewire control WIDTH on its original port.
       vvp_net_t*raw_control;
 };
