@@ -1,0 +1,5 @@
+(DELAYFILE (SDFVERSION "3.0") (TIMESCALE 1ps)
+  (CELL (CELLTYPE "qualified_ff") (INSTANCE raw_gate)
+    (TIMINGCHECK (RECREM (posedge setn) (posedge clk) (511) (-70))))
+  (CELL (CELLTYPE "qualified_ff") (INSTANCE delayed_gate)
+    (TIMINGCHECK (RECREM (posedge setn) (posedge clk) (511) (-70)))))

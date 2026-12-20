@@ -275,8 +275,13 @@ These flags affect the general behavior of the compiler.
     REMOVAL records retain their per-record handling.
 
     At simulation time zero, a rising release and rising clock can
-    share a signed RECREM update with two unconditional SETUPHOLD checks
-    on opposite edges of one data input. Name the delayed clock, data
+    share a signed RECREM update with two SETUPHOLD checks on opposite
+    edges of one data input. Each SETUPHOLD event may have its own scalar
+    ``&&&`` qualifier. VVP samples the named signal when that event
+    arrives. A qualifier on the original release can therefore differ
+    from one on the delayed release. An additional WIDTH or PERIOD
+    check on the clock or release prevents this rising-clock update.
+    Name the delayed clock, data
     and release terminals and apply a paired RECREM record before driving
     the inputs. Negative RECOVERY moves clock and data together. Negative
     REMOVAL moves the release. An omitted field keeps its previous value.
