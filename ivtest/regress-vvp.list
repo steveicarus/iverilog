@@ -312,6 +312,9 @@ dffsynth10			vvp_tests/dffsynth10.json
 dffsynth11			vvp_tests/dffsynth11.json
 dimension_idx_down_fail		vvp_tests/dimension_idx_down_fail.json
 dimension_idx_up_fail		vvp_tests/dimension_idx_up_fail.json
+dimension_size_overflow1		vvp_tests/dimension_size_overflow1.json
+dimension_size_overflow2		vvp_tests/dimension_size_overflow2.json
+dimension_size_overflow3		vvp_tests/dimension_size_overflow3.json
 disable_fork_descendants		vvp_tests/disable_fork_descendants.json
 drive_strength4			vvp_tests/drive_strength4.json
 dumpfile			vvp_tests/dumpfile.json

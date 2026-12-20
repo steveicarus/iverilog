@@ -1,0 +1,3 @@
+ivltests/dimension_size_overflow1.v:8: error: The total size of these dimensions exceeds the maximum (4294967295).
+ivltests/dimension_size_overflow1.v:9: error: The total size of these dimensions exceeds the maximum (4294967295).
+2 error(s) during elaboration.
