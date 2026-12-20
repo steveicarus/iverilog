@@ -1,0 +1,10 @@
+{
+    "type"          : "CE",
+    "source"        : "sv_class_property_cassign_fail.v",
+    "iverilog-args" : [ "-g2012" ],
+    "gold"          : "sv_class_property_cassign_fail",
+    "vlog95" : {
+        "__comment" : "Classes are not supported",
+        "type"      : "CE"
+    }
+}
