@@ -1,0 +1,13 @@
+ivltests/sv_class_property_cassign_fail.v:11: error: Non-static class properties may not be assigned values using procedural continuous assignments.
+ivltests/sv_class_property_cassign_fail.v:12: error: Non-static class properties may not be assigned values using procedural continuous assignments.
+ivltests/sv_class_property_cassign_fail.v:21: error: Non-static class properties may not be assigned values using procedural continuous assignments.
+ivltests/sv_class_property_cassign_fail.v:22: error: Non-static class properties may not be assigned values using procedural continuous assignments.
+ivltests/sv_class_property_cassign_fail.v:23: error: Non-static class properties may not be assigned values using procedural continuous assignments.
+ivltests/sv_class_property_cassign_fail.v:24: error: Non-static class properties may not be assigned values using procedural continuous assignments.
+ivltests/sv_class_property_cassign_fail.v:25: error: Non-static class properties may not be assigned values using procedural continuous assignments.
+ivltests/sv_class_property_cassign_fail.v:26: error: Non-static class properties may not be assigned values using procedural continuous assignments.
+ivltests/sv_class_property_cassign_fail.v:27: error: Non-static class properties may not be assigned values using procedural continuous assignments.
+ivltests/sv_class_property_cassign_fail.v:28: error: Non-static class properties may not be assigned values using procedural continuous assignments.
+ivltests/sv_class_property_cassign_fail.v:29: error: Non-static class properties may not be assigned values using procedural continuous assignments.
+ivltests/sv_class_property_cassign_fail.v:30: error: Non-static class properties may not be assigned values using procedural continuous assignments.
+12 error(s) during elaboration.

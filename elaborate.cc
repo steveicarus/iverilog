@@ -5922,6 +5922,45 @@ bool PCallTask::elaborate_elab(Design*des, NetScope*scope) const
       return true;
 }
 
+// Static properties elaborate as ordinary signals. Check every component
+// of a concatenation, including nested member selections.
+static bool has_class_property_(const NetAssign_*lval)
+{
+      for (auto part = lval; part; part = part->more)
+	    for (auto cur = part; cur; cur = cur->nest())
+		  if (cur->get_property_idx() >= 0)
+			return true;
+      return false;
+}
+
+static NetAssign_* elaborate_proc_cassign_lval_(Design*des, NetScope*scope,
+					       const LineInfo&loc,
+					       const PExpr*expr, bool is_force)
+{
+      NetAssign_*lval = expr->elaborate_lval(des, scope, !is_force, is_force);
+      if (!has_class_property_(lval))
+	    return lval;
+
+      cerr << loc.get_fileline() << ": error: Non-static class properties "
+	      "may not be assigned values using procedural continuous "
+	      "assignments." << endl;
+      des->errors += 1;
+
+	// Detach each component before destroying it and its nested l-values.
+      while (lval) {
+	    NetAssign_*next = lval->more;
+	    lval->more = nullptr;
+	    const NetAssign_*cur = lval;
+	    while (cur) {
+		  const NetAssign_*nest = cur->nest();
+		  delete cur;
+		  cur = nest;
+	    }
+	    lval = next;
+      }
+      return nullptr;
+}
+
 /*
  * Elaborate a procedural continuous assign. This really looks very
  * much like other procedural assignments, at this point, but there
@@ -5949,7 +5988,7 @@ NetCAssign* PCAssign::elaborate(Design*des, NetScope*scope) const
 	    return 0;
       }
 
-      NetAssign_*lval = lval_->elaborate_lval(des, scope, true, false);
+      auto lval = elaborate_proc_cassign_lval_(des, scope, *this, lval_, false);
       if (lval == 0)
 	    return 0;
 
@@ -5995,7 +6034,7 @@ NetDeassign* PDeassign::elaborate(Design*des, NetScope*scope) const
 	    return 0;
       }
 
-      NetAssign_*lval = lval_->elaborate_lval(des, scope, true, false);
+      auto lval = elaborate_proc_cassign_lval_(des, scope, *this, lval_, false);
       if (lval == 0)
 	    return 0;
 
@@ -7138,7 +7177,7 @@ NetForce* PForce::elaborate(Design*des, NetScope*scope) const
 	    return 0;
       }
 
-      NetAssign_*lval = lval_->elaborate_lval(des, scope, false, true);
+      auto lval = elaborate_proc_cassign_lval_(des, scope, *this, lval_, true);
       if (lval == 0)
 	    return 0;
 
@@ -7640,7 +7679,7 @@ NetProc* PRelease::elaborate(Design*des, NetScope*scope) const
 	    return 0;
       }
 
-      NetAssign_*lval = lval_->elaborate_lval(des, scope, false, true);
+      auto lval = elaborate_proc_cassign_lval_(des, scope, *this, lval_, true);
       if (lval == 0)
 	    return 0;
 

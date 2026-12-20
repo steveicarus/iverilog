@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_class_property_cassign.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+        "__comment" : "Classes are not supported",
+        "type"      : "CE"
+    }
+}
