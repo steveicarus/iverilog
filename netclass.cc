@@ -103,6 +103,18 @@ const char*netclass_t::get_prop_name(size_t idx) const
 	    return property_table_[idx-super_size].name;
 }
 
+const netclass_t* netclass_t::get_prop_owner(size_t idx) const
+{
+      size_t super_size = 0;
+      if (super_) super_size = super_->get_properties();
+
+      assert(idx < (super_size+property_table_.size()));
+      if (idx < super_size)
+	    return super_->get_prop_owner(idx);
+      else
+	    return this;
+}
+
 property_qualifier_t netclass_t::get_prop_qual(size_t idx) const
 {
       size_t super_size = 0;
