@@ -5893,7 +5893,7 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
 	    return res;
       }
 
-	// e.g. c.q.size() — path_tail is {q, size}; q is a queue-typed property
+	// For c.prop.method(), check access before dispatching on the property type.
       if (search_results.path_tail.size() == 2) {
 	    const netclass_t*cls = dynamic_cast<const netclass_t*>(search_results.type);
 	    if (!cls && search_results.net && search_results.net->net_type()) {
@@ -5903,12 +5903,25 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
 		  perm_string prop_name = search_results.path_tail.front().name;
 		  int pidx = cls->property_idx_from_name(prop_name);
 		  if (pidx >= 0) {
+			property_qualifier_t qual = cls->get_prop_qual(pidx);
+			if (qual.test_local() && !cls->test_scope_is_method(scope)) {
+			      cerr << get_fileline() << ": error: "
+				   << "Local property " << cls->get_prop_name(pidx)
+				   << " is not accessible in this context."
+				   << " (scope=" << scope_path(scope) << ")" << endl;
+			      des->errors += 1;
+				// A null result would also report a missing method.
+			      NetEConst*bad = make_const_x(1);
+			      bad->set_line(*this);
+			      return bad;
+			}
+
 			ivl_type_t ptype = cls->get_prop_type(pidx);
 			if (ptype &&
 			    (ptype->base_type() == IVL_VT_DARRAY ||
 			     ptype->base_type() == IVL_VT_QUEUE)) {
 			      NetNet*static_net = nullptr;
-			      if (cls->get_prop_qual(pidx).test_static()) {
+			      if (qual.test_static()) {
 				    perm_string pname = lex_strings.make(cls->get_prop_name(pidx));
 				    static_net = cls->find_static_property(pname);
 				    ivl_assert(*this, static_net);
@@ -5992,7 +6005,7 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
 			// string method on the property value.
 			if (ptype && ptype->base_type() == IVL_VT_STRING) {
 			      NetExpr*prop;
-			      if (cls->get_prop_qual(pidx).test_static()) {
+			      if (qual.test_static()) {
 				    perm_string pname = lex_strings.make(cls->get_prop_name(pidx));
 				    NetNet*static_net = cls->find_static_property(pname);
 				    ivl_assert(*this, static_net);
@@ -6012,7 +6025,7 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
 			// property's class, using the property access as "this".
 			if (const netclass_t*prop_cls = dynamic_cast<const netclass_t*>(ptype)) {
 			      NetExpr*prop;
-			      if (cls->get_prop_qual(pidx).test_static()) {
+			      if (qual.test_static()) {
 				    perm_string pname = lex_strings.make(cls->get_prop_name(pidx));
 				    NetNet*static_net = cls->find_static_property(pname);
 				    ivl_assert(*this, static_net);
