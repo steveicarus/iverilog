@@ -1217,6 +1217,14 @@ NetEConst* NetESelect::eval_tree()
       verinum oval (verinum::V0, expr_width(), true);
 
       verinum::V pad_bit = verinum::Vx;
+	// A select from a string constant (e.g. a string parameter) is a
+	// character select: index 0 is the leftmost character, and an index
+	// out of range gives 8'h00.
+      if (base_ && expr->expr_type() == IVL_VT_STRING) {
+	    long nchar = eval.len() / 8;
+	    bval = (bval >= 0 && bval < nchar) ? (nchar - 1 - bval) * 8 : -1;
+	    pad_bit = verinum::V0;
+      }
       if (base_ == 0) {
 
 	      /* If the base is NULL (different from 0) then this
