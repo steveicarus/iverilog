@@ -1184,6 +1184,16 @@ static bool link_signed_recrem(const signed_recrem_link& link, const std::set<vp
       if (!clk->checks.empty() || !async->checks.empty() || data->checks.size() != 2 ||
           !first->joint_data_pair(*other, link.falling_clock, startup)) return false;
 
+      unsigned clock_roles = 1; // The RECREM clock.
+      if (startup || link.falling_clock) {
+            // compile_tchk_setuphold counts a qualified check once, even
+            // when both events use &&&. Both checks belong to this group.
+            for (auto*net : group->second) {
+                  const auto*obj = static_cast<vvp_fun_tchk_setuphold*>(net->fun)->vpi_tchk;
+                  if (obj->reference_condition_ || obj->data_condition_) ++clock_roles;
+            }
+      }
+
       if (link.falling_clock) {
             // Only the asynchronous input moves. Leave both SH event roles and
             // the clock WIDTH on their original paths. A control WIDTH measures
@@ -1191,11 +1201,7 @@ static bool link_signed_recrem(const signed_recrem_link& link, const std::set<vp
             if (clock || (!startup && !control) || clk->shift || async->shift ||
                 !clk->has_named_terminal || !async->has_named_terminal) return false;
             const auto& control_widths = width_sources[link.control];
-            unsigned clock_roles = 1 + width_sources[link.clock].size();
-            for (auto*net : group->second) {
-                  const auto*obj = static_cast<vvp_fun_tchk_setuphold*>(net->fun)->vpi_tchk;
-                  if (obj->reference_condition_ || obj->data_condition_) ++clock_roles;
-            }
+            clock_roles += width_sources[link.clock].size();
             // Standalone RECOVERY and REMOVAL use the unshifted clock.
             // Their reference inputs still count against the release.
             const auto&roles = restricted_timing_sources.at(link.clock);
@@ -1221,7 +1227,7 @@ static bool link_signed_recrem(const signed_recrem_link& link, const std::set<vp
             return true;
       }
 
-      if (restricted_timing_sources.at(link.clock).total != 1 ||
+      if (restricted_timing_sources.at(link.clock).total != clock_roles ||
           restricted_timing_sources.at(link.control).total != 1 || data->unsupported_consumer ||
           data->shift > UINT64_MAX - clock) return false;
       if (startup) {
