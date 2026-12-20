@@ -25,6 +25,7 @@
 
 # include  "compiler.h"
 # include  "PExpr.h"
+# include  "PGate.h"
 # include  "PGenerate.h"
 # include  "PPackage.h"
 # include  "PWire.h"
@@ -484,6 +485,18 @@ static bool is_typedef_identifier(LexicalScope *scope, perm_string name)
       return false;
 }
 
+static bool is_interface_port_name(const LexicalScope*scope, perm_string name)
+{
+      const Module*mod = dynamic_cast<const Module*>(scope);
+      if (!mod)
+            return false;
+
+      return std::any_of(mod->ports.cbegin(), mod->ports.cend(),
+                         [name](const Module::port_t*port) {
+	    return port && port->is_interface_port() && port->name == name;
+      });
+}
+
 void PEIdent::declare_implicit_nets(LexicalScope*scope, NetNet::Type type)
 {
         /* We create an implicit wire if:
@@ -522,12 +535,22 @@ void PEIdent::declare_implicit_nets(LexicalScope*scope, NetNet::Type type)
                             && gen->loop_index == name)
                               return;
                   }
+                  /* Instance names and interface port names are declared
+                     too. An implicit net would hide an interface instance
+                     or interface port that is connected to an interface
+                     port. */
+                  auto sym = ss->local_symbols.find(name);
+                  if (sym != ss->local_symbols.end()
+                      && dynamic_cast<const PGModule*>(sym->second))
+                        return;
+                  if (is_interface_port_name(ss, name))
+                        return;
                   /* Strictly speaking, we should also check for name clashes
-                     with tasks, functions, named blocks, module instances,
-                     and generate blocks. However, this information is not
-                     readily available. As these names would not be legal in
-                     this context, we can declare implicit nets here and rely
-                     on later checks for name clashes to report the error. */
+                     with tasks, functions, named blocks, and generate
+                     blocks. However, this information is not readily
+                     available. As these names would not be legal in this
+                     context, we can declare implicit nets here and rely on
+                     later checks for name clashes to report the error. */
 
                   ss = ss->parent_scope();
             }
