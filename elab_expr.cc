@@ -4045,44 +4045,23 @@ bool calculate_part(const LineInfo*li, Design*des, NetScope*scope,
 }
 
 /*
- * Test if the tail name (method_name argument) is a member name and
- * the net is a struct. If that turns out to be the case, and the
- * struct is packed, then return a NetExpr that selects the member out
- * of the variable.
+ * Follow the member path through the packed struct type, and calculate
+ * the part of the struct that it selects: the offset of the part from
+ * the LSB of the struct, its width and the type of the last member. The
+ * name is the name of the object, for error messages. Return false if
+ * there are errors. If a constant select of a member is out of range,
+ * set out_of_range; the selected part is then all 'bx.
  */
-static NetExpr* check_for_struct_members(const LineInfo*li,
+static bool calculate_struct_member_part(const LineInfo*li,
 					 Design*des, NetScope*scope,
-					 NetNet*net,
-					 const list<index_component_t>&base_index,
-					 pform_name_t member_path)
+					 const netstruct_t*struct_type,
+					 perm_string name,
+					 pform_name_t member_path,
+					 unsigned long&off,
+					 unsigned long&use_width,
+					 ivl_type_t&member_type,
+					 bool&out_of_range)
 {
-      const netstruct_t*struct_type = net->struct_type();
-      ivl_assert(*li, struct_type);
-
-      if (! struct_type->packed()) {
-	    cerr << li->get_fileline() << ": sorry: "
-		 << "Unpacked structures not supported here."
-		 << endl;
-	    des->errors += 1;
-	    return nullptr;
-      }
-      const unsigned unpacked_dimensions = net->unpacked_dimensions();
-
-      if (base_index.size() < unpacked_dimensions) {
-            cerr << li->get_fileline() << ": error: Array "
-                 << net->name() << " needs "
-                 << unpacked_dimensions << " indices, but got only "
-                 << base_index.size() << "." << endl;
-            des->errors += 1;
-            return nullptr;
-      }
-
-	// Remove the unpacked indices from the list that will later
-	// be treated as packed indices.
-      list<index_component_t> packed_base_index(base_index);
-      for (unsigned idx = 0; idx < unpacked_dimensions; idx += 1)
-            packed_base_index.pop_front();
-
 	// These make up the "part" select that is the equivilent of
 	// following the member path through the nested structs. To
 	// start with, the off[set] is zero, and use_width is the
@@ -4090,11 +4069,12 @@ static NetExpr* check_for_struct_members(const LineInfo*li,
 	// some offset within the variable, and will have a reduced
 	// width. As we step through the member_path the off
 	// increases, and use_width shrinks.
-      unsigned long off = 0;
-      unsigned long use_width = struct_type->packed_width();
+      off = 0;
+      use_width = struct_type->packed_width();
+      member_type = 0;
+      out_of_range = false;
 
       pform_name_t completed_path;
-      ivl_type_t member_type = 0;
       do {
 	    const name_component_t member_comp = member_path.front();
 	    const perm_string&member_name = member_comp.name;
@@ -4117,10 +4097,12 @@ static NetExpr* check_for_struct_members(const LineInfo*li,
 	    if (member == 0) {
 		  cerr << li->get_fileline() << ": error: Member " << member_name
 		       << " is not a member of struct type of "
-		       << net->name()
-		       << "." << completed_path << endl;
+		       << name;
+		  if (!completed_path.empty())
+			cerr << "." << completed_path;
+		  cerr << "." << endl;
 		  des->errors += 1;
-		  return nullptr;
+		  return false;
 	    }
 	    member_type = member->net_type;
 	    if (debug_elaborate) {
@@ -4161,13 +4143,13 @@ static NetExpr* check_for_struct_members(const LineInfo*li,
 			      cerr << li->get_fileline() << ": error: "
 				   << "Too many index expressions for enum member." << endl;
 			      des->errors += 1;
-			      return nullptr;
+			      return false;
 			}
 
 			long tail_off = 0;
 			unsigned long tail_wid = 0;
 			bool rc = calculate_part(li, des, scope, member_comp.index.back(), tail_off, tail_wid);
-			if (! rc) return nullptr;
+			if (! rc) return false;
 
 			off += tail_off;
 			use_width = tail_wid;
@@ -4206,7 +4188,7 @@ static NetExpr* check_for_struct_members(const LineInfo*li,
 			      cerr << li->get_fileline() << ": error: "
 				   << "Too many index expressions for member." << endl;
 			      des->errors += 1;
-			      return nullptr;
+			      return false;
 			}
 
 			  // Evaluate all but the last index expression, into prefix_indices.
@@ -4224,7 +4206,7 @@ static NetExpr* check_for_struct_members(const LineInfo*li,
 			long tail_off = 0;
 			unsigned long tail_wid = 0;
 			rc = calculate_part(li, des, scope, member_comp.index.back(), tail_off, tail_wid);
-			if (! rc) return nullptr;
+			if (! rc) return false;
 
 			if (debug_elaborate) {
 			      cerr << li->get_fileline() << ": check_for_struct_member: "
@@ -4248,9 +4230,9 @@ static NetExpr* check_for_struct_members(const LineInfo*li,
 					 << "Select of member " << member_name
 					 << " is out of range, returning 'bx." << endl;
 			      }
-			      NetEConst*xxx = make_const_x(lwid * tail_wid);
-			      xxx->set_line(*li);
-			      return xxx;
+			      use_width = lwid * tail_wid;
+			      out_of_range = true;
+			      return true;
 			}
 
 			if (debug_elaborate) {
@@ -4295,7 +4277,7 @@ static NetExpr* check_for_struct_members(const LineInfo*li,
 			     << "Too many index expressions for member "
 			     << member_name << "." << endl;
 			des->errors += 1;
-			return nullptr;
+			return false;
 		  }
 
 		    // Evaluate all but the last index expression, into prefix_indices.
@@ -4311,7 +4293,7 @@ static NetExpr* check_for_struct_members(const LineInfo*li,
 			     << "Array index expressions for member " << member_name
 			     << " must be constant here." << endl;
 			des->errors += 1;
-			return nullptr;
+			return false;
 		  }
 
 		  delete texpr;
@@ -4330,9 +4312,9 @@ static NetExpr* check_for_struct_members(const LineInfo*li,
 				   << "Select of member " << member_name
 				   << " is out of range, returning 'bx." << endl;
 			}
-			NetEConst*xxx = make_const_x(lwid * element_width);
-			xxx->set_line(*li);
-			return xxx;
+			use_width = lwid * element_width;
+			out_of_range = true;
+			return true;
 		  }
 		  if (debug_elaborate) {
 			cerr << li->get_fileline() << ": PEIdent::elaborate_lval_net_packed_member_: "
@@ -4370,6 +4352,64 @@ static NetExpr* check_for_struct_members(const LineInfo*li,
 	    member_path.pop_front();
 
       } while (!member_path.empty() && struct_type != 0);
+
+      return true;
+}
+
+/*
+ * Test if the tail name (method_name argument) is a member name and
+ * the net is a struct. If that turns out to be the case, and the
+ * struct is packed, then return a NetExpr that selects the member out
+ * of the variable.
+ */
+static NetExpr* check_for_struct_members(const LineInfo*li,
+					 Design*des, NetScope*scope,
+					 NetNet*net,
+					 const list<index_component_t>&base_index,
+					 const pform_name_t&member_path)
+{
+      const netstruct_t*struct_type = net->struct_type();
+      ivl_assert(*li, struct_type);
+
+      if (! struct_type->packed()) {
+	    cerr << li->get_fileline() << ": sorry: "
+		 << "Unpacked structures not supported here."
+		 << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
+      const unsigned unpacked_dimensions = net->unpacked_dimensions();
+
+      if (base_index.size() < unpacked_dimensions) {
+            cerr << li->get_fileline() << ": error: Array "
+                 << net->name() << " needs "
+                 << unpacked_dimensions << " indices, but got only "
+                 << base_index.size() << "." << endl;
+            des->errors += 1;
+            return nullptr;
+      }
+
+	// Remove the unpacked indices from the list that will later
+	// be treated as packed indices.
+      list<index_component_t> packed_base_index(base_index);
+      for (unsigned idx = 0; idx < unpacked_dimensions; idx += 1)
+            packed_base_index.pop_front();
+
+      unsigned long off;
+      unsigned long use_width;
+      ivl_type_t member_type;
+      bool out_of_range;
+      if (!calculate_struct_member_part(li, des, scope, struct_type,
+					net->name(), member_path, off,
+					use_width, member_type, out_of_range))
+	    return nullptr;
+
+      if (out_of_range) {
+	    NetEConst*xxx = make_const_x(use_width);
+	    xxx->set_line(*li);
+	    return xxx;
+      }
+
       // Convert the leading unpacked-array indices into one canonical
       // array-element index.
       NetExpr*canon_index = 0;
@@ -4465,7 +4505,7 @@ static NetExpr* check_for_struct_members(const LineInfo*li,
 
       if (debug_elaborate) {
 	    cerr << li->get_fileline() << ": check_for_struct_member: "
-		 << "Finally, completed_path=" << completed_path
+		 << "Finally, member_path=" << member_path
 		 << ", off=" << off << ", use_width=" << use_width
 		 << ", base=" << *base
 		 << endl;
@@ -8446,8 +8486,9 @@ unsigned PEIdent::test_width(Design*des, NetScope*scope, width_mode_t&mode)
       // stored value is the whole (flattened) array, but an element select
       // has the width and signedness of a single element, which are computed
       // from the resolved element type below. A bit select of a string
-      // parameter is the same: it selects a character (a byte).
-      if (sr.par_val != 0) {
+      // parameter is the same: it selects a character (a byte). So is a
+      // member select of a struct parameter, using the type of the member.
+      if (sr.par_val != 0 && sr.path_tail.empty()) {
 	    bool unpacked_elem_sel = use_sel != index_component_t::SEL_NONE
 		  && dynamic_cast<const netsarray_t*>(sr.type)
 		  && !dynamic_cast<const netparray_t*>(sr.type);
@@ -9085,7 +9126,17 @@ NetExpr* PEIdent::elaborate_expr_(Design*des, NetScope*scope,
 		 << endl;
       }
 
-      if (path_.size() > 1) {
+	// Find the net/parameter/event object that this name refers
+	// to. The path_ may be a scoped path, and may include method
+	// or member name parts. For example, main.a.b.c may refer to
+	// a net called "b" in the scope "main.a" and with a member
+	// named "c". symbol_search() handles this for us.
+      symbol_search_results sr;
+      lookup_ident(this, des, scope, sr);
+
+	// A member select of a parameter, such as P.c, is a constant.
+      bool param_member = sr.par_val && sr.path_head.size() == 1;
+      if (path_.size() > 1 && !param_member) {
             if (NEED_CONST & flags) {
                   cerr << get_fileline() << ": error: A hierarchical reference"
                           " (`" << path_ << "') is not allowed in a constant"
@@ -9103,14 +9154,6 @@ NetExpr* PEIdent::elaborate_expr_(Design*des, NetScope*scope,
             scope->is_const_func(false);
       }
 
-	// Find the net/parameter/event object that this name refers
-	// to. The path_ may be a scoped path, and may include method
-	// or member name parts. For example, main.a.b.c may refer to
-	// a net called "b" in the scope "main.a" and with a member
-	// named "c". symbol_search() handles this for us.
-      symbol_search_results sr;
-      lookup_ident(this, des, scope, sr);
-
       if (!sr.require_non_type(this, des, "in an expression"))
 	    return 0;
 
@@ -9118,12 +9161,9 @@ NetExpr* PEIdent::elaborate_expr_(Design*des, NetScope*scope,
 	// the parameter value.
       if (sr.par_val != 0) {
 
-	    if (!sr.path_tail.empty()) {
-		  cerr << get_fileline() << ": error: Parameter name "
-		       << sr.path_head << " can't have member names ("
-		       << sr.path_tail << ")." << endl;
-		  des->errors += 1;
-	    }
+	    if (!sr.path_tail.empty())
+		  return elaborate_expr_param_member_(des, scope, sr,
+						      NEED_CONST & flags);
 
 	    return elaborate_expr_param_or_specparam_(des, scope, sr.par_val,
 						      sr.scope, sr.type,
@@ -9804,14 +9844,14 @@ NetExpr* PEIdent::elaborate_expr_param_uarray_(Design*des, NetScope*scope,
 					       const NetEConst*par_ex,
 					       const NetScope*found_in,
 					       const netsarray_t*par_arr,
-					       bool need_const,
-					       perm_string name) const
+					       const name_component_t&name_tail,
+					       bool need_const) const
 {
       const netranges_t&udims = par_arr->static_dimensions();
       size_t ndim = udims.size();
       unsigned long base_w = par_arr->element_type()->packed_width();
 
-      const name_component_t&name_tail = path_.back();
+      perm_string name = name_tail.name;
       size_t nsel = name_tail.index.size();
       if (nsel > ndim) {
 	    cerr << get_fileline() << ": error: " << nsel
@@ -9918,15 +9958,15 @@ NetExpr* PEIdent::elaborate_expr_param_bit_(Design*des, NetScope*scope,
 					    const NetExpr*par,
 					    const NetScope*found_in,
 					    ivl_type_t par_type,
+					    const name_component_t&name_tail,
                                             bool need_const) const
 {
       const NetEConst*par_ex = dynamic_cast<const NetEConst*> (par);
       ivl_assert(*this, par_ex);
 
-      const name_component_t&name_tail = path_.back();
       ivl_assert(*this, !name_tail.index.empty());
 
-      perm_string name = peek_tail_name(path_);
+      perm_string name = name_tail.name;
 
 	// A multi-dimension unpacked array parameter, e.g.
 	//   localparam logic [3:0] TBL [0:3][0:15] = '{ '{...}, ... };
@@ -9941,7 +9981,7 @@ NetExpr* PEIdent::elaborate_expr_param_bit_(Design*des, NetScope*scope,
 		&& par_arr->static_dimensions().size() > 1)
 		  return elaborate_expr_param_uarray_(des, scope, par_ex,
 						      found_in, par_arr,
-						      need_const, name);
+						      name_tail, need_const);
       }
 
       const index_component_t&index_tail = name_tail.index.back();
@@ -10407,7 +10447,7 @@ NetExpr* PEIdent::elaborate_expr_param_(Design*des,
 
       if (use_sel == index_component_t::SEL_BIT)
 	    return elaborate_expr_param_bit_(des, scope, par, found_in,
-					     par_type, need_const);
+					     par_type, name_tail, need_const);
 
       if (use_sel == index_component_t::SEL_PART)
 	    return elaborate_expr_param_part_(des, scope, par, found_in,
@@ -10467,6 +10507,105 @@ NetExpr* PEIdent::elaborate_expr_param_(Design*des,
 	    tmp->set_line(found_in->get_parameter_line_info(name));
       }
 
+      return tmp;
+}
+
+/*
+ * Handle a member select of a parameter of a packed struct type, or of
+ * an element of an array of such structs, e.g. P.hdr or TBL[idx].hdr.
+ * The member is selected from the parameter value (or from the selected
+ * element) in the same way as from a variable.
+ */
+NetExpr* PEIdent::elaborate_expr_param_member_(Design*des, NetScope*scope,
+					       const symbol_search_results&sr,
+					       bool need_const) const
+{
+      const name_component_t&head = sr.path_head.back();
+
+	// The indices of the parameter, if any, must select a single
+	// struct element.
+      symbol_search_results head_sr = sr;
+      head_sr.path_tail.clear();
+      unsigned int head_depth = 0;
+      ivl_type_t head_type = resolve_type_(des, head_sr, head_depth);
+      const netstruct_t*struct_type = nullptr;
+      if (head_depth == 0)
+	    struct_type = dynamic_cast<const netstruct_t*>(head_type);
+      for (const index_component_t&idx : head.index) {
+	    if (idx.sel != index_component_t::SEL_BIT)
+		  struct_type = nullptr;
+      }
+
+      const NetEConst*par_ex = dynamic_cast<const NetEConst*>(sr.par_val);
+      if (!struct_type || !par_ex) {
+	    cerr << get_fileline() << ": error: Parameter name "
+		 << sr.path_head << " can't have member names ("
+		 << sr.path_tail << ")." << endl;
+	    des->errors += 1;
+	    return 0;
+      }
+
+      if (! struct_type->packed()) {
+	    cerr << get_fileline() << ": sorry: "
+		 << "Unpacked structures not supported here." << endl;
+	    des->errors += 1;
+	    return 0;
+      }
+
+      unsigned long off;
+      unsigned long use_width;
+      ivl_type_t member_type;
+      bool out_of_range;
+      if (!calculate_struct_member_part(this, des, scope, struct_type,
+					head.name, sr.path_tail, off,
+					use_width, member_type, out_of_range))
+	    return 0;
+
+      if (out_of_range) {
+	    NetEConst*tmp = make_const_x(use_width);
+	    tmp->set_line(*this);
+	    return tmp;
+      }
+
+	// Select the element, if there are indices.
+      NetExpr*elem = 0;
+      const NetEConst*elem_c = par_ex;
+      if (!head.index.empty()) {
+	    elem = elaborate_expr_param_bit_(des, scope, par_ex, sr.scope,
+					     sr.type, head, need_const);
+	    if (!elem) return 0;
+	    elem_c = dynamic_cast<NetEConst*>(elem);
+      }
+
+	// If the element is a constant, select the member bits now. A
+	// whole enum member keeps its enum type.
+      if (elem_c) {
+	    verinum val = param_part_select_bits(elem_c->value(), use_width,
+						 off);
+	    const netenum_t*enum_type = dynamic_cast<const netenum_t*>(member_type);
+	    NetEConst*tmp;
+	    if (enum_type
+		&& use_width == (unsigned long)enum_type->packed_width())
+		  tmp = new NetEConstEnum(perm_string(), enum_type, val);
+	    else
+		  tmp = new NetEConst(val);
+	    tmp->set_line(*this);
+	    delete elem;
+	    return tmp;
+      }
+
+	// Otherwise the element is a part select of the parameter value with
+	// a variable base. Select the member with that base plus the offset
+	// of the member instead.
+      const NetESelect*elem_sel = dynamic_cast<NetESelect*>(elem);
+      ivl_assert(*this, elem_sel);
+      NetExpr*base = elem_sel->select()->dup_expr();
+      if (off != 0)
+	    base = add_offset_exprs(base, make_const_val(off));
+      NetESelect*tmp = new NetESelect(elem_sel->sub_expr()->dup_expr(), base,
+				      use_width, member_type);
+      tmp->set_line(*this);
+      delete elem;
       return tmp;
 }
 

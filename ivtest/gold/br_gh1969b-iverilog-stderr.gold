@@ -1,0 +1,4 @@
+ivltests/br_gh1969b.v:12: error: Parameter name I can't have member names (hdr).
+ivltests/br_gh1969b.v:13: error: Member nope is not a member of struct type of P.
+ivltests/br_gh1969b.v:14: error: Parameter name A can't have member names (hdr).
+3 error(s) during elaboration.
