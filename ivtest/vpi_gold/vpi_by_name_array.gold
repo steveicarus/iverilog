@@ -1,0 +1,20 @@
+Compiling vpi/vpi_by_name_array.c...
+Making vpi_by_name_array.vpi from  vpi_by_name_array.o...
+test.mem         -> test.mem
+test.mem[0]      -> test.mem[0]
+test.mem[3]      -> test.mem[3]
+test.mem[4]      -> (null)
+test.mem2        -> test.mem2
+test.mem2[1]     -> test.mem2[1]
+test.mem2[4]     -> test.mem2[4]
+test.mem2[0]     -> (null)
+test.nets[2]     -> test.nets[2]
+test.nets[3]     -> test.nets[3]
+test.rarr[1]     -> test.rarr[1]
+test.big[0]      -> test.big[0]
+test.big[999]    -> test.big[999]
+test.big[1000]   -> (null)
+test.after       -> test.after
+test.nosuch      -> (null)
+test.me[0]       -> (null)
+test.mem[        -> (null)
