@@ -1,0 +1,3 @@
+(DELAYFILE (SDFVERSION "3.0") (TIMESCALE 1ps)
+  (CELL (CELLTYPE "sample_ff") (INSTANCE u)
+    (TIMINGCHECK (RECREM (posedge setn) (posedge clk) (-40) (200)))))
