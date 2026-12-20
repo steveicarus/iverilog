@@ -901,9 +901,12 @@ void NetScope::evaluate_parameter_string_(Design*des, param_ref_t cur)
       ivl_assert(cur->second, param_type);
 
       NetExpr*expr;
-      if (dynamic_cast<PEIdent*>(val_expr) || dynamic_cast<PEConcat*>(val_expr)) {
-	      // Fold parameter references and concatenations at their natural
-	      // width, then keep the string type for parameter methods.
+      if (dynamic_cast<PEIdent*>(val_expr) || dynamic_cast<PEConcat*>(val_expr)
+	  || dynamic_cast<PETernary*>(val_expr)) {
+	      // Fold parameter references, concatenations and conditional
+	      // expressions at their natural width, then keep the string type
+	      // for parameter methods. The shorter arm of a conditional is
+	      // padded with NUL characters, which the conversion drops.
 	    expr = elab_and_eval(des, val_scope, val_expr, -1, true);
 	    if (!expr)
 		  return;
