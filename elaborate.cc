@@ -59,6 +59,7 @@
 # include  "parse_api.h"
 # include  "compiler.h"
 # include  "ivl_assert.h"
+# include  "PUdp.h"
 # include "map_named_args.h"
 
 using namespace std;
@@ -8104,6 +8105,157 @@ bool PProcess::elaborate(Design*des, NetScope*scope) const
       return true;
 }
 
+/*
+ * A module path condition is usually a small boolean function of a few
+ * scalar inputs, such as (A1 == 1'b0 && A2 == 1'b1). Synthesizing it
+ * produces a chain of gates, and the simulator evaluates every gate of
+ * that chain on every change of its inputs. In gate-level simulation
+ * with conditional paths this is a large part of the run time. When the
+ * condition depends on at most a few scalar signals and uses only the
+ * operators below, evaluate it for every 0/1/x input combination now and
+ * implement it as a single combinational UDP instead.
+ *
+ * A UDP sees a z input as x, as the gates of the synthesized chain do, so
+ * case equality, which can tell z from x, is not supported here.
+ */
+namespace {
+const unsigned path_condit_udp_max_inputs = 6;
+
+bool path_condit_leaves(const NetExpr*expr, std::vector<NetNet*>&leaves)
+{
+      if (expr->expr_width() != 1) return false;
+      if (auto sig = dynamic_cast<const NetESignal*>(expr)) {
+	    if (sig->word_index()) return false;
+	    NetNet*net = const_cast<NetNet*>(sig->sig());
+	    if (net->unpacked_dimensions() != 0 || net->vector_width() != 1)
+		  return false;
+	    for (NetNet*cur : leaves) if (cur == net) return true;
+	    leaves.push_back(net);
+	    return leaves.size() <= path_condit_udp_max_inputs;
+      }
+      if (dynamic_cast<const NetEConst*>(expr)) return true;
+      if (auto bin = dynamic_cast<const NetEBinary*>(expr)) {
+	    if (!dynamic_cast<const NetEBComp*>(expr) &&
+		!dynamic_cast<const NetEBLogic*>(expr) &&
+		!dynamic_cast<const NetEBBits*>(expr)) return false;
+	    switch (bin->op()) {
+		case 'e': case 'n': case 'a': case 'o':
+		case '&': case '|': case '^': case 'X':
+		  break;
+		default:
+		  return false;
+	    }
+	    return path_condit_leaves(bin->left(), leaves) &&
+		   path_condit_leaves(bin->right(), leaves);
+      }
+      if (auto un = dynamic_cast<const NetEUnary*>(expr)) {
+	    if (un->op() != '~' && un->op() != '!') return false;
+	    return path_condit_leaves(un->expr(), leaves);
+      }
+      return false;
+}
+
+/* Values are 0, 1 or 2 (x). A z leaf is never produced: the UDP sees z as x. */
+int path_condit_eval(const NetExpr*expr, const std::vector<NetNet*>&leaves,
+		     const std::vector<int>&values)
+{
+      if (auto sig = dynamic_cast<const NetESignal*>(expr)) {
+	    for (size_t idx = 0; idx < leaves.size(); idx += 1)
+		  if (leaves[idx] == sig->sig()) return values[idx];
+	    ivl_assert(*expr, 0);
+      }
+      if (auto con = dynamic_cast<const NetEConst*>(expr)) {
+	    switch (con->value().get(0)) {
+		case verinum::V0: return 0;
+		case verinum::V1: return 1;
+		default: return 2;
+	    }
+      }
+      if (auto un = dynamic_cast<const NetEUnary*>(expr)) {
+	    int val = path_condit_eval(un->expr(), leaves, values);
+	    return val == 2 ? 2 : !val;
+      }
+      auto bin = dynamic_cast<const NetEBinary*>(expr);
+      ivl_assert(*expr, bin);
+      int lval = path_condit_eval(bin->left(), leaves, values);
+      int rval = path_condit_eval(bin->right(), leaves, values);
+      switch (bin->op()) {
+	  case 'e':
+	    return (lval == 2 || rval == 2) ? 2 : lval == rval;
+	  case 'n':
+	    return (lval == 2 || rval == 2) ? 2 : lval != rval;
+	  case 'a': case '&':
+	    if (lval == 0 || rval == 0) return 0;
+	    return (lval == 1 && rval == 1) ? 1 : 2;
+	  case 'o': case '|':
+	    if (lval == 1 || rval == 1) return 1;
+	    return (lval == 0 && rval == 0) ? 0 : 2;
+	  case '^':
+	    return (lval == 2 || rval == 2) ? 2 : lval != rval;
+	  case 'X':
+	    return (lval == 2 || rval == 2) ? 2 : lval == rval;
+	  default:
+	    ivl_assert(*expr, 0);
+      }
+      return 2;
+}
+
+NetNet* path_condit_udp(Design*des, NetScope*scope, const NetExpr*expr,
+			const LineInfo&loc)
+{
+      std::vector<NetNet*> leaves;
+      if (!path_condit_leaves(expr, leaves) || leaves.empty()) return 0;
+
+      std::string table;
+      std::vector<std::string> inputs;
+      std::vector<char> outputs;
+      std::vector<int> values(leaves.size(), 0);
+      const char digit[] = {'0', '1', 'x'};
+      for (;;) {
+	    std::string row;
+	    for (int val : values) row += digit[val];
+	    char out = digit[path_condit_eval(expr, leaves, values)];
+	    inputs.push_back(row);
+	    outputs.push_back(out);
+	    table += row + out + ",";
+	    size_t idx = 0;
+	    while (idx < values.size() && values[idx] == 2) values[idx++] = 0;
+	    if (idx == values.size()) break;
+	    values[idx] += 1;
+      }
+
+	// Conditions with the same table share one UDP definition.
+      static std::map<std::string,PUdp*> udps;
+      PUdp*&udp = udps[table];
+      if (!udp) {
+	    char name[64];
+	    snprintf(name, sizeof name, "$ivl_path_condition%zu", udps.size());
+	    udp = new PUdp(lex_strings.make(name), leaves.size() + 1);
+	    udp->set_line(loc);
+	    udp->ports[0] = "out";
+	    for (size_t idx = 0; idx < leaves.size(); idx += 1)
+		  udp->ports[idx+1] = "in" + std::to_string(idx);
+	    udp->sequential = false;
+	    udp->tinput = inputs;
+	    udp->tcurrent.assign(inputs.size(), '-');
+	    udp->toutput = outputs;
+	    udp->initial = verinum::Vx;
+      }
+
+      NetUDP*node = new NetUDP(scope, scope->local_symbol(), leaves.size() + 1, udp);
+      node->set_line(loc);
+      des->add_node(node);
+      NetNet*osig = new NetNet(scope, scope->local_symbol(), NetNet::IMPLICIT,
+			       &netvector_t::scalar_logic);
+      osig->set_line(loc);
+      osig->local_flag(true);
+      connect(node->pin(0), osig->pin(0));
+      for (size_t idx = 0; idx < leaves.size(); idx += 1)
+	    connect(node->pin(idx+1), leaves[idx]->pin(0));
+      return osig;
+}
+}
+
 static std::string ordinary_path_condition_name(Design*des, NetScope*scope,
                                                const PExpr*expr,
                                                bool require_scalar_declaration = false)
@@ -8258,8 +8410,10 @@ void PSpecPath::elaborate(Design*des, NetScope*scope) const
 
 	      // FIXME: Look for constant expressions here?
 
-	      // Get a net form.
-	    condit_sig = tmp->synthesize(des, scope, tmp);
+	      // Get a net form: one UDP when the condition allows it,
+	      // otherwise the synthesized gates.
+	    condit_sig = path_condit_udp(des, scope, tmp, *this);
+	    if (!condit_sig) condit_sig = tmp->synthesize(des, scope, tmp);
 	    ivl_assert(*condition, condit_sig);
       }
 
