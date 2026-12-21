@@ -1,0 +1,5 @@
+{
+    "type"          : "normal",
+    "source"        : "param_uarray_element_bit.v",
+    "iverilog-args" : [ "-g2005-sv" ]
+}

@@ -461,6 +461,7 @@ param_array_param_ref		vvp_tests/param_array_param_ref.json
 param_array_unpacked		vvp_tests/param_array_unpacked.json
 param_test3			vvp_tests/param_test3.json
 param-width			vvp_tests/param-width.json
+param_uarray_element_bit	vvp_tests/param_uarray_element_bit.json
 parameter_named_duplicate_fail	vvp_tests/parameter_named_duplicate_fail.json
 parameter_named_empty		vvp_tests/parameter_named_empty.json
 parameter_omit1			vvp_tests/parameter_omit1.json
