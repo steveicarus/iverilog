@@ -753,7 +753,7 @@ static int scan_format_two_state(vpiHandle callh, vpiHandle argv,
       if (suppress_flag) {
 	      /* If no width was given then just remove one word pair. */
 	    if (width == UINT_MAX) words = 1;
-	    else words = (width+31)/32;
+	    else words = width/32 + ((width % 32) != 0);
 	    for (word = 0; word < words; word += 1) {
 		  unsigned byte;
 		    /* For a suppression we do not care about the endian order
@@ -792,7 +792,7 @@ static int scan_format_two_state(vpiHandle callh, vpiHandle argv,
       assert(varlen > 0);
       val_ptr = (p_vpi_vecval) malloc(varlen*sizeof(s_vpi_vecval));
       if (width == UINT_MAX) words = (unsigned)varlen;
-      else words = (width+31)/32;
+      else words = width/32 + ((width % 32) != 0);
       for (word = 0; word < words; word += 1) {
 	    int byte;
 	    PLI_INT32 bits = 0;
@@ -895,7 +895,7 @@ static int scan_format_four_state(vpiHandle callh, vpiHandle argv,
       if (suppress_flag) {
 	      /* If no width was given then just remove one word pair. */
 	    if (width == UINT_MAX) words = 1;
-	    else words = (width+31)/32;
+	    else words = width/32 + ((width % 32) != 0);
 	    for (word = 0; word < words; word += 1) {
 		  unsigned byte;
 		    /* For a suppression we do not care about the endian order
@@ -934,7 +934,7 @@ static int scan_format_four_state(vpiHandle callh, vpiHandle argv,
       assert(varlen > 0);
       val_ptr = (p_vpi_vecval) malloc(varlen*sizeof(s_vpi_vecval));
       if (width == UINT_MAX) words = (unsigned)varlen;
-      else words = (width+31)/32;
+      else words = width/32 + ((width % 32) != 0);
       for (word = 0; word < words; word += 1) {
 	    unsigned elem;
 	    for (elem = 0; elem < 2; elem += 1) {
