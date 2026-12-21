@@ -18,7 +18,26 @@
  */
 
 # include  "permaheap.h"
+# include  <cstdlib>
+# include  <new>
+#if defined(__linux__)
+# include  <sys/mman.h>
+#endif
 # include  <cassert>
+
+void* permaheap_chunk(size_t size)
+{
+      void*res = 0;
+#if defined(__linux__)
+      if (posix_memalign(&res, size, size) != 0) throw std::bad_alloc();
+# if defined(MADV_HUGEPAGE)
+      madvise(res, size, MADV_HUGEPAGE);
+# endif
+#else
+      res = ::new char[size];
+#endif
+      return res;
+}
 
 permaheap::permaheap()
 {
@@ -36,7 +55,7 @@ void* permaheap::alloc(size_t size)
       assert(size <= CHUNK_SIZE);
 
       if (size > chunk_remaining_) {
-	    chunk_ptr_ = ::new char[CHUNK_SIZE];
+	    chunk_ptr_ = static_cast<char*>(permaheap_chunk(CHUNK_SIZE));
 	    chunk_remaining_ = CHUNK_SIZE;
 	    heap_total_ += CHUNK_SIZE;
       }

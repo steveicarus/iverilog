@@ -56,7 +56,11 @@ unsigned long count_time_events = 0;
  * event.
  */
 struct event_s {
+      event_s() : next(0), hint() { }
       struct event_s*next;
+	// Addresses that the event will use, for prefetching only. They
+	// are never dereferenced.
+      const void*hint[2];
       virtual ~event_s() { }
       virtual void run_run(void) =0;
 
@@ -218,7 +222,7 @@ inline void* assign_vector4_event_s::operator new(size_t size)
       return assign4_heap.alloc_slab();
 }
 
-void assign_vector4_event_s::operator delete(void*dptr)
+inline void assign_vector4_event_s::operator delete(void*dptr)
 {
       assign4_heap.free_slab(dptr);
 }
@@ -1110,11 +1114,14 @@ void schedule_del_thr(vthread_t thr)
 }
 
 void schedule_generic(vvp_gen_event_t obj, vvp_time64_t delay,
-		      bool sync_flag, bool ro_flag, bool delete_when_done)
+		      bool sync_flag, bool ro_flag, bool delete_when_done,
+		      const void*hint)
 {
       struct generic_event_s*cur = new generic_event_s;
 
       cur->obj = obj;
+      cur->hint[0] = obj;
+      cur->hint[1] = hint;
       cur->delete_obj_when_done = delete_when_done;
       schedule_event_(cur, delay,
 		      sync_flag? (ro_flag?SEQ_ROSYNC:SEQ_RWSYNC) : SEQ_ACTIVE);
@@ -1125,11 +1132,13 @@ void schedule_generic(vvp_gen_event_t obj, vvp_time64_t delay,
 
 static bool sim_started;
 
-void schedule_functor(vvp_gen_event_t obj)
+void schedule_functor(vvp_gen_event_t obj, const void*hint)
 {
       struct generic_event_s*cur = new generic_event_s;
 
       cur->obj = obj;
+      cur->hint[0] = obj;
+      cur->hint[1] = hint;
       cur->delete_obj_when_done = false;
       if (!sim_started) {
             schedule_init_event(cur);
@@ -1355,6 +1364,20 @@ void schedule_simulate(void)
 		  ctim->active = 0;
 	    } else {
 		  ctim->active->next = cur->next;
+	    }
+
+	      // Load what the next event needs while this one runs. In gate
+	      // level simulation most times hold only a few events, so look
+	      // in the next time as well. New events can still come first;
+	      // this is only a hint.
+	    {
+		  const struct event_s*soon = ctim->active ? ctim->active->next
+			: ctim->next && ctim->next->active ? ctim->next->active->next : 0;
+		  if (soon) {
+			vvp_prefetch(soon->hint[0]);
+			vvp_prefetch(soon->hint[1]);
+			vvp_prefetch(soon->next);
+		  }
 	    }
 
 	    if (schedule_single_step_flag) {
