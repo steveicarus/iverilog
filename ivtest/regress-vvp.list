@@ -1829,6 +1829,8 @@ vlog95_port_alias_instance	vvp_tests/vlog95_port_alias_instance.json
 vlog95_receiver_event		vvp_tests/vlog95_receiver_event.json
 vlog95_tied_input_event		vvp_tests/vlog95_tied_input_event.json
 vlog95_tied_input_sdf		vvp_tests/vlog95_tied_input_sdf.json
+vlog95_wrapper_delay		vvp_tests/vlog95_wrapper_delay.json
+vlog95_wrapper_delay_edges	vvp_tests/vlog95_wrapper_delay_edges.json
 vpi_array_pattern_prefix	vvp_tests/vpi_array_pattern_prefix.json
 vpi_array_word_change		vvp_tests/vpi_array_word_change.json
 vpi_array_word_int		vvp_tests/vpi_array_word_int.json
