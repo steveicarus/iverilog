@@ -141,22 +141,101 @@ static char* next_component(char**cursor)
       return name;
 }
 
-static vpiHandle find_scope(vpiHandle scope, const char*name, int type)
+/* find_scope() is called for every CELL instance and twice for every
+ * INTERCONNECT. A flat gate-level netlist puts tens of thousands of cells
+ * in one scope, so scanning that scope's children each time makes
+ * annotation quadratic. Index the children of each (scope, type) pair by
+ * name the first time it is searched, and keep the index until the
+ * current $sdf_annotate call finishes. The netlist cannot change while a
+ * single annotation call runs. As before, the first child with a
+ * matching name wins. */
+struct scope_index_s {
+      vpiHandle scope;
+      int type;
+      size_t mask;            /* table size - 1, table size is a power of 2 */
+      char**names;
+      vpiHandle*items;
+      struct scope_index_s*next;
+};
+static struct scope_index_s*scope_indexes;
+
+static size_t scope_name_hash(const char*name)
 {
-      vpiHandle idx = vpi_iterate(type, scope);
-	/* If this scope has no children of this type, it cannot contain
-	 * the requested name. */
-      if (idx == 0) return 0;
+      size_t hash = 2166136261u;
+      for (const unsigned char*cp = (const unsigned char*)name; *cp; cp += 1)
+	    hash = (hash ^ *cp) * 16777619u;
+      return hash;
+}
 
-      vpiHandle cur;
-      while ( (cur = vpi_scan(idx)) ) {
+static struct scope_index_s* build_scope_index(vpiHandle scope, int type)
+{
+      struct scope_index_s*index = calloc(1, sizeof *index);
+      index->scope = scope;
+      index->type = type;
 
-	    if ( strcmp(name, vpi_get_str(vpiName,cur)) == 0) {
-		  vpi_free_object(idx);
-		  return cur;
+      size_t count = 0, capacity = 0;
+      vpiHandle*children = NULL;
+      vpiHandle iter = vpi_iterate(type, scope);
+      if (iter) {
+	    vpiHandle cur;
+	    while ((cur = vpi_scan(iter))) {
+		  if (count == capacity) {
+			capacity = capacity ? 2 * capacity : 16;
+			children = realloc(children, capacity * sizeof *children);
+		  }
+		  children[count++] = cur;
 	    }
       }
 
+      size_t size = 16;
+      while (size < 2 * count) size *= 2;
+      index->mask = size - 1;
+      index->names = calloc(size, sizeof *index->names);
+      index->items = calloc(size, sizeof *index->items);
+      for (size_t idx = 0; idx < count; idx += 1) {
+	    const char*name = vpi_get_str(vpiName, children[idx]);
+	    if (!name) continue;
+	    size_t slot = scope_name_hash(name) & index->mask;
+	    while (index->names[slot] && strcmp(index->names[slot], name) != 0)
+		  slot = (slot + 1) & index->mask;
+	      /* Keep the first match, like the linear scan did. */
+	    if (index->names[slot]) continue;
+	    index->names[slot] = strdup(name);
+	    index->items[slot] = children[idx];
+      }
+      free(children);
+
+      index->next = scope_indexes;
+      scope_indexes = index;
+      return index;
+}
+
+static void free_scope_indexes(void)
+{
+      while (scope_indexes) {
+	    struct scope_index_s*next = scope_indexes->next;
+	    for (size_t idx = 0; idx <= scope_indexes->mask; idx += 1)
+		  free(scope_indexes->names[idx]);
+	    free(scope_indexes->names);
+	    free(scope_indexes->items);
+	    free(scope_indexes);
+	    scope_indexes = next;
+      }
+}
+
+static vpiHandle find_scope(vpiHandle scope, const char*name, int type)
+{
+      struct scope_index_s*index = scope_indexes;
+      while (index && (index->scope != scope || index->type != type))
+	    index = index->next;
+      if (!index) index = build_scope_index(scope, type);
+
+      size_t slot = scope_name_hash(name) & index->mask;
+      while (index->names[slot]) {
+	    if (strcmp(index->names[slot], name) == 0)
+		  return index->items[slot];
+	    slot = (slot + 1) & index->mask;
+      }
       return 0;
 }
 
@@ -1656,6 +1735,7 @@ static PLI_INT32 sys_sdf_annotate_calltf(ICARUS_VPI_CONST PLI_BYTE8*name)
       sdf_callh = callh;
       sdf_process_file(sdf_fd, fname);
       sdf_callh = 0;
+      free_scope_indexes();
       free(wildcard_cells);
       wildcard_cells = NULL;
       wildcard_capacity = 0;
