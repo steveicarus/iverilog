@@ -20,6 +20,7 @@
 # include "sys_priv.h"
 # include "vcd_priv.h"
 # include "fstapi.h"
+# include "fst_async.h"
 
 /*
  * This file contains the implementations of the FST related functions.
@@ -33,6 +34,8 @@
 # include  "ivl_alloc.h"
 
 static int dump_no_date = 0;
+static int dump_parallel = 0;
+static fst_async*dump_async = NULL;
 static fstWriterContext *dump_file = NULL;
 
 static struct t_vpi_time zero_delay = { vpiSimTime, 0, 0, 0.0 };
@@ -71,6 +74,47 @@ static const char*units_names[] = {
       "fs"
 };
 
+/* VPI stays on this thread; only copied values reach the worker. */
+static void emit_value_change(fstHandle handle, const void*value)
+{
+      if (dump_async)
+	    fst_async_value(dump_async, handle, value);
+      else
+	    fstWriterEmitValueChange(dump_file, handle, value);
+}
+
+static void emit_time_change(uint64_t time)
+{
+      if (dump_async)
+	    fst_async_time(dump_async, time);
+      else
+	    fstWriterEmitTimeChange(dump_file, time);
+}
+
+static void emit_dump_active(int active)
+{
+      if (dump_async)
+	    fst_async_active(dump_async, active);
+      else
+	    fstWriterEmitDumpActive(dump_file, active);
+}
+
+static void stop_async(void)
+{
+      fst_async_destroy(dump_async);
+      dump_async = NULL;
+}
+
+static void register_async_variable(fstHandle handle, enum fstVarType type,
+				    unsigned size)
+{
+      if (dump_async && !fst_async_register(dump_async, handle,
+			 type == FST_VT_VCD_REAL ? sizeof(double) : size)) {
+	    stop_async();
+	    vpi_printf("FST warning: could not track signal width; using serial writer.\n");
+      }
+}
+
 static void show_this_item(struct vcd_info*info)
 {
       s_vpi_value value;
@@ -79,15 +123,15 @@ static void show_this_item(struct vcd_info*info)
       if (type == vpiRealVar) {
 	    value.format = vpiRealVal;
 	    vpi_get_value(info->item, &value);
-	    fstWriterEmitValueChange(dump_file, info->ident, &value.value.real);
+	    emit_value_change(info->ident, &value.value.real);
       } else if (type == vpiParameter && vpi_get(vpiConstType, info->item) == vpiRealConst) {
 	    value.format = vpiRealVal;
 	    vpi_get_value(info->item, &value);
-	    fstWriterEmitValueChange(dump_file, info->ident, &value.value.real);
+	    emit_value_change(info->ident, &value.value.real);
       } else {
 	    value.format = vpiBinStrVal;
 	    vpi_get_value(info->item, &value);
-	    fstWriterEmitValueChange(dump_file, info->ident, (type != vpiNamedEvent) ? value.value.str : "1");
+	    emit_value_change(info->ident, (type != vpiNamedEvent) ? value.value.str : "1");
       }
 }
 
@@ -99,14 +143,14 @@ static void show_this_item_x(struct vcd_info*info)
       if (type == vpiRealVar) {
 	      /* Some tools dump nothing here...? */
             double mynan = strtod("NaN", NULL);
-	    fstWriterEmitValueChange(dump_file, info->ident, &mynan);
+	    emit_value_change(info->ident, &mynan);
       } else if (type == vpiNamedEvent) {
 	    /* Do nothing for named events. */
       } else {
 	    int siz = vpi_get(vpiSize, info->item);
 	    char *xmem = malloc(siz);
 	    memset(xmem, 'x', siz);
-	    fstWriterEmitValueChange(dump_file, info->ident, xmem);
+	    emit_value_change(info->ident, xmem);
 	    free(xmem);
       }
 }
@@ -132,7 +176,7 @@ static PLI_INT32 variable_cb_2(p_cb_data cause)
       PLI_UINT64 now = timerec_to_time64(cause->time);
 
       if (now != vcd_cur_time) {
-	    fstWriterEmitTimeChange(dump_file, now);
+	    emit_time_change(now);
 	    vcd_cur_time = now;
       }
 
@@ -190,7 +234,7 @@ static PLI_INT32 dumpvars_cb(p_cb_data cause)
       /* nothing to do for $enddefinitions $end */
 
       if (!dump_is_off) {
-	    fstWriterEmitTimeChange(dump_file, dumpvars_time);
+	    emit_time_change(dumpvars_time);
 	    /* nothing to do for  $dumpvars... */
 	    ITERATE_VCD_INFO(vcd_const_list, vcd_info, next, show_this_item);
 	    ITERATE_VCD_INFO(vcd_list, vcd_info, next, show_this_item);
@@ -211,9 +255,10 @@ static PLI_INT32 finish_cb(p_cb_data cause)
       dumpvars_time = timerec_to_time64(cause->time);
 
       if (!dump_is_off && !dump_is_full && dumpvars_time != vcd_cur_time) {
-	    fstWriterEmitTimeChange(dump_file, dumpvars_time);
+	    emit_time_change(dumpvars_time);
       }
 
+      stop_async();
       fstWriterClose(dump_file);
 
       while (enum_list) {
@@ -289,11 +334,11 @@ static PLI_INT32 sys_dumpoff_calltf(ICARUS_VPI_CONST PLI_BYTE8*name)
       now64 = timerec_to_time64(&now);
 
       if (now64 > vcd_cur_time) {
-	    fstWriterEmitTimeChange(dump_file, now64);
+	    emit_time_change(now64);
 	    vcd_cur_time = now64;
       }
 
-      fstWriterEmitDumpActive(dump_file, 0); /* $dumpoff */
+      emit_dump_active(0); /* $dumpoff */
       ITERATE_VCD_INFO(vcd_list, vcd_info, next, show_this_item_x);
 
       return 0;
@@ -318,11 +363,11 @@ static PLI_INT32 sys_dumpon_calltf(ICARUS_VPI_CONST PLI_BYTE8*name)
       now64 = timerec_to_time64(&now);
 
       if (now64 > vcd_cur_time) {
-	    fstWriterEmitTimeChange(dump_file, now64);
+	    emit_time_change(now64);
 	    vcd_cur_time = now64;
       }
 
-      fstWriterEmitDumpActive(dump_file, 1); /* $dumpon */
+      emit_dump_active(1); /* $dumpon */
       ITERATE_VCD_INFO(vcd_list, vcd_info, next, show_this_item);
 
       return 0;
@@ -344,7 +389,7 @@ static PLI_INT32 sys_dumpall_calltf(ICARUS_VPI_CONST PLI_BYTE8*name)
       now64 = timerec_to_time64(&now);
 
       if (now64 > vcd_cur_time) {
-	    fstWriterEmitTimeChange(dump_file, now64);
+	    emit_time_change(now64);
 	    vcd_cur_time = now64;
       }
 
@@ -407,6 +452,11 @@ static void open_dumpfile(vpiHandle callh)
 	        (lxm_optimum_mode == LXM_BOTH)) {
 		  fstWriterSetRepackOnClose(dump_file, 1);
 	    }
+	    if (dump_parallel && dump_limit <= 0) {
+		  dump_async = fst_async_create(dump_file);
+		  if (!dump_async)
+			vpi_printf("FST warning: background writer unavailable; using serial writer.\n");
+	    }
       }
 }
 
@@ -419,7 +469,10 @@ static PLI_INT32 sys_dumpfile_calltf(ICARUS_VPI_CONST PLI_BYTE8*name)
 static PLI_INT32 sys_dumpflush_calltf(ICARUS_VPI_CONST PLI_BYTE8*name)
 {
       (void)name; /* Parameter is not used. */
-      if (dump_file) fstWriterFlushContext(dump_file);
+      if (dump_async)
+	    fst_async_flush(dump_async);
+      else if (dump_file)
+	    fstWriterFlushContext(dump_file);
 
       return 0;
 }
@@ -436,6 +489,11 @@ static PLI_INT32 sys_dumplimit_calltf(ICARUS_VPI_CONST PLI_BYTE8 *name)
       val.format = vpiIntVal;
       vpi_get_value(vpi_scan(argv), &val);
       dump_limit = val.value.integer;
+      /* Positive limits require synchronous size checks. */
+      if (dump_limit > 0)
+	    stop_async();
+      else
+	    fst_async_drain(dump_async);
       fstWriterSetDumpSizeLimit(dump_file, dump_limit);
 
       vpi_free_object(argv);
@@ -653,6 +711,7 @@ static void scan_item(unsigned depth, vpiHandle item, int skip)
 	    free(escname);
 
 	    if (!ident) {
+		  register_async_variable(new_ident, type, size);
 		  if (nexus_id) set_nexus_ident(nexus_id,
 		                                (const char *)(intptr_t)new_ident);
 
@@ -699,6 +758,7 @@ static void scan_item(unsigned depth, vpiHandle item, int skip)
 	    dir = FST_VD_IMPLICIT;
 	    new_ident = fstWriterCreateVar(dump_file, type,
 		                                 dir, size, escname, 0);
+	    register_async_variable(new_ident, type, size);
 	    free(escname);
 
 	    info = malloc(sizeof(*info));
@@ -860,6 +920,9 @@ static PLI_INT32 sys_dumpvars_calltf(ICARUS_VPI_CONST PLI_BYTE8*name)
 	    }
       }
 
+      /* Declaration requires exclusive access to the FST context. */
+      fst_async_drain(dump_async);
+
       if (install_dumpvars_callback()) {
 	    if (argv) vpi_free_object(argv);
 	    return 0;
@@ -956,7 +1019,10 @@ void sys_fst_register(void)
 
 	/* The "speed" option is not used in this dumper. */
       for (idx = 0 ;  idx < vlog_info.argc ;  idx += 1) {
-	    if (strcmp(vlog_info.argv[idx],"-fst-space") == 0) {
+	    if (strcmp(vlog_info.argv[idx],"-fst-parallel") == 0) {
+		  dump_parallel = 1;
+
+	    } else if (strcmp(vlog_info.argv[idx],"-fst-space") == 0) {
 		  lxm_optimum_mode = LXM_SPACE;
 
 	    } else if (strcmp(vlog_info.argv[idx],"-fst-speed") == 0) {
