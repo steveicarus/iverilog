@@ -1513,7 +1513,7 @@ bool of_ASSIGN_VEC4_OFF_D(vthread_t thr, vvp_code_t cp)
       if (thr->flags[4] == BIT4_1)
 	    return true;
 
-      vvp_signal_value*sig = dynamic_cast<vvp_signal_value*> (cp->net->fil);
+      vvp_signal_value*sig = vvp_signal_value_of(cp->net->fil);
       assert(sig);
 
       if (!resize_rval_vec(val, off, sig->value_size()))
@@ -1539,7 +1539,7 @@ bool of_ASSIGN_VEC4_OFF_E(vthread_t thr, vvp_code_t cp)
       if (thr->flags[4] == BIT4_1)
 	    return true;
 
-      vvp_signal_value*sig = dynamic_cast<vvp_signal_value*> (cp->net->fil);
+      vvp_signal_value*sig = vvp_signal_value_of(cp->net->fil);
       assert(sig);
 
       if (!resize_rval_vec(val, off, sig->value_size()))
@@ -1565,7 +1565,7 @@ bool of_ASSIGN_VEC4D(vthread_t thr, vvp_code_t cp)
 
       vvp_vector4_t value = thr->pop_vec4();
 
-      vvp_signal_value*sig = dynamic_cast<vvp_signal_value*> (cp->net->fil);
+      vvp_signal_value*sig = vvp_signal_value_of(cp->net->fil);
       assert(sig);
 
       schedule_assign_vector(ptr, 0, sig->value_size(), value, del);
@@ -1581,7 +1581,7 @@ bool of_ASSIGN_VEC4E(vthread_t thr, vvp_code_t cp)
       vvp_net_ptr_t ptr (cp->net, 0);
       vvp_vector4_t value = thr->pop_vec4();
 
-      vvp_signal_value*sig = dynamic_cast<vvp_signal_value*> (cp->net->fil);
+      vvp_signal_value*sig = vvp_signal_value_of(cp->net->fil);
       assert(sig);
 
       if (thr->ecount == 0) {
@@ -1749,7 +1749,7 @@ static void do_init_func_real_ret_val(vthread_t thr, vthread_t child,
 				      vpiScopeFunction*scope_func)
 {
       if (scope_func->func_ret_val) {
-	    const vvp_signal_value*sig = dynamic_cast<vvp_signal_value*>(scope_func->func_ret_val->fil);
+	    const vvp_signal_value*sig = vvp_signal_value_of(scope_func->func_ret_val->fil);
 	    assert(sig);
 	    thr->push_real(sig->real_value());
       } else {
@@ -1828,7 +1828,7 @@ static void do_init_func_vec4_ret_val(vthread_t thr, vthread_t child,
       thr->push_vec4(vvp_vector4_t(scope_func->get_func_width(), scope_func->get_func_init_val()));
       if (scope_func->func_ret_val) {
 	      // We have a static function return value, so load the old value.
-	    const vvp_signal_value*sig = dynamic_cast<vvp_signal_value*>(scope_func->func_ret_val->fil);
+	    const vvp_signal_value*sig = vvp_signal_value_of(scope_func->func_ret_val->fil);
 	    assert(sig);
 	    sig->vec4_value(thr->peek_vec4());
       }
@@ -1959,7 +1959,7 @@ bool of_CASSIGN_VEC4_OFF(vthread_t thr, vvp_code_t cp)
 	/* Remove any previous continuous assign to this net. */
       cassign_unlink(net);
 
-      vvp_signal_value*sig = dynamic_cast<vvp_signal_value*> (net->fil);
+      vvp_signal_value*sig = vvp_signal_value_of(net->fil);
       assert(sig);
 
       if (base < 0 && (wid <= (unsigned)-base))
@@ -2779,7 +2779,7 @@ bool of_DEASSIGN(vthread_t, vvp_code_t cp)
       unsigned base  = cp->bit_idx[0];
       unsigned width = cp->bit_idx[1];
 
-      vvp_signal_value*fil = dynamic_cast<vvp_signal_value*> (net->fil);
+      vvp_signal_value*fil = vvp_signal_value_of(net->fil);
       assert(fil);
       vvp_fun_signal_vec*sig = dynamic_cast<vvp_fun_signal_vec*>(net->fun);
       assert(sig);
@@ -4245,7 +4245,7 @@ bool of_FORCE_VEC4_OFF(vthread_t thr, vvp_code_t cp)
 	// vvp_net_t::force_vec4 propagates all the bits of the
 	// forced vector value, regardless of the mask. This
 	// ensures the unforced bits retain their current value.
-      vvp_signal_value*sig = dynamic_cast<vvp_signal_value*>(net->fil);
+      vvp_signal_value*sig = vvp_signal_value_of(net->fil);
       assert(sig);
       sig->vec4_value(tmp);
 
@@ -4428,7 +4428,7 @@ bool of_IX_GETV(vthread_t thr, vvp_code_t cp)
       unsigned index = cp->bit_idx[0];
       vvp_net_t*net = cp->net;
 
-      vvp_signal_value*sig = dynamic_cast<vvp_signal_value*>(net->fil);
+      vvp_signal_value*sig = vvp_signal_value_of(net->fil);
       if (sig == 0) {
 	    assert(net->fil);
 	    cerr << thr->get_fileline()
@@ -4459,7 +4459,7 @@ bool of_IX_GETV_S(vthread_t thr, vvp_code_t cp)
       unsigned index = cp->bit_idx[0];
       vvp_net_t*net = cp->net;
 
-      vvp_signal_value*sig = dynamic_cast<vvp_signal_value*>(net->fil);
+      vvp_signal_value*sig = vvp_signal_value_of(net->fil);
       if (sig == 0) {
 	    assert(net->fil);
 	    cerr << thr->get_fileline()
@@ -4994,7 +4994,7 @@ bool of_LOAD_VEC4(vthread_t thr, vvp_code_t cp)
 
 	// For the %load to work, the functor must actually be a
 	// signal functor. Only signals save their vector value.
-      vvp_signal_value*sig = dynamic_cast<vvp_signal_value*> (net->fil);
+      vvp_signal_value*sig = vvp_signal_value_of(net->fil);
       if (sig == 0) {
 	    cerr << thr->get_fileline()
 	         << "%load/v error: Net arg not a signal? "
@@ -9006,7 +9006,7 @@ bool of_STORE_STRA(vthread_t thr, vvp_code_t cp)
 bool of_STORE_VEC4(vthread_t thr, vvp_code_t cp)
 {
       vvp_net_ptr_t ptr(cp->net, 0);
-      const vvp_signal_value*sig = dynamic_cast<vvp_signal_value*> (cp->net->fil);
+      const vvp_signal_value*sig = vvp_signal_value_of(cp->net->fil);
       unsigned off_index = cp->bit_idx[0];
       unsigned int wid = cp->bit_idx[1];
 
@@ -9687,7 +9687,7 @@ bool of_LOAD_VIF(vthread_t thr, vvp_code_t cp)
 
       switch (member.kind) {
 	  case vif_member_s::VEC4: {
-		const vvp_signal_value*sig = dynamic_cast<vvp_signal_value*> (member.net->fil);
+		const vvp_signal_value*sig = vvp_signal_value_of(member.net->fil);
 		assert(sig);
 		vvp_vector4_t val;
 		sig->vec4_value(val);
@@ -9733,7 +9733,7 @@ bool of_STORE_VIF(vthread_t thr, vvp_code_t cp)
 		int64_t off;
 		bool off_ok = vif_pop_offset(thr, off);
 		vvp_vector4_t val = thr->pop_vec4();
-		const vvp_signal_value*sig = dynamic_cast<vvp_signal_value*> (member.net->fil);
+		const vvp_signal_value*sig = vvp_signal_value_of(member.net->fil);
 		assert(sig);
 		unsigned sig_wid = sig->value_size();
 		if (!off_ok || !resize_rval_vec(val, off, sig_wid))
@@ -9786,7 +9786,7 @@ bool of_ASSIGN_VIF(vthread_t thr, vvp_code_t cp)
 		int64_t off;
 		bool off_ok = vif_pop_offset(thr, off);
 		vvp_vector4_t val = thr->pop_vec4();
-		const vvp_signal_value*sig = dynamic_cast<vvp_signal_value*> (member.net->fil);
+		const vvp_signal_value*sig = vvp_signal_value_of(member.net->fil);
 		assert(sig);
 		unsigned sig_wid = sig->value_size();
 		if (!off_ok || !resize_rval_vec(val, off, sig_wid))
@@ -9871,7 +9871,7 @@ bool of_EVENT_VIF(vthread_t thr, vvp_code_t cp)
 		  assert(fun);
 		  event->fun->recv_string(vvp_net_ptr_t(event, 0), fun->get_string(), 0);
 	    } else {
-		  const vvp_signal_value*sig = dynamic_cast<vvp_signal_value*> (member.net->fil);
+		  const vvp_signal_value*sig = vvp_signal_value_of(member.net->fil);
 		  assert(sig);
 		  vvp_vector4_t val;
 		  sig->vec4_value(val);

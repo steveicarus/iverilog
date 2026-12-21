@@ -101,7 +101,7 @@ static void notify_timing_violation(vpiHandle check, vpiHandle notifier_handle)
             __vpiSignal* notifier = dynamic_cast<__vpiSignal*>(notifier_handle);
             assert(notifier);
             vvp_signal_value* signal =
-                  dynamic_cast<vvp_signal_value*>(notifier->node->fil);
+                  vvp_signal_value_of(notifier->node->fil);
             assert(signal);
             vvp_vector4_t old;
             signal->vec4_value(old);

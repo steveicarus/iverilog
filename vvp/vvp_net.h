@@ -1292,11 +1292,18 @@ class vvp_net_fun_t {
  * The filter object also provides an implementation hooks for
  * force/release.
  */
+class vvp_signal_value;
+
 class vvp_net_fil_t  : public vvp_vpi_callback {
 
     public:
       vvp_net_fil_t();
       virtual ~vvp_net_fil_t() override;
+
+	// Filters that also hold a signal value return it here. This
+	// replaces a dynamic_cast across the two base classes, which is
+	// expensive and was done on every signal read by a thread.
+      virtual vvp_signal_value* as_signal_value() { return nullptr; }
 
     public:
       enum prop_t { STOP=0, PROP, REPL };
@@ -1389,6 +1396,11 @@ class vvp_net_fil_t  : public vvp_vpi_callback {
 	// force link back.
       class vvp_net_t*force_link_;
 };
+
+inline vvp_signal_value* vvp_signal_value_of(vvp_net_fil_t*fil)
+{
+      return fil ? fil->as_signal_value() : nullptr;
+}
 
 /* **** Some core net functions **** */
 

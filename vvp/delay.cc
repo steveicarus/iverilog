@@ -2132,7 +2132,7 @@ static bool intermodpath_receiver_path(vvp_net_t*driver, unsigned base,
             if (!bus) {
                   // Seed from the current drive. Do not replay a transition
                   // or use a forced receiver value when inserting the delay.
-                  const auto*drive = dynamic_cast<vvp_signal_value*>(driver->fil);
+                  const auto*drive = vvp_signal_value_of(driver->fil);
                   if (!drive) {
                         const auto*wire = dynamic_cast<vvp_wire_base*>(dst->fil);
                         if (wire) {

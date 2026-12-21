@@ -754,7 +754,7 @@ void __vpiSignal::get_bit_value(const struct __vpiBit*bit, p_vpi_value vp)
 {
       unsigned index = bit->get_norm_index();
 
-      vvp_signal_value*vsig = dynamic_cast<vvp_signal_value*>(node->fil);
+      vvp_signal_value*vsig = vvp_signal_value_of(node->fil);
       assert(vsig);
 
       if (vp->format == vpiObjTypeVal) {
@@ -872,7 +872,7 @@ static void signal_get_value(vpiHandle ref, s_vpi_value*vp)
 
       unsigned wid = rfp->width();
 
-      vvp_signal_value*vsig = dynamic_cast<vvp_signal_value*>(rfp->node->fil);
+      vvp_signal_value*vsig = vvp_signal_value_of(rfp->node->fil);
       assert(vsig);
 
       switch (vp->format) {
@@ -1432,7 +1432,7 @@ static void PV_get_value(vpiHandle ref, p_vpi_value vp)
       struct __vpiPV*rfp = dynamic_cast<__vpiPV*>(ref);
       assert(rfp);
 
-      vvp_signal_value*sig = dynamic_cast<vvp_signal_value*>(rfp->net->fil);
+      vvp_signal_value*sig = vvp_signal_value_of(rfp->net->fil);
       assert(sig);
 
       switch (vp->format) {
@@ -1489,7 +1489,7 @@ static vpiHandle PV_put_value(vpiHandle ref, p_vpi_value vp, int flags)
 {
       struct __vpiPV*rfp = dynamic_cast<__vpiPV*>(ref);
       assert(rfp);
-      vvp_signal_value*sig = dynamic_cast<vvp_signal_value*>(rfp->net->fil);
+      vvp_signal_value*sig = vvp_signal_value_of(rfp->net->fil);
       assert(sig);
 
       unsigned sig_size = sig->value_size();

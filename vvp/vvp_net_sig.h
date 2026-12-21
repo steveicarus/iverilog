@@ -151,6 +151,7 @@ class vvp_var_ref : public vvp_object {
 class automatic_signal_base : public vvp_signal_value, public vvp_net_fil_t {
 
     public:
+      vvp_signal_value* as_signal_value() override { return this; }
       automatic_signal_base() { }
 
 	// Make this variable a ref formal, by reserving a slot in the
@@ -467,6 +468,7 @@ class vvp_fun_signal_object_aa : public vvp_fun_signal_object, public automatic_
 class vvp_wire_base  : public vvp_net_fil_t, public vvp_signal_value {
 
     public:
+      vvp_signal_value* as_signal_value() override { return this; }
       vvp_wire_base();
       ~vvp_wire_base() override;
 

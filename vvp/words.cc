@@ -201,7 +201,7 @@ void compile_variable(char*label, char*name,
 	    net->fil = new vvp_wire_vec4(wid, init);
             net->fun = new vvp_fun_signal4_sa(wid);
       }
-      const vvp_signal_value*vfil = dynamic_cast<vvp_signal_value*>(net->fil);
+      const vvp_signal_value*vfil = vvp_signal_value_of(net->fil);
 
       define_functor_symbol(label, net);
 

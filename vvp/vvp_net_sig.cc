@@ -420,7 +420,7 @@ void vvp_var_ref::get_vec4(vvp_vector4_t&val) const
 	    return;
       }
       read_in_context rc (ctx_);
-      dynamic_cast<vvp_signal_value*>(net_->fil)->vec4_value(val);
+      vvp_signal_value_of(net_->fil)->vec4_value(val);
 }
 
 double vvp_var_ref::get_real() const
