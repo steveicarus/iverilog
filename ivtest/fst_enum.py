@@ -30,7 +30,9 @@ with tempfile.TemporaryDirectory(prefix='iverilog-fst-enum-') as tmp:
         if kind == 'TABLE':
             tables.setdefault(int(a), {})[b] = value
         elif kind == 'VAR':
-            variables[value.split()[0]] = (int(a), int(b))
+            name = value.split()[0]
+            assert name not in variables, f'Duplicate declaration: {name}'
+            variables[name] = (int(a), int(b))
         else:
             changes.setdefault(int(b), []).append((int(a), value))
     expected = {
@@ -56,6 +58,11 @@ with tempfile.TemporaryDirectory(prefix='iverilog-fst-enum-') as tmp:
         assert tables[table] == package_literals, name
         assert changes[handle] == [(0, '00'), (10000, '11')], name
         package_ids.append(table)
+    dotted = r'fst_enum.\u0.state'
+    assert dotted in variables, 'Missing state with a dotted local name'
+    handle, table = variables[dotted]
+    assert table == package_ids[0]
+    assert changes[handle] == [(0, '11'), (10000, '00')]
     assert len(set(package_ids)) == 1, 'Package typedef must share one table across scopes'
     assert tables[variables['fst_enum.anonymous_state'][1]] == {'ANON_A': '01', 'ANON_B': '10'}
     assert changes[variables['fst_enum.anonymous_state'][0]] == [(0, '01'), (10000, '10')]
