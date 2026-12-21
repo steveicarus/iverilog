@@ -5905,6 +5905,17 @@ bool of_PROP_V(vthread_t thr, vvp_code_t cp)
       return prop<vvp_vector4_t>(thr, cp);
 }
 
+/*
+ * %vpi_func/r "$realtime" with no arguments, compiled to an instruction.
+ * The scope is the module that contains the call, and the value is
+ * computed exactly as the $realtime system function computes it.
+ */
+bool of_REALTIME(vthread_t thr, vvp_code_t cp)
+{
+      thr->push_real(vpip_time_to_scaled_real(schedule_simtime(), cp->scope));
+      return true;
+}
+
 bool of_PUSHI_REAL(vthread_t thr, vvp_code_t cp)
 {
       double mant = cp->bit_idx[0];

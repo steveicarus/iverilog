@@ -2551,6 +2551,26 @@ void compile_vpi_func_call(char*label, char*name,
 
 	/* Create an instruction in the code space. */
       vvp_code_t code = codespace_allocate();
+
+	/* Gate-level cell models often call $realtime in processes that
+	   run on every clock edge. Going through the system function
+	   costs a VPI call each time, so compute it directly. The value
+	   is in the time units of the module that contains the call, as
+	   $realtime returns it. */
+      if (val_type == -vpiRealVal && argc == 0 && vec4_stack == 0 &&
+          real_stack == 0 && string_stack == 0 &&
+          strcmp(name, "$realtime") == 0) {
+	    __vpiScope*scope = vpip_peek_current_scope();
+	    while (scope && scope->get_type_code() != vpiModule)
+		  scope = scope->scope;
+	    if (scope) {
+		  code->opcode = &of_REALTIME;
+		  code->scope = scope;
+		  delete[] name;
+		  return;
+	    }
+      }
+
       code->opcode = &of_VPI_CALL;
 
 	/* Create a vpiHandle that bundles the call information, and
