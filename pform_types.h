@@ -232,6 +232,7 @@ struct type_identifier_t : public data_type_t {
       ivl_type_t elaborate_type_raw(Design *des, NetScope *scope) const override;
 
       std::ostream& debug_dump(std::ostream&out) const override;
+      const PEIdent* identifier() const { return identifier_.get(); }
 
 	// The parameter value assignment of a class specialization,
 	// for example C#(8) or C#(.T(int)). Only one of the lists is
