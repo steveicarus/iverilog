@@ -1,0 +1,4 @@
+ivltests/setuphold_conflicting_limits_sdf.v:13: warning: $setuphold window in t.u1 contains no simulation tick; these limits cannot trigger a violation.
+ivltests/setuphold_conflicting_limits_sdf.v:14: warning: $setuphold window in t.u1 contains no simulation tick; these limits cannot trigger a violation.
+ivltests/setuphold_conflicting_limits_sdf.v:13: warning: $setuphold window in t.u2 contains no simulation tick; these limits cannot trigger a violation.
+ivltests/setuphold_conflicting_limits_sdf.v:14: warning: $setuphold window in t.u2 contains no simulation tick; these limits cannot trigger a violation.

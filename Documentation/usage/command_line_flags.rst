@@ -211,6 +211,14 @@ These flags affect the general behavior of the compiler.
     preserves that object's previous limits. Other timing roles on the
     raw data source can preclude a shift.
 
+    After reading an SDF file, the annotator compares the limits in use with
+    those in the file. If a negative HOLD keeps the limits of another check on
+    the same data from being applied, it is replaced by zero, so that no check
+    is weaker than requested. A check that is still weaker, and so may miss a
+    violation, is always reported. With ``-sdf-warn`` the annotator also lists
+    the checks that are stricter than requested, and may report violations
+    where there are none.
+
     For static HDL with negative SETUP, unconditional scalar ``$setuphold``
     checks on the same local reference can share a delayed clock. Its delay
     is the largest quantized negative SETUP magnitude plus one global tick.
