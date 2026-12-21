@@ -1,0 +1,5 @@
+ivltests/late_parameter_line_info.v:1: error: Unable to bind parameter `WIDTH' in `late_parameter_line_info'
+ivltests/late_parameter_line_info.v:2:      : A symbol with that name was declared here. Check for declaration after use.
+ivltests/late_parameter_line_info.v:1: error: Dimensions must be a constant with no unknown or high-Z bits.
+ivltests/late_parameter_line_info.v:1       : This MSB expression violates the rule: (WIDTH)-('sd1)
+2 error(s) during elaboration.
