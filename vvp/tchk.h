@@ -25,6 +25,8 @@
 # include <vector>
 
 class __vpiScope;
+class __vpiHandle;
+struct __vpiSignal;
 class __vpiTchkWidth;
 class __vpiTchkPeriod;
 class __vpiTchkTwoEvent;
@@ -94,6 +96,22 @@ class vvp_fun_tchk_period : public vvp_fun_tchk_pulse {
 
 /* Standalone SETUP/HOLD and RECOVERY/REMOVAL share terminal/limit storage.
  * Each kind selects its timestamp role and lower endpoint explicitly. */
+/*
+ * The reference and data terminals of a two-signal timing check. The
+ * handles do not change once the netlist is compiled, so the checks look
+ * up their signal objects once instead of on every delivered value.
+ */
+struct tchk_signal_pair {
+      __vpiSignal*reference = nullptr;
+      __vpiSignal*data = nullptr;
+      void lookup(__vpiHandle*reference_handle, __vpiHandle*data_handle)
+      {
+	    if (!reference) lookup_(reference_handle, data_handle);
+      }
+    private:
+      void lookup_(__vpiHandle*reference_handle, __vpiHandle*data_handle);
+};
+
 class vvp_fun_tchk_two_event : public vvp_net_fun_t {
     public:
       vvp_fun_tchk_two_event(int kind, int reference_edge, int data_edge,
@@ -114,6 +132,7 @@ class vvp_fun_tchk_two_event : public vvp_net_fun_t {
       vvp_time64_t limit_;
       vvp_time64_t timestamp_;
       bool have_timestamp_;
+      tchk_signal_pair signals_;
       void process_events(bool reference_event, bool data_event);
       void violation(vvp_time64_t now, vvp_time64_t interval);
       friend class __vpiTchkTwoEvent;
@@ -153,6 +172,7 @@ class vvp_fun_tchk_recrem : public vvp_net_fun_t {
       void approximate_signed();
 
     private:
+      tchk_signal_pair signals_;
       std::unique_ptr<vvp_recrem_group> startup_group_;
       vvp_time64_t clock_shift_ = 0, control_shift_ = 0;
       bool can_change_shifts(vvp_time64_t next_data_shift) const;
@@ -238,6 +258,7 @@ class vvp_fun_tchk_setuphold : public vvp_net_fun_t {
       void process_events(bool reference_event, bool data_event);
       void violation(vvp_time64_t now, bool setup, vvp_time64_t interval,
                      vvp_time64_t limit);
+      tchk_signal_pair signals_;
       friend class __vpiTchkSetupHold;
       bool approximate_qualified_hold();
       friend class vvp_fun_tchk_delay;

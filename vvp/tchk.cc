@@ -223,6 +223,12 @@ static bool tchk_event_matches(int selected_edge, vvp_bit4_t before,
       return selected_edge == 0 || edge(before, after) == selected_edge;
 }
 
+void tchk_signal_pair::lookup_(__vpiHandle*reference_handle, __vpiHandle*data_handle)
+{
+      reference = dynamic_cast<__vpiSignal*>(reference_handle);
+      data = dynamic_cast<__vpiSignal*>(data_handle);
+}
+
 void vvp_fun_tchk_two_event::recv_vec4(vvp_net_ptr_t port,
                                        const vvp_vector4_t& value,
                                        vvp_context_t)
@@ -232,8 +238,9 @@ void vvp_fun_tchk_two_event::recv_vec4(vvp_net_ptr_t port,
       unsigned bit = index == 1 && data_bit_plus_one ? data_bit_plus_one - 1 : 0;
       assert((index == 1 && data_bit_plus_one) ? bit < value.size() : value.size() == 1);
       vvp_bit4_t next = value.value(bit);
-      __vpiSignal* reference = dynamic_cast<__vpiSignal*>(vpi_tchk->reference_);
-      __vpiSignal* data = dynamic_cast<__vpiSignal*>(vpi_tchk->data_);
+      signals_.lookup(vpi_tchk->reference_, vpi_tchk->data_);
+      __vpiSignal* reference = signals_.reference;
+      __vpiSignal* data = signals_.data;
       assert(reference && (data || data_bit_plus_one));
 
       // If both terminals name the same signal, one physical delivery supplies
@@ -523,8 +530,9 @@ void vvp_fun_tchk_recrem::recv_vec4(vvp_net_ptr_t port,
       if ((index == 0 && control_shift_) || (index == 1 && clock_shift_)) return;
       if (index >= 2) index -= 2;
       vvp_bit4_t next = value.value(0);
-      __vpiSignal* reference = dynamic_cast<__vpiSignal*>(vpi_tchk->reference_);
-      __vpiSignal* data = dynamic_cast<__vpiSignal*>(vpi_tchk->data_);
+      signals_.lookup(vpi_tchk->reference_, vpi_tchk->data_);
+      __vpiSignal* reference = signals_.reference;
+      __vpiSignal* data = signals_.data;
       assert(reference && data);
 
       // As in the standalone checks, aliases name one physical delivery.
@@ -897,8 +905,9 @@ void vvp_fun_tchk_setuphold::recv_vec4(vvp_net_ptr_t port,
           (index == 1 && data_transport->shift)) return;
       if (index == 2) index = 1;
       vvp_bit4_t next = value.value(0);
-      __vpiSignal* reference = dynamic_cast<__vpiSignal*>(vpi_tchk->reference_);
-      __vpiSignal* data = dynamic_cast<__vpiSignal*>(vpi_tchk->data_);
+      signals_.lookup(vpi_tchk->reference_, vpi_tchk->data_);
+      __vpiSignal* reference = signals_.reference;
+      __vpiSignal* data = signals_.data;
       assert(reference && data);
 
       // With zero transport an alias has one physical delivery for both
