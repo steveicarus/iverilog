@@ -25,6 +25,8 @@
 # include  "vvp_net.h"
 # include  "schedule.h"
 
+# include  <vector>
+
 struct udp_levels_table;
 
 struct vvp_udp_s {
@@ -131,6 +133,13 @@ class vvp_udp_comb_s : public vvp_udp_s {
       struct udp_levels_table*levels0_;
       struct udp_levels_table*levels1_;
       unsigned nlevels0_, nlevels1_;
+
+	// For devices with few inputs, the result of test_levels() for
+	// every input state, indexed in base 4 by input: 0, 1, x, or no
+	// value yet (no mask bit set). Empty when not used.
+      enum { LOOKUP_MAX_PORTS = 6 };
+      std::vector<unsigned char> lookup_;
+      void build_lookup_();
 };
 
 /*

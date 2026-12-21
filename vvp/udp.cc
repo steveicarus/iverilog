@@ -190,7 +190,15 @@ vvp_bit4_t vvp_udp_comb_s::calculate_output(const udp_levels_table&cur,
 					    const udp_levels_table&,
 					    vvp_bit4_t)
 {
-      return test_levels(cur);
+      if (lookup_.empty()) return test_levels(cur);
+      unsigned idx = 0;
+      for (unsigned port = port_count() ;  port > 0 ;  port -= 1) {
+	    unsigned long mask = 1UL << (port-1);
+	    unsigned digit = (cur.mask0 & mask) ? 0 : (cur.mask1 & mask) ? 1
+			   : (cur.maskx & mask) ? 2 : 3;
+	    idx = (idx << 2) | digit;
+      }
+      return static_cast<vvp_bit4_t>(lookup_[idx]);
 }
 
 static void or_based_on_char(udp_levels_table&cur, char flag,
@@ -292,6 +300,34 @@ void vvp_udp_comb_s::compile_table(char**tab)
 
       assert(nrows0 == nlevels0_);
       assert(nrows1 == nlevels1_);
+      build_lookup_();
+}
+
+/*
+ * A combinational UDP is evaluated on every change of any input, and
+ * matching the inputs against every row of its table is slow. With few
+ * inputs, look the result up instead. The lookup table is filled from
+ * test_levels() itself, for every state including inputs that have no
+ * value yet, so the result is the same.
+ */
+void vvp_udp_comb_s::build_lookup_()
+{
+      const unsigned ports = port_count();
+      if (ports > LOOKUP_MAX_PORTS) return;
+      lookup_.resize(1u << (2*ports));
+      for (unsigned idx = 0 ;  idx < lookup_.size() ;  idx += 1) {
+	    udp_levels_table cur = { 0, 0, 0 };
+	    for (unsigned port = 0 ;  port < ports ;  port += 1) {
+		  unsigned long mask = 1UL << port;
+		  switch ((idx >> (2*port)) & 3) {
+		      case 0: cur.mask0 |= mask; break;
+		      case 1: cur.mask1 |= mask; break;
+		      case 2: cur.maskx |= mask; break;
+		      default: break;
+		  }
+	    }
+	    lookup_[idx] = test_levels(cur);
+      }
 }
 
 vvp_udp_seq_s::vvp_udp_seq_s(const char*label, char*name__,
