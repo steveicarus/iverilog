@@ -6,6 +6,7 @@ RRC_OBJECT tb.u setuphold clk/posedge d/posedge limit=261 ticks=261 limit=-40 ti
 RRC_OBJECT tb.u setuphold clk/posedge d/negedge limit=198 ticks=198 limit=55 ticks=55 events=0
 RRC_OBJECT tb.u recrem a/posedge clk/posedge limit=-1 ticks=0 limit=176 ticks=176 events=0
 Timing violation: $setuphold hold at 1004 (module units), interval=2 limit=4, work/vlog95.v:82, scope=tb.u
+    at the pins: clock at 1000, data at 958, limits setup=261 hold=-40
 RRC_VIOLATION 0 1004
 RRC_COMPLETE objects=3 callbacks=1
 PASSED
