@@ -1,0 +1,9 @@
+SDF WARNING: ivltests/setuphold_negative_hold_shared_sdf.sdf:5: sorry: negative RECOVERY limit on combined RECREM in tb.u is not currently supported; using zero.
+VPI ERROR: incompatible or late signed SETUPHOLD update
+SDF WARNING: ivltests/setuphold_negative_hold_shared_sdf.sdf:8: sorry: negative HOLD on combined SETUPHOLD in tb.u cannot shift its delayed data; keeping SETUP 400 and HOLD 0 ticks.
+VPI ERROR: cannot change signed SETUPHOLD data shift after delivery or scheduling
+SDF WARNING: ivltests/setuphold_negative_hold_shared_sdf.sdf:9: sorry: negative HOLD on combined SETUPHOLD in tb.u cannot shift its delayed data; keeping SETUP 100 and HOLD 0 ticks.
+0 Q=0
+11000000 Q=1
+20200000 Q=0
+25200000 Q=1

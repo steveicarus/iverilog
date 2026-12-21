@@ -1,0 +1,2 @@
+ivltests/setuphold_negative_hold_shared_sdf.v:17: warning: $setuphold window in tb.u contains no simulation tick; these limits cannot trigger a violation.
+ivltests/setuphold_negative_hold_shared_sdf.v:18: warning: $setuphold window in tb.u contains no simulation tick; these limits cannot trigger a violation.

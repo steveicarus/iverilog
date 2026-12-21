@@ -1461,6 +1461,26 @@ static bool sdf_put_setuphold_pair(vpiHandle check, vpiHandle scope,
                   return true;
             }
       }
+      // VVP could not shift the shared delayed data for a negative HOLD:
+      // the data had already been delivered or queued, or the shift does
+      // not fit another check on the same data. The check keeps its
+      // previous limits, so with SETUP annotated first this is the zero
+      // HOLD that IEEE 1800 uses for an unsatisfiable negative limit.
+      // Report it like the other unsupported negative limits.
+      if (next[1].negative && !next[0].negative) {
+            struct sdf_signed_limit kept[2] = {{0}};
+            if (sdf_get_limit_pair(check, scope, false, kept) &&
+                !kept[0].negative && !kept[1].negative) {
+                  vpi_printf("SDF WARNING: %s:%d: sorry: negative HOLD on combined "
+                             "SETUPHOLD in %s cannot shift its delayed data; keeping "
+                             "SETUP %llu and HOLD %llu ticks.\n",
+                             sdf_fname, lineno, vpi_get_str(vpiFullName, scope),
+                             (unsigned long long)kept[0].magnitude,
+                             (unsigned long long)kept[1].magnitude);
+                  update->unchanged = true;
+                  return true;
+            }
+      }
       vpi_printf("SDF ERROR: %s:%d: SETUPHOLD limit update did not take effect in %s.\n",
                  sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
       return false;
