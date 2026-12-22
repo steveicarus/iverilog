@@ -1,0 +1,8 @@
+{
+    "type"          : "normal",
+    "source"        : "unsized_left_width.v",
+    "vlog95" : {
+	"__comment" : "The power operator is not supported",
+	"type"          : "CE"
+    }
+}
