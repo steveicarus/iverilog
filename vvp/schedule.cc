@@ -86,6 +86,11 @@ struct event_time_s {
 	    rosync = 0;
 	    del_thr = 0;
 	    next = NULL;
+	    active_count = 0;
+	    inactive_count = 0;
+	    nbassign_count = 0;
+	    rwsync_count = 0;
+	    observed_count = 0;
       }
       vvp_time64_t delay;
 
@@ -99,6 +104,12 @@ struct event_time_s {
       struct event_s*del_thr;
 
       struct event_time_s*next;
+	// How many events were put on the end of these queues.
+      unsigned active_count;
+      unsigned inactive_count;
+      unsigned nbassign_count;
+      unsigned rwsync_count;
+      unsigned observed_count;
 
       static void* operator new (size_t);
       static void operator delete(void*obj, size_t s);
@@ -713,11 +724,39 @@ static void signals_revert(void)
       signal(SIGTERM, SIG_DFL);
 }
 
+active_position_s active_position = {1, 0, std::vector<unsigned>(1, 0)};
+  // Events that were pushed in front of the queue. They run before all others.
+static unsigned active_pushed = 0;
+static unsigned schedule_init_count = 0;
+static bool sim_started = false;
+
+unsigned active_tail()
+{
+      if (!sim_started) return schedule_init_count;
+      return sched_list && sched_list->delay == 0 ? sched_list->active_count : 0;
+}
+
+static inline void active_start_phase()
+{
+      active_position.phase += 1;
+      active_position.started = 0;
+}
+
+static inline void active_start_event(unsigned tail)
+{
+      const unsigned idx = ++active_position.started;
+      if (idx < active_position.tail_at_start.size())
+	    active_position.tail_at_start[idx] = tail;
+      else
+	    active_position.tail_at_start.push_back(tail);
+}
+
 /*
  * This function puts an event on the end of the pre-simulation event queue.
  */
 static void schedule_init_event(struct event_s*cur)
 {
+      schedule_init_count += 1;
       if (schedule_init_list == 0) {
             cur->next = cur;
       } else {
@@ -838,19 +877,23 @@ static void schedule_event_(struct event_s*cur, vvp_time64_t delay,
 
 	  case SEQ_ACTIVE:
 	    q = &ctim->active;
+	    ctim->active_count += 1;
 	    break;
 
 	  case SEQ_INACTIVE:
 	    assert(delay == 0);
 	    q = &ctim->inactive;
+	    ctim->inactive_count += 1;
 	    break;
 
 	  case SEQ_NBASSIGN:
 	    q = &ctim->nbassign;
+	    ctim->nbassign_count += 1;
 	    break;
 
 	  case SEQ_RWSYNC:
 	    q = &ctim->rwsync;
+	    ctim->rwsync_count += 1;
 	    break;
 
 	  case SEQ_ROSYNC:
@@ -859,6 +902,7 @@ static void schedule_event_(struct event_s*cur, vvp_time64_t delay,
 
 	  case SEQ_OBSERVED:
 	    q = &ctim->observed;
+	    ctim->observed_count += 1;
 	    break;
 
 	  case DEL_THREAD:
@@ -884,6 +928,7 @@ static void schedule_event_push_(struct event_s*cur)
       }
 
       struct event_time_s*ctim = sched_list;
+      active_pushed += 1;
 
       if (ctim->active == 0) {
 	    cur->next = cur;
@@ -1123,7 +1168,6 @@ void schedule_generic(vvp_gen_event_t obj, vvp_time64_t delay,
 	    vthread_delay_delete();
 }
 
-static bool sim_started;
 
 void schedule_functor(vvp_gen_event_t obj)
 {
@@ -1247,11 +1291,13 @@ void schedule_simulate(void)
 	    } else {
 		  schedule_init_list->next = cur->next;
 	    }
+	    active_start_event(schedule_init_count);
 	    cur->run_run();
 	    delete cur;
       }
 
       sim_started = true;
+      active_start_phase();
 
       if (verbose_flag) {
 	    vpi_mcd_printf(1, " ...execute StartOfSim callbacks\n");
@@ -1296,6 +1342,7 @@ void schedule_simulate(void)
 			     << schedule_time << endl;
 		  }
 		  ctim->delay = 0;
+		  active_start_phase();
 
 		  vpiNextSimTime();
 		    // Process the cbAtStartOfSimTime callbacks.
@@ -1316,20 +1363,29 @@ void schedule_simulate(void)
 		 queues. If there are not events at all, then release
 		 the event_time object. */
 	    if (ctim->active == 0) {
+		  active_start_phase();
 		  ctim->active = ctim->inactive;
 		  ctim->inactive = 0;
+		  ctim->active_count = ctim->inactive_count;
+		  ctim->inactive_count = 0;
 
 		  if (ctim->active == 0) {
 			ctim->active = ctim->nbassign;
 			ctim->nbassign = 0;
+			ctim->active_count = ctim->nbassign_count;
+			ctim->nbassign_count = 0;
 
 			if (ctim->active == 0) {
 			      ctim->active = ctim->rwsync;
 			      ctim->rwsync = 0;
+			      ctim->active_count = ctim->rwsync_count;
+			      ctim->rwsync_count = 0;
 
 			      if (ctim->active == 0) {
 				    ctim->active = ctim->observed;
 				    ctim->observed = 0;
+				    ctim->active_count = ctim->observed_count;
+				    ctim->observed_count = 0;
 			      }
 
 				/* If out of rw events, then run the rosync
@@ -1363,6 +1419,10 @@ void schedule_simulate(void)
 		  schedule_single_step_flag = false;
 	    }
 
+	    if (active_pushed)
+		  active_pushed -= 1;
+	    else
+		  active_start_event(ctim->active_count);
 	    cur->run_run();
 
 	    delete (cur);

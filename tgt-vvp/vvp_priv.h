@@ -175,6 +175,19 @@ struct vvp_nexus_data {
       unsigned net_word;
 };
 #define VVP_NEXUS_DATA_STR 0x0001
+  /* The nexus is inside of a .path_cond statement, or is its output. */
+#define VVP_NEXUS_DATA_PATH_COND 0x0002
+
+/*
+ * Conditions of module paths. The first function finds the conditions of a
+ * scope that can be drawn as a .path_cond statement. After that, the second
+ * tells if a nexus needs no net for this reason, and the third draws such a
+ * statement and returns true if the gate is part of one.
+ */
+extern void find_path_conds(ivl_scope_t scope);
+extern int nexus_in_path_cond(ivl_nexus_t nex);
+extern int draw_path_cond_gate(ivl_net_logic_t gate);
+extern void cleanup_path_conds(void);
 
 
 /*

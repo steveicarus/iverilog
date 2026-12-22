@@ -163,6 +163,7 @@ class vvp_fun_delay  : public vvp_net_fun_t, private vvp_gen_event_s {
 class vvp_fun_modpath;
 class vvp_fun_modpath_src;
 class modpath_delay_term;
+class vvp_path_cond;
 struct modpath_scalar_event;
 struct modpath_scalar_state;
 struct __vpiModPath;
@@ -220,14 +221,22 @@ class vvp_fun_modpath_src  : public vvp_net_fun_t {
       void get_delay12(vvp_time64_t out[12]) const;
       void put_delay12(const vvp_time64_t in[12]);
 
+      void set_condition(const vvp_path_cond*cond) { condition_ = cond; }
+
     private:
+	// Look at the condition of the path.
+      bool enabled_() const;
+
 	// FIXME: Needs to be a 12-value array
       vvp_time64_t delay_[12];
+
 	// Used by vvp_fun_modpath to keep a list of modpath_src objects.
       vvp_fun_modpath_src*next_;
       const __vpiModPathTerm*input_;
 
       vvp_time64_t wake_time_;
+	// The condition is evaluated here, or it is a net that sets the flag.
+      const vvp_path_cond*condition_;
       bool condition_flag_;
       bool waiting_for_edge_;
 

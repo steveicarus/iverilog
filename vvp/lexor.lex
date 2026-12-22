@@ -207,6 +207,7 @@ width_real ([0-9]+[.][0-9]*|[0-9]*[.][0-9]+)([eE][+-]?[0-9]+)?|[0-9]+[eE][+-]?[0
 ".island"       { return K_ISLAND; }
 ".latch"        { return K_LATCH; }
 ".modpath"      { return K_MODPATH; }
+".path_cond"    { return K_PATH_COND; }
 ".net"          { return K_NET; }
 ".net/2s"       { return K_NET_2S; }
 ".net/2u"       { return K_NET_2U; }

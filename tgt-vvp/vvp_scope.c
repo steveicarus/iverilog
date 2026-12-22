@@ -650,6 +650,7 @@ static void draw_net_in_scope(ivl_signal_t sig)
 
 	      /* Connect the pin of the signal to something. */
 	    ivl_nexus_t nex = ivl_signal_nex(sig, iword);
+	    if (nexus_in_path_cond(nex)) continue;
 	    const char*driver = draw_net_input(nex);
 
 	    nex_data = (struct vvp_nexus_data*)ivl_nexus_get_private(nex);
@@ -2789,10 +2790,13 @@ int draw_scope(ivl_scope_t net, ivl_scope_t parent)
 	   a functor that connects pin 0 to the output, and the
 	   remaining pins to inputs. */
 
+      find_path_conds(net);
       for (idx = 0 ;  idx < ivl_scope_logs(net) ;  idx += 1) {
 	    ivl_net_logic_t lptr = ivl_scope_log(net, idx);
+	    if (draw_path_cond_gate(lptr)) continue;
 	    draw_logic_in_scope(lptr);
       }
+      cleanup_path_conds();
 
 
 	/* Scan the signals (reg and net) and draw the appropriate

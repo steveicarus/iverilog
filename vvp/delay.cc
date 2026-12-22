@@ -18,6 +18,7 @@
  */
 
 #include "delay.h"
+# include  "path_cond.h"
 #include "part.h"
 #include "schedule.h"
 #include "vpi_priv.h"
@@ -801,6 +802,11 @@ static vvp_time64_t delay_from_edge(vvp_bit4_t a, vvp_bit4_t b,
       return array[ edge_table[a][b] ];
 }
 
+inline bool vvp_fun_modpath_src::enabled_() const
+{
+      return condition_ ? condition_->enabled() : condition_flag_;
+}
+
 void vvp_fun_modpath::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
                                 vvp_context_t)
 {
@@ -816,9 +822,25 @@ void vvp_fun_modpath::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
 	   the candidates into a list first. */
       list<vvp_fun_modpath_src*>candidate_list;
       vvp_time64_t candidate_wake_time = 0;
+
+	// Most of the time one of the paths from the latest input is enabled.
+	// Look for these first, to evaluate no other conditions.
+      vvp_time64_t latest_time = 0;
+      for (const vvp_fun_modpath_src*cur = src_list_ ;  cur ;  cur=cur->next_) {
+	    if (!cur->waiting_for_edge_ && cur->wake_time_ > latest_time)
+		  latest_time = cur->wake_time_;
+      }
       for (vvp_fun_modpath_src*cur = src_list_ ;  cur ;  cur=cur->next_) {
+	    if (!cur->waiting_for_edge_ && cur->wake_time_ == latest_time &&
+		cur->enabled_())
+		  candidate_list.push_back(cur);
+      }
+      if (!candidate_list.empty())
+	    candidate_wake_time = latest_time;
+
+      else for (vvp_fun_modpath_src*cur = src_list_ ;  cur ;  cur=cur->next_) {
 	      /* A zero timestamp can also be a real edge at time zero. */
-	    if (!cur->condition_flag_ || cur->waiting_for_edge_)
+	    if (cur->waiting_for_edge_ || !cur->enabled_())
 		  continue;
 
 	    if (candidate_list.empty()) {
@@ -954,6 +976,7 @@ vvp_fun_modpath_src::vvp_fun_modpath_src(vvp_time64_t const del[12], bool wait_f
 
       next_ = 0;
       wake_time_ = 0;
+      condition_ = 0;
       condition_flag_ = true;
 }
 

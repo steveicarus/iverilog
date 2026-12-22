@@ -22,6 +22,30 @@
 # include  "vthread.h"
 # include  "vvp_net.h"
 # include  "array.h"
+# include  <vector>
+
+/*
+ * The position in the queue of active events. This makes it possible to
+ * tell later whether an event would have run already, had it been put on
+ * the end of the queue at a given moment.
+ *
+ * The events that were put on the end of the queue are counted from 1. A
+ * phase starts whenever the empty queue is filled again, so everything that
+ * was active in an earlier phase has run. Before the simulation starts, this
+ * is the position in the queue of initialization events.
+ */
+struct active_position_s {
+	// The phase, never 0.
+      vvp_time64_t phase;
+	// Number of the last event that has started.
+      unsigned started;
+	// The value of active_tail() when event number idx started.
+      std::vector<unsigned> tail_at_start;
+};
+extern active_position_s active_position;
+
+/* The number of the last event in the queue. */
+extern unsigned active_tail();
 
 /*
  * This causes a thread to be scheduled for execution. The schedule

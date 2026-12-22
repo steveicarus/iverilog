@@ -1,0 +1,5 @@
+{
+    "type": "normal",
+    "source": "path_cond_source.v",
+    "iverilog-args": ["-gspecify"]
+}

@@ -541,6 +541,7 @@ partsel_reversed_idx3		vvp_tests/partsel_reversed_idx3.json
 partsel_reversed_idx4		vvp_tests/partsel_reversed_idx4.json
 partsel_reversed_idx5		vvp_tests/partsel_reversed_idx5.json
 partsel_reversed_idx6		vvp_tests/partsel_reversed_idx6.json
+path_cond_source		vvp_tests/path_cond_source.json
 period_hdl			vvp_tests/period_hdl.json
 period_hdl_conditional_fail	vvp_tests/period_hdl_conditional_fail.json
 period_hdl_hierarchy_fail	vvp_tests/period_hdl_hierarchy_fail.json
