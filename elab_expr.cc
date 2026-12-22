@@ -1046,10 +1046,22 @@ NetExpr*PEAssignPattern::elaborate_expr(Design*des, NetScope*scope,
       }
 
       if (auto darray_type = dynamic_cast<const netdarray_t*>(ntype)) {
+	    const bool is_assoc = dynamic_cast<const netassoc_t*>(ntype);
 	    if (is_keyed_()) {
 		  cerr << get_fileline() << ": sorry: Keyed assignment patterns"
-		       << " are not supported for dynamic arrays and queues."
+		       << " are not supported for "
+		       << (is_assoc ? "associative arrays."
+				    : "dynamic arrays and queues.")
 		       << endl;
+		  des->errors++;
+		  return nullptr;
+	    }
+	      // IEEE 1800-2017 7.9.11: the items need an index. Only the
+	      // empty pattern has no items.
+	    if (is_assoc && (repeat_ || !parms_.empty())) {
+		  cerr << get_fileline() << ": error: An assignment pattern"
+		       << " for an associative array must use index:value"
+		       << " pairs." << endl;
 		  des->errors++;
 		  return nullptr;
 	    }
@@ -7259,6 +7271,16 @@ NetExpr* PEConcat::elaborate_expr(Design*des, NetScope*scope,
 		  const netdarray_t*array_type = dynamic_cast<const netdarray_t*> (ntype);
 		  ivl_assert(*this, array_type);
 
+		    // IEEE 1800-2017 10.10: the target can not be an
+		    // associative array.
+		  if (dynamic_cast<const netassoc_t*>(ntype)) {
+			cerr << get_fileline() << ": error: An unpacked array "
+				"concatenation may not be assigned to an "
+				"associative array." << endl;
+			des->errors += 1;
+			return 0;
+		  }
+
 		    // This is going to be an array pattern, so run through the
 		    // elements of the expression and elaborate each as if they
 		    // are element_type expressions.
@@ -11468,6 +11490,15 @@ unsigned PENewArray::test_width(Design*, NetScope*, width_mode_t&)
 NetExpr* PENewArray::elaborate_expr(Design*des, NetScope*scope,
 				    ivl_type_t ntype, unsigned flags) const
 {
+	// IEEE 1800-2017 7.9.9: only another associative array can be
+	// assigned to an associative array.
+      if (dynamic_cast<const netassoc_t*>(ntype)) {
+	    cerr << get_fileline() << ": error: The new array constructor may "
+		    "not be assigned to an associative array." << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
+
 	// Elaborate the size expression.
       width_mode_t mode = LOSSLESS;
       unsigned use_wid = size_->test_width(des, scope, mode);
