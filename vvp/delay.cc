@@ -20,6 +20,7 @@
 #include "delay.h"
 #include "part.h"
 #include "schedule.h"
+#include "slab.h"
 #include "vpi_priv.h"
 #include "vvp_net_sig.h"
 #include "config.h"
@@ -513,12 +514,39 @@ void vvp_fun_delay::run_run_real_(const struct vvp_fun_delay::event_*cur)
       net_->send_real(cur_real_, 0);
 }
 
+// An intrusive doubly linked list. Scalar path events are scheduled for
+// every transition of every annotated cell output and interconnect, so
+// each event carries its own links.
+template <class T> struct event_ilist {
+      T*head = nullptr;
+      T*tail = nullptr;
+      bool empty() const { return head == nullptr; }
+      T*front() const { return head; }
+      T*back() const { return tail; }
+      void push_back(T*item)
+      {
+            item->link_prev = tail;
+            item->link_next = nullptr;
+            if (tail) tail->link_next = item;
+            else head = item;
+            tail = item;
+      }
+      void erase(T*item)
+      {
+            if (item->link_prev) item->link_prev->link_next = item->link_next;
+            else head = item->link_next;
+            if (item->link_next) item->link_next->link_prev = item->link_prev;
+            else tail = item->link_prev;
+            item->link_prev = item->link_next = nullptr;
+      }
+};
+
 // Keep functional requests separate from values already delivered. Each
 // surviving scalar transaction owns its value and scheduled delivery time.
 struct modpath_scalar_state {
       __vpiModPath* const path;
       vvp_bit4_t delivered;
-      list<modpath_scalar_event*> pending;
+      event_ilist<modpath_scalar_event> pending;
       explicit modpath_scalar_state(__vpiModPath*owner)
       : path(owner), delivered(BIT4_X) { }
 };
@@ -626,7 +654,6 @@ vpiHandle vvp_fun_modpath::iterate_driver()
       return vpip_make_iterator(1, args, true);
 }
 
-struct modpath_event_registry;
 struct modpath_scalar_event : public vvp_gen_event_s {
       modpath_scalar_event(vvp_fun_modpath*, vvp_bit4_t, vvp_time64_t);
       ~modpath_scalar_event() override;
@@ -636,70 +663,47 @@ struct modpath_scalar_event : public vvp_gen_event_s {
       vvp_fun_modpath*owner;
       const vvp_bit4_t target;
       const vvp_time64_t due;
-      list<modpath_scalar_event*>::iterator pending;
-      list<modpath_scalar_event*>::iterator lifetime;
-      modpath_event_registry&registry;
+      // Links for the owner's pending list.
+      modpath_scalar_event*link_prev = nullptr;
+      modpath_scalar_event*link_next = nullptr;
+
+      static void* operator new(size_t size);
+      static void operator delete(void*ptr);
 };
 
-// The generic scheduler deletes dispatched payloads, but does not dispatch
-// future events after $finish. Keep those payloads until post-simulation
-// cleanup, independently of whether they remain in an owner's pending list.
-struct modpath_event_registry {
-      list<modpath_scalar_event*> outstanding;
-      modpath_event_registry();
-      ~modpath_event_registry() { cleanup(); }
-      void cleanup()
-      {
-            while (!outstanding.empty()) delete outstanding.front();
-      }
-      static PLI_INT32 postsim(p_cb_data);
-};
+// The scheduler does not run the events that are left after $finish. These are
+// not deleted, but their memory belongs to the pool.
+static const size_t MODPATH_CHUNK_COUNT = 131072 / sizeof(modpath_scalar_event);
+static slab_t<sizeof(modpath_scalar_event),MODPATH_CHUNK_COUNT> modpath_event_heap;
 
-static modpath_event_registry&modpath_registry()
+inline void* modpath_scalar_event::operator new(size_t size)
 {
-      static modpath_event_registry registry;
-      return registry;
+      assert(size == sizeof(modpath_scalar_event));
+      return modpath_event_heap.alloc_slab();
 }
 
-modpath_event_registry::modpath_event_registry()
+inline void modpath_scalar_event::operator delete(void*ptr)
 {
-      s_cb_data cb = {};
-      cb.reason = cbEndOfSimulation;
-      cb.cb_rtn = postsim;
-      cb.user_data = reinterpret_cast<PLI_BYTE8*>(this);
-      vpiHandle handle = vpi_register_cb(&cb);
-      assert(handle);
-}
-
-PLI_INT32 modpath_event_registry::postsim(p_cb_data cb)
-{
-      // Final blocks have run and the scheduler will not dispatch again.
-      const_cast<modpath_event_registry*>(
-            reinterpret_cast<const modpath_event_registry*>(cb->user_data))->cleanup();
-      return 0;
+      modpath_event_heap.free_slab(ptr);
 }
 
 modpath_scalar_event::modpath_scalar_event(vvp_fun_modpath*o, vvp_bit4_t v,
                                          vvp_time64_t when)
-: owner(o), target(v), due(when), registry(modpath_registry())
+: owner(o), target(v), due(when)
 {
       owner->scalar_->pending.push_back(this);
-      pending = --owner->scalar_->pending.end();
-      registry.outstanding.push_back(this);
-      lifetime = --registry.outstanding.end();
 }
 
 void modpath_scalar_event::detach()
 {
       if (!owner) return;
-      owner->scalar_->pending.erase(pending);
+      owner->scalar_->pending.erase(this);
       owner = 0;
 }
 
 modpath_scalar_event::~modpath_scalar_event()
 {
       detach();
-      registry.outstanding.erase(lifetime);
 }
 
 void modpath_scalar_event::run_run()
@@ -814,7 +818,11 @@ void vvp_fun_modpath::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
 	/* Select a time delay source that applies. Notice that there
 	   may be multiple delay sources that apply, so collect all
 	   the candidates into a list first. */
-      list<vvp_fun_modpath_src*>candidate_list;
+      // Reused scratch storage: this runs for every input change of every
+      // cell with a module path, so avoid a heap allocation per call. The
+      // list is not used after the calls below that can re-enter.
+      static std::vector<vvp_fun_modpath_src*> candidate_list;
+      candidate_list.clear();
       vvp_time64_t candidate_wake_time = 0;
       for (vvp_fun_modpath_src*cur = src_list_ ;  cur ;  cur=cur->next_) {
 	      /* A zero timestamp can also be a real edge at time zero. */
@@ -838,15 +846,24 @@ void vvp_fun_modpath::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
             // Only a corresponding path from the same formal input can
             // suppress a default at the same source-event time. Terminals
             // have been resolved by the time simulation begins.
-            std::unordered_set<vpiHandle> active_inputs;
+            // The ordinary candidates are few, so keep their inputs in a
+            // reused vector and search it directly. The loop below changes
+            // candidate_list, so take the inputs first.
+            static std::vector<vpiHandle> active_inputs;
+            active_inputs.clear();
             for (const auto*src : candidate_list)
-                  active_inputs.insert(src->input_->expr);
+                  active_inputs.push_back(src->input_->expr);
+            auto ordinary_input = [](vpiHandle input) {
+                  for (vpiHandle cur : active_inputs)
+                        if (cur == input) return true;
+                  return false;
+            };
             const vvp_time64_t ordinary_time = candidate_wake_time;
 
             for (auto*cur = ifnone_list_; cur; cur = cur->next_) {
                   if (cur->waiting_for_edge_) continue;
                   if (cur->wake_time_ == ordinary_time &&
-                      active_inputs.count(cur->input_->expr)) continue;
+                      ordinary_input(cur->input_->expr)) continue;
                   if (candidate_list.empty() || cur->wake_time_ > candidate_wake_time) {
                         candidate_list.assign(1, cur);
                         candidate_wake_time = cur->wake_time_;
@@ -878,7 +895,7 @@ void vvp_fun_modpath::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
       vvp_time64_t full_delay[12];
       vvp_time64_t now = schedule_simtime();
 
-      typedef list<vvp_fun_modpath_src*>::const_iterator iter_t;
+      typedef std::vector<vvp_fun_modpath_src*>::const_iterator iter_t;
 
       iter_t cur = candidate_list.begin();
       const vvp_fun_modpath_src*src = *cur;
@@ -1398,12 +1415,11 @@ struct __vpiModPathSrc* vpip_make_modpath_src(struct __vpiModPath*path,
 // values. A canceled callback must not publish a later request's value.
 struct intermodpath_scalar_state {
       vvp_scalar_t delivered;
-      list<intermodpath_scalar_event*> pending;
+      event_ilist<intermodpath_scalar_event> pending;
       explicit intermodpath_scalar_state(vvp_scalar_t initial = vvp_scalar_t(BIT4_X, 6, 6))
       : delivered(initial) { }
 };
 
-struct intermodpath_event_registry;
 struct intermodpath_scalar_event : public vvp_gen_event_s {
       intermodpath_scalar_event(vvp_fun_intermodpath*, vvp_scalar_t, vvp_time64_t);
       ~intermodpath_scalar_event() override;
@@ -1414,71 +1430,48 @@ struct intermodpath_scalar_event : public vvp_gen_event_s {
       vvp_scalar_t target;
       const vvp_time64_t due;
       intermodpath_scalar_event*next_bit = nullptr;
-      list<intermodpath_scalar_event*>::iterator pending;
-      list<intermodpath_scalar_event*>::iterator lifetime;
-      intermodpath_event_registry&registry;
+      // Links for the owner's pending list.
+      intermodpath_scalar_event*link_prev = nullptr;
+      intermodpath_scalar_event*link_next = nullptr;
+
+      static void* operator new(size_t size);
+      static void operator delete(void*ptr);
 };
 
-// The scheduler deletes dispatched payloads, but $finish may leave future
-// callbacks queued. Track payload lifetime separately from semantic membership
-// so both canceled and surviving undispatched payloads can be released.
-struct intermodpath_event_registry {
-      list<intermodpath_scalar_event*> outstanding;
-      intermodpath_event_registry();
-      ~intermodpath_event_registry() { cleanup(); }
-      void cleanup()
-      {
-            while (!outstanding.empty()) delete outstanding.front();
-      }
-      static PLI_INT32 postsim(p_cb_data);
-};
+// The scheduler does not run the events that are left after $finish. These are
+// not deleted, but their memory belongs to the pool.
+static const size_t INTERMODPATH_CHUNK_COUNT = 131072 / sizeof(intermodpath_scalar_event);
+static slab_t<sizeof(intermodpath_scalar_event),INTERMODPATH_CHUNK_COUNT> intermodpath_event_heap;
 
-static intermodpath_event_registry&intermodpath_registry()
+inline void* intermodpath_scalar_event::operator new(size_t size)
 {
-      static intermodpath_event_registry registry;
-      return registry;
+      assert(size == sizeof(intermodpath_scalar_event));
+      return intermodpath_event_heap.alloc_slab();
 }
 
-intermodpath_event_registry::intermodpath_event_registry()
+inline void intermodpath_scalar_event::operator delete(void*ptr)
 {
-      s_cb_data cb = {};
-      cb.reason = cbEndOfSimulation;
-      cb.cb_rtn = postsim;
-      cb.user_data = reinterpret_cast<PLI_BYTE8*>(this);
-      vpiHandle handle = vpi_register_cb(&cb);
-      assert(handle);
-}
-
-PLI_INT32 intermodpath_event_registry::postsim(p_cb_data cb)
-{
-      // Final blocks have run and the scheduler will not dispatch again.
-      const_cast<intermodpath_event_registry*>(
-            reinterpret_cast<const intermodpath_event_registry*>(cb->user_data))->cleanup();
-      return 0;
+      intermodpath_event_heap.free_slab(ptr);
 }
 
 intermodpath_scalar_event::intermodpath_scalar_event(vvp_fun_intermodpath*o,
                                                    vvp_scalar_t v,
                                                    vvp_time64_t when)
-: owner(o), target(v), due(when), registry(intermodpath_registry())
+: owner(o), target(v), due(when)
 {
       owner->scalar_->pending.push_back(this);
-      pending = --owner->scalar_->pending.end();
-      registry.outstanding.push_back(this);
-      lifetime = --registry.outstanding.end();
 }
 
 void intermodpath_scalar_event::detach()
 {
       if (!owner) return;
-      owner->scalar_->pending.erase(pending);
+      owner->scalar_->pending.erase(this);
       owner = 0;
 }
 
 intermodpath_scalar_event::~intermodpath_scalar_event()
 {
       detach();
-      registry.outstanding.erase(lifetime);
 }
 
 void intermodpath_scalar_event::run_run()
@@ -1499,7 +1492,7 @@ void intermodpath_scalar_event::run_run()
             if (bit != this) delete bit;
             bit = next;
       }
-      // The scheduler deletes the head. Undispatched bits remain in the registry.
+      // The scheduler deletes the head.
 }
 
 // Local to one received word. Independent input updates retain their event order.
@@ -2223,5 +2216,7 @@ void intermodpath_delete()
             node->fun = nullptr;
       }
       direct_intermodpath_buses.clear();
+      modpath_event_heap.delete_pool();
+      intermodpath_event_heap.delete_pool();
 }
 #endif
