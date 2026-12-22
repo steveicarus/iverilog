@@ -170,22 +170,132 @@ static char* next_component(char**cursor)
       return name;
 }
 
-static vpiHandle find_scope(vpiHandle scope, const char*name, int type)
+/* find_scope() is called for every CELL instance and twice for every
+ * INTERCONNECT. A flat gate-level netlist puts tens of thousands of cells
+ * in one scope, so scanning that scope's children each time makes
+ * annotation quadratic. Index the children of each (scope, type) pair by
+ * name the first time it is searched, and keep the index until the
+ * current $sdf_annotate call finishes. The netlist cannot change while a
+ * single annotation call runs. As before, the first child with a
+ * matching name wins. */
+struct scope_index_s {
+      vpiHandle scope;
+      int type;
+      size_t mask;            /* table size - 1, table size is a power of 2 */
+      char**names;
+      vpiHandle*items;
+};
+
+/* The indexes, in a hash table by scope and type. */
+static struct scope_index_s**scope_indexes;
+static size_t scope_index_count, scope_index_size; /* The size is a power of 2. */
+
+static struct scope_index_s** scope_index_slot(vpiHandle scope, int type)
 {
-      vpiHandle idx = vpi_iterate(type, scope);
-	/* If this scope has no children of this type, it cannot contain
-	 * the requested name. */
-      if (idx == 0) return 0;
+      size_t hash = ((size_t)scope >> 4) * 2654435761u + (size_t)type;
+      hash ^= hash >> 15;
+      size_t slot = hash & (scope_index_size - 1);
+      while (scope_indexes[slot] && (scope_indexes[slot]->scope != scope ||
+				     scope_indexes[slot]->type != type))
+	    slot = (slot + 1) & (scope_index_size - 1);
+      return scope_indexes + slot;
+}
 
-      vpiHandle cur;
-      while ( (cur = vpi_scan(idx)) ) {
+static void add_scope_index(struct scope_index_s*index)
+{
+      if (2 * scope_index_count >= scope_index_size) {
+	    struct scope_index_s**old = scope_indexes;
+	    size_t old_size = scope_index_size;
+	    scope_index_size = old_size ? 2 * old_size : 64;
+	    scope_indexes = calloc(scope_index_size, sizeof *scope_indexes);
+	    for (size_t idx = 0; idx < old_size; idx += 1)
+		  if (old[idx])
+			*scope_index_slot(old[idx]->scope, old[idx]->type) = old[idx];
+	    free(old);
+      }
+      *scope_index_slot(index->scope, index->type) = index;
+      scope_index_count += 1;
+}
 
-	    if ( strcmp(name, vpi_get_str(vpiName,cur)) == 0) {
-		  vpi_free_object(idx);
-		  return cur;
+static size_t scope_name_hash(const char*name)
+{
+      size_t hash = 2166136261u;
+      for (const unsigned char*cp = (const unsigned char*)name; *cp; cp += 1)
+	    hash = (hash ^ *cp) * 16777619u;
+      return hash;
+}
+
+static struct scope_index_s* build_scope_index(vpiHandle scope, int type)
+{
+      struct scope_index_s*index = calloc(1, sizeof *index);
+      index->scope = scope;
+      index->type = type;
+
+      size_t count = 0, capacity = 0;
+      vpiHandle*children = NULL;
+      vpiHandle iter = vpi_iterate(type, scope);
+      if (iter) {
+	    vpiHandle cur;
+	    while ((cur = vpi_scan(iter))) {
+		  if (count == capacity) {
+			capacity = capacity ? 2 * capacity : 16;
+			children = realloc(children, capacity * sizeof *children);
+		  }
+		  children[count++] = cur;
 	    }
       }
 
+      size_t size = 4;
+      while (size < 2 * count) size *= 2;
+      index->mask = size - 1;
+      index->names = calloc(size, sizeof *index->names);
+      index->items = calloc(size, sizeof *index->items);
+      for (size_t idx = 0; idx < count; idx += 1) {
+	    const char*name = vpi_get_str(vpiName, children[idx]);
+	    if (!name) continue;
+	    size_t slot = scope_name_hash(name) & index->mask;
+	    while (index->names[slot] && strcmp(index->names[slot], name) != 0)
+		  slot = (slot + 1) & index->mask;
+	      /* Keep the first match, like the linear scan did. */
+	    if (index->names[slot]) continue;
+	    index->names[slot] = strdup(name);
+	    index->items[slot] = children[idx];
+      }
+      free(children);
+
+      add_scope_index(index);
+      return index;
+}
+
+static void free_scope_indexes(void)
+{
+      for (size_t cur = 0; cur < scope_index_size; cur += 1) {
+	    struct scope_index_s*index = scope_indexes[cur];
+	    if (!index) continue;
+	    for (size_t idx = 0; idx <= index->mask; idx += 1)
+		  free(index->names[idx]);
+	    free(index->names);
+	    free(index->items);
+	    free(index);
+      }
+      free(scope_indexes);
+      scope_indexes = NULL;
+      scope_index_count = 0;
+      scope_index_size = 0;
+}
+
+static vpiHandle find_scope(vpiHandle scope, const char*name, int type)
+{
+      struct scope_index_s*index = 0;
+      if (scope_index_size) index = *scope_index_slot(scope, type);
+      if (!index) index = build_scope_index(scope, type);
+
+      size_t slot = scope_name_hash(name) & index->mask;
+      while (index->names[slot]) {
+	    if (strcmp(index->names[slot], name) == 0)
+		  return index->items[slot];
+	    slot = (slot + 1) & index->mask;
+      }
       return 0;
 }
 
@@ -1692,6 +1802,7 @@ static PLI_INT32 sys_sdf_annotate_calltf(ICARUS_VPI_CONST PLI_BYTE8*name)
       sdf_callh = callh;
       sdf_process_file(sdf_fd, fname);
       sdf_callh = 0;
+      free_scope_indexes();
       free(wildcard_cells);
       wildcard_cells = NULL;
       wildcard_capacity = 0;
