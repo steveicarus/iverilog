@@ -394,6 +394,7 @@ localparam_type			vvp_tests/localparam_type.json
 loop_condition_real		vvp_tests/loop_condition_real.json
 loop_named_block_exit		vvp_tests/loop_named_block_exit.json
 lval_concat_expr_fail		vvp_tests/lval_concat_expr_fail.json
+lval_concat_rval_fail		vvp_tests/lval_concat_rval_fail.json
 macro_arg_buf_fill		vvp_tests/macro_arg_buf_fill.json
 macro_many_args			vvp_tests/macro_many_args.json
 macro_str_esc			vvp_tests/macro_str_esc.json
@@ -1220,6 +1221,7 @@ sv_const_string_tolower_err	vvp_tests/sv_const_string_tolower_err.json
 sv_const_string_toupper_err	vvp_tests/sv_const_string_toupper_err.json
 sv_const_string_toupper_tolower	vvp_tests/sv_const_string_toupper_tolower.json
 sv_darray_assign_op		vvp_tests/sv_darray_assign_op.json
+sv_darray_cassign_concat_fail	vvp_tests/sv_darray_cassign_concat_fail.json
 sv_darray_duplicate_with_fail	vvp_tests/sv_darray_duplicate_with_fail.json
 sv_darray_event_fail		vvp_tests/sv_darray_event_fail.json
 sv_darray_find_locators		vvp_tests/sv_darray_find_locators.json
@@ -1227,6 +1229,7 @@ sv_darray_last_read_fail	vvp_tests/sv_darray_last_read_fail.json
 sv_darray_last_write_fail	vvp_tests/sv_darray_last_write_fail.json
 sv_darray_min_max		vvp_tests/sv_darray_min_max.json
 sv_darray_min_max_with		vvp_tests/sv_darray_min_max_with.json
+sv_darray_nba_concat_fail	vvp_tests/sv_darray_nba_concat_fail.json
 sv_darray_new_function		vvp_tests/sv_darray_new_function.json
 sv_darray_new_property		vvp_tests/sv_darray_new_property.json
 sv_darray_product		vvp_tests/sv_darray_product.json
@@ -1409,6 +1412,7 @@ sv_named_type_enum_base_fail	vvp_tests/sv_named_type_enum_base_fail.json
 sv_named_type_packed_decl_fail	vvp_tests/sv_named_type_packed_decl_fail.json
 sv_named_type_typedef_fail	vvp_tests/sv_named_type_typedef_fail.json
 sv_named_type_var_fail		vvp_tests/sv_named_type_var_fail.json
+sv_nba_concat_uarray		vvp_tests/sv_nba_concat_uarray.json
 sv_negative_range_shift		vvp_tests/sv_negative_range_shift.json
 sv_net_array_decl_assign	vvp_tests/sv_net_array_decl_assign.json
 sv_net_decl_assign		vvp_tests/sv_net_decl_assign.json

@@ -1,0 +1,13 @@
+ivltests/sv_darray_cassign_concat_fail.v:16: error: elements of dynamically sized arrays may not be assigned values using procedural continuous assignments.
+ivltests/sv_darray_cassign_concat_fail.v:17: error: elements of dynamically sized arrays may not be assigned values using procedural continuous assignments.
+ivltests/sv_darray_cassign_concat_fail.v:18: error: elements of dynamically sized arrays may not be assigned values using procedural continuous assignments.
+ivltests/sv_darray_cassign_concat_fail.v:19: error: elements of dynamically sized arrays may not be assigned values using procedural continuous assignments.
+ivltests/sv_darray_cassign_concat_fail.v:20: error: elements of dynamically sized arrays may not be assigned values using procedural continuous assignments.
+ivltests/sv_darray_cassign_concat_fail.v:21: error: elements of dynamically sized arrays may not be assigned values using procedural continuous assignments.
+ivltests/sv_darray_cassign_concat_fail.v:22: error: elements of dynamically sized arrays may not be assigned values using procedural force statements.
+ivltests/sv_darray_cassign_concat_fail.v:23: error: elements of dynamically sized arrays may not be assigned values using procedural force statements.
+ivltests/sv_darray_cassign_concat_fail.v:24: error: elements of dynamically sized arrays may not be assigned values using procedural force statements.
+ivltests/sv_darray_cassign_concat_fail.v:25: error: elements of dynamically sized arrays may not be assigned values using procedural force statements.
+ivltests/sv_darray_cassign_concat_fail.v:26: error: elements of dynamically sized arrays may not be assigned values using procedural force statements.
+ivltests/sv_darray_cassign_concat_fail.v:27: error: elements of dynamically sized arrays may not be assigned values using procedural force statements.
+12 error(s) during elaboration.

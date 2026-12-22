@@ -1,0 +1,3 @@
+ivltests/lval_concat_rval_fail.v:9: error: Unable to bind wire/reg/memory `b' in `test'
+ivltests/lval_concat_rval_fail.v:10: error: Unable to bind wire/reg/memory `b' in `test'
+2 error(s) during elaboration.
