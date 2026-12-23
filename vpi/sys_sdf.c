@@ -324,8 +324,9 @@ static vpiHandle get_port_handle(char* port_name, const int sdf_lineno)
  * A derived increment needs both operands; a null operand supplies no data,
  * so leave that transition unchanged rather than treating null as zero.
  */
-static void expand_interconnect_increment(const struct sdf_delval_list_s*in,
-                                         struct sdf_delval_list_s*out)
+static bool expand_interconnect_increment(const struct sdf_delval_list_s*in,
+                                         struct sdf_delval_list_s*out,
+                                         const int sdf_lineno)
 {
       static const unsigned map1[6] = {0, 0, 0, 0, 0, 0};
       static const unsigned map2[6] = {0, 1, 0, 0, 1, 1};
@@ -342,8 +343,12 @@ static void expand_interconnect_increment(const struct sdf_delval_list_s*in,
           case 2: map = map2; break;
           case 3: map = map3; break;
           case 6: map = map6; break;
-          case 12: *out = *in; return;
-          default: assert(0); return;
+          case 12: *out = *in; return true;
+          default:
+            vpi_printf("SDF ERROR: %s:%d: INCREMENT INTERCONNECT with %d delay "
+                       "value(s) is not supported; delays unchanged.\n",
+                       sdf_fname, sdf_lineno, in->count);
+            return false;
       }
       out->count = 12;
       for (unsigned idx = 0; idx < 6; idx += 1)
@@ -358,6 +363,7 @@ static void expand_interconnect_increment(const struct sdf_delval_list_s*in,
                   value->value = use_max[idx] ? fmax(a.value, b.value)
                                              : fmin(a.value, b.value);
       }
+      return true;
 }
 
 static vpiHandle selected_interconnect_bit(vpiHandle port, struct interconnect_port_s endpoint,
@@ -463,7 +469,8 @@ static void sdf_interconnect_delays_cell(struct interconnect_port_s port1, struc
       bool any_defined = true;
       if (increment) {
             any_defined = false;
-            expand_interconnect_increment(delval_list, &expanded);
+            if (!expand_interconnect_increment(delval_list, &expanded, sdf_lineno))
+                  return;
             for (int idx = 0; idx < expanded.count; idx += 1)
                   any_defined = any_defined || expanded.val[idx].defined;
             delval_list = &expanded;
