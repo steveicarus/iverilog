@@ -611,7 +611,7 @@ NetNet* PEIdent::elaborate_lnet_common_(Design*des, NetScope*scope,
       // wire.
       if (gn_var_can_be_uwire() && var_allowed_in_sv
 	  && (sig->type() == NetNet::REG)
-	  && (sig->peek_lref() == 0) ) {
+	  && !sig->is_proc_assigned()) {
 	    sig->type(NetNet::UNRESOLVED_WIRE);
       }
 
