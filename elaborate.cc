@@ -226,10 +226,10 @@ void PGAssign::elaborate(Design*des, NetScope*scope) const
 	    need_driver_flag = false;
       }
 
-	/* When we are given a non-default strength value and if the drive
-	 * source is a bit, part, indexed select or a concatenation we need
-	 * to add a driver (BUFZ) to convey the strength information. */
-      if (drive.has_drive() &&
+	/* A select (including a signedness cast) or a concatenation can
+	 * reuse an existing signal. Give the assignment its own driver
+	 * to carry strengths or delays independently of other loads. */
+      if ((drive.has_drive() || delays.has_delay()) &&
           ((dynamic_cast<NetESelect*>(rval_expr)) ||
 	   (dynamic_cast<NetEConcat*>(rval_expr)))) {
 	    need_driver_flag = true;
