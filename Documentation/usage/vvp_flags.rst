@@ -137,6 +137,21 @@ arguments to control aspects of SDF support.
 
   Print warnings and info messages.
 
+Timing Checks
+^^^^^^^^^^^^^
+
+The timing checks of specify blocks (``$setup``, ``$hold``, ``$width`` and so
+on) are active when the design was compiled with ``-gspecify``. This argument
+turns them off for one run without compiling again.
+
+* -notimingchecks
+
+  Do not evaluate timing checks. No violation is reported and no notifier
+  toggles. Signals that a timing check delays (the delayed reference and
+  delayed data of ``$setuphold`` and ``$recrem``) keep their delays, and path
+  delays are not affected, so the design behaves as it does when no check
+  fails.
+
 Environment Variables
 ---------------------
 
