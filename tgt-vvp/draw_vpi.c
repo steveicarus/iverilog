@@ -18,6 +18,7 @@
  */
 
 # include  "vvp_priv.h"
+# include  <limits.h>
 # include  <string.h>
 # include  <stdlib.h>
 # include  <assert.h>
@@ -54,6 +55,85 @@ static int is_magic_sfunc(const char*name)
 		  return 1;
 
       return 0;
+}
+
+/*
+ * The system tasks and functions that write to their arguments, with the
+ * first and the last argument that they write to.
+ */
+static const struct output_args_s {
+      const char*name;
+      unsigned first;
+      unsigned last;
+} output_args[] = {
+      { "$dist_chi_square",  0, 0 },
+      { "$dist_erlang",      0, 0 },
+      { "$dist_exponential", 0, 0 },
+      { "$dist_normal",      0, 0 },
+      { "$dist_poisson",     0, 0 },
+      { "$dist_t",           0, 0 },
+      { "$dist_uniform",     0, 0 },
+      { "$ferror",           1, 1 },
+      { "$fgets",            0, 0 },
+      { "$fread",            0, 0 },
+      { "$fscanf",           2, UINT_MAX },
+      { "$random",           0, 0 },
+      { "$sformat",          0, 0 },
+      { "$sscanf",           2, UINT_MAX },
+      { "$swrite",           0, 0 },
+      { "$swriteb",          0, 0 },
+      { "$swriteh",          0, 0 },
+      { "$swriteo",          0, 0 },
+      { "$urandom",          0, 0 },
+      { "$value$plusargs",   1, 1 },
+      { 0, 0, 0 }
+};
+
+static int is_output_arg(const char*name, unsigned idx)
+{
+      const struct output_args_s*cur;
+      for (cur = output_args ; cur->name ; cur += 1) {
+	    if (strcmp(cur->name, name) == 0)
+		  return idx >= cur->first && idx <= cur->last;
+      }
+
+      return 0;
+}
+
+/*
+ * If the expression is a class property that can be passed by reference,
+ * then return the text of the reference. Otherwise return 0. The caller
+ * frees the text.
+ */
+static char*get_property_ref_arg(ivl_expr_t expr)
+{
+      ivl_signal_t sig = ivl_expr_signal(expr);
+      unsigned pidx = ivl_expr_property_idx(expr);
+      char buffer[128];
+
+	/* A nested property has no signal, and an element of an array
+	   has an index. */
+      if (sig == 0 || ivl_expr_oper1(expr))
+	    return 0;
+
+      ivl_type_t ptype = ivl_type_prop_type(ivl_signal_net_type(sig), pidx);
+      switch (ivl_type_base(ptype)) {
+	  case IVL_VT_REAL:
+	  case IVL_VT_STRING:
+	    break;
+	  case IVL_VT_BOOL:
+	  case IVL_VT_LOGIC:
+	    if (ivl_expr_width(expr) != ivl_type_packed_width(ptype) ||
+		!ivl_expr_signed(expr) != !ivl_type_signed(ptype))
+		  return 0;
+	    break;
+	  default:
+	    return 0;
+      }
+
+      snprintf(buffer, sizeof buffer, "&CP<v%p_0, %u, \"%s\">", sig, pidx,
+	       prop_type_text(ptype));
+      return strdup(buffer);
 }
 
 static int is_fixed_memory_word(ivl_expr_t net)
@@ -401,6 +481,12 @@ static void draw_vpi_taskfunc_args(const char*call_string,
 			args[idx].text = strdup(buffer);
 			continue;
 		  }
+		    /* Only an argument that is written needs a reference.
+		       Any other is evaluated before the call. */
+		  if (is_output_arg(tnet ? ivl_stmt_name(tnet)
+					 : ivl_expr_name(fnet), idx) &&
+		      (args[idx].text = get_property_ref_arg(expr)))
+			continue;
 		  break;
 
 		case IVL_EX_SIGNAL:
