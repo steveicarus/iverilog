@@ -1,0 +1,10 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_foreach_member_array.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+	"__comment"     : "Class scopes are not supported",
+	"type"          : "CE",
+	"iverilog-args" : [ "-pallowsigned=1" ]
+    }
+}
