@@ -1364,12 +1364,32 @@ bool evaluate_ranges(Design*des, NetScope*scope, const LineInfo*li,
 		     netranges_t&llist, const list<pform_range_t>&rlist)
 {
       bool dimensions_ok = true;
+      size_t first = llist.size();
+      unsigned long long total = 1;
 
       for (list<pform_range_t>::const_iterator cur = rlist.begin()
 		 ; cur != rlist.end() ; ++cur) {
             long index_l, index_r;
             dimensions_ok &= evaluate_range(des, scope, li, *cur, index_l, index_r);
             llist.push_back(netrange_t(index_l, index_r));
+            unsigned long use_wid = llist.back().width();
+            if (use_wid > UINT_MAX)
+                  total = (unsigned long long)UINT_MAX + 1;
+            else if (total <= UINT_MAX)
+                  total *= use_wid;
+      }
+
+        // Widths and sizes are held in an unsigned, so a larger total
+        // (e.g. [W-1:0] with an unsigned W of 0) would silently wrap.
+      if (dimensions_ok && total > UINT_MAX) {
+            cerr << li->get_fileline() << ": error: "
+                    "The total size of these dimensions exceeds the maximum ("
+                 << UINT_MAX << ")." << endl;
+            des->errors += 1;
+            dimensions_ok = false;
+              /* Error recovery */
+            for (size_t idx = first ; idx < llist.size() ; idx += 1)
+                  llist[idx] = netrange_t(0, 0);
       }
 
       return dimensions_ok;
