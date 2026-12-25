@@ -868,8 +868,9 @@ This instruction loads a vec4 value from the array and pushes the
 value onto the stack. The <addr-index> is the index register that
 holds the canonical array index.
 
-The load checks flag bit 4. If it is 1, then the load it cancelled and
-replaced with a load of all X bits. See %ix/vec4.
+The load checks flag bit 4. If it is 1, or if the index is outside the
+array, then the load is cancelled and replaced with a load of all X
+bits, or all 0 bits if the array is 2-state. See %ix/vec4.
 
 * %load/vif "member", <file>, <line>
 

@@ -371,7 +371,9 @@ static void do_compile_net(vvp_net_t*node, vvp_array_t array,
       if (! local_flag) {
 	      /* Make the vpiHandle for the reg. */
 	    obj = vpip_make_net4(scope, name, msb, lsb, signed_flag, node);
-	    dynamic_cast<__vpiSignal*>(obj)->vec_flag = vec_flag;
+	    __vpiSignal*sig = dynamic_cast<__vpiSignal*>(obj);
+	    sig->vec_flag = vec_flag;
+	    sig->two_state = vpi_type_code == vpiIntVar;
 	      /* This attaches the label to the vpiHandle */
 	    compile_vpi_symbol(my_label, obj);
       }

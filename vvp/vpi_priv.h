@@ -391,6 +391,7 @@ struct __vpiSignal : public __vpiHandle {
       unsigned signed_flag  : 1;
       unsigned is_netarray  : 1; // This is word of a net array
       unsigned vec_flag     : 1; // A vector (has a range), not a scalar
+      unsigned two_state    : 1; // This is a 2-state net
 	/* The represented value is here. */
       vvp_net_t*node;
 
