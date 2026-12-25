@@ -844,6 +844,13 @@ class NetNet  : public NetObj, public PortType {
       void decr_lref();
       unsigned peek_lref() const { return lref_count_; }
 
+	// Force and release statements also count here. They override
+	// the drivers of the signal, but they are not assignments that
+	// stop it from being continuously assigned.
+      void incr_force_lref();
+      void decr_force_lref();
+      bool is_proc_assigned() const { return lref_count_ > force_lref_count_; }
+
 	// Treating this node as a uwire, this function tests whether
 	// any bits in the canonical part are already driven. This is
 	// only useful for UNRESOLVED_WIRE objects. The msb and lsb
@@ -895,6 +902,7 @@ class NetNet  : public NetObj, public PortType {
 
       unsigned eref_count_;
       unsigned lref_count_;
+      unsigned force_lref_count_ = 0;
 
 	// When the signal is an unresolved wire, we need more detail
 	// which bits are assigned. This mask is true for each bit

@@ -384,20 +384,38 @@ NetDeassign::~NetDeassign()
 {
 }
 
+static void incr_force_lrefs(const NetAssign_*lval)
+{
+      for (; lval ; lval = lval->more) {
+	    if (lval->sig()) lval->sig()->incr_force_lref();
+      }
+}
+
+static void decr_force_lrefs(const NetAssign_*lval)
+{
+      for (; lval ; lval = lval->more) {
+	    if (lval->sig()) lval->sig()->decr_force_lref();
+      }
+}
+
 NetForce::NetForce(NetAssign_*lv, NetExpr*rv)
 : NetAssignBase(lv, rv)
 {
+      incr_force_lrefs(lv);
 }
 
 NetForce::~NetForce()
 {
+      decr_force_lrefs(l_val(0));
 }
 
 NetRelease::NetRelease(NetAssign_*l)
 : NetAssignBase(l, 0)
 {
+      incr_force_lrefs(l);
 }
 
 NetRelease::~NetRelease()
 {
+      decr_force_lrefs(l_val(0));
 }
