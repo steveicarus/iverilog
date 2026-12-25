@@ -1,0 +1,3 @@
+SDF WARNING: ivltests/sdf_iopath_increment.sdf:26: IOPATH a -> y in tb.range is outside the simulation time range; delays unchanged.
+SDF ERROR: ivltests/sdf_iopath_increment.sdf:27: INCREMENT IOPATH with 4 delay value(s) is not supported; delays unchanged.
+PASSED

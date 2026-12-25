@@ -1,0 +1,6 @@
+{
+    "type": "normal",
+    "source": "sdf_iopath_increment.v",
+    "iverilog-args": ["-gspecify", "-s", "tb"],
+    "gold": "sdf_iopath_increment"
+}

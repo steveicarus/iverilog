@@ -127,9 +127,9 @@ static double sdf_delay_value(double value, vpiHandle scope)
       return copysign(real, value);
 }
 
-/* Round a delay in module units to the local precision, then scale it
-   to simulation ticks. A null result only checks the range. */
-static bool sdf_effective_delay_ticks(double value, vpiHandle scope, s_vpi_time *result)
+/* Check that a delay in module units fits in simulation ticks, after it is
+   rounded to the local precision. */
+static bool sdf_delay_fits(double value, vpiHandle scope)
 {
       if (!isfinite(value)) return false;
       if (value < 0.0) value = 0.0;
@@ -143,11 +143,6 @@ static bool sdf_effective_delay_ticks(double value, vpiHandle scope, s_vpi_time 
       for (int idx = 0; idx < shift; idx += 1) {
             if (ticks > (~(PLI_UINT64)0) / 10) return false;
             ticks *= 10;
-      }
-      if (result) {
-            result->type = vpiSimTime;
-            result->high = ticks >> 32;
-            result->low = (PLI_UINT32)ticks;
       }
       return true;
 }
@@ -324,9 +319,10 @@ static vpiHandle get_port_handle(char* port_name, const int sdf_lineno)
  * A derived increment needs both operands; a null operand supplies no data,
  * so leave that transition unchanged rather than treating null as zero.
  */
-static bool expand_interconnect_increment(const struct sdf_delval_list_s*in,
-                                         struct sdf_delval_list_s*out,
-                                         const int sdf_lineno)
+static bool expand_increment(const char*type,
+                             const struct sdf_delval_list_s*in,
+                             struct sdf_delval_list_s*out,
+                             const int sdf_lineno)
 {
       static const unsigned map1[6] = {0, 0, 0, 0, 0, 0};
       static const unsigned map2[6] = {0, 1, 0, 0, 1, 1};
@@ -345,9 +341,9 @@ static bool expand_interconnect_increment(const struct sdf_delval_list_s*in,
           case 6: map = map6; break;
           case 12: *out = *in; return true;
           default:
-            vpi_printf("SDF ERROR: %s:%d: INCREMENT INTERCONNECT with %d delay "
+            vpi_printf("SDF ERROR: %s:%d: INCREMENT %s with %d delay "
                        "value(s) is not supported; delays unchanged.\n",
-                       sdf_fname, sdf_lineno, in->count);
+                       sdf_fname, sdf_lineno, type, in->count);
             return false;
       }
       out->count = 12;
@@ -392,7 +388,7 @@ static bool sdf_fill_interconnect(vpiHandle scope, s_vpi_time *values,
             if (sdf_flag_inform)
                   vpi_printf("SDF INFO: %s:%d: Putting delay: %f for index %d\n",
                              sdf_fname, lineno, value, idx);
-            if (increment && !sdf_effective_delay_ticks(value, scope, NULL)) {
+            if (increment && !sdf_delay_fits(value, scope)) {
                   vpi_printf("SDF WARNING: %s:%d: INTERCONNECT increment "
                              "is outside the simulation time range; delays unchanged.\n",
                              sdf_fname, lineno);
@@ -469,7 +465,7 @@ static void sdf_interconnect_delays_cell(struct interconnect_port_s port1, struc
       bool any_defined = true;
       if (increment) {
             any_defined = false;
-            if (!expand_interconnect_increment(delval_list, &expanded, sdf_lineno))
+            if (!expand_increment("INTERCONNECT", delval_list, &expanded, sdf_lineno))
                   return;
             for (int idx = 0; idx < expanded.count; idx += 1)
                   any_defined = any_defined || expanded.val[idx].defined;
@@ -572,9 +568,16 @@ static void sdf_cond_iopath_delays_cell(const char*key, bool ifnone, struct sdf_
 {
       vpiHandle iter, path;
       int match_count = 0;
+      struct sdf_delval_list_s expanded;
 
       if (sdf_cur_cell == 0)
 	    return;
+
+      if (sdf_increment) {
+	    if (!expand_increment("IOPATH", delval_list, &expanded, sdf_lineno))
+		  return;
+	    delval_list = &expanded;
+      }
 
       iter = vpi_iterate(vpiModPath, sdf_cur_cell);
 
@@ -617,17 +620,21 @@ static void sdf_cond_iopath_delays_cell(const char*key, bool ifnone, struct sdf_
 	      /* Ah, this must be a match! */
 	    delays.da = delay_vals;
 	    delays.no_of_delays = delval_list->count;
-	    delays.time_type = vpiSimTime;
+	    delays.time_type = vpiScaledRealTime;
 	    delays.mtm_flag = 0;
 	    delays.append_flag = 0;
 	    delays.pulsere_flag = 0;
 	    vpi_get_delays(path, &delays);
 
-	    /* Omitted fields already contain exact simulation ticks. */
+	    /* The path keeps negative values and fractions of a tick for
+	       later increments. Omitted fields go back as they were read,
+	       which leaves their simulation ticks alone. */
 	    for (idx = 0 ; idx < delval_list->count ; idx += 1) {
+		  delay_vals[idx].type = vpiScaledRealTime;
 		  if (!delval_list->val[idx].defined) continue;
 		  double value = sdf_delay_value(delval_list->val[idx].value, sdf_cur_cell);
-		  if (!sdf_effective_delay_ticks(value, sdf_cur_cell, &delay_vals[idx])) {
+		  if (sdf_increment) value += delay_vals[idx].real;
+		  if (!sdf_delay_fits(value, sdf_cur_cell)) {
 			char src_suffix[32], dst_suffix[32];
 			vpi_printf("SDF WARNING: %s:%d: IOPATH %s%s -> %s%s in %s is outside "
 			           "the simulation time range; delays unchanged.\n",
@@ -636,6 +643,7 @@ static void sdf_cond_iopath_delays_cell(const char*key, bool ifnone, struct sdf_
 			           vpi_get_str(vpiFullName, sdf_cur_cell));
 			break;
 		  }
+		  delay_vals[idx].real = value;
 		  has_value = true;
 	    }
 
@@ -659,11 +667,6 @@ void sdf_cond_iopath_delays(const char*key, bool ifnone, struct sdf_path_port sr
                        const struct sdf_delval_list_s*delval_list,
                        const int sdf_lineno)
 {
-      if (instance_kind == SDF_WILDCARD_INSTANCE && sdf_increment) {
-            vpi_printf("SDF WARNING: %s:%d: INCREMENT IOPATH is not supported for a wildcard instance.\n",
-                       sdf_fname, sdf_lineno);
-            return;
-      }
       for (size_t idx = 0; select_record_target(idx); idx += 1)
             sdf_cond_iopath_delays_cell(key, ifnone, src, dst, delval_list, sdf_lineno);
 }
