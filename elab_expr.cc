@@ -3754,6 +3754,20 @@ NetExpr* PECallFunction::elaborate_sfunc_(Design*des, NetScope*scope,
 		  return 0;
       }
 
+	/* The run time $size cannot handle a string class property (or an
+	   element of a class property that is an array of strings). The
+	   $size of a string is its length, so use the string length. */
+      if (name=="$size" && nparms==1 && !is_overridden_
+	  && dynamic_cast<const NetEProperty*>(fun->parm(0))
+	  && fun->parm(0)->expr_type()==IVL_VT_STRING) {
+	    NetESFunc*len = new NetESFunc("$ivl_string_method$len",
+					  &netvector_t::atom2s32, 1);
+	    len->set_line(*this);
+	    len->parm(0, fun->parm(0)->dup_expr());
+	    delete fun;
+	    fun = len;
+      }
+
       return pad_to_width(fun, expr_wid, signed_flag_, *this);
 }
 
