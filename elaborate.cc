@@ -7284,22 +7284,36 @@ NetProc* PForeach::elaborate(Design*des, NetScope*scope) const
       NetESignal*idx_exp = new NetESignal(idx_sig);
       idx_exp->set_line(*this);
 
-	// This is a dynamic array or queue where $low is $left and $high is
-	// $right. It will always count up.
+      NetExpr*init_expr;
+      NetEBComp*cond_expr;
+      if (array_type->base_type() == IVL_VT_STRING) {
+	      // The characters of a string are numbered from 0, and $low and
+	      // $high do not accept a string: for (idx = 0 ; idx < len ; ...)
+	    init_expr = make_const_val_s(0);
 
-	// Make an initialization expression for the index.
-      NetESFunc*init_expr = new NetESFunc("$low", &netvector_t::atom2s32, 1);
+	    NetESFunc*len_exp = new NetESFunc("$ivl_string_method$len",
+					      &netvector_t::atom2s32, 1);
+	    len_exp->set_line(*this);
+	    len_exp->parm(0, array_expr.release());
+
+	    cond_expr = new NetEBComp('<', idx_exp, len_exp);
+      } else {
+	      // This is a dynamic array or queue where $low is $left and $high
+	      // is $right. It will always count up.
+
+	      // Make an initialization expression for the index.
+	    NetESFunc*low_exp = new NetESFunc("$low", &netvector_t::atom2s32, 1);
+	    low_exp->parm(0, array_expr->dup_expr());
+	    init_expr = low_exp;
+
+	      // Make a condition expression: idx <= $high(array)
+	    NetESFunc*high_exp = new NetESFunc("$high", &netvector_t::atom2s32, 1);
+	    high_exp->set_line(*this);
+	    high_exp->parm(0, array_expr.release());
+
+	    cond_expr = new NetEBComp('L', idx_exp, high_exp);
+      }
       init_expr->set_line(*this);
-
-      NetExpr*high_array_expr = array_expr->dup_expr();
-      init_expr->parm(0, array_expr.release());
-
-	// Make a condition expression: idx <= $high(array)
-      NetESFunc*high_exp = new NetESFunc("$high", &netvector_t::atom2s32, 1);
-      high_exp->set_line(*this);
-      high_exp->parm(0, high_array_expr);
-
-      NetEBComp*cond_expr = new NetEBComp('L', idx_exp, high_exp);
       cond_expr->set_line(*this);
 
 	/* Elaborate the statement that is contained in the foreach
