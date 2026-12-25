@@ -3503,6 +3503,16 @@ NetProc* PAssignNB::elaborate(Design*des, NetScope*scope) const
 	    return 0;
       }
 
+	// No other class property can be scheduled yet either.
+      for (const NetAssign_*cur = lv ; cur ; cur = cur->more) {
+	    if (cur->get_property_idx() < 0)
+		  continue;
+	    cerr << get_fileline() << ": sorry: Non-blocking assignment to a "
+		    "class property is not supported." << endl;
+	    des->errors += 1;
+	    return 0;
+      }
+
       NetExpr*rv = elaborate_rval_(des, scope, lv->net_type(),
 				   lval_info.type, lval_info.width);
       if (rv == 0) return 0;

@@ -587,6 +587,12 @@ class PEIdent : public PExpr {
 
       bool calculate_up_do_width_(Design*, NetScope*, unsigned long&wid) const;
 
+	// Calculate the base and the width of the select that the
+	// indices of the path tail make from a value of a packed type.
+	// The base is nil if the select is undefined or out of range.
+      bool calculate_packed_select_(Design*, NetScope*, ivl_type_t type,
+				    NetExpr*&base, unsigned long&wid) const;
+
 	// Evaluate the prefix indices. All but the final index in a
 	// chain of indices must be a single value and must evaluate
 	// to constants at compile time. For example:

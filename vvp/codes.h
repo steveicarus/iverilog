@@ -287,6 +287,7 @@ extern bool of_STORE_PROP_DAR_R(vthread_t thr, vvp_code_t code);
 extern bool of_STORE_PROP_DAR_STR(vthread_t thr, vvp_code_t code);
 extern bool of_STORE_PROP_DAR_VEC4(vthread_t thr, vvp_code_t code);
 extern bool of_STORE_PROP_V(vthread_t thr, vvp_code_t code);
+extern bool of_STORE_PROP_V_OFF(vthread_t thr, vvp_code_t code);
 extern bool of_STORE_PROP_QDAR_R(vthread_t thr, vvp_code_t code);
 extern bool of_STORE_PROP_QDAR_STR(vthread_t thr, vvp_code_t code);
 extern bool of_STORE_PROP_QDAR_V(vthread_t thr, vvp_code_t code);

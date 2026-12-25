@@ -4745,22 +4745,22 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 		  }
 	    }
       } else if (!comp.index.empty()) {
-	    /* IEEE 1800-2023 §11.5.1: bit-select on a scalar packed property,
-	     * e.g. c.vect[i] where vect is logic [7:0].  The index was
-	     * silently dropped before this fix (canon_index stayed nullptr).
-	     * Wrap the full property in a NetESelect so draw_select_vec4 can
-	     * emit the correct %parti/u or %part/u opcode. */
-	    const index_component_t&idx = comp.index.front();
-	    ivl_assert(*this, idx.sel == index_component_t::SEL_BIT);
-	    ivl_assert(*this, idx.lsb == 0);
+	      // A select of a packed property (IEEE1800-2023 11.5.1), such
+	      // as c.vect[i], c.vect[7:4] or c.vect[i +: 8].
+	    NetExpr*base;
+	    unsigned long wid;
+	    if (!calculate_packed_select_(des, scope, tmp_type, base, wid))
+		  return nullptr;
+	    if (!base) {
+		  NetEConst*tmp = make_const_x(min_width_);
+		  tmp->set_line(*this);
+		  return tmp;
+	    }
 
 	    NetEProperty *prop = new NetEProperty(sr.net, pidx, nullptr);
 	    prop->set_line(*this);
 
-	    NetExpr *bit = elab_and_eval(des, scope, idx.msb, -1, false);
-	    if (!bit) return nullptr;
-
-	    NetESelect *sel = new NetESelect(prop, bit, 1);
+	    NetESelect *sel = new NetESelect(prop, base, wid);
 	    sel->set_line(*this);
 	    return sel;
       }
@@ -9211,60 +9211,17 @@ NetExpr* PEIdent::elaborate_expr_(Design*des, NetScope*scope,
 			return result.release();
 
 		    // Select from the packed result, using the element's ranges.
-		  const auto&dims = sr.net->packed_dims();
-		  const auto&idx = method.index.back();
-		  if (method.index.size() > dims.size() || sr.net->get_scalar() ||
-		      !idx.msb || idx.sel == index_component_t::SEL_BIT_LAST) {
-			cerr << get_fileline() << ": error: Invalid select of "
-			     << method.name << " result." << endl;
-			des->errors++;
-			return nullptr;
-		  }
-		  list<long> prefix;
-		  if (!evaluate_index_prefix(des, scope, prefix, method.index))
-			return nullptr;
-		  const auto&dim = dims[prefix.size()];
-		  long offset;
-		  unsigned long stride;
-		  if (!sr.net->sb_to_slice(prefix, dim.get_lsb(), offset, stride))
-			return nullptr;
-
 		  NetExpr*base;
-		  bool up = idx.sel != index_component_t::SEL_IDX_DO;
-		  if (idx.sel == index_component_t::SEL_PART) {
-			long msb, lsb;
-			bool defined;
-			calculate_parts_(des, scope, msb, lsb, defined);
-			if (!defined) {
-			      NetEConst*tmp = make_const_x(min_width_);
-			      tmp->set_line(*this);
-			      return tmp;
-			}
-			up = dim.get_msb() >= dim.get_lsb();
-			if (msb != lsb && (msb > lsb) != up) {
-			      cerr << get_fileline() << ": error: part select "
-				   << path_ << " is out of order." << endl;
-			      des->errors++;
-			      return nullptr;
-			}
-			base = make_const_val_s(lsb);
-			base->set_line(*this);
-		  } else {
-			base = elab_and_eval(des, scope, idx.msb, -1, false);
-			if (!base) return nullptr;
-			if (!type_is_vectorable(base->expr_type()) ||
-			    is_whole_unpacked_array_expr(base)) {
-			      cerr << get_fileline() << ": error: Invalid index "
-				   << *base << " for " << path_ << "." << endl;
-			      des->errors++;
-			      delete base;
-			      return nullptr;
-			}
+		  unsigned long wid;
+		  if (!calculate_packed_select_(des, scope, utype->element_type(),
+						base, wid))
+			return nullptr;
+		  if (!base) {
+			NetEConst*tmp = make_const_x(min_width_);
+			tmp->set_line(*this);
+			return tmp;
 		  }
-		  base = normalize_variable_base(base, dim.get_msb(), dim.get_lsb(),
-						 min_width_ / stride, up, offset / (long)stride);
-		  if (stride > 1) base = scale_expr_by_const(base, stride);
-		  NetESelect*sel = new NetESelect(result.release(), base, min_width_);
+		  NetESelect*sel = new NetESelect(result.release(), base, wid);
 		  sel->set_line(*this);
 		  return sel;
 	    }
@@ -9683,6 +9640,133 @@ static NetExpr* scale_expr_by_const(NetExpr*expr, unsigned long val)
       NetEBMult*res = new NetEBMult('*', expr, val_c, use_wid, expr->has_sign());
       res->set_line(*expr);
       return res;
+}
+
+/*
+ * Calculate the select that the indices of the last component of path_ make
+ * from a value of the given packed type. This is for a value that is not a
+ * net, such as a class property. The base is the offset of the least
+ * significant bit of the select, and wid is the width of the select. If the
+ * index is a constant that is undefined or selects no bits of the value,
+ * then the base is nil. Return false if there are errors.
+ */
+bool PEIdent::calculate_packed_select_(Design*des, NetScope*scope,
+				       ivl_type_t type, NetExpr*&base,
+				       unsigned long&wid) const
+{
+      const list<index_component_t>&indices = path_.back().index;
+      ivl_assert(*this, !indices.empty());
+      const index_component_t&idx = indices.back();
+
+      base = nullptr;
+      wid = 1;
+
+      if (type->base_type() == IVL_VT_STRING) {
+	    cerr << get_fileline() << ": sorry: A character select is not "
+		 << "supported here (" << path_ << ")." << endl;
+	    des->errors += 1;
+	    return false;
+      }
+      if (!type->packed()) {
+	    cerr << get_fileline() << ": error: Index expressions don't apply "
+		 << "to the type of " << path_ << "." << endl;
+	    des->errors += 1;
+	    return false;
+      }
+
+      const netranges_t dims = type->slice_dimensions();
+      if (type->get_scalar() || indices.size() > dims.size() || !idx.msb) {
+	    cerr << get_fileline() << ": error: Invalid select " << path_
+		 << "." << endl;
+	    des->errors += 1;
+	    return false;
+      }
+
+      list<long> prefix;
+      if (!evaluate_index_prefix(des, scope, prefix, indices))
+	    return false;
+
+	// The last index selects elements of this dimension. The stride is
+	// the width of an element, and slice_off the offset of the elements
+	// that the prefix indices select.
+      const netrange_t&dim = dims[prefix.size()];
+      long slice_off = 0;
+      unsigned long stride;
+      bool defined = prefix_to_slice(dims, prefix, dim.get_lsb(), slice_off,
+				     stride);
+      auto cur_dim = dims.begin();
+      for (long val : prefix) {
+	    if (val < min(cur_dim->get_msb(), cur_dim->get_lsb())
+		|| val > max(cur_dim->get_msb(), cur_dim->get_lsb()))
+		  defined = false;
+	    ++cur_dim;
+      }
+
+      unsigned long count = 1;
+      bool up = idx.sel != index_component_t::SEL_IDX_DO;
+      NetExpr*expr;
+      if (idx.sel == index_component_t::SEL_PART) {
+	    long msb, lsb;
+	    bool parts_defined;
+	    calculate_parts_(des, scope, msb, lsb, parts_defined);
+	    if (!parts_defined)
+		  defined = false;
+	    up = dim.get_msb() >= dim.get_lsb();
+	    if (parts_defined && msb != lsb && (msb > lsb) != up) {
+		  cerr << get_fileline() << ": error: part select " << path_
+		       << " is out of order." << endl;
+		  des->errors += 1;
+		  return false;
+	    }
+	    count = parts_defined ? 1 + labs(msb - lsb) : 1;
+	    expr = make_const_val_s(lsb);
+	    expr->set_line(*this);
+      } else {
+	    if (idx.sel != index_component_t::SEL_BIT
+		&& !calculate_up_do_width_(des, scope, count))
+		  return false;
+	    expr = elab_and_eval(des, scope, idx.msb, -1, false);
+	    if (!expr)
+		  return false;
+	    if (!type_is_vectorable(expr->expr_type())
+		|| is_whole_unpacked_array_expr(expr)) {
+		  cerr << get_fileline() << ": error: Invalid index " << *expr
+		       << " for " << path_ << "." << endl;
+		  des->errors += 1;
+		  delete expr;
+		  return false;
+	    }
+      }
+      wid = count * stride;
+
+      expr = normalize_variable_base(expr, dim.get_msb(), dim.get_lsb(), count,
+				     up, slice_off / (long)stride);
+      if (stride > 1)
+	    expr = scale_expr_by_const(expr, stride);
+      eval_expr(expr);
+
+	// Check the range of a constant select.
+      bool in_range = defined;
+      if (dynamic_cast<const NetEConst*>(expr)) {
+	    long off;
+	    if (!eval_as_long(off, expr))
+		  defined = false;
+	    long last = off + (long)wid - 1;
+	    long end = slice_off + (long)(dim.width() * stride);
+	    if (off >= end || last < slice_off)
+		  defined = false;
+	    in_range = defined && off >= slice_off && last < end;
+      }
+      if (warn_ob_select && !in_range) {
+	    cerr << get_fileline() << ": warning: The select " << path_
+		 << " is undefined or out of range." << endl;
+      }
+
+      if (defined)
+	    base = expr;
+      else
+	    delete expr;
+      return true;
 }
 
 /*
