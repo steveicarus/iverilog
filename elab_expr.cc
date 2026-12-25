@@ -2942,6 +2942,39 @@ unsigned PECallFunction::test_width_string_method_(perm_string method_name)
       return 0;
 }
 
+/*
+ * Set the type and width of a call of a built-in enumeration method and
+ * return the width, or return 0 if method_name is not an enumeration
+ * method.
+ */
+unsigned PECallFunction::test_width_enum_method_(const netenum_t*enum_type,
+						 perm_string method_name)
+{
+      if (method_name=="first" || method_name=="last"
+	  || method_name=="prev" || method_name=="next") {
+	    expr_type_  = IVL_VT_BOOL;
+	    expr_width_ = enum_type->packed_width();
+	    min_width_  = expr_width_;
+	    signed_flag_= enum_type->get_signed();
+	    return expr_width_;
+      }
+      if (method_name=="num") {
+	    expr_type_  = IVL_VT_BOOL;
+	    expr_width_ = 32;
+	    min_width_  = expr_width_;
+	    signed_flag_= true;
+	    return expr_width_;
+      }
+      if (method_name=="name") {
+	    expr_type_  = IVL_VT_STRING;
+	    expr_width_ = 1;
+	    min_width_  = 1;
+	    signed_flag_= false;
+	    return expr_width_;
+      }
+      return 0;
+}
+
 unsigned PECallFunction::test_width_method_(Design*des, NetScope*scope,
 					    const symbol_search_results&search_results,
 					    width_mode_t&)
@@ -2997,6 +3030,12 @@ unsigned PECallFunction::test_width_method_(Design*des, NetScope*scope,
 					search_results.path_tail.back().name))
 				    return wid;
 			}
+
+			const netenum_t*prop_enum =
+			      dynamic_cast<const netenum_t*>(prop);
+			if (prop_enum && search_results.path_tail.front().index.empty())
+			      return test_width_enum_method_(prop_enum,
+					search_results.path_tail.back().name);
 
 			const netclass_t*prop_cls =
 			      dynamic_cast<const netclass_t*>(prop);
@@ -3235,34 +3274,9 @@ unsigned PECallFunction::test_width_method_(Design*des, NetScope*scope,
       }
 
       // Enumeration variable. Check for the various enumeration methods.
-      if (search_results.net && search_results.net->enumeration()) {
-	    const NetNet*net = search_results.net;
-	    const netenum_t*enum_type = net->enumeration();
-
-	    if (method_name=="first" || method_name=="last"
-		|| method_name=="prev" || method_name=="next") {
-		  expr_type_  = IVL_VT_BOOL;
-		  expr_width_ = enum_type->packed_width();
-		  min_width_  = expr_width_;
-		  signed_flag_= enum_type->get_signed();
-		  return expr_width_;
-	    }
-	    if (method_name=="num") {
-		  expr_type_  = IVL_VT_BOOL;
-		  expr_width_ = 32;
-		  min_width_  = expr_width_;
-		  signed_flag_= true;
-		  return expr_width_;
-	    }
-	    if (method_name=="name") {
-		  expr_type_  = IVL_VT_STRING;
-		  expr_width_ = 1;
-		  min_width_  = 1;
-		  signed_flag_= false;
-		  return expr_width_;
-	    }
-	    return 0;
-      }
+      if (search_results.net && search_results.net->enumeration())
+	    return test_width_enum_method_(search_results.net->enumeration(),
+					   method_name);
 
       // Class variables. In this case, the search found the class instance,
       // and the scope is the scope where the instance lives. The class method
@@ -6044,9 +6058,13 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
 			      }
 			}
 
-			// c.p.m() where p is a string property: call the built-in
-			// string method on the property value.
-			if (ptype && ptype->base_type() == IVL_VT_STRING) {
+			// c.p.m() where p is a string or enumeration property:
+			// call the built-in method on the property value.
+			const netenum_t*prop_enum = nullptr;
+			if (search_results.path_tail.front().index.empty())
+			      prop_enum = dynamic_cast<const netenum_t*>(ptype);
+			if (prop_enum ||
+			    (ptype && ptype->base_type() == IVL_VT_STRING)) {
 			      NetExpr*prop;
 			      if (qual.test_static()) {
 				    perm_string pname = lex_strings.make(cls->get_prop_name(pidx));
@@ -6060,8 +6078,14 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
 				    eprop->set_line(*this);
 				    prop = eprop;
 			      }
+			      perm_string method_name = search_results.path_tail.back().name;
+			      if (prop_enum)
+				    return check_for_enum_methods(this, des, scope,
+								  prop_enum, path_,
+								  method_name, prop,
+								  parms_);
 			      return elaborate_string_method_(des, scope, prop,
-							      search_results.path_tail.back().name);
+							      method_name);
 			}
 
 			// c.p.m() where p is a class-typed property: call m in the
