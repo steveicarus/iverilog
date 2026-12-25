@@ -1342,8 +1342,8 @@ NetAssign_* PEIdent::elaborate_lval_net_class_member_(Design*des, NetScope*scope
 		  }
 	    } else if (!member_cur.index.empty()) {
 		  if (const netsarray_t *stype = dynamic_cast<const netsarray_t*>(ptype)) {
-			canon_index = make_canonical_index(des, scope, this,
-							   member_cur.index, stype, false);
+			canon_index = make_property_index(des, scope, this,
+							  member_cur.index, stype);
 
 		  } else {
 			cerr << get_fileline() << ": error: "

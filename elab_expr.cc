@@ -4674,8 +4674,8 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 			     << class_type->get_prop_name(pidx) << "." << endl;
 			des->errors++;
 		  } else {
-			canon_index = make_canonical_index(des, scope, this,
-						   comp.index, tmp_ua, false);
+			canon_index = make_property_index(des, scope, this,
+							  comp.index, tmp_ua);
 		  }
 	    }
       } else if (dynamic_cast<const netdarray_t*>(tmp_type)) {
@@ -6056,7 +6056,24 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
 				    sig->set_line(*this);
 				    prop = sig;
 			      } else {
-				    NetEProperty*eprop = new NetEProperty(search_results.net, pidx, nullptr);
+				      // c.p[i].m() where p is an array of strings.
+				    NetExpr*index = nullptr;
+				    if (auto array = dynamic_cast<const netuarray_t*>(ptype)) {
+					  const auto&src = search_results.path_tail.front().index;
+					  size_t ndims = array->static_dimensions().size();
+					  if (src.size() != ndims) {
+						cerr << get_fileline() << ": error: "
+						     << "Got " << src.size() << " indices, "
+						     << "expecting " << ndims
+						     << " to index the property "
+						     << prop_name << "." << endl;
+						des->errors += 1;
+						return nullptr;
+					  }
+					  index = make_property_index(des, scope, this,
+								      src, array);
+				    }
+				    NetEProperty*eprop = new NetEProperty(search_results.net, pidx, index);
 				    eprop->set_line(*this);
 				    prop = eprop;
 			      }
