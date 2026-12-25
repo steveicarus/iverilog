@@ -24,20 +24,28 @@
 # include  <assert.h>
 # include  <inttypes.h>
 
-static void show_prop_type_vector(ivl_type_t ptype)
+/*
+ * Return the text that describes the type of a real, string or vector
+ * property to vvp. The result is valid until the next call.
+ */
+const char*prop_type_text(ivl_type_t ptype)
 {
+      static char buffer[32];
       ivl_variable_type_t data_type = ivl_type_base(ptype);
-      unsigned packed_dimensions = ivl_type_packed_dimensions(ptype);
 
-      const char*signed_flag = ivl_type_signed(ptype)? "s" : "";
-      char code = data_type==IVL_VT_BOOL? 'b' : 'L';
-
-      if (packed_dimensions == 0) {
-	    fprintf(vvp_out, "\"%s%c1\"", signed_flag, code);
-
-      } else {
-	    fprintf(vvp_out, "\"%s%c%u\"", signed_flag, code,
-		    ivl_type_packed_width(ptype));
+      switch (data_type) {
+	  case IVL_VT_REAL:
+	    return "r";
+	  case IVL_VT_STRING:
+	    return "S";
+	  default:
+	    assert(data_type == IVL_VT_BOOL || data_type == IVL_VT_LOGIC);
+	    snprintf(buffer, sizeof buffer, "%s%c%u",
+		     ivl_type_signed(ptype) ? "s" : "",
+		     data_type == IVL_VT_BOOL ? 'b' : 'L',
+		     ivl_type_packed_dimensions(ptype) == 0
+			   ? 1 : ivl_type_packed_width(ptype));
+	    return buffer;
       }
 }
 
@@ -48,17 +56,13 @@ static void show_prop_type(ivl_type_t ptype)
 
       switch (data_type) {
 	  case IVL_VT_REAL:
-	    fprintf(vvp_out, "\"r\"");
-	    break;
 	  case IVL_VT_STRING:
-	    fprintf(vvp_out, "\"S\"");
+	  case IVL_VT_BOOL:
+	  case IVL_VT_LOGIC:
+	    fprintf(vvp_out, "\"%s\"", prop_type_text(ptype));
 	    break;
 	  case IVL_VT_EVENT:
 	    fprintf(vvp_out, "\"e\"");
-	    break;
-	  case IVL_VT_BOOL:
-	  case IVL_VT_LOGIC:
-	    show_prop_type_vector(ptype);
 	    break;
 	  case IVL_VT_DARRAY:
 	  case IVL_VT_QUEUE:

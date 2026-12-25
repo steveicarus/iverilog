@@ -1065,6 +1065,19 @@ or &A<>/&PV<> select. The third form retrieves the <base> from thread
 space using <twid> bits starting at <tbase>. The base value may be
 signed or unsigned.
 
+* The &CP<> argument
+
+The &CP<> argument is a reference to a class property that the system
+task or function writes to. The syntax is::
+
+   &CP '<' <symbol> , <pid> , <type> '>'
+
+The <symbol> is the label for the class variable that holds the object,
+and <pid> is the number of the property. The <type> is a string with the
+type of the property, as in the .class statement. It can be a real, string
+or vector type. The object is looked up when the value is accessed, so the
+reference can only be used while the task or function is called.
+
 Truth Tables
 ------------
 

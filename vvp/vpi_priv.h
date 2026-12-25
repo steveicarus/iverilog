@@ -1123,6 +1123,42 @@ class __vpiCobjectVar : public __vpiBaseVar {
 extern vpiHandle vpip_make_cobject_var(const char*name, vvp_net_t*net);
 
 /*
+ * This is a reference to a real, string or vector property of the object
+ * that a class variable holds. It is an argument of a system task or
+ * function that writes to the property. The object is looked up when the
+ * value is accessed, so that only works during the call.
+ */
+class __vpiPropertyRef : public __vpiHandle {
+
+    public:
+	// The type is the text that the .class statement uses for the
+	// type of the property.
+      __vpiPropertyRef(__vpiScope*scope, unsigned pidx, const char*type);
+
+      int get_type_code(void) const override;
+      int vpi_get(int code) override;
+      char*vpi_get_str(int code) override;
+      vpiHandle vpi_handle(int code) override;
+      void vpi_get_value(p_vpi_value val) override;
+      vpiHandle vpi_put_value(p_vpi_value val, int flags) override;
+
+      vvp_net_t*class_net_;
+
+    private:
+      class vvp_cobject*get_object_() const;
+
+      __vpiScope*scope_;
+      unsigned pidx_;
+	// This is 'r', 'S', 'b' (2-state vector) or 'L' (4-state vector).
+      char kind_;
+      bool signed_;
+      unsigned width_;
+};
+
+extern vpiHandle vpip_make_property_ref(char*class_label, unsigned prop_idx,
+					char*type);
+
+/*
  * When a loaded VPI module announces a system task/function, one
  * __vpiUserSystf object is created to hold the definition of that
  * task/function. The distinction between task and function is stored

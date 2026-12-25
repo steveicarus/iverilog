@@ -296,6 +296,7 @@ width_real ([0-9]+[.][0-9]*|[0-9]*[.][0-9]+)([eE][+-]?[0-9]+)?|[0-9]+[eE][+-]?[0
 
 "&A" { return K_A; }
 "&APV" { return K_APV; }
+"&CP" { return K_CP; }
 "&PQ" { return K_PQ; }
 "&PV" { return K_PV; }
 
