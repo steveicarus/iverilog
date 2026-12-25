@@ -3492,6 +3492,9 @@ unsigned PECallFunction::test_width(Design*des, NetScope*scope,
 
 NetExpr*PECallFunction::cast_to_width_(NetExpr*expr, unsigned wid) const
 {
+	// The argument failed to elaborate, and that has been reported.
+      if (expr == 0) return 0;
+
       if (debug_elaborate) {
             cerr << get_fileline() << ": PECallFunction::cast_to_width_: "
 		 << "cast to " << wid

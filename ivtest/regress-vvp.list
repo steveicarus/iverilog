@@ -218,6 +218,7 @@ br_gh2095			vvp_tests/br_gh2095.json
 br_gh2095b			vvp_tests/br_gh2095b.json
 br_gh2101			vvp_tests/br_gh2101.json
 br_gh2101b			vvp_tests/br_gh2101b.json
+br_gh2126			vvp_tests/br_gh2126.json
 ca_func2			vvp_tests/ca_func2.json
 ca_time_real			vvp_tests/ca_time_real.json
 case1				vvp_tests/case1.json

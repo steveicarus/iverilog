@@ -1,0 +1,6 @@
+ivltests/br_gh2126.v:9: error: Unable to bind wire/reg/memory `nope1' in `test'
+ivltests/br_gh2126.v:9: error: Unable to elaborate r-value: ($signed(a[nope1]))+(8'd1)
+ivltests/br_gh2126.v:12: error: Unable to bind wire/reg/memory `nope2' in `test'
+ivltests/br_gh2126.v:13: error: Unable to bind wire/reg/memory `nope3' in `test'
+ivltests/br_gh2126.v:13: error: Unable to elaborate condition expression.
+5 error(s) during elaboration.
