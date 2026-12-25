@@ -1447,6 +1447,7 @@ Module::port_t *module_declare_interface_port(const YYLTYPE&loc, char *type,
 
 %type <pform_name> hierarchy_identifier
 %type <pform_name> implicit_class_handle class_hierarchy_identifier
+%type <pform_name> foreach_hierarchy_identifier
 %type <index_component> index_component
 %type <index_components> index_components_opt index_components
 %type <pform_name> spec_notifier_opt spec_notifier
@@ -2848,6 +2849,33 @@ foreach_array_identifier
 	name->emplace_back(lex_strings.make($2));
 	$$ = static_cast<PEIdent*>(pform_class_scope_ident(@2, $1, name));
 	delete[]$2;
+      }
+  | foreach_hierarchy_identifier
+      { $$ = pform_new_ident(@1, *$1);
+	delete $1;
+      }
+  ;
+
+  /* A member or hierarchical name of the array, e.g. obj.array or
+     this.array. This is not a hierarchy_identifier, because that would
+     take the loop variables as an index. */
+foreach_hierarchy_identifier
+  : IDENTIFIER '.' IDENTIFIER
+      { $$ = new pform_name_t;
+	$$->emplace_back(lex_strings.make($1));
+	$$->emplace_back(lex_strings.make($3));
+	delete[]$1;
+	delete[]$3;
+      }
+  | implicit_class_handle IDENTIFIER
+      { $$ = $1;
+	$$->emplace_back(lex_strings.make($2));
+	delete[]$2;
+      }
+  | foreach_hierarchy_identifier '.' IDENTIFIER
+      { $$ = $1;
+	$$->emplace_back(lex_strings.make($3));
+	delete[]$3;
       }
   ;
 
