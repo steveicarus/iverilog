@@ -4489,11 +4489,10 @@ NetProc* PCallTask::elaborate_usr(Design*des, NetScope*scope) const
 
 	      // A static method has no object to call a method of.
 	    NetScope*callee = task ? task : func_scope;
-	    const NetScope*c_scope = scope->get_class_scope();
-	    const NetScope*caller = c_scope
+	    const NetScope*caller = scope->get_class_scope()
 		  ? find_method_containing_scope(*this, scope) : nullptr;
 	    if (gn_system_verilog() && path_.size() == 1 && callee && caller
-		&& c_scope == callee->get_class_scope()
+		&& is_own_class_method(scope, callee)
 		&& caller->is_static_method()) {
 		  NetExpr*this_expr = class_scope_method_this(*this, des, callee,
 							      path_);
@@ -4539,8 +4538,7 @@ NetProc* PCallTask::elaborate_usr(Design*des, NetScope*scope) const
 	 * current class needs to be elaborated as a method with an
 	 * implicit this added.  */
       if (gn_system_verilog() && (path_.size() == 1)) {
-	    const NetScope *c_scope = scope->get_class_scope();
-	    if (c_scope && (c_scope == task->get_class_scope())) {
+	    if (is_own_class_method(scope, task)) {
 		  NetProc *tmp = elaborate_method_(des, scope, true);
 		  ivl_assert(*this, tmp);
 		  return tmp;

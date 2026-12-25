@@ -2169,6 +2169,17 @@ static bool class_derives_from(const netclass_t*cls, const netclass_t*base)
       return false;
 }
 
+bool is_own_class_method(const NetScope*scope, const NetScope*method)
+{
+      const NetScope*class_scope = scope->get_class_scope();
+      const NetScope*method_class = method->get_class_scope();
+      if (!class_scope || !method_class)
+	    return false;
+
+      return class_derives_from(class_scope->class_def(),
+				method_class->class_def());
+}
+
 bool check_class_cast_args(Design*des, const LineInfo*li,
 			   const NetExpr*dest, const NetExpr*src)
 {
