@@ -242,6 +242,7 @@ extern bool of_REF_GET(vthread_t thr, vvp_code_t code);
 extern bool of_REF_NET(vthread_t thr, vvp_code_t code);
 extern bool of_REF_PROP(vthread_t thr, vvp_code_t code);
 extern bool of_REPLICATE(vthread_t thr, vvp_code_t code);
+extern bool of_RET_PUTC_VEC4(vthread_t thr, vvp_code_t code);
 extern bool of_RET_REAL(vthread_t thr, vvp_code_t code);
 extern bool of_RET_STR(vthread_t thr, vvp_code_t code);
 extern bool of_RET_VEC4(vthread_t thr, vvp_code_t code);

@@ -1229,6 +1229,12 @@ zero. If the <offset> is non-zero, then it selects an index register
 that contains the actual offset. In this case, flag-4 is tested, and
 if not 1, the assign is suppressed.
 
+* %ret/putc/vec4 <index>, <muxr>
+
+Pop a vector byte from the thread vec4 stack and write it to a
+character of the indexed string function argument. This is like
+%putc/str/vec4, but for the return value of a string function.
+
 * %retload/vec4 <index>
 * %retload/real <index>
 * %retload/str <index>
