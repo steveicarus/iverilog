@@ -7131,6 +7131,43 @@ bool of_STORE_PROP_V(vthread_t thr, vvp_code_t cp)
       return store_prop<vvp_vector4_t>(thr, cp, cp->bit_idx[0]);
 }
 
+/*
+ * %store/prop/v/off <pid>, <off>, <wid>
+ *
+ * Store vector value into a part of the property <id> of cobject in the
+ * top of the stack. The <off> is the index register with the offset of the
+ * part, or 0 for offset 0. Do NOT pop the object stack.
+ */
+bool of_STORE_PROP_V_OFF(vthread_t thr, vvp_code_t cp)
+{
+      size_t pid = cp->number;
+      unsigned off_index = cp->bit_idx[0];
+      unsigned wid = cp->bit_idx[1];
+      int64_t off = off_index ? thr->words[off_index].w_int : 0;
+
+      vvp_vector4_t val;
+      pop_prop_val(thr, val, wid); // Pop the value to store.
+
+	// If there is a problem loading the index register, flags-4
+	// will be set to 1, and we know here to skip the actual assignment.
+      if (off_index != 0 && thr->flags[4] == BIT4_1)
+	    return true;
+
+      vvp_object_t&obj = thr->peek_object();
+      vvp_cobject*cobj = obj.peek<vvp_cobject>();
+      assert(cobj);
+
+      vvp_vector4_t prop_val;
+      cobj->get_vec4(pid, prop_val);
+      if (!resize_rval_vec(val, off, prop_val.size()))
+	    return true;
+
+      prop_val.set_vec(off, val);
+      cobj->set_vec4(pid, prop_val);
+
+      return true;
+}
+
 template <class QTYPE>
 static QTYPE* get_queue_prop(vvp_cobject*cobj, size_t pid, unsigned word_wid)
 {

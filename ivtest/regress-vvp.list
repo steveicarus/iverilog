@@ -195,6 +195,7 @@ br_gh1848b			vvp_tests/br_gh1848b.json
 br_gh1853			vvp_tests/br_gh1853.json
 br_gh1855			vvp_tests/br_gh1855.json
 br_gh1860a			vvp_tests/br_gh1860a.json
+br_gh1860b			vvp_tests/br_gh1860b.json
 br_gh1863			vvp_tests/br_gh1863.json
 br_gh1872			vvp_tests/br_gh1872.json
 br_gh1873			vvp_tests/br_gh1873.json
@@ -1158,6 +1159,7 @@ sv_class_prop_func_dup_fail	vvp_tests/sv_class_prop_func_dup_fail.json
 sv_class_prop_list_dup_fail	vvp_tests/sv_class_prop_list_dup_fail.json
 sv_class_prop_logic		vvp_tests/sv_class_prop_logic.json
 sv_class_prop_method_null	vvp_tests/sv_class_prop_method_null.json
+sv_class_prop_nb_fail		vvp_tests/sv_class_prop_nb_fail.json
 sv_class_prop_nest_darray1	vvp_tests/sv_class_prop_nest_darray1.json
 sv_class_prop_nest_darray2	vvp_tests/sv_class_prop_nest_darray2.json
 sv_class_prop_nest_obj1		vvp_tests/sv_class_prop_nest_obj1.json
