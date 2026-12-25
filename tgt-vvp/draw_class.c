@@ -43,8 +43,13 @@ static void show_prop_type_vector(ivl_type_t ptype)
 
 static void show_prop_type(ivl_type_t ptype)
 {
+	/* A fixed size array has the type of its words, followed by the
+	   number of words written as a range. */
+      unsigned words = ivl_type_array_words(ptype);
+      if (words > 0)
+	    ptype = ivl_type_element(ptype);
+
       ivl_variable_type_t data_type = ivl_type_base(ptype);
-      unsigned packed_dimensions = ivl_type_packed_dimensions(ptype);
 
       switch (data_type) {
 	  case IVL_VT_REAL:
@@ -64,21 +69,15 @@ static void show_prop_type(ivl_type_t ptype)
 	  case IVL_VT_QUEUE:
 	  case IVL_VT_CLASS:
 	    fprintf(vvp_out, "\"o\"");
-	    if (packed_dimensions > 0) {
-		  unsigned idx;
-		  fprintf(vvp_out, " ");
-		  for (idx = 0 ; idx < packed_dimensions ; idx += 1) {
-			fprintf(vvp_out, "[%d:%d]",
-				ivl_type_packed_msb(ptype,idx),
-				ivl_type_packed_lsb(ptype,idx));
-		  }
-	    }
 	    break;
 	  default:
 	    fprintf(vvp_out, "\"<ERROR-no-type>\"");
 	    assert(0);
 	    break;
       }
+
+      if (words > 0)
+	    fprintf(vvp_out, " [0:%u]", words-1);
 }
 
 void draw_class_in_scope(ivl_type_t classtype)

@@ -342,6 +342,16 @@ extern NetExpr*make_canonical_index(Design*des, NetScope*scope,
 				    bool need_const);
 
 /*
+ * Make the canonical index of a word of a fixed size array property. This
+ * is like make_canonical_index, but an undefined index gives an undefined
+ * value and not nil, which would mean the whole property.
+ */
+extern NetExpr*make_property_index(Design*des, NetScope*scope,
+				   const LineInfo*loc,
+				   const std::list<index_component_t>&src,
+				   const netsarray_t*stype);
+
+/*
  * This function takes as input a NetNet signal and adds a constant
  * value to it. If the val is 0, then simply return sig. Otherwise,
  * return a new NetNet value that is the output of an addition.

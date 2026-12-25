@@ -256,6 +256,26 @@ class property_object : public class_property_t {
 };
 
 /*
+ * A fixed size array of anything but class handles is kept in a dynamic
+ * array object that is made along with the class object. The instructions
+ * for an element of a dynamic array property work on it, and a copy of
+ * the class object gets its own array.
+ */
+class property_fixed_array : public property_object {
+    public:
+      inline property_fixed_array(const string&type, uint64_t size)
+      : property_object(0), type_(type), size_(size) { }
+      ~property_fixed_array() override { }
+
+    public:
+      void construct(char*buf) const override;
+
+    private:
+      string type_;
+      uint64_t size_;
+};
+
+/*
  * An event property holds an event object that is made along with the
  * class object. Apart from that it is a property that holds an object,
  * so a copy of the class object shares the event.
@@ -421,6 +441,13 @@ void property_object::copy(char*dst, char*src)
       }
 }
 
+void property_fixed_array::construct(char*buf) const
+{
+      vvp_darray*array = vvp_darray::create(type_.c_str(), size_);
+      assert(array);
+      new (buf+offset_) vvp_object_t (array);
+}
+
 void property_event::construct(char*buf) const
 {
       new (buf+offset_) vvp_object_t (new vvp_event_object);
@@ -445,7 +472,9 @@ void class_type::set_property(size_t idx, const string&name, const string&type, 
       assert(idx < properties_.size());
       properties_[idx].name = name;
 
-      if (type == "b8")
+      if (array_size > 0 && type != "o")
+	    properties_[idx].type = new property_fixed_array(type, array_size);
+      else if (type == "b8")
 	    properties_[idx].type = new property_atom<uint8_t>;
       else if (type == "b16")
 	    properties_[idx].type = new property_atom<uint16_t>;

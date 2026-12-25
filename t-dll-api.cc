@@ -27,6 +27,7 @@
 # include  "netdarray.h"
 # include  "netqueue.h"
 # include  "netenum.h"
+# include  "netparray.h"
 # include  "netvector.h"
 # include  <cstdlib>
 # include  <cstdio>
@@ -3756,6 +3757,14 @@ extern "C" ivl_type_t ivl_type_element(ivl_type_t net)
 	    return da->element_type();
 
       assert(0);
+      return 0;
+}
+
+extern "C" unsigned ivl_type_array_words(ivl_type_t net)
+{
+      if (const netuarray_t*array = dynamic_cast<const netuarray_t*> (net))
+	    return netrange_width(array->static_dimensions());
+
       return 0;
 }
 

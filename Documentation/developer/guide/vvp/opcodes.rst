@@ -812,7 +812,7 @@ See also %store/obj.
 * %load/prop/dar/str <pid>
 * %load/prop/dar/vec4 <pid>, <wid>
 
-Push a word of the queue or dynamic array property <pid> of the class
+Push a word of the queue, dynamic array or fixed size array property <pid> of the class
 object on the top of the object stack onto the real, string or vec4
 stack. The object is NOT popped. The element index is taken from signed
 index register 3, and an index that is negative, undefined or past the
@@ -1327,7 +1327,7 @@ vector is truncated to <wid> bits, and the cobject is NOT popped.
 * %store/prop/qdar/v <pid>, <max-idx>, <wid>
 
 Pop a real, string or vec4 value and store it into the word of the
-dynamic array (dar) or queue (qdar) property <pid> of the cobject on the
+dynamic or fixed size array (dar) or queue (qdar) property <pid> of the cobject on the
 top of the object stack. The cobject is NOT popped. The element index is
 taken from signed index register 3. For a queue, an index at the end of
 the queue appends the value, the index register <max-idx> holds the

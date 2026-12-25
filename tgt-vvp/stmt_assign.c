@@ -80,9 +80,7 @@ static void get_vec_from_lval_slice(ivl_lval_t lval, struct vec_slice_info*slice
 	    ivl_type_t sig_type = draw_lval_expr(lval);
 	    ivl_type_t prop_type = ivl_type_prop_type(sig_type,
 						      ivl_lval_property_idx(lval));
-	    if (word_ex && prop_type &&
-		(ivl_type_base(prop_type) == IVL_VT_QUEUE ||
-		 ivl_type_base(prop_type) == IVL_VT_DARRAY)) {
+	    if (word_ex) {
 		  slice->prop_type = prop_type;
 		  slice->word_idx_reg = allocate_word();
 		  slice->x_flag = allocate_flag();
@@ -323,13 +321,14 @@ static ivl_type_t draw_lval_expr(ivl_lval_t lval)
 }
 
 /*
- * If the l-value is an element of a queue or dynamic array property of a
- * class object, store the value on the top of the value stack into it and
- * return true. The object holding the property is on the object stack.
- * The wid is the width of a vector element, or 0 for a real or string.
+ * If the l-value is an element of an array property (a queue, dynamic or
+ * fixed size array) of a class object, store the value on the top of the
+ * value stack into it and return true. The object holding the property is
+ * on the object stack. The wid is the width of a vector element, or 0 for
+ * a real or string.
  */
-/* Store into a queue/dynamic-array property element. The object is on the
-   object stack. A nonzero idx_reg reuses an index captured before the RHS. */
+/* Store into an array property element. The object is on the object
+   stack. A nonzero idx_reg reuses an index captured before the RHS. */
 static void store_prop_darray_elem(ivl_lval_t lval, ivl_type_t prop_type,
 				   const char*suffix, unsigned wid,
 				   int idx_reg, unsigned x_flag)
@@ -367,10 +366,6 @@ static bool store_prop_darray_word(ivl_lval_t lval, ivl_type_t sig_type,
 
       ivl_type_t prop_type = ivl_type_prop_type(sig_type,
 						ivl_lval_property_idx(lval));
-      ivl_variable_type_t base = ivl_type_base(prop_type);
-      if (base != IVL_VT_DARRAY && base != IVL_VT_QUEUE)
-	    return false;
-
       store_prop_darray_elem(lval, prop_type, suffix, wid, 0, 0);
       return true;
 }
@@ -801,9 +796,7 @@ static void get_real_from_lval(ivl_lval_t lval, struct real_lval_info*slice)
 	    ivl_type_t sig_type = draw_lval_expr(lval);
 	    ivl_type_t prop_type = ivl_type_prop_type(sig_type,
 						      ivl_lval_property_idx(lval));
-	    if (word_ix && prop_type &&
-		(ivl_type_base(prop_type) == IVL_VT_QUEUE ||
-		 ivl_type_base(prop_type) == IVL_VT_DARRAY)) {
+	    if (word_ix) {
 		  slice->type = REAL_PROPERTY_ELEMENT;
 		  slice->u_.memory_word_dynamic.prop_type = prop_type;
 		  int index = allocate_word();

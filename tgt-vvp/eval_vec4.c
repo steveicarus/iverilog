@@ -582,28 +582,19 @@ static void draw_property_vec4(ivl_expr_t expr)
 {
       ivl_signal_t sig = ivl_expr_signal(expr);
       unsigned pidx = ivl_expr_property_idx(expr);
-	/* Queue/dynamic-array property with index: index is oper1 (see
-	 * dll_target::expr_property). */
+	/* Array property (queue, dynamic or fixed size) with index: index
+	 * is oper1 (see dll_target::expr_property). */
       ivl_expr_t index_ex = ivl_expr_oper1(expr);
 
       if (index_ex) {
-	    ivl_type_t cls_type = ivl_signal_net_type(sig);
-	    ivl_type_t ptype = ivl_type_prop_type(cls_type, pidx);
-	    if (ptype) {
-		  ivl_variable_type_t pbase = ivl_type_base(ptype);
-		  if (pbase == IVL_VT_QUEUE || pbase == IVL_VT_DARRAY) {
-			unsigned wid = ivl_expr_width(expr);
-			draw_eval_expr_into_integer(index_ex, 3);
-			fprintf(vvp_out, "    %%load/obj v%p_0;\n", sig);
-			fprintf(vvp_out, "    %%load/prop/dar/vec4 %u, %u;\n",
-			        pidx, wid);
-			fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
-			if (ivl_expr_value(expr) == IVL_VT_BOOL) {
-			      fprintf(vvp_out, "    %%cast2;\n");
-			}
-			return;
-		  }
-	    }
+	    draw_eval_expr_into_integer(index_ex, 3);
+	    draw_property_object_base(expr);
+	    fprintf(vvp_out, "    %%load/prop/dar/vec4 %u, %u;\n",
+		    pidx, ivl_expr_width(expr));
+	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
+	    if (ivl_expr_value(expr) == IVL_VT_BOOL)
+		  fprintf(vvp_out, "    %%cast2;\n");
+	    return;
       }
 
       fprintf(vvp_out, "    %%load/obj v%p_0;\n", sig);
