@@ -342,6 +342,13 @@ void draw_eval_ternary(ivl_expr_t expr, void(*draw_eval)(ivl_expr_t),
       fprintf(vvp_out, "    %%jmp/0 T_%u.%u, %d;\n", thread_count, lab_out, use_flag);
 
 	/* This handles the case that the condition is undefined (x/z). */
+      if (ivl_expr_blend_warning(expr)) {
+	      fprintf(vvp_out, "    %%vpi_call %u %u \"$warning\", "
+		      "\"An x or z condition blended the enum values of a "
+		      "conditional operator.\" {0 0 0};\n",
+		      ivl_file_table_index(ivl_expr_file(expr)),
+		      ivl_expr_lineno(expr));
+      }
       fprintf(vvp_out, "    %s;\n", blend);
       fprintf(vvp_out, "T_%u.%u; End of ternary.\n", thread_count, lab_out);
 

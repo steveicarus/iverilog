@@ -1,0 +1,6 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_enum_ternary_xprop.v",
+    "iverilog-args" : [ "-g2005-sv" ],
+    "gold"          : "sv_enum_ternary_xprop_nowarn"
+}
