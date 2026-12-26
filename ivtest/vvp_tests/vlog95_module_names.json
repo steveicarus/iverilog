@@ -1,0 +1,5 @@
+{
+    "type"          : "normal",
+    "source"        : "vlog95_module_names.v",
+    "iverilog-args" : [ "-g2012", "-s", "tb" ]
+}

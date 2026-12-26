@@ -381,28 +381,91 @@ static bool scope_is_unique(ivl_scope_t scope)
       return true;
 }
 
+/*
+ * A specialized module normally uses type[instance.path]. An escaped
+ * identifier can contain dots or even spell the entire generated name.
+ * Keep the spelling for the first use and remember which scope owns it
+ * so the instance and definition always agree. A null owner reserves a
+ * name from the input design, including definitions we emit later.
+ */
+struct module_name {
+      struct module_name *next;
+      ivl_scope_t owner;
+      char name[];
+};
+
+enum { MODULE_NAME_BUCKETS = 1021 };
+static struct module_name *module_names[MODULE_NAME_BUCKETS];
+static bool names_reserved;
+
+static bool claim_module_name(const char *name, ivl_scope_t owner)
+{
+      unsigned hash = 0;
+      for (const char *s = name; *s; s += 1)
+            hash = 31 * hash + (unsigned char)*s;
+      hash %= MODULE_NAME_BUCKETS;
+
+      struct module_name *cur;
+      for (cur = module_names[hash]; cur; cur = cur->next)
+            if (!strcmp(cur->name, name)) return cur->owner == owner;
+
+      cur = malloc(sizeof(*cur) + strlen(name) + 1);
+      strcpy(cur->name, name);
+      cur->owner = owner;
+      cur->next = module_names[hash];
+      module_names[hash] = cur;
+      return true;
+}
+
+/* Only names containing a bracket can clash with type[instance.path]. */
+static int reserve_module_names(ivl_scope_t scope, void *unused)
+{
+      (void)unused;
+      if (ivl_scope_type(scope) == IVL_SCT_MODULE) {
+            const char *name = ivl_scope_tname(scope);
+            if (strchr(name, '[')) claim_module_name(name, 0);
+      } else if (ivl_scope_type(scope) == IVL_SCT_PACKAGE) {
+            char *name = get_package_name(scope);
+            if (strchr(name, '[')) claim_module_name(name, 0);
+            free(name);
+      }
+      for (unsigned idx = 0; idx < ivl_scope_logs(scope); idx += 1) {
+            ivl_net_logic_t gate = ivl_scope_log(scope, idx);
+            if (ivl_logic_type(gate) != IVL_LO_UDP) continue;
+            const char *name = ivl_udp_name(ivl_logic_udp(gate));
+            if (strchr(name, '[')) claim_module_name(name, 0);
+      }
+      return ivl_scope_children(scope, reserve_module_names, 0);
+}
+
 static void emit_mangled_name(ivl_scope_t scope, unsigned root)
 {
-	/* Parameter values or caller-specific input aliases may require a
-	 * specialized body. For non-root modules, use the existing instance
-	 * name mangling in both cases. The mangled name is of the form:
-	 *   <module_name>[<full_instance_scope>]. */
-      if (!root && !scope_is_unique(scope)) {
-	    char *name;
-	    size_t len = strlen(ivl_scope_name(scope)) +
-	                 strlen(ivl_scope_tname(scope)) + 3;
-	    name = (char *)malloc(len);
-	    (void) strcpy(name, ivl_scope_tname(scope));
-	    (void) strcat(name, "[");
-	    (void) strcat(name, ivl_scope_name(scope));
-	    (void) strcat(name, "]");
-	    assert(name[len-1] == 0);
-	      /* Emit the mangled name as an escaped identifier. */
-	    fprintf(vlog_out, "\\%s ", name);
-	    free(name);
-      } else {
-	    emit_id(ivl_scope_tname(scope));
+      if (root || scope_is_unique(scope)) {
+            emit_id(ivl_scope_tname(scope));
+            return;
       }
+
+        /* Only a design with specialized modules needs this scan. */
+      if (!names_reserved) {
+            ivl_scope_t *roots;
+            unsigned count;
+            ivl_design_roots(design, &roots, &count);
+            for (unsigned idx = 0; idx < count; idx += 1)
+                  reserve_module_names(roots[idx], 0);
+            names_reserved = true;
+      }
+
+      const char *type = ivl_scope_tname(scope);
+      const char *path = ivl_scope_name(scope);
+      size_t len = strlen(type) + strlen(path) + 2;
+        /* Allow three decimal digits per byte, a dollar sign and the NUL. */
+      size_t extra = 3 * sizeof(unsigned) + 2;
+      char *name = malloc(len + extra);
+      snprintf(name, len + extra, "%s[%s]", type, path);
+      for (unsigned idx = 1; !claim_module_name(name, scope); idx += 1)
+            snprintf(name + len, extra, "$%u", idx);
+      fprintf(vlog_out, "\\%s ", name);
+      free(name);
 }
 
 /*
@@ -1509,6 +1572,14 @@ static void add_scope_to_list(ivl_scope_t scope)
 
 void free_emitted_scope_list(void)
 {
+      for (unsigned idx = 0; idx < MODULE_NAME_BUCKETS; idx += 1) {
+            while (module_names[idx]) {
+                  struct module_name *cur = module_names[idx];
+                  module_names[idx] = cur->next;
+                  free(cur);
+            }
+      }
+      names_reserved = false;
       free(scopes_emitted);
       scopes_emitted = 0;
       num_scopes_emitted = 0;
