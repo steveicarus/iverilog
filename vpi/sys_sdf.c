@@ -81,9 +81,15 @@ static bool select_record_target(size_t index)
       return true;
 }
 
-/* Timescale from the SDF file header, in seconds. IEEE 1497 makes 1ns the
-   default when the header carries no (TIMESCALE ...) entry. */
-double sdf_timescale = 1.0e-9;
+static double sdf_timescale;
+static double sdf_timescale_fs;
+
+void sdf_set_timescale(double mult, double base)
+{
+      sdf_timescale = mult * base;
+      /* Each unit from s to fs is a whole number of femtoseconds. */
+      sdf_timescale_fs = mult * round(base * 1.0e15);
+}
 
 /* SDF delay values are expressed in the SDF file's own timescale, but
    vpi_put_delays() with vpiScaledRealTime interprets them in the time units
@@ -96,6 +102,29 @@ static double sdf_delay_scale(vpiHandle scope)
       if (scope == 0) scope = sdf_scope;
       int unit = vpi_get(vpiTimeUnit, scope);
       return sdf_timescale / pow(10.0, (double)unit);
+}
+
+/* IOPATH and timing checks round to local ticks. INTERCONNECT retains
+   the real delay for subsequent increments, so leave it unadjusted. */
+static double sdf_delay_value(double value, vpiHandle scope)
+{
+      if (scope == 0) scope = sdf_scope;
+      double delay = value * sdf_delay_scale(scope);
+      int precision = vpi_get(vpiTimePrecision, scope);
+      double scale = pow(10.0, vpi_get(vpiTimeUnit, scope) - precision);
+      double ticks = fabs(delay) * scale;
+      double half = floor(ticks) + 0.5;
+      if (ticks >= half || sdf_timescale_fs <= 0.0) return delay;
+
+      /* Only correct a half tick that converts back to the input value.
+         Below 2^52 fs even half-femtosecond steps are exact in binary64. */
+      double fs = half * pow(10.0, precision + 15);
+      if (fs >= 0x1p52 || fs / sdf_timescale_fs != fabs(value)) return delay;
+
+      /* Conversion back to module units can itself fall below the tie. */
+      double real = half / scale;
+      if (real * scale < half) real = nextafter(real, INFINITY);
+      return copysign(real, value);
 }
 
 /* Round a delay in module units to the local precision, then scale it
@@ -590,7 +619,7 @@ static void sdf_cond_iopath_delays_cell(const char*key, bool ifnone, struct sdf_
 	    /* Omitted fields already contain exact simulation ticks. */
 	    for (idx = 0 ; idx < delval_list->count ; idx += 1) {
 		  if (!delval_list->val[idx].defined) continue;
-		  double value = delval_list->val[idx].value * sdf_delay_scale(sdf_cur_cell);
+		  double value = sdf_delay_value(delval_list->val[idx].value, sdf_cur_cell);
 		  if (!sdf_effective_delay_ticks(value, sdf_cur_cell, &delay_vals[idx])) {
 			char src_suffix[32], dst_suffix[32];
 			vpi_printf("SDF WARNING: %s:%d: IOPATH %s%s -> %s%s in %s is outside "
@@ -807,7 +836,7 @@ static void sdf_single_limit_cell(int check_type, const char* check_name,
             /* Count object bindings, not successful value updates. */
             matches += 1;
             vpiHandle scope = vpi_handle(vpiScope, check);
-            double scaled_limit = limit.value * sdf_delay_scale(scope);
+            double scaled_limit = sdf_delay_value(limit.value, scope);
             if (!sdf_tchk_limit_valid(scaled_limit, scope)) {
                   vpi_printf("SDF ERROR: %s:%d: unrepresentable %s limit for %s\n",
                              sdf_fname, lineno, check_name, reference);
@@ -1205,9 +1234,8 @@ static void sdf_recovery_removal_values_cell(int check_type, struct sdf_tchk_por
                   continue;
             matches += 1;
             vpiHandle scope = vpi_handle(vpiScope, check);
-            double scale = sdf_delay_scale(scope);
-            double scaled_recovery = fmax(0.0, recovery.value) * scale;
-            double scaled_removal = fmax(0.0, removal.value) * scale;
+            double scaled_recovery = sdf_delay_value(fmax(0.0, recovery.value), scope);
+            double scaled_removal = sdf_delay_value(fmax(0.0, removal.value), scope);
             // Validate the record before any write, including both supplied
             // values when the record also addresses a standalone peer.
             if ((recovery.defined && !sdf_tchk_limit_valid(scaled_recovery, scope)) ||
@@ -1235,8 +1263,8 @@ static void sdf_recovery_removal_values_cell(int check_type, struct sdf_tchk_por
                   const bool was_signed = old[0].negative || old[1].negative;
                   if ((negative || was_signed) && check_type == vpiRecrem) {
                         const struct sdf_delay_s input[] = {
-                              {recovery.defined, recovery.value * scale},
-                              {removal.defined, removal.value * scale}
+                              {recovery.defined, sdf_delay_value(recovery.value, scope)},
+                              {removal.defined, sdf_delay_value(removal.value, scope)}
                         };
                         struct sdf_tchk_update update = {0};
                         enum sdf_pair_result result = sdf_try_recrem(check, scope, input, old,
@@ -1497,9 +1525,8 @@ static void sdf_setup_hold_values_cell(int check_type, struct sdf_tchk_port_s da
                   continue;
             matches += 1;
             vpiHandle scope = vpi_handle(vpiScope, check);
-            double scale = sdf_delay_scale(scope);
-            double scaled_setup = fmax(0.0, setup.value) * scale;
-            double scaled_hold = fmax(0.0, hold.value) * scale;
+            double scaled_setup = sdf_delay_value(fmax(0.0, setup.value), scope);
+            double scaled_hold = sdf_delay_value(fmax(0.0, hold.value), scope);
             bool signed_hold = false;
             bool late_qualified = false;
             if (target == vpiSetupHold && (setup.value < 0 || hold.value < 0)) {
@@ -1510,8 +1537,8 @@ static void sdf_setup_hold_values_cell(int check_type, struct sdf_tchk_port_s da
                                vpi_get(vpiEdge, dat) != vpiNoEdge;
                   if (setup.value < 0 && !qualified && edges &&
                       !sdf_has_standalone_clock_check(scope, ref))
-                        scaled_setup = setup.value * scale;
-                  scaled_hold = hold.value * scale;
+                        scaled_setup = sdf_delay_value(setup.value, scope);
+                  scaled_hold = sdf_delay_value(hold.value, scope);
                   signed_hold = setup.value >= 0 && (!qualified || edges);
                   if (signed_hold && qualified) {
                         s_vpi_time now = {0};
@@ -1614,7 +1641,7 @@ static PLI_INT32 sys_sdf_annotate_calltf(ICARUS_VPI_CONST PLI_BYTE8*name)
 	/* IEEE 1497: a file with no (TIMESCALE ...) entry defaults to 1ns. Reset
 	   here so a second $sdf_annotate cannot inherit the previous file's
 	   timescale. */
-      sdf_timescale = 1.0e-9;
+      sdf_set_timescale(1.0, 1.0e-9);
 
       vpiHandle callh = vpi_handle(vpiSysTfCall, 0);
       vpiHandle argv = vpi_iterate(vpiArgument, callh);

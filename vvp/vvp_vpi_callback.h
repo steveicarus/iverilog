@@ -23,6 +23,7 @@
 # include  "vpi_user.h"
 
 class value_callback;
+struct __vpiCallback;
 
 /*
  * Things derived from vvp_vpi_callback may have callbacks
@@ -56,7 +57,7 @@ class vvp_vpi_callback {
       void run_vpi_callbacks();
 
     private:
-      value_callback*vpi_callbacks_;
+      struct __vpiCallback*vpi_callbacks_;
       struct __vpi_array_word*array_words_;
 };
 

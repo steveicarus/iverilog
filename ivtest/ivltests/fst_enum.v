@@ -14,6 +14,8 @@ endmodule
 module fst_enum;
   fst_enum_child u0(), u1();
   fst_enum_pkg::state_t package_state;
+  // This local name and the state in u0 have the same dot-joined full name.
+  fst_enum_pkg::state_t \u0.state ;
   enum logic [1:0] { ANON_A = 1, ANON_B = 2 } anonymous_state;
   localparam integer XBAR_W_FSM_STATES = 7;
   typedef enum logic [$clog2(XBAR_W_FSM_STATES)-1:0] {
@@ -29,12 +31,15 @@ module fst_enum;
   logic [2:0] plain;
   initial begin
     $dumpfile("fst_enum.fst");
+    $dumpvars(0, u0.state, \u0.state );
     $dumpvars(0, fst_enum);
+    \u0.state = fst_enum_pkg::PKG_BUSY;
     state = S_IDLE; shared = S_QUEUE_WAIT; other = OTHER_A;
     signed_state = NEG; wide = WIDE_A; four_state = UNKNOWN; plain = 3;
     signed_bit = BIT_NEG; integer_state = INT_NEG;
     package_state = fst_enum_pkg::PKG_IDLE; anonymous_state = ANON_A;
     #10 state = S_QUEUE_WAIT;
+    \u0.state = fst_enum_pkg::PKG_IDLE;
     package_state = fst_enum_pkg::PKG_BUSY; anonymous_state = ANON_B;
     #10 state = S_QUEUE_READ;
     #10 state = S_REQ_WAIT;

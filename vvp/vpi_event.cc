@@ -112,6 +112,7 @@ vpiHandle vpip_make_named_event(const char*name, vvp_net_t*funct)
  */
 void __vpiNamedEvent::run_vpi_callbacks()
 {
+      vpip_callback_list_run running (&callbacks_);
       struct __vpiCallback*next = callbacks_;
       struct __vpiCallback*prev = 0;
       while (next) {

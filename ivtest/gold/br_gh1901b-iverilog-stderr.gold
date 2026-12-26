@@ -1,0 +1,4 @@
+ivltests/br_gh1901b.v:14: error: Variable 'assigned' cannot be driven by a continuous assignment/module or continuous assignment with non-default strength.
+ivltests/br_gh1901b.v:15: error: Variable 'elided' cannot be driven by a continuous assignment/module or continuous assignment with non-default strength.
+ivltests/br_gh1901b.v:16: error: Cannot connect port 'q' to variable 'arr'. This conflicts with a procedural assignment.
+3 error(s) during elaboration.

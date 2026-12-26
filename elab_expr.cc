@@ -1046,10 +1046,22 @@ NetExpr*PEAssignPattern::elaborate_expr(Design*des, NetScope*scope,
       }
 
       if (auto darray_type = dynamic_cast<const netdarray_t*>(ntype)) {
+	    const bool is_assoc = dynamic_cast<const netassoc_t*>(ntype);
 	    if (is_keyed_()) {
 		  cerr << get_fileline() << ": sorry: Keyed assignment patterns"
-		       << " are not supported for dynamic arrays and queues."
+		       << " are not supported for "
+		       << (is_assoc ? "associative arrays."
+				    : "dynamic arrays and queues.")
 		       << endl;
+		  des->errors++;
+		  return nullptr;
+	    }
+	      // IEEE 1800-2017 7.9.11: the items need an index. Only the
+	      // empty pattern has no items.
+	    if (is_assoc && (repeat_ || !parms_.empty())) {
+		  cerr << get_fileline() << ": error: An assignment pattern"
+		       << " for an associative array must use index:value"
+		       << " pairs." << endl;
 		  des->errors++;
 		  return nullptr;
 	    }
@@ -2354,6 +2366,9 @@ unsigned PEBLeftWidth::test_width(Design*des, NetScope*scope, width_mode_t&mode)
                         if (signed_flag_) use_width -= 1;
                         use_width *= (unsigned)r_val;
                         if (signed_flag_) use_width += 2;
+                          // An exponent of zero or less must not make the
+                          // expression narrower than the left operand.
+                        use_width = max(use_width, expr_width_);
                   }
                   break;
 
@@ -2367,9 +2382,10 @@ unsigned PEBLeftWidth::test_width(Design*des, NetScope*scope, width_mode_t&mode)
               // If the right operand is not constant, we could end up
               // grossly overestimating the required width. So in this
               // case, don't expand beyond the width of an integer
-              // (which meets the requirements of the standard).
+              // (which meets the requirements of the standard), but
+              // keep the width of the left operand if it is wider.
             if ((rc == 0) && (use_width > expr_width_) && (use_width > integer_width))
-                  use_width = integer_width;
+                  use_width = max(expr_width_, integer_width);
 
 	    if (use_width >= width_cap) {
 		  cerr << get_fileline() << ": warning: "
@@ -3506,6 +3522,9 @@ unsigned PECallFunction::test_width(Design*des, NetScope*scope,
 
 NetExpr*PECallFunction::cast_to_width_(NetExpr*expr, unsigned wid) const
 {
+	// The argument failed to elaborate, and that has been reported.
+      if (expr == 0) return 0;
+
       if (debug_elaborate) {
             cerr << get_fileline() << ": PECallFunction::cast_to_width_: "
 		 << "cast to " << wid
@@ -5227,7 +5246,7 @@ NetExpr* PECallFunction::elaborate_expr_(Design*des, NetScope*scope,
       // implicit "this", and treat this item as a class method.
       if (gn_system_verilog() && (path_.size() == 1)) {
            const NetScope *c_scope = scope->get_class_scope();
-           if (c_scope && (c_scope == dscope->get_class_scope())) {
+           if (is_own_class_method(scope, dscope)) {
 		 if (debug_elaborate) {
 		       cerr << get_fileline() << ": PECallFunction::elaborate_expr: "
 			    << "Found a class method calling another method." << endl;
@@ -7282,6 +7301,16 @@ NetExpr* PEConcat::elaborate_expr(Design*des, NetScope*scope,
 	    } else {
 		  const netdarray_t*array_type = dynamic_cast<const netdarray_t*> (ntype);
 		  ivl_assert(*this, array_type);
+
+		    // IEEE 1800-2017 10.10: the target can not be an
+		    // associative array.
+		  if (dynamic_cast<const netassoc_t*>(ntype)) {
+			cerr << get_fileline() << ": error: An unpacked array "
+				"concatenation may not be assigned to an "
+				"associative array." << endl;
+			des->errors += 1;
+			return 0;
+		  }
 
 		    // This is going to be an array pattern, so run through the
 		    // elements of the expression and elaborate each as if they
@@ -9995,20 +10024,24 @@ NetExpr* PEIdent::elaborate_expr_param_bit_(Design*des, NetScope*scope,
 
       perm_string name = name_tail.name;
 
-	// A multi-dimension unpacked array parameter, e.g.
-	//   localparam logic [3:0] TBL [0:3][0:15] = '{ '{...}, ... };
-	// Its value has been flattened row-major to a single packed constant.
-	// The path may apply one or more index expressions (a partial TBL[i] or
-	// the fully-indexed TBL[i][j]); each consumes one unpacked dimension and
-	// the selected slice keeps the remaining dimensions (plus the packed
-	// element) as its width. Handle this before the single-index machinery
-	// below, which only knows about the outermost dimension.
-      if (const netsarray_t*par_arr = dynamic_cast<const netsarray_t*>(par_type)) {
-	    if (!dynamic_cast<const netparray_t*>(par_arr)
-		&& par_arr->static_dimensions().size() > 1)
+	// In TBL[row][col][bit], only the first ndim indices address the
+	// array; bit arr [2][3] has no trailing element select.
+      NetExpr::Ptr element;
+      if (const auto*par_arr = dynamic_cast<const netuarray_t*>(par_type)) {
+	    size_t ndim = par_arr->static_dimensions().size();
+	    if (name_tail.index.size() == ndim + 1) {
+		  name_component_t prefix = name_tail;
+		  prefix.index.pop_back();
+		  element.reset(elaborate_expr_param_uarray_(des, scope, par_ex,
+							     found_in, par_arr,
+							     prefix, need_const));
+		  if (!element) return nullptr;
+		  par_type = par_arr->element_type();
+	    } else if (ndim > 1) {
 		  return elaborate_expr_param_uarray_(des, scope, par_ex,
 						      found_in, par_arr,
 						      name_tail, need_const);
+	    }
       }
 
       const index_component_t&index_tail = name_tail.index.back();
@@ -10028,6 +10061,37 @@ NetExpr* PEIdent::elaborate_expr_param_bit_(Design*des, NetScope*scope,
 	    cerr << " value." << endl;
 	    des->errors += 1;
 	    return 0;
+      }
+
+	// Select within the element so an out-of-range variable bit index
+	// cannot reach the adjacent element of the flattened parameter.
+      if (element) {
+	    long msb, lsb;
+	    if (!calculate_param_range(*this, par_type, msb, lsb,
+				       element->expr_width())) {
+		  delete sel;
+		  return nullptr;
+	    }
+	    bool two_state = par_type->base_type() == IVL_VT_BOOL;
+	    if (const auto*idx = dynamic_cast<const NetEConst*>(sel)) {
+		  long bit;
+		  if (!idx->value().try_long(bit) || bit < min(msb, lsb)
+		      || bit > max(msb, lsb)) {
+			delete sel;
+			NetEConst*res = two_state ? make_const_0(1) : make_const_x(1);
+			res->set_line(*this);
+			return res;
+		  }
+	    }
+	      // A fully defined constant has type BOOL even for a logic
+	      // element. The bit select can still produce X at run time.
+	    sel = normalize_variable_base(sel, msb, lsb, 1, true);
+	    NetExpr*res = new NetESelect(element.release(), sel, 1,
+					 &netvector_t::scalar_logic);
+	    res->set_line(*this);
+	    if (two_state) res = cast_to_int2(res, 1);
+	    eval_expr(res);
+	    return res;
       }
 
 	// A bit select of a string parameter selects a character, as for a
@@ -11492,6 +11556,15 @@ unsigned PENewArray::test_width(Design*, NetScope*, width_mode_t&)
 NetExpr* PENewArray::elaborate_expr(Design*des, NetScope*scope,
 				    ivl_type_t ntype, unsigned flags) const
 {
+	// IEEE 1800-2017 7.9.9: only another associative array can be
+	// assigned to an associative array.
+      if (dynamic_cast<const netassoc_t*>(ntype)) {
+	    cerr << get_fileline() << ": error: The new array constructor may "
+		    "not be assigned to an associative array." << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
+
 	// Elaborate the size expression.
       width_mode_t mode = LOSSLESS;
       unsigned use_wid = size_->test_width(des, scope, mode);

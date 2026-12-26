@@ -1,0 +1,5 @@
+{
+    "type"   : "CE",
+    "source" : "lval_concat_rval_fail.v",
+    "gold"   : "lval_concat_rval_fail"
+}

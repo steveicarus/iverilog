@@ -3,7 +3,8 @@
     "source" : "sv_interface.v",
     "iverilog-args" : [ "-g2012" ],
     "vlog95" : {
-	"type"          : "TE",
+	"__comment"     : "Interfaces are not supported, the translated simulation does not finish",
+	"type"          : "NI",
 	"iverilog-args" : [ "-pallowsigned=1" ]
     }
 
