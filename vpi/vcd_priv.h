@@ -45,6 +45,9 @@ EXTERN void vcd_names_add(struct vcd_names_list_s*tab, const char *name);
 EXTERN const char *vcd_names_search(const struct vcd_names_list_s*tab,
 				    const char *key);
 
+EXTERN int vcd_names_contains_item(const struct vcd_names_list_s *tab, vpiHandle item);
+EXTERN void vcd_names_add_item(struct vcd_names_list_s *tab, vpiHandle item);
+
 EXTERN void vcd_names_sort(struct vcd_names_list_s*tab);
 
 EXTERN void vcd_names_delete(struct vcd_names_list_s*tab);

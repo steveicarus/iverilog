@@ -507,7 +507,6 @@ static void scan_item(unsigned depth, vpiHandle item, int skip)
 
       const char *type;
       const char *name;
-      const char *fullname;
       const char *prefix;
       const char *ident;
       int64_t nexus_id;
@@ -592,8 +591,6 @@ static void scan_item(unsigned depth, vpiHandle item, int skip)
             }
       }
 
-      fullname = vpi_get_str(vpiFullName, item);
-
 	/* Generate the $var or $scope commands. */
       switch (item_type) {
 	  case vpiNamedEvent:
@@ -615,7 +612,7 @@ static void scan_item(unsigned depth, vpiHandle item, int skip)
 
 	      /* Skip this signal if it has already been included.
 	       * This can only happen for implicitly given signals. */
-	    if (vcd_names_search(&vcd_var, fullname)) return;
+	    if (vcd_names_contains_item(&vcd_var, item)) return;
 
 	      /* Declare the variable in the VCD file. */
 	    name = vpi_get_str(vpiName, item);
@@ -676,8 +673,7 @@ static void scan_item(unsigned depth, vpiHandle item, int skip)
 
 	  case vpiParameter:
 
-	    /* If we are skipping all parameters then just return. */
-            if (skip) return;
+	    if (skip || vcd_names_contains_item(&vcd_var, item)) return;
 
 	    size = vpi_get(vpiSize, item);
 
@@ -712,15 +708,16 @@ static void scan_item(unsigned depth, vpiHandle item, int skip)
 
 	    if (depth > 0) {
 		  int i;
-		  int nskip = (vcd_names_search(&vcd_tab, fullname) != 0);
+		  int nskip = vcd_names_contains_item(&vcd_tab, item);
 
 		    /* We have to always scan the scope because the
 		     * depth could be different for this call. */
 		  if (nskip) {
 			vpi_printf("VCD warning: ignoring signals in "
-			           "previously scanned scope %s.\n", fullname);
+			           "previously scanned scope %s.\n",
+			           vpi_get_str(vpiFullName, item));
 		  } else {
-			vcd_names_add(&vcd_tab, fullname);
+			vcd_names_add_item(&vcd_tab, item);
 		  }
 
 		  name = vpi_get_str(vpiName, item);
@@ -820,8 +817,6 @@ static PLI_INT32 sys_dumpvars_calltf(ICARUS_VPI_CONST PLI_BYTE8*name)
       }
 
       for ( ; item; item = vpi_scan(argv)) {
-	    char *scname;
-	    const char *fullname;
 	    int add_var = 0;
 	    int dep;
 	    PLI_INT32 item_type = vpi_get(vpiType, item);
@@ -846,21 +841,15 @@ static PLI_INT32 sys_dumpvars_calltf(ICARUS_VPI_CONST PLI_BYTE8*name)
 		     * variable) or the variable itself was already
 		     * included. A scope does not automatically include
 		     * memory words so do not check the scope for them.  */
-		  scname = strdup(vpi_get_str(vpiFullName,
-		                              vpi_handle(vpiScope, item)));
-		  fullname = vpi_get_str(vpiFullName, item);
 		  if (((item_type != vpiMemoryWord) &&
-		       vcd_names_search(&vcd_tab, scname)) ||
-		      vcd_names_search(&vcd_var, fullname)) {
+		       vcd_names_contains_item(&vcd_tab, vpi_handle(vpiScope, item))) ||
+		      vcd_names_contains_item(&vcd_var, item)) {
 		        vpi_printf("VCD warning: skipping signal %s, "
 		                   "it was previously included.\n",
-		                   fullname);
-		        free(scname);
+		                   vpi_get_str(vpiFullName, item));
 		        continue;
-		  } else {
-		        add_var = 1;
 		  }
-		  free(scname);
+		  add_var = 1;
 	    }
 
 	    dep = draw_scope(item, callh);
@@ -875,7 +864,7 @@ static PLI_INT32 sys_dumpvars_calltf(ICARUS_VPI_CONST PLI_BYTE8*name)
 	       * is not included twice. This must be done after it has
 	       * been added */
 	    if (add_var) {
-		  vcd_names_add(&vcd_var, vpi_get_str(vpiFullName, item));
+		  vcd_names_add_item(&vcd_var, item);
 		  vcd_names_sort(&vcd_var);
 	    }
       }
