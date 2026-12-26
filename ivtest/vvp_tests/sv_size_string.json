@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_size_string.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+        "__comment" : "SystemVerilog strings are not supported.",
+        "type"      : "CE"
+    }
+}
