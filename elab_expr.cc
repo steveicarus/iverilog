@@ -6597,7 +6597,6 @@ static uint32_t get_oct_val(const char* str)
                 case '5':
                 case '6':
                 case '7':
-                case '8':
                   res = (res * 8) + (*str - '0');
                   str += 1;
                   break;
