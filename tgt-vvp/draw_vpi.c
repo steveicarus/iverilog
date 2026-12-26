@@ -183,13 +183,11 @@ static int get_vpi_taskfunc_signal_arg(struct args_info *result,
 
 	    assert(vexpr);
 
-	      /* This code is only for signals or selects. */
-	    if (ivl_expr_type(vexpr) != IVL_EX_SIGNAL &&
-	        ivl_expr_type(vexpr) != IVL_EX_SELECT) return 0;
+	      /* Only a select directly on a signal can use a signal handle. */
+	    if (ivl_expr_type(vexpr) != IVL_EX_SIGNAL) return 0;
 
 	      /* Return values have no signal handle for a part select. */
-	    if (ivl_expr_type(vexpr) == IVL_EX_SIGNAL &&
-		signal_is_return_value(ivl_expr_signal(vexpr))) {
+	    if (signal_is_return_value(ivl_expr_signal(vexpr))) {
 		  return 0;
 	    }
 
