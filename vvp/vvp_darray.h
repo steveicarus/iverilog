@@ -32,6 +32,11 @@ class vvp_darray : public vvp_object {
       inline vvp_darray() { }
       virtual ~vvp_darray() override;
 
+	/* Make a dynamic array from the type code of its words, as used
+	 * by %new/darray or by the properties of a .class. Nil for a bad
+	 * code. */
+      static vvp_darray* create(const char*type, size_t size);
+
       virtual size_t get_size(void) const =0;
 
       virtual void set_word(unsigned adr, const vvp_vector4_t&value);

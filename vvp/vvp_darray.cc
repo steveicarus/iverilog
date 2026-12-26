@@ -20,7 +20,9 @@
 # include  "vvp_darray.h"
 # include  <algorithm>
 # include  <cassert>
+# include  <cstdio>
 # include  <cstdlib>
+# include  <cstring>
 # include  <functional>
 # include  <iostream>
 # include  <numeric>
@@ -112,6 +114,39 @@ void vvp_darray::shuffle_elems(void)
 {
       cerr << "XXXX shuffle_elems() not implemented for "
            << typeid(*this).name() << endl;
+}
+
+vvp_darray* vvp_darray::create(const char*type, size_t size)
+{
+      if (strcmp(type, "b8") == 0) return new vvp_darray_atom<uint8_t>(size);
+      if (strcmp(type, "b16") == 0) return new vvp_darray_atom<uint16_t>(size);
+      if (strcmp(type, "b32") == 0) return new vvp_darray_atom<uint32_t>(size);
+      if (strcmp(type, "b64") == 0) return new vvp_darray_atom<uint64_t>(size);
+      if (strcmp(type, "sb8") == 0) return new vvp_darray_atom<int8_t>(size);
+      if (strcmp(type, "sb16") == 0) return new vvp_darray_atom<int16_t>(size);
+      if (strcmp(type, "sb32") == 0) return new vvp_darray_atom<int32_t>(size);
+      if (strcmp(type, "sb64") == 0) return new vvp_darray_atom<int64_t>(size);
+      if (strcmp(type, "r") == 0) return new vvp_darray_real(size);
+      if (strcmp(type, "S") == 0) return new vvp_darray_string(size);
+      if (strcmp(type, "o") == 0) return new vvp_darray_object(size);
+
+	// The rest are vectors: b<wid> is 2-state, v<wid> or L<wid> (in a
+	// class) is 4-state, and the sign makes no difference here.
+      const char*cp = type[0] == 's' ? type+1 : type;
+      unsigned wid;
+      int n = 0;
+      if (cp[0] == 0 || sscanf(cp+1, "%u%n", &wid, &n) != 1 || cp[n+1] != 0)
+	    return nullptr;
+
+      switch (cp[0]) {
+	  case 'b':
+	    return new vvp_darray_vec2(size, wid);
+	  case 'v':
+	  case 'L':
+	    return new vvp_darray_vec4(size, wid);
+	  default:
+	    return nullptr;
+      }
 }
 
 void vvp_darray::set_word(unsigned, const vvp_vector4_t&)
