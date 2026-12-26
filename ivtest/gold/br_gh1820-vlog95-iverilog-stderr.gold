@@ -1,0 +1,9 @@
+ivltests/br_gh1820.v:20: sorry: unique/unique0 if overlap checks are not currently supported.
+ivltests/br_gh1820.v:23: sorry: unique/unique0 if overlap checks are not currently supported.
+ivltests/br_gh1820.v:30: sorry: unique/unique0 if overlap checks are not currently supported.
+ivltests/br_gh1820.v:34: sorry: unique/unique0 if overlap checks are not currently supported.
+ivltests/br_gh1820.v:38: sorry: unique/unique0 if overlap checks are not currently supported.
+ivltests/br_gh1820.v:45: sorry: unique/unique0 if overlap checks are not currently supported.
+ivltests/br_gh1820.v:48: sorry: unique/unique0 if overlap checks are not currently supported.
+ivltests/br_gh1820.v:57: sorry: unique/unique0 if overlap checks are not currently supported.
+ivltests/br_gh1820.v:61: sorry: unique/unique0 if overlap checks are not currently supported.

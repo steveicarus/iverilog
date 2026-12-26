@@ -1,0 +1,11 @@
+WARNING: ivltests/br_gh1820.v:30: no condition matched in unique if statement
+         Time: 0  Scope: test
+WARNING: ivltests/br_gh1820.v:32: no condition matched in priority if statement
+         Time: 0  Scope: test
+WARNING: ivltests/br_gh1820.v:48: no condition matched in unique if statement
+         Time: 0  Scope: test
+WARNING: ivltests/br_gh1820.v:57: no condition matched in unique if statement
+         Time: 0  Scope: test
+WARNING: ivltests/br_gh1820.v:61: no condition matched in unique if statement
+         Time: 0  Scope: test
+PASSED
