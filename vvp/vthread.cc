@@ -4426,15 +4426,7 @@ bool of_IX_MOV(vthread_t thr, vvp_code_t cp)
 bool of_IX_GETV(vthread_t thr, vvp_code_t cp)
 {
       unsigned index = cp->bit_idx[0];
-      vvp_net_t*net = cp->net;
-
-      vvp_signal_value*sig = dynamic_cast<vvp_signal_value*>(net->fil);
-      if (sig == 0) {
-	    assert(net->fil);
-	    cerr << thr->get_fileline()
-	         << "%%ix/getv error: Net arg not a vector signal? "
-		 << typeid(*net->fil).name() << endl;
-      }
+      vvp_signal_value*sig = cp->sig_val;
       assert(sig);
 
       vvp_vector4_t vec;
@@ -4457,17 +4449,7 @@ bool of_IX_GETV(vthread_t thr, vvp_code_t cp)
 bool of_IX_GETV_S(vthread_t thr, vvp_code_t cp)
 {
       unsigned index = cp->bit_idx[0];
-      vvp_net_t*net = cp->net;
-
-      vvp_signal_value*sig = dynamic_cast<vvp_signal_value*>(net->fil);
-      if (sig == 0) {
-	    assert(net->fil);
-	    cerr << thr->get_fileline()
-	         << "%%ix/getv/s error: Net arg not a vector signal? "
-		 << "fun=" << typeid(*net->fil).name()
-		 << ", fil=" << (net->fil? typeid(*net->fil).name() : "<>")
-		 << endl;
-      }
+      vvp_signal_value*sig = cp->sig_val;
       assert(sig);
 
       vvp_vector4_t vec;
