@@ -1337,7 +1337,7 @@ void elaborate_unpacked_port(Design *des, NetScope *scope, NetNet *port_net,
 	    // elaborate_unpacked_array normally elaborates a RHS expression
 	    // so does not perform this check.
 	    if (gn_var_can_be_uwire() && (expr_net->type() == NetNet::REG)) {
-		  if (expr_net->peek_lref() > 0) {
+		  if (expr_net->is_proc_assigned()) {
 			perm_string port_name = mod->get_port_name(port_idx);
 			cerr << expr->get_fileline() << ": error: "
 				"Cannot connect port '" << port_name
