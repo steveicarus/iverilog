@@ -184,6 +184,7 @@ int target_design(ivl_design_t des)
 
 	/* Get all the root modules and then convert each one. */
       ivl_design_roots(des, &roots, &nroots);
+      prepare_delay_buffers(roots, nroots);
 	/* Emit any root scope tasks or functions first. */
       for (idx = 0; idx < nroots; idx += 1) {
 	    switch(ivl_scope_type(roots[idx])) {

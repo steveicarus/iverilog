@@ -2037,11 +2037,12 @@ static void emit_bufz(ivl_scope_t scope, ivl_net_logic_t nlogic)
       assert(ivl_logic_pins(nlogic) == 2);
       fprintf(vlog_out, "assign");
       emit_gate_strength(nlogic, 2);
-      emit_delay(scope,
-                 ivl_logic_delay(nlogic, 0),
-                 ivl_logic_delay(nlogic, 1),
-                 ivl_logic_delay(nlogic, 2),
-                 3);
+      if (!emit_buffer_delay(scope))
+            emit_delay(scope,
+                       ivl_logic_delay(nlogic, 0),
+                       ivl_logic_delay(nlogic, 1),
+                       ivl_logic_delay(nlogic, 2),
+                       3);
       fprintf(vlog_out, " ");
       emit_name_of_nexus(scope, ivl_logic_pin(nlogic, 0), 0);
       fprintf(vlog_out, " = ");
