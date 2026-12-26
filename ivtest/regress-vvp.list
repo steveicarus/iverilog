@@ -500,6 +500,7 @@ period_hdl			vvp_tests/period_hdl.json
 period_hdl_conditional_fail	vvp_tests/period_hdl_conditional_fail.json
 period_hdl_hierarchy_fail	vvp_tests/period_hdl_hierarchy_fail.json
 period_hdl_history		vvp_tests/period_hdl_history.json
+period_hdl_history_long		vvp_tests/period_hdl_history_long.json
 period_hdl_negative_limit_fail	vvp_tests/period_hdl_negative_limit_fail.json
 period_hdl_negedge		vvp_tests/period_hdl_negedge.json
 period_hdl_noedge_fail		vvp_tests/period_hdl_noedge_fail.json

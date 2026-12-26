@@ -9,8 +9,8 @@
 struct monitor {
     vpiHandle scope, signal;
     PLI_INT32 before, initial, values[MAX_CHANGES];
-    unsigned count, expected, index, completed;
-    unsigned long long times[MAX_CHANGES], expected_times[2];
+    unsigned count, index, completed;
+    unsigned long long expected, times[MAX_CHANGES], expected_times[2];
 };
 static struct monitor monitors[MAX_MONITORS];
 static unsigned monitor_count;
@@ -55,10 +55,28 @@ static unsigned long long parameter(vpiHandle scope,const char *name)
 {
     vpiHandle p=vpi_handle_by_name((PLI_BYTE8 *)name,scope);
     s_vpi_value v={0};v.format=vpiVectorVal;
+    PLI_INT32 width, i;
+    unsigned long long value = 0;
     if(!p){fail("missing monitor parameter");return 0;}
-    vpi_get_value(p,&v);
-    if(v.value.vector[0].bval){fail("unknown monitor parameter");return 0;}
-    return v.value.vector[0].aval;
+    width = vpi_get(vpiSize, p);
+    if (width <= 0) {
+        fail("invalid monitor parameter width");
+        return 0;
+    }
+    vpi_get_value(p, &v);
+    /* VPI places the least significant 32-bit word first. */
+    for (i = (width - 1) / 32; i >= 0; --i) {
+        if (v.value.vector[i].bval) {
+            fail("unknown monitor parameter");
+            return 0;
+        }
+        if (value >> 32) {
+            fail("monitor parameter exceeds 64 bits");
+            return 0;
+        }
+        value = (value << 32) | (PLI_UINT32)v.value.vector[i].aval;
+    }
+    return value;
 }
 static void scan_scope(vpiHandle scope)
 {
@@ -73,7 +91,7 @@ static void scan_scope(vpiHandle scope)
         m=&monitors[monitor_count];m->scope=scope;m->index=monitor_count++;
         m->signal=vpi_handle_by_name("notifier",scope);
         if(!m->signal){fail("missing monitor notifier");return;}
-        m->expected=(unsigned)parameter(scope,"COUNT");
+        m->expected=parameter(scope,"COUNT");
         if(m->expected>2){fail("invalid monitor count");return;}
         m->expected_times[0]=parameter(scope,"T0");m->expected_times[1]=parameter(scope,"T1");
         m->initial=scalar(vpi_handle_by_name("INITIAL",scope));
