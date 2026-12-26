@@ -7301,6 +7301,36 @@ unsigned PEConcat::test_width(Design*des, NetScope*scope, width_mode_t&)
 // Keep track of the concatenation/repeat depth.
 static int concat_depth = 0;
 
+/*
+ * Return the type of an item of a queue or dynamic array concatenation
+ * that is a whole queue or dynamic array variable, or a [a:b] slice of a
+ * queue, or nil if the item is not such an array.
+ */
+static const netdarray_t* concat_array_item_type(Design*des, NetScope*scope,
+						 const PExpr*item)
+{
+      const PEIdent*id = dynamic_cast<const PEIdent*>(item);
+      if (id == 0 || id->path().size() == 0)
+	    return 0;
+
+      symbol_search_results sr;
+      if (!lookup_ident(id, des, scope, sr) || sr.net == 0 ||
+	  !sr.path_tail.empty() || sr.net->unpacked_dimensions() != 0)
+	    return 0;
+
+      const netdarray_t*type = sr.net->darray_type();
+      if (type == 0 || dynamic_cast<const netassoc_t*>(type))
+	    return 0;
+
+      const auto&index = id->path().back().index;
+      if (index.empty())
+	    return type;
+      if (index.size() == 1 && sr.net->queue_type() &&
+	  index.back().sel == index_component_t::SEL_PART)
+	    return type;
+      return 0;
+}
+
 NetExpr* PEConcat::elaborate_expr(Design*des, NetScope*scope,
 				  ivl_type_t ntype, unsigned flags) const
 {
@@ -7326,10 +7356,89 @@ NetExpr* PEConcat::elaborate_expr(Design*des, NetScope*scope,
 			return 0;
 		  }
 
+		  ivl_type_t elem_type = array_type->element_type();
+
+		    // IEEE 1800-2017 10.10: an item may itself be an
+		    // unpacked array, whose elements are then inserted
+		    // in order.
+		  vector<bool> array_item (parms_.size(), false);
+		  bool has_array_item = false;
+		  for (size_t idx = 0 ; idx < parms_.size() ; idx += 1) {
+			const netdarray_t*item_type =
+			      concat_array_item_type(des, scope, parms_[idx]);
+			if (item_type == 0)
+			      continue;
+			if (!array_type->type_compatible(item_type)) {
+			      cerr << parms_[idx]->get_fileline() << ": sorry: "
+				      "an unpacked array item in a queue or "
+				      "dynamic array concatenation must have "
+				      "the element type of the target." << endl;
+			      des->errors += 1;
+			      return 0;
+			}
+			array_item[idx] = true;
+			has_array_item = true;
+		  }
+
+		  if (has_array_item) {
+			switch (elem_type->base_type()) {
+			    case IVL_VT_BOOL:
+			    case IVL_VT_LOGIC:
+			    case IVL_VT_REAL:
+			    case IVL_VT_STRING:
+			      break;
+			    default:
+			      cerr << get_fileline() << ": sorry: an unpacked "
+				      "array item in a concatenation of this "
+				      "element type is not supported yet."
+				   << endl;
+			      des->errors += 1;
+			      return 0;
+			}
+
+			NetESFunc*res = new NetESFunc("$ivl_unpacked_concat",
+						      array_type, parms_.size());
+			res->set_line(*this);
+			bool errors = false;
+			for (size_t idx = 0 ; idx < parms_.size() ; idx += 1) {
+			      NetExpr*tmp;
+			      if (array_item[idx]) {
+				    tmp = parms_[idx]->elaborate_expr(des, scope,
+								      ntype, flags);
+			      } else {
+				    tmp = elaborate_rval_expr(des, scope, elem_type,
+							      parms_[idx],
+							      flags & NEED_CONST);
+				    if (tmp && is_whole_unpacked_array_expr(tmp)) {
+					  cerr << get_fileline() << ": sorry: an "
+						  "unpacked array item in a queue or "
+						  "dynamic array concatenation is not "
+						  "supported yet." << endl;
+					  des->errors += 1;
+					  delete tmp;
+					  tmp = 0;
+				    }
+				    if (tmp && type_is_vectorable(elem_type->base_type()))
+					  tmp = cast_to_width(tmp,
+							      elem_type->packed_width(),
+							      tmp->has_sign(), *this);
+			      }
+			      if (tmp == 0) {
+				    errors = true;
+				    continue;
+			      }
+			      res->parm(idx, tmp);
+			}
+			if (errors) {
+			      delete res;
+			      return 0;
+			}
+			return res;
+		  }
+
 		    // This is going to be an array pattern, so run through the
 		    // elements of the expression and elaborate each as if they
 		    // are element_type expressions.
-		  ivl_type_t elem_type = array_type->element_type();
 		  vector<NetExpr*> elem_exprs (parms_.size());
 		  bool elem_errors = false;
 		  for (size_t idx = 0 ; idx < parms_.size() ; idx += 1) {
