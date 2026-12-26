@@ -6,6 +6,8 @@ module test;
   localparam logic [7:0] T [0:1][0:1] = '{'{8'h02, 8'h04},
                                          '{8'h08, 8'h10}};
   localparam bit [7:0] B [0:1] = '{8'ha7, 8'h80};
+  localparam bit S [2][3] = '{ '{1'b0, 1'b1, 1'b0},
+                                '{1'b1, 1'b1, 1'b0} };
   localparam logic [1:0][7:0] P = 16'h80a7;
   localparam logic K = A[0][1];
   localparam logic [3:0] HI = A[0][7:4];
@@ -63,6 +65,12 @@ module test;
     `check(T[0][i][2], 1'b1);
     k = 4;
     `check(T[i][j][k], 1'b1);
+
+    // Scalar-element arrays: both indices select unpacked elements.
+    `check(S[0][1], 1'b1);
+    `check(S[1][0], 1'b1);
+    `check(S[i][j], 1'b1);
+    `check(S[0][0], 1'b0);
 
     // Whole elements, part selects, ordinary arrays and packed parameters.
     `check(A[i], 8'h80);

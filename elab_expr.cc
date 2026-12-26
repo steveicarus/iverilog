@@ -9971,8 +9971,8 @@ NetExpr* PEIdent::elaborate_expr_param_bit_(Design*des, NetScope*scope,
 
       perm_string name = name_tail.name;
 
-	// In TBL[row][col][bit], only the first two indices address the
-	// unpacked array. Keep the last index for the packed element.
+	// In TBL[row][col][bit], only the first ndim indices address the
+	// array; bit arr [2][3] has no trailing element select.
       NetExpr::Ptr element;
       if (const auto*par_arr = dynamic_cast<const netuarray_t*>(par_type)) {
 	    size_t ndim = par_arr->static_dimensions().size();
