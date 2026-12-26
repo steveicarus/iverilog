@@ -40,6 +40,7 @@ class netsarray_t;
 struct symbol_search_results;
 class netassoc_t;
 class netclass_t;
+class netenum_t;
 
 /*
  * The PExpr class hierarchy supports the description of
@@ -1249,6 +1250,8 @@ class PECallFunction : public PExpr {
 				  const symbol_search_results&search_results,
 				  width_mode_t&mode);
       unsigned test_width_string_method_(perm_string method_name);
+      unsigned test_width_enum_method_(const netenum_t*enum_type,
+				       perm_string method_name);
       NetExpr* elaborate_string_method_(Design*des, NetScope*scope,
 					NetExpr*sub_expr,
 					perm_string method_name) const;

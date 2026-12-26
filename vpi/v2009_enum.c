@@ -83,6 +83,10 @@ static PLI_INT32 ivl_enum_method_next_prev_compiletf(ICARUS_VPI_CONST PLI_BYTE8*
 	case vpiReg:
 	case vpiShortIntVar:
 	    break;
+	case vpiConstant:
+	      /* The value of an expression, such as a class property. */
+	    if (vpi_get(vpiConstType, arg_var) == vpiBinaryConst) break;
+	    // fallthrough
 	default:
 	    vpi_printf("%s:%d: compiler error: ", vpi_get_str(vpiFile, sys),
 	               (int) vpi_get(vpiLineNo,sys));
@@ -456,6 +460,10 @@ static PLI_INT32 ivl_enum_method_name_compiletf(ICARUS_VPI_CONST PLI_BYTE8*name)
 	case vpiReg:
 	case vpiShortIntVar:
 	    break;
+	case vpiConstant:
+	      /* The value of an expression, such as a class property. */
+	    if (vpi_get(vpiConstType, arg_var) == vpiBinaryConst) break;
+	    // fallthrough
 	default:
 	    vpi_printf("%s:%d: compiler error: ", vpi_get_str(vpiFile, sys),
 	               (int) vpi_get(vpiLineNo,sys));
