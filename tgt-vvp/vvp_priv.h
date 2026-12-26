@@ -140,6 +140,7 @@ extern void draw_vpi_sfunc_call(ivl_expr_t expr);
 extern int draw_vif_load(ivl_expr_t expr);
 
 extern void draw_class_in_scope(ivl_type_t classtype);
+extern const char*prop_type_text(ivl_type_t ptype);
 
 /*
  * Draw $cast(dest, src) of class handles. The dest is a signal or a
