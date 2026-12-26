@@ -1,0 +1,11 @@
+ivltests/sv_class_static_local_access_fail.v:18: error: Local property s is not accessible in this context. (scope=test.Derived.check)
+ivltests/sv_class_static_local_access_fail.v:19: error: Local property s is not accessible in this context. (scope=test.Derived.check)
+ivltests/sv_class_static_local_access_fail.v:25: error: Local property s is not accessible in this context. (scope=test.Other.check)
+ivltests/sv_class_static_local_access_fail.v:30: error: Local property s is not accessible in this context. (scope=test)
+ivltests/sv_class_static_local_access_fail.v:31: error: Local property s is not accessible in this context. (scope=test)
+ivltests/sv_class_static_local_access_fail.v:32: error: Local property s is not accessible in this context. (scope=test)
+ivltests/sv_class_static_local_access_fail.v:33: error: Local property q is not accessible in this context. (scope=test)
+ivltests/sv_class_static_local_access_fail.v:34: error: Local property lk is not accessible in this context. (scope=test)
+ivltests/sv_class_static_local_access_fail.v:35: error: Local property a is not accessible in this context. (scope=test)
+ivltests/sv_class_static_local_access_fail.v:36: error: Local property a is not accessible in this context. (scope=test)
+10 error(s) during elaboration.
