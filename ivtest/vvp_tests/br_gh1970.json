@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "br_gh1970.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+        "__comment" : "Strings are not translated.",
+        "type"      : "CE"
+    }
+}
