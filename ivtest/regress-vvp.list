@@ -1050,6 +1050,8 @@ sv_assoc_method_fail		vvp_tests/sv_assoc_method_fail.json
 sv_assoc_method_void		vvp_tests/sv_assoc_method_void.json
 sv_assoc_methods		vvp_tests/sv_assoc_methods.json
 sv_assoc_order_fail		vvp_tests/sv_assoc_order_fail.json
+sv_assoc_pattern_empty		vvp_tests/sv_assoc_pattern_empty.json
+sv_assoc_pattern_fail		vvp_tests/sv_assoc_pattern_fail.json
 sv_assoc_prop_fail		vvp_tests/sv_assoc_prop_fail.json
 sv_assoc_prop_method_void	vvp_tests/sv_assoc_prop_method_void.json
 sv_assoc_prop_order_fail	vvp_tests/sv_assoc_prop_order_fail.json
