@@ -383,7 +383,7 @@ bool PEStreamingConcat::has_aa_term(Design*des, NetScope*scope) const
 }
 
 PEEvent::PEEvent(PEEvent::edge_t t, PExpr*e)
-: type_(t), expr_(e)
+: type_(t), expr_(e), iff_(nullptr)
 {
 }
 
@@ -399,12 +399,25 @@ PEEvent::edge_t PEEvent::type() const
 bool PEEvent::has_aa_term(Design*des, NetScope*scope) const
 {
       ivl_assert(*this, expr_);
-      return expr_->has_aa_term(des, scope);
+      bool flag = expr_->has_aa_term(des, scope);
+      if (iff_)
+	    flag = iff_->has_aa_term(des, scope) || flag;
+      return flag;
 }
 
 PExpr* PEEvent::expr() const
 {
       return expr_;
+}
+
+void PEEvent::set_iff(PExpr*cond)
+{
+      iff_ = cond;
+}
+
+PExpr* PEEvent::iff() const
+{
+      return iff_;
 }
 
 PENull::PENull(void)

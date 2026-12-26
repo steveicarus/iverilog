@@ -320,6 +320,15 @@ bool PEventStatement::has_aa_term(Design*des, NetScope*scope)
       return flag;
 }
 
+bool PEventStatement::has_iff() const
+{
+      for (const PEEvent*cur : expr_) {
+	    if (cur && cur->iff())
+		  return true;
+      }
+      return false;
+}
+
 PForce::PForce(PExpr*l, PExpr*r)
 : lval_(l), expr_(r)
 {

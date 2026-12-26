@@ -1527,7 +1527,7 @@ Module::port_t *module_declare_interface_port(const YYLTYPE&loc, char *type,
 %type <parmvalue> parameter_value_assignment
 
 %type <event_exprs> event_expression_list
-%type <event_expr> event_expression
+%type <event_expr> event_expression edge_event_expression
 %type <event_statement> event_control
 %type <statement> statement_item non_block_statement_item statement_or_null
 %type <statement> compressed_statement
@@ -4832,6 +4832,16 @@ event_expression_list
   ;
 
 event_expression
+  : edge_event_expression
+      { $$ = $1; }
+  | edge_event_expression K_iff expression
+      { $1->set_iff($3);
+	$$ = $1;
+	pform_requires_sv(@2, "Event expression iff qualifier");
+      }
+  ;
+
+edge_event_expression
   : K_posedge expression
       { PEEvent*tmp = new PEEvent(PEEvent::POSEDGE, $2);
 	FILE_NAME(tmp, @1);

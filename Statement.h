@@ -509,19 +509,30 @@ class PEventStatement  : public Statement {
 	// the event expression for inter-assignment event controls.
       virtual void dump_inline(std::ostream&out) const;
       virtual NetProc* elaborate(Design*des, NetScope*scope) const override;
+	// Elaborate the event statement that is the whole body of an
+	// always process. The process loop then repeats the wait when
+	// an iff condition is false.
+      NetProc* elaborate_process(Design*des, NetScope*scope) const;
       virtual void elaborate_scope(Design*des, NetScope*scope) const override;
       virtual void elaborate_sig(Design*des, NetScope*scope) const override;
 
       bool has_aa_term(Design*des, NetScope*scope);
+      bool has_iff() const;
 
 	// This method is used to elaborate, but attach a previously
 	// elaborated statement to the event.
-      NetProc* elaborate_st(Design*des, NetScope*scope, NetProc*st) const;
+      NetProc* elaborate_st(Design*des, NetScope*scope, NetProc*st,
+			    bool in_process_loop = false) const;
 
       NetProc* elaborate_wait(Design*des, NetScope*scope, NetProc*st) const;
       NetProc* elaborate_wait_fork(Design*des, const NetScope*scope) const;
 
     private:
+      NetProc* elaborate_(Design*des, NetScope*scope,
+			  bool in_process_loop) const;
+      NetProc* elaborate_events_(Design*des, NetScope*scope,
+				 NetProc*st) const;
+
       std::vector<PEEvent*>expr_;
       Statement*statement_;
       bool always_sens_;
