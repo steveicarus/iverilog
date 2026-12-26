@@ -5225,7 +5225,7 @@ NetExpr* PECallFunction::elaborate_expr_(Design*des, NetScope*scope,
       // implicit "this", and treat this item as a class method.
       if (gn_system_verilog() && (path_.size() == 1)) {
            const NetScope *c_scope = scope->get_class_scope();
-           if (c_scope && (c_scope == dscope->get_class_scope())) {
+           if (is_own_class_method(scope, dscope)) {
 		 if (debug_elaborate) {
 		       cerr << get_fileline() << ": PECallFunction::elaborate_expr: "
 			    << "Found a class method calling another method." << endl;
