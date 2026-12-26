@@ -328,14 +328,6 @@ static PLI_INT32 ivl_enum_method_next_prev_calltf(ICARUS_VPI_CONST PLI_BYTE8*nam
 	    vpi_free_object(argv);
       }
 
-	/* If the count is zero then just return the current value. */
-      if (count == 0) {
-	    cur_val.format = vpiObjTypeVal;
-	    vpi_get_value(arg_var, &cur_val);
-	    vpi_put_value(sys, &cur_val, 0, vpiNoDelay);
-	    return 0;
-      }
-
 	/* Search for the current value in the enumeration list. */
       enum_list = vpi_iterate(vpiEnumConst, arg_enum);
       assert(enum_list);
@@ -347,6 +339,12 @@ static PLI_INT32 ivl_enum_method_next_prev_calltf(ICARUS_VPI_CONST PLI_BYTE8*nam
 	       * the correct base typespec. */
 	    int is_two_state = vpi_get(vpiBaseTypespec, arg_enum) != vpiReg;
 	    fill_handle_with_init(sys, is_two_state);
+      } else if (count == 0) {
+	      /* The count wrapped to zero around a valid enumeration member. */
+	    vpi_free_object(enum_list);
+	    cur_val.format = vpiObjTypeVal;
+	    vpi_get_value(cur, &cur_val);
+	    vpi_put_value(sys, &cur_val, 0, vpiNoDelay);
       } else {
 	    if (strcmp(name, "$ivl_enum_method$next") == 0) {
 		    /* Check to see if we need to wrap to the beginning. */
