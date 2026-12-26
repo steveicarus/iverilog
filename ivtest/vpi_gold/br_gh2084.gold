@@ -1,0 +1,9 @@
+Compiling vpi/br_gh2084.c...
+Making br_gh2084.vpi from  br_gh2084.o...
+a (removes itself) changed at 2
+b changed at 4
+mem[1] changed at 5
+ev changed at 5
+b changed at 6
+done
+PASSED

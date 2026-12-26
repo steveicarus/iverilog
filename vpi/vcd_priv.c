@@ -119,6 +119,49 @@ const char *vcd_names_search(const struct vcd_names_list_s*tab, const char *key)
       return(v ? *v : NULL);
 }
 
+/*
+ * In vpiFullName a dot in a local name looks like a scope separator.
+ * Use local names from the item up to the root for duplicate detection.
+ * Even escaped identifiers cannot contain spaces.
+ */
+static char *dump_key(vpiHandle item)
+{
+      char *key = 0;
+      size_t used = 0, capacity = 0;
+
+      while (item) {
+	    const char *part = vpi_get_str(vpiName, item);
+	    size_t size = strlen(part) + 1;
+	    if (used + size > capacity) {
+		  capacity = 2 * (used + size);
+		  key = realloc(key, capacity);
+	    }
+	    if (used) key[used-1] = ' ';
+	    memcpy(key + used, part, size);
+	    used += size;
+	    item = vpi_handle(vpiScope, item);
+      }
+      return key;
+}
+
+int vcd_names_contains_item(const struct vcd_names_list_s *tab, vpiHandle item)
+{
+	/* With no explicit variables, a scope dump needs no variable keys. */
+      if (!tab->sorted_names) return 0;
+
+      char *key = dump_key(item);
+      int found = vcd_names_search(tab, key) != 0;
+      free(key);
+      return found;
+}
+
+void vcd_names_add_item(struct vcd_names_list_s *tab, vpiHandle item)
+{
+      char *key = dump_key(item);
+      vcd_names_add(tab, key);
+      free(key);
+}
+
 void vcd_names_sort(struct vcd_names_list_s*tab)
 {
       if (tab->listed_names) {

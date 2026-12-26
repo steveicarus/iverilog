@@ -1046,10 +1046,22 @@ NetExpr*PEAssignPattern::elaborate_expr(Design*des, NetScope*scope,
       }
 
       if (auto darray_type = dynamic_cast<const netdarray_t*>(ntype)) {
+	    const bool is_assoc = dynamic_cast<const netassoc_t*>(ntype);
 	    if (is_keyed_()) {
 		  cerr << get_fileline() << ": sorry: Keyed assignment patterns"
-		       << " are not supported for dynamic arrays and queues."
+		       << " are not supported for "
+		       << (is_assoc ? "associative arrays."
+				    : "dynamic arrays and queues.")
 		       << endl;
+		  des->errors++;
+		  return nullptr;
+	    }
+	      // IEEE 1800-2017 7.9.11: the items need an index. Only the
+	      // empty pattern has no items.
+	    if (is_assoc && (repeat_ || !parms_.empty())) {
+		  cerr << get_fileline() << ": error: An assignment pattern"
+		       << " for an associative array must use index:value"
+		       << " pairs." << endl;
 		  des->errors++;
 		  return nullptr;
 	    }
@@ -2354,6 +2366,9 @@ unsigned PEBLeftWidth::test_width(Design*des, NetScope*scope, width_mode_t&mode)
                         if (signed_flag_) use_width -= 1;
                         use_width *= (unsigned)r_val;
                         if (signed_flag_) use_width += 2;
+                          // An exponent of zero or less must not make the
+                          // expression narrower than the left operand.
+                        use_width = max(use_width, expr_width_);
                   }
                   break;
 
@@ -2367,9 +2382,10 @@ unsigned PEBLeftWidth::test_width(Design*des, NetScope*scope, width_mode_t&mode)
               // If the right operand is not constant, we could end up
               // grossly overestimating the required width. So in this
               // case, don't expand beyond the width of an integer
-              // (which meets the requirements of the standard).
+              // (which meets the requirements of the standard), but
+              // keep the width of the left operand if it is wider.
             if ((rc == 0) && (use_width > expr_width_) && (use_width > integer_width))
-                  use_width = integer_width;
+                  use_width = max(expr_width_, integer_width);
 
 	    if (use_width >= width_cap) {
 		  cerr << get_fileline() << ": warning: "
@@ -2942,6 +2958,39 @@ unsigned PECallFunction::test_width_string_method_(perm_string method_name)
       return 0;
 }
 
+/*
+ * Set the type and width of a call of a built-in enumeration method and
+ * return the width, or return 0 if method_name is not an enumeration
+ * method.
+ */
+unsigned PECallFunction::test_width_enum_method_(const netenum_t*enum_type,
+						 perm_string method_name)
+{
+      if (method_name=="first" || method_name=="last"
+	  || method_name=="prev" || method_name=="next") {
+	    expr_type_  = IVL_VT_BOOL;
+	    expr_width_ = enum_type->packed_width();
+	    min_width_  = expr_width_;
+	    signed_flag_= enum_type->get_signed();
+	    return expr_width_;
+      }
+      if (method_name=="num") {
+	    expr_type_  = IVL_VT_BOOL;
+	    expr_width_ = 32;
+	    min_width_  = expr_width_;
+	    signed_flag_= true;
+	    return expr_width_;
+      }
+      if (method_name=="name") {
+	    expr_type_  = IVL_VT_STRING;
+	    expr_width_ = 1;
+	    min_width_  = 1;
+	    signed_flag_= false;
+	    return expr_width_;
+      }
+      return 0;
+}
+
 unsigned PECallFunction::test_width_method_(Design*des, NetScope*scope,
 					    const symbol_search_results&search_results,
 					    width_mode_t&)
@@ -2997,6 +3046,12 @@ unsigned PECallFunction::test_width_method_(Design*des, NetScope*scope,
 					search_results.path_tail.back().name))
 				    return wid;
 			}
+
+			const netenum_t*prop_enum =
+			      dynamic_cast<const netenum_t*>(prop);
+			if (prop_enum && search_results.path_tail.front().index.empty())
+			      return test_width_enum_method_(prop_enum,
+					search_results.path_tail.back().name);
 
 			const netclass_t*prop_cls =
 			      dynamic_cast<const netclass_t*>(prop);
@@ -3235,34 +3290,9 @@ unsigned PECallFunction::test_width_method_(Design*des, NetScope*scope,
       }
 
       // Enumeration variable. Check for the various enumeration methods.
-      if (search_results.net && search_results.net->enumeration()) {
-	    const NetNet*net = search_results.net;
-	    const netenum_t*enum_type = net->enumeration();
-
-	    if (method_name=="first" || method_name=="last"
-		|| method_name=="prev" || method_name=="next") {
-		  expr_type_  = IVL_VT_BOOL;
-		  expr_width_ = enum_type->packed_width();
-		  min_width_  = expr_width_;
-		  signed_flag_= enum_type->get_signed();
-		  return expr_width_;
-	    }
-	    if (method_name=="num") {
-		  expr_type_  = IVL_VT_BOOL;
-		  expr_width_ = 32;
-		  min_width_  = expr_width_;
-		  signed_flag_= true;
-		  return expr_width_;
-	    }
-	    if (method_name=="name") {
-		  expr_type_  = IVL_VT_STRING;
-		  expr_width_ = 1;
-		  min_width_  = 1;
-		  signed_flag_= false;
-		  return expr_width_;
-	    }
-	    return 0;
-      }
+      if (search_results.net && search_results.net->enumeration())
+	    return test_width_enum_method_(search_results.net->enumeration(),
+					   method_name);
 
       // Class variables. In this case, the search found the class instance,
       // and the scope is the scope where the instance lives. The class method
@@ -3492,6 +3522,9 @@ unsigned PECallFunction::test_width(Design*des, NetScope*scope,
 
 NetExpr*PECallFunction::cast_to_width_(NetExpr*expr, unsigned wid) const
 {
+	// The argument failed to elaborate, and that has been reported.
+      if (expr == 0) return 0;
+
       if (debug_elaborate) {
             cerr << get_fileline() << ": PECallFunction::cast_to_width_: "
 		 << "cast to " << wid
@@ -4745,22 +4778,22 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 		  }
 	    }
       } else if (!comp.index.empty()) {
-	    /* IEEE 1800-2023 §11.5.1: bit-select on a scalar packed property,
-	     * e.g. c.vect[i] where vect is logic [7:0].  The index was
-	     * silently dropped before this fix (canon_index stayed nullptr).
-	     * Wrap the full property in a NetESelect so draw_select_vec4 can
-	     * emit the correct %parti/u or %part/u opcode. */
-	    const index_component_t&idx = comp.index.front();
-	    ivl_assert(*this, idx.sel == index_component_t::SEL_BIT);
-	    ivl_assert(*this, idx.lsb == 0);
+	      // A select of a packed property (IEEE1800-2023 11.5.1), such
+	      // as c.vect[i], c.vect[7:4] or c.vect[i +: 8].
+	    NetExpr*base;
+	    unsigned long wid;
+	    if (!calculate_packed_select_(des, scope, tmp_type, base, wid))
+		  return nullptr;
+	    if (!base) {
+		  NetEConst*tmp = make_const_x(min_width_);
+		  tmp->set_line(*this);
+		  return tmp;
+	    }
 
 	    NetEProperty *prop = new NetEProperty(sr.net, pidx, nullptr);
 	    prop->set_line(*this);
 
-	    NetExpr *bit = elab_and_eval(des, scope, idx.msb, -1, false);
-	    if (!bit) return nullptr;
-
-	    NetESelect *sel = new NetESelect(prop, bit, 1);
+	    NetESelect *sel = new NetESelect(prop, base, wid);
 	    sel->set_line(*this);
 	    return sel;
       }
@@ -5213,7 +5246,7 @@ NetExpr* PECallFunction::elaborate_expr_(Design*des, NetScope*scope,
       // implicit "this", and treat this item as a class method.
       if (gn_system_verilog() && (path_.size() == 1)) {
            const NetScope *c_scope = scope->get_class_scope();
-           if (c_scope && (c_scope == dscope->get_class_scope())) {
+           if (is_own_class_method(scope, dscope)) {
 		 if (debug_elaborate) {
 		       cerr << get_fileline() << ": PECallFunction::elaborate_expr: "
 			    << "Found a class method calling another method." << endl;
@@ -6044,9 +6077,13 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
 			      }
 			}
 
-			// c.p.m() where p is a string property: call the built-in
-			// string method on the property value.
-			if (ptype && ptype->base_type() == IVL_VT_STRING) {
+			// c.p.m() where p is a string or enumeration property:
+			// call the built-in method on the property value.
+			const netenum_t*prop_enum = nullptr;
+			if (search_results.path_tail.front().index.empty())
+			      prop_enum = dynamic_cast<const netenum_t*>(ptype);
+			if (prop_enum ||
+			    (ptype && ptype->base_type() == IVL_VT_STRING)) {
 			      NetExpr*prop;
 			      if (qual.test_static()) {
 				    perm_string pname = lex_strings.make(cls->get_prop_name(pidx));
@@ -6060,8 +6097,14 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
 				    eprop->set_line(*this);
 				    prop = eprop;
 			      }
+			      perm_string method_name = search_results.path_tail.back().name;
+			      if (prop_enum)
+				    return check_for_enum_methods(this, des, scope,
+								  prop_enum, path_,
+								  method_name, prop,
+								  parms_);
 			      return elaborate_string_method_(des, scope, prop,
-							      search_results.path_tail.back().name);
+							      method_name);
 			}
 
 			// c.p.m() where p is a class-typed property: call m in the
@@ -7258,6 +7301,16 @@ NetExpr* PEConcat::elaborate_expr(Design*des, NetScope*scope,
 	    } else {
 		  const netdarray_t*array_type = dynamic_cast<const netdarray_t*> (ntype);
 		  ivl_assert(*this, array_type);
+
+		    // IEEE 1800-2017 10.10: the target can not be an
+		    // associative array.
+		  if (dynamic_cast<const netassoc_t*>(ntype)) {
+			cerr << get_fileline() << ": error: An unpacked array "
+				"concatenation may not be assigned to an "
+				"associative array." << endl;
+			des->errors += 1;
+			return 0;
+		  }
 
 		    // This is going to be an array pattern, so run through the
 		    // elements of the expression and elaborate each as if they
@@ -9211,60 +9264,17 @@ NetExpr* PEIdent::elaborate_expr_(Design*des, NetScope*scope,
 			return result.release();
 
 		    // Select from the packed result, using the element's ranges.
-		  const auto&dims = sr.net->packed_dims();
-		  const auto&idx = method.index.back();
-		  if (method.index.size() > dims.size() || sr.net->get_scalar() ||
-		      !idx.msb || idx.sel == index_component_t::SEL_BIT_LAST) {
-			cerr << get_fileline() << ": error: Invalid select of "
-			     << method.name << " result." << endl;
-			des->errors++;
-			return nullptr;
-		  }
-		  list<long> prefix;
-		  if (!evaluate_index_prefix(des, scope, prefix, method.index))
-			return nullptr;
-		  const auto&dim = dims[prefix.size()];
-		  long offset;
-		  unsigned long stride;
-		  if (!sr.net->sb_to_slice(prefix, dim.get_lsb(), offset, stride))
-			return nullptr;
-
 		  NetExpr*base;
-		  bool up = idx.sel != index_component_t::SEL_IDX_DO;
-		  if (idx.sel == index_component_t::SEL_PART) {
-			long msb, lsb;
-			bool defined;
-			calculate_parts_(des, scope, msb, lsb, defined);
-			if (!defined) {
-			      NetEConst*tmp = make_const_x(min_width_);
-			      tmp->set_line(*this);
-			      return tmp;
-			}
-			up = dim.get_msb() >= dim.get_lsb();
-			if (msb != lsb && (msb > lsb) != up) {
-			      cerr << get_fileline() << ": error: part select "
-				   << path_ << " is out of order." << endl;
-			      des->errors++;
-			      return nullptr;
-			}
-			base = make_const_val_s(lsb);
-			base->set_line(*this);
-		  } else {
-			base = elab_and_eval(des, scope, idx.msb, -1, false);
-			if (!base) return nullptr;
-			if (!type_is_vectorable(base->expr_type()) ||
-			    is_whole_unpacked_array_expr(base)) {
-			      cerr << get_fileline() << ": error: Invalid index "
-				   << *base << " for " << path_ << "." << endl;
-			      des->errors++;
-			      delete base;
-			      return nullptr;
-			}
+		  unsigned long wid;
+		  if (!calculate_packed_select_(des, scope, utype->element_type(),
+						base, wid))
+			return nullptr;
+		  if (!base) {
+			NetEConst*tmp = make_const_x(min_width_);
+			tmp->set_line(*this);
+			return tmp;
 		  }
-		  base = normalize_variable_base(base, dim.get_msb(), dim.get_lsb(),
-						 min_width_ / stride, up, offset / (long)stride);
-		  if (stride > 1) base = scale_expr_by_const(base, stride);
-		  NetESelect*sel = new NetESelect(result.release(), base, min_width_);
+		  NetESelect*sel = new NetESelect(result.release(), base, wid);
 		  sel->set_line(*this);
 		  return sel;
 	    }
@@ -9686,6 +9696,133 @@ static NetExpr* scale_expr_by_const(NetExpr*expr, unsigned long val)
 }
 
 /*
+ * Calculate the select that the indices of the last component of path_ make
+ * from a value of the given packed type. This is for a value that is not a
+ * net, such as a class property. The base is the offset of the least
+ * significant bit of the select, and wid is the width of the select. If the
+ * index is a constant that is undefined or selects no bits of the value,
+ * then the base is nil. Return false if there are errors.
+ */
+bool PEIdent::calculate_packed_select_(Design*des, NetScope*scope,
+				       ivl_type_t type, NetExpr*&base,
+				       unsigned long&wid) const
+{
+      const list<index_component_t>&indices = path_.back().index;
+      ivl_assert(*this, !indices.empty());
+      const index_component_t&idx = indices.back();
+
+      base = nullptr;
+      wid = 1;
+
+      if (type->base_type() == IVL_VT_STRING) {
+	    cerr << get_fileline() << ": sorry: A character select is not "
+		 << "supported here (" << path_ << ")." << endl;
+	    des->errors += 1;
+	    return false;
+      }
+      if (!type->packed()) {
+	    cerr << get_fileline() << ": error: Index expressions don't apply "
+		 << "to the type of " << path_ << "." << endl;
+	    des->errors += 1;
+	    return false;
+      }
+
+      const netranges_t dims = type->slice_dimensions();
+      if (type->get_scalar() || indices.size() > dims.size() || !idx.msb) {
+	    cerr << get_fileline() << ": error: Invalid select " << path_
+		 << "." << endl;
+	    des->errors += 1;
+	    return false;
+      }
+
+      list<long> prefix;
+      if (!evaluate_index_prefix(des, scope, prefix, indices))
+	    return false;
+
+	// The last index selects elements of this dimension. The stride is
+	// the width of an element, and slice_off the offset of the elements
+	// that the prefix indices select.
+      const netrange_t&dim = dims[prefix.size()];
+      long slice_off = 0;
+      unsigned long stride;
+      bool defined = prefix_to_slice(dims, prefix, dim.get_lsb(), slice_off,
+				     stride);
+      auto cur_dim = dims.begin();
+      for (long val : prefix) {
+	    if (val < min(cur_dim->get_msb(), cur_dim->get_lsb())
+		|| val > max(cur_dim->get_msb(), cur_dim->get_lsb()))
+		  defined = false;
+	    ++cur_dim;
+      }
+
+      unsigned long count = 1;
+      bool up = idx.sel != index_component_t::SEL_IDX_DO;
+      NetExpr*expr;
+      if (idx.sel == index_component_t::SEL_PART) {
+	    long msb, lsb;
+	    bool parts_defined;
+	    calculate_parts_(des, scope, msb, lsb, parts_defined);
+	    if (!parts_defined)
+		  defined = false;
+	    up = dim.get_msb() >= dim.get_lsb();
+	    if (parts_defined && msb != lsb && (msb > lsb) != up) {
+		  cerr << get_fileline() << ": error: part select " << path_
+		       << " is out of order." << endl;
+		  des->errors += 1;
+		  return false;
+	    }
+	    count = parts_defined ? 1 + labs(msb - lsb) : 1;
+	    expr = make_const_val_s(lsb);
+	    expr->set_line(*this);
+      } else {
+	    if (idx.sel != index_component_t::SEL_BIT
+		&& !calculate_up_do_width_(des, scope, count))
+		  return false;
+	    expr = elab_and_eval(des, scope, idx.msb, -1, false);
+	    if (!expr)
+		  return false;
+	    if (!type_is_vectorable(expr->expr_type())
+		|| is_whole_unpacked_array_expr(expr)) {
+		  cerr << get_fileline() << ": error: Invalid index " << *expr
+		       << " for " << path_ << "." << endl;
+		  des->errors += 1;
+		  delete expr;
+		  return false;
+	    }
+      }
+      wid = count * stride;
+
+      expr = normalize_variable_base(expr, dim.get_msb(), dim.get_lsb(), count,
+				     up, slice_off / (long)stride);
+      if (stride > 1)
+	    expr = scale_expr_by_const(expr, stride);
+      eval_expr(expr);
+
+	// Check the range of a constant select.
+      bool in_range = defined;
+      if (dynamic_cast<const NetEConst*>(expr)) {
+	    long off;
+	    if (!eval_as_long(off, expr))
+		  defined = false;
+	    long last = off + (long)wid - 1;
+	    long end = slice_off + (long)(dim.width() * stride);
+	    if (off >= end || last < slice_off)
+		  defined = false;
+	    in_range = defined && off >= slice_off && last < end;
+      }
+      if (warn_ob_select && !in_range) {
+	    cerr << get_fileline() << ": warning: The select " << path_
+		 << " is undefined or out of range." << endl;
+      }
+
+      if (defined)
+	    base = expr;
+      else
+	    delete expr;
+      return true;
+}
+
+/*
  * The last index of a select of a multi-dimension packed array parameter
  * applies to the dimension after the prefix indices, as it does for a
  * variable. Return the range of that dimension, the width of each of its
@@ -9971,20 +10108,24 @@ NetExpr* PEIdent::elaborate_expr_param_bit_(Design*des, NetScope*scope,
 
       perm_string name = name_tail.name;
 
-	// A multi-dimension unpacked array parameter, e.g.
-	//   localparam logic [3:0] TBL [0:3][0:15] = '{ '{...}, ... };
-	// Its value has been flattened row-major to a single packed constant.
-	// The path may apply one or more index expressions (a partial TBL[i] or
-	// the fully-indexed TBL[i][j]); each consumes one unpacked dimension and
-	// the selected slice keeps the remaining dimensions (plus the packed
-	// element) as its width. Handle this before the single-index machinery
-	// below, which only knows about the outermost dimension.
-      if (const netsarray_t*par_arr = dynamic_cast<const netsarray_t*>(par_type)) {
-	    if (!dynamic_cast<const netparray_t*>(par_arr)
-		&& par_arr->static_dimensions().size() > 1)
+	// In TBL[row][col][bit], only the first ndim indices address the
+	// array; bit arr [2][3] has no trailing element select.
+      NetExpr::Ptr element;
+      if (const auto*par_arr = dynamic_cast<const netuarray_t*>(par_type)) {
+	    size_t ndim = par_arr->static_dimensions().size();
+	    if (name_tail.index.size() == ndim + 1) {
+		  name_component_t prefix = name_tail;
+		  prefix.index.pop_back();
+		  element.reset(elaborate_expr_param_uarray_(des, scope, par_ex,
+							     found_in, par_arr,
+							     prefix, need_const));
+		  if (!element) return nullptr;
+		  par_type = par_arr->element_type();
+	    } else if (ndim > 1) {
 		  return elaborate_expr_param_uarray_(des, scope, par_ex,
 						      found_in, par_arr,
 						      name_tail, need_const);
+	    }
       }
 
       const index_component_t&index_tail = name_tail.index.back();
@@ -10004,6 +10145,37 @@ NetExpr* PEIdent::elaborate_expr_param_bit_(Design*des, NetScope*scope,
 	    cerr << " value." << endl;
 	    des->errors += 1;
 	    return 0;
+      }
+
+	// Select within the element so an out-of-range variable bit index
+	// cannot reach the adjacent element of the flattened parameter.
+      if (element) {
+	    long msb, lsb;
+	    if (!calculate_param_range(*this, par_type, msb, lsb,
+				       element->expr_width())) {
+		  delete sel;
+		  return nullptr;
+	    }
+	    bool two_state = par_type->base_type() == IVL_VT_BOOL;
+	    if (const auto*idx = dynamic_cast<const NetEConst*>(sel)) {
+		  long bit;
+		  if (!idx->value().try_long(bit) || bit < min(msb, lsb)
+		      || bit > max(msb, lsb)) {
+			delete sel;
+			NetEConst*res = two_state ? make_const_0(1) : make_const_x(1);
+			res->set_line(*this);
+			return res;
+		  }
+	    }
+	      // A fully defined constant has type BOOL even for a logic
+	      // element. The bit select can still produce X at run time.
+	    sel = normalize_variable_base(sel, msb, lsb, 1, true);
+	    NetExpr*res = new NetESelect(element.release(), sel, 1,
+					 &netvector_t::scalar_logic);
+	    res->set_line(*this);
+	    if (two_state) res = cast_to_int2(res, 1);
+	    eval_expr(res);
+	    return res;
       }
 
 	// A bit select of a string parameter selects a character, as for a
@@ -11468,6 +11640,15 @@ unsigned PENewArray::test_width(Design*, NetScope*, width_mode_t&)
 NetExpr* PENewArray::elaborate_expr(Design*des, NetScope*scope,
 				    ivl_type_t ntype, unsigned flags) const
 {
+	// IEEE 1800-2017 7.9.9: only another associative array can be
+	// assigned to an associative array.
+      if (dynamic_cast<const netassoc_t*>(ntype)) {
+	    cerr << get_fileline() << ": error: The new array constructor may "
+		    "not be assigned to an associative array." << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
+
 	// Elaborate the size expression.
       width_mode_t mode = LOSSLESS;
       unsigned use_wid = size_->test_width(des, scope, mode);

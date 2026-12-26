@@ -918,6 +918,17 @@ void NetNet::decr_lref()
       lref_count_ -= 1;
 }
 
+void NetNet::incr_force_lref()
+{
+      force_lref_count_ += 1;
+}
+
+void NetNet::decr_force_lref()
+{
+      ivl_assert(*this, force_lref_count_ > 0);
+      force_lref_count_ -= 1;
+}
+
 unsigned NetNet::get_refs() const
 {
       return lref_count_ + eref_count_;

@@ -4426,15 +4426,7 @@ bool of_IX_MOV(vthread_t thr, vvp_code_t cp)
 bool of_IX_GETV(vthread_t thr, vvp_code_t cp)
 {
       unsigned index = cp->bit_idx[0];
-      vvp_net_t*net = cp->net;
-
-      vvp_signal_value*sig = dynamic_cast<vvp_signal_value*>(net->fil);
-      if (sig == 0) {
-	    assert(net->fil);
-	    cerr << thr->get_fileline()
-	         << "%%ix/getv error: Net arg not a vector signal? "
-		 << typeid(*net->fil).name() << endl;
-      }
+      vvp_signal_value*sig = cp->sig_val;
       assert(sig);
 
       vvp_vector4_t vec;
@@ -4457,17 +4449,7 @@ bool of_IX_GETV(vthread_t thr, vvp_code_t cp)
 bool of_IX_GETV_S(vthread_t thr, vvp_code_t cp)
 {
       unsigned index = cp->bit_idx[0];
-      vvp_net_t*net = cp->net;
-
-      vvp_signal_value*sig = dynamic_cast<vvp_signal_value*>(net->fil);
-      if (sig == 0) {
-	    assert(net->fil);
-	    cerr << thr->get_fileline()
-	         << "%%ix/getv/s error: Net arg not a vector signal? "
-		 << "fun=" << typeid(*net->fil).name()
-		 << ", fil=" << (net->fil? typeid(*net->fil).name() : "<>")
-		 << endl;
-      }
+      vvp_signal_value*sig = cp->sig_val;
       assert(sig);
 
       vvp_vector4_t vec;
@@ -4990,23 +4972,10 @@ bool of_LOAD_VEC4(vthread_t thr, vvp_code_t cp)
       thr->push_vec4(vvp_vector4_t());
       vvp_vector4_t&sig_value = thr->peek_vec4();
 
-      vvp_net_t*net = cp->net;
-
-	// For the %load to work, the functor must actually be a
-	// signal functor. Only signals save their vector value.
-      vvp_signal_value*sig = dynamic_cast<vvp_signal_value*> (net->fil);
-      if (sig == 0) {
-	    cerr << thr->get_fileline()
-	         << "%load/v error: Net arg not a signal? "
-		 << (net->fil ? typeid(*net->fil).name() :
-	                        typeid(*net->fun).name())
-	         << endl;
-	    assert(sig);
-	    return true;
-      }
-
-	// Extract the value from the signal and directly into the
+	// Extract the value from the signal directly into the
 	// target stack position.
+      vvp_signal_value*sig = cp->sig_val;
+      assert(sig);
       sig->vec4_value(sig_value);
 
       return true;
@@ -6000,28 +5969,23 @@ bool of_PUSHV_STR(vthread_t thr, vvp_code_t)
 }
 
 /*
- * %putc/str/vec4 <var>, <mux>
+ * Pop a byte from the vec4 stack and write it to the character of the
+ * string that is selected by the index register. Return false if the
+ * string is not changed.
  */
-bool of_PUTC_STR_VEC4(vthread_t thr, vvp_code_t cp)
+static bool pop_putc(vthread_t thr, unsigned muxr, string&str)
 {
-      unsigned muxr = cp->bit_idx[0];
       int32_t mux = muxr? thr->words[muxr].w_int : 0;
 
       vvp_vector4_t val = thr->pop_vec4();
       assert(val.size() == 8);
 
-      if (thr->flags[4] == BIT4_1) return true;
+      if (thr->flags[4] == BIT4_1) return false;
 
-      if (mux < 0) return true;
+      if (mux < 0) return false;
 
-	/* Get the existing value of the string. If we find that the
-	   index is too big for the string, then give up. */
-      vvp_net_t*net = cp->net;
-      vvp_fun_signal_string*fun = dynamic_cast<vvp_fun_signal_string*> (net->fun);
-      assert(fun);
-
-      string tmp = fun->get_string();
-      if (tmp.size() <= (size_t)mux) return true;
+	/* If the index is too big for the string, then give up. */
+      if (str.size() <= (size_t)mux) return false;
 
       char val_str = 0;
       for (size_t idx = 0 ; idx < 8 ; idx += 1) {
@@ -6030,11 +5994,25 @@ bool of_PUTC_STR_VEC4(vthread_t thr, vvp_code_t cp)
 
 	// It is a quirk of the Verilog standard that putc(..., 'h00)
 	// has no effect. Test for that case here.
-      if (val_str == 0) return true;
+      if (val_str == 0) return false;
 
-      tmp[mux] = val_str;
+      str[mux] = val_str;
+      return true;
+}
 
-      vvp_send_string(vvp_net_ptr_t(cp->net, 0), tmp, thr->wt_context);
+/*
+ * %putc/str/vec4 <var>, <mux>
+ */
+bool of_PUTC_STR_VEC4(vthread_t thr, vvp_code_t cp)
+{
+      vvp_net_t*net = cp->net;
+      vvp_fun_signal_string*fun = dynamic_cast<vvp_fun_signal_string*> (net->fun);
+      assert(fun);
+
+      string tmp = fun->get_string();
+      if (pop_putc(thr, cp->bit_idx[0], tmp))
+	    vvp_send_string(vvp_net_ptr_t(cp->net, 0), tmp, thr->wt_context);
+
       return true;
 }
 
@@ -6526,6 +6504,24 @@ static bool ret(vthread_t thr, vvp_code_t cp)
 	// Use the depth to put the value into the stack of
 	// the parent thread.
       poke_val(fun_thr, depth, val);
+      return true;
+}
+
+/*
+ * %ret/putc/vec4 <index>, <mux>
+ */
+bool of_RET_PUTC_VEC4(vthread_t thr, vvp_code_t cp)
+{
+      size_t index = cp->number;
+
+      vthread_t fun_thr = get_func(thr);
+      assert(index < fun_thr->args_str.size());
+
+      unsigned depth = fun_thr->args_str[index];
+      string tmp = fun_thr->parent->peek_str(depth);
+      if (pop_putc(thr, cp->bit_idx[0], tmp))
+	    fun_thr->parent->poke_str(depth, tmp);
+
       return true;
 }
 
@@ -7129,6 +7125,43 @@ bool of_STORE_PROP_STR(vthread_t thr, vvp_code_t cp)
 bool of_STORE_PROP_V(vthread_t thr, vvp_code_t cp)
 {
       return store_prop<vvp_vector4_t>(thr, cp, cp->bit_idx[0]);
+}
+
+/*
+ * %store/prop/v/off <pid>, <off>, <wid>
+ *
+ * Store vector value into a part of the property <id> of cobject in the
+ * top of the stack. The <off> is the index register with the offset of the
+ * part, or 0 for offset 0. Do NOT pop the object stack.
+ */
+bool of_STORE_PROP_V_OFF(vthread_t thr, vvp_code_t cp)
+{
+      size_t pid = cp->number;
+      unsigned off_index = cp->bit_idx[0];
+      unsigned wid = cp->bit_idx[1];
+      int64_t off = off_index ? thr->words[off_index].w_int : 0;
+
+      vvp_vector4_t val;
+      pop_prop_val(thr, val, wid); // Pop the value to store.
+
+	// If there is a problem loading the index register, flags-4
+	// will be set to 1, and we know here to skip the actual assignment.
+      if (off_index != 0 && thr->flags[4] == BIT4_1)
+	    return true;
+
+      vvp_object_t&obj = thr->peek_object();
+      vvp_cobject*cobj = obj.peek<vvp_cobject>();
+      assert(cobj);
+
+      vvp_vector4_t prop_val;
+      cobj->get_vec4(pid, prop_val);
+      if (!resize_rval_vec(val, off, prop_val.size()))
+	    return true;
+
+      prop_val.set_vec(off, val);
+      cobj->set_vec4(pid, prop_val);
+
+      return true;
 }
 
 template <class QTYPE>

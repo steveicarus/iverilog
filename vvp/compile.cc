@@ -83,6 +83,9 @@ enum operand_e {
       OA_FUNC_PTR,
 	/* The operand is a second functor pointer */
       OA_FUNC_PTR2,
+	/* The operand is a vector signal functor pointer where we
+	   only need a reference to the output filter. */
+      OA_VEC4_PTR,
 	/* The operand is a waitable event functor. */
       OA_WAIT_PTR,
 	/* The operand is a VPI handle */
@@ -225,8 +228,8 @@ static const struct opcode_table_s opcode_table[] = {
       { "%getc",   of_GETC,   1,  {OA_BIT1,     OA_NONE,     OA_NONE} },
       { "%inv",    of_INV,    0,  {OA_NONE,     OA_NONE,     OA_NONE} },
       { "%ix/add", of_IX_ADD, 3,  {OA_NUMBER,   OA_BIT1,     OA_BIT2} },
-      { "%ix/getv",of_IX_GETV,2,  {OA_BIT1,     OA_FUNC_PTR, OA_NONE} },
-      { "%ix/getv/s",of_IX_GETV_S,2, {OA_BIT1,   OA_FUNC_PTR, OA_NONE} },
+      { "%ix/getv",of_IX_GETV,2,  {OA_BIT1,     OA_VEC4_PTR, OA_NONE} },
+      { "%ix/getv/s",of_IX_GETV_S,2, {OA_BIT1,   OA_VEC4_PTR, OA_NONE} },
       { "%ix/load",of_IX_LOAD,3,  {OA_NUMBER,   OA_BIT1,     OA_BIT2} },
       { "%ix/mov", of_IX_MOV, 2,  {OA_BIT1,     OA_BIT2,     OA_NONE} },
       { "%ix/mul", of_IX_MUL, 3,  {OA_NUMBER,   OA_BIT1,     OA_BIT2} },
@@ -254,7 +257,7 @@ static const struct opcode_table_s opcode_table[] = {
       { "%load/real",  of_LOAD_REAL, 1,{OA_VPI_PTR, OA_NONE, OA_NONE} },
       { "%load/str",   of_LOAD_STR,  1,{OA_FUNC_PTR,OA_NONE, OA_NONE} },
       { "%load/stra",  of_LOAD_STRA, 2,{OA_ARR_PTR, OA_BIT1, OA_NONE} },
-      { "%load/vec4",  of_LOAD_VEC4, 1,{OA_FUNC_PTR,OA_NONE,  OA_NONE} },
+      { "%load/vec4",  of_LOAD_VEC4, 1,{OA_VEC4_PTR,OA_NONE,  OA_NONE} },
       { "%load/vec4a", of_LOAD_VEC4A,2,{OA_ARR_PTR, OA_BIT1, OA_NONE} },
       { "%load/vif",   of_LOAD_VIF,  3,{OA_STRING,  OA_BIT1, OA_BIT2} },
       { "%max/wr", of_MAX_WR, 0,  {OA_NONE,     OA_NONE,     OA_NONE} },
@@ -376,6 +379,7 @@ static const struct opcode_table_s opcode_table[] = {
       { "%release/reg",of_RELEASE_REG,3,{OA_FUNC_PTR,OA_BIT1,OA_BIT2} },
       { "%release/wr", of_RELEASE_WR, 2,{OA_FUNC_PTR,OA_BIT1,OA_NONE} },
       { "%replicate", of_REPLICATE,   1,{OA_NUMBER,  OA_NONE,OA_NONE} },
+      { "%ret/putc/vec4",of_RET_PUTC_VEC4,2,{OA_NUMBER,OA_BIT1,OA_NONE} },
       { "%ret/real",  of_RET_REAL,    1,{OA_NUMBER,  OA_NONE,OA_NONE} },
       { "%ret/str",   of_RET_STR,     1,{OA_NUMBER,  OA_NONE,OA_NONE} },
       { "%ret/vec4",  of_RET_VEC4,    3,{OA_NUMBER,  OA_BIT1,OA_BIT2} },
@@ -426,6 +430,7 @@ static const struct opcode_table_s opcode_table[] = {
       { "%store/prop/r",  of_STORE_PROP_R,  1, {OA_NUMBER,  OA_NONE, OA_NONE} },
       { "%store/prop/str",of_STORE_PROP_STR,1, {OA_NUMBER,  OA_NONE, OA_NONE} },
       { "%store/prop/v",  of_STORE_PROP_V,  2, {OA_NUMBER,  OA_BIT1, OA_NONE} },
+      { "%store/prop/v/off",of_STORE_PROP_V_OFF,3,{OA_NUMBER, OA_BIT1, OA_BIT2} },
       { "%store/qb/obj", of_STORE_QB_OBJ,  2, {OA_FUNC_PTR, OA_BIT1, OA_NONE} },
       { "%store/qb/r",   of_STORE_QB_R,    2, {OA_FUNC_PTR, OA_BIT1, OA_NONE} },
       { "%store/qb/str", of_STORE_QB_STR,  2, {OA_FUNC_PTR, OA_BIT1, OA_NONE} },
@@ -728,6 +733,49 @@ void functor_ref_lookup(vvp_net_t**ref, char*lab)
 	    new struct functor_gen_resolv_list_s(lab);
 
       res->ref    = ref;
+
+      resolv_submit(res);
+}
+
+/*
+ *  Vector signal reference lookup.
+ */
+
+struct vec_sig_resolv_list_s: public resolv_list_s {
+      explicit vec_sig_resolv_list_s(char*txt) : resolv_list_s(txt) {
+	    sig = 0;
+      }
+      vvp_signal_value**sig;
+      bool resolve(bool mes) override;
+};
+
+bool vec_sig_resolv_list_s::resolve(bool mes)
+{
+      vvp_net_t*tmp1 = vvp_net_lookup(label());
+
+      if (tmp1) {
+	    vvp_signal_value*tmp2 = dynamic_cast<vvp_signal_value*>(tmp1->fil);
+	    if (tmp2) {
+		  *sig = tmp2;
+		  return true;
+	    }
+	    if (mes)
+		  fprintf(stderr, "%s is not a vector signal\n", label());
+	    return false;
+      }
+
+      if (mes)
+	    fprintf(stderr, "unresolved functor reference: %s\n", label());
+
+      return false;
+}
+
+void vec_sig_ref_lookup(vvp_signal_value**sig, char*lab)
+{
+      struct vec_sig_resolv_list_s*res =
+	    new struct vec_sig_resolv_list_s(lab);
+
+      res->sig = sig;
 
       resolv_submit(res);
 }
@@ -2434,6 +2482,18 @@ void compile_code(char*label, char*mnem, comp_operands_t opa)
 		  }
 
 		  functor_ref_lookup(&code->net2, opa->argv[idx].symb.text);
+		  break;
+
+		case OA_VEC4_PTR:
+		    /* The operand is a vector signal functor. Resolve the label
+		       to the associated signal value pointer, or postpone the
+		       resolution if the functor is not defined yet. */
+		  if (opa->argv[idx].ltype != L_SYMB) {
+			yyerror("operand format");
+			break;
+		  }
+
+		  vec_sig_ref_lookup(&code->sig_val, opa->argv[idx].symb.text);
 		  break;
 
 		case OA_WAIT_PTR:

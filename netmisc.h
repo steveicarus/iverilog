@@ -579,6 +579,12 @@ extern const netclass_t*find_class_containing_scope(const LineInfo&loc,const Net
 extern NetScope* find_method_containing_scope(const LineInfo&log, NetScope*scope);
 
 /*
+ * Return true if the method is a member of the class that contains the
+ * scope. The methods inherited from the base classes are also members.
+ */
+extern bool is_own_class_method(const NetScope*scope, const NetScope*method);
+
+/*
  * A static method called through a class scope, C#(8)::f(), has no
  * object. Return the null handle to pass as its "this" argument, or
  * report an error and return 0 if the method is not static.

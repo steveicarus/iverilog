@@ -153,7 +153,11 @@ void vvp_fun_concat8::run_run()
 {
       vvp_net_t *ptr = net_;
       net_ = nullptr;
-      ptr->send_vec8(val_);
+	// A load can feed a new input back into this concat while we
+	// are still sending to the other loads. Keep this event's value
+	// stable and let the scheduled update carry the new value.
+      const vvp_vector8_t snapshot = val_;
+      ptr->send_vec8(snapshot);
 }
 
 void compile_concat8(char*label, unsigned w0, unsigned w1,

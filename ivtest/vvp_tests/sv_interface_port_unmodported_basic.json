@@ -4,6 +4,6 @@
     "iverilog-args" : [ "-g2005-sv" ],
     "vlog95" : {
         "__comment"     : "Interfaces are not supported",
-        "type"          : "TE"
+        "type"          : "EF"
     }
 }

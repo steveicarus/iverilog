@@ -1,0 +1,11 @@
+ivltests/sv_darray_nba_concat_fail.v:22: error: elements of dynamically sized arrays may not be assigned values using non-blocking assignments.
+ivltests/sv_darray_nba_concat_fail.v:23: error: elements of dynamically sized arrays may not be assigned values using non-blocking assignments.
+ivltests/sv_darray_nba_concat_fail.v:24: error: elements of dynamically sized arrays may not be assigned values using non-blocking assignments.
+ivltests/sv_darray_nba_concat_fail.v:25: error: elements of dynamically sized arrays may not be assigned values using non-blocking assignments.
+ivltests/sv_darray_nba_concat_fail.v:26: error: elements of dynamically sized arrays may not be assigned values using non-blocking assignments.
+ivltests/sv_darray_nba_concat_fail.v:27: error: elements of dynamically sized arrays may not be assigned values using non-blocking assignments.
+ivltests/sv_darray_nba_concat_fail.v:28: error: elements of dynamically sized arrays may not be assigned values using non-blocking assignments.
+ivltests/sv_darray_nba_concat_fail.v:29: error: elements of dynamically sized arrays may not be assigned values using non-blocking assignments.
+ivltests/sv_darray_nba_concat_fail.v:30: error: elements of dynamically sized arrays may not be assigned values using non-blocking assignments.
+ivltests/sv_darray_nba_concat_fail.v:31: error: elements of dynamically sized arrays may not be assigned values using non-blocking assignments.
+10 error(s) during elaboration.

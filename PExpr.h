@@ -40,6 +40,7 @@ class netsarray_t;
 struct symbol_search_results;
 class netassoc_t;
 class netclass_t;
+class netenum_t;
 
 /*
  * The PExpr class hierarchy supports the description of
@@ -586,6 +587,12 @@ class PEIdent : public PExpr {
       NetExpr* calculate_up_do_base_(Design*, NetScope*, bool need_const) const;
 
       bool calculate_up_do_width_(Design*, NetScope*, unsigned long&wid) const;
+
+	// Calculate the base and the width of the select that the
+	// indices of the path tail make from a value of a packed type.
+	// The base is nil if the select is undefined or out of range.
+      bool calculate_packed_select_(Design*, NetScope*, ivl_type_t type,
+				    NetExpr*&base, unsigned long&wid) const;
 
 	// Evaluate the prefix indices. All but the final index in a
 	// chain of indices must be a single value and must evaluate
@@ -1249,6 +1256,8 @@ class PECallFunction : public PExpr {
 				  const symbol_search_results&search_results,
 				  width_mode_t&mode);
       unsigned test_width_string_method_(perm_string method_name);
+      unsigned test_width_enum_method_(const netenum_t*enum_type,
+				       perm_string method_name);
       NetExpr* elaborate_string_method_(Design*des, NetScope*scope,
 					NetExpr*sub_expr,
 					perm_string method_name) const;

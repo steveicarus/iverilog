@@ -1,0 +1,6 @@
+{
+    "type": "normal",
+    "source": "sdf_interconnect_output_callbacks.v",
+    "iverilog-args": ["-ginterconnect", "-gspecify"],
+    "vpi-sources": ["vpi/interconnect_word_changes.c"]
+}

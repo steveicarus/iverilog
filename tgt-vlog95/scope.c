@@ -293,8 +293,198 @@ static ivl_signal_t get_port_from_nexus(const ivl_scope_t scope, ivl_nexus_t nex
       return sig;
 }
 
+static bool has_timing_checks(ivl_scope_t scope)
+{
+      return ivl_scope_widths(scope) || ivl_scope_periods(scope) ||
+          ivl_scope_setups(scope) || ivl_scope_holds(scope) ||
+          ivl_scope_recoveries(scope) || ivl_scope_removals(scope) ||
+          ivl_scope_recrems(scope) || ivl_scope_setupholds(scope);
+}
+
+/* A shared wrapper has just one child call in the generated source. Preserve
+ * each call's actuals for a leaf whose entire body is a delayed scalar
+ * wire. The target already has the three scaled delays, but no expression
+ * connecting them to their source parameters. */
+struct buffer_type {
+      const char *name;
+      bool repeated;
+      unsigned count; /* 0 excludes this type, otherwise one or three slots. */
+      struct buffer_type *next;
+};
+static struct buffer_type *buffers;
+static const char delay_prefix[] = "_ivl_buf_delay";
+
+/* Only change a leaf reached through an ordinary nested module.
+ * Direct calls and parameterized parents already have separate calls. */
+static bool nested_leaf(ivl_scope_t scope)
+{
+      if (ivl_scope_type(scope) != IVL_SCT_MODULE || !ivl_scope_params(scope))
+            return false;
+      ivl_scope_t parent = ivl_scope_parent(scope);
+      return parent && ivl_scope_type(parent) == IVL_SCT_MODULE &&
+             ivl_scope_parent(parent) && !ivl_scope_params(parent);
+}
+
+static struct buffer_type *find_buffer(ivl_scope_t scope)
+{
+      if (!buffers || !nested_leaf(scope)) return 0;
+      for (struct buffer_type *it = buffers; it; it = it->next)
+            if (!strcmp(it->name, ivl_scope_tname(scope))) return it;
+      return 0;
+}
+
+static unsigned buffer_delays(ivl_scope_t scope)
+{
+      struct buffer_type *type = find_buffer(scope);
+      return type && type->repeated ? type->count : 0;
+}
+
+static int has_child(ivl_scope_t child, void *unused)
+{
+      (void)child;
+      (void)unused;
+      return 1;
+}
+
+static bool delay_buffer_body(ivl_scope_t scope, struct buffer_type *type)
+{
+      if (ivl_scope_ports(scope) != 2 || ivl_scope_logs(scope) != 1 ||
+          ivl_scope_children(scope, has_child, 0) || ivl_scope_lpms(scope) ||
+          ivl_scope_switches(scope) || ivl_scope_events(scope) ||
+          has_timing_checks(scope)) return false;
+      ivl_net_logic_t buf = ivl_scope_log(scope, 0);
+      if (ivl_logic_type(buf) != IVL_LO_BUFZ || ivl_logic_width(buf) != 1 ||
+          ivl_logic_drive0(buf) != IVL_DR_STRONG ||
+          ivl_logic_drive1(buf) != IVL_DR_STRONG ||
+          ivl_logic_pin(buf, 0) == ivl_logic_pin(buf, 1)) return false;
+      for (unsigned i = 0; i < 3; i += 1) {
+            ivl_expr_t d = ivl_logic_delay(buf, i);
+            if (!d || ivl_expr_type(d) != IVL_EX_NUMBER) return false;
+            if (d != ivl_logic_delay(buf, 0)) type->count = 3;
+      }
+      unsigned ports = 0;
+      for (unsigned i = 0; i < ivl_scope_sigs(scope); i += 1) {
+            ivl_signal_t sig = ivl_scope_sig(scope, i);
+            if (ivl_signal_local(sig)) continue;
+            if (ivl_signal_type(sig) != IVL_SIT_TRI || ivl_signal_signed(sig) ||
+                ivl_signal_width(sig) != 1 || ivl_signal_dimensions(sig) ||
+                ivl_signal_packed_dimensions(sig) || ivl_signal_npath(sig) ||
+                !strncmp(ivl_signal_basename(sig), delay_prefix,
+                         sizeof delay_prefix - 1)) return false;
+            unsigned pin;
+            switch (ivl_signal_port(sig)) {
+              case IVL_SIP_INPUT:  pin = 1; break;
+              case IVL_SIP_OUTPUT: pin = 0; break;
+              default: return false;
+            }
+            if (ivl_signal_nex(sig, 0) != ivl_logic_pin(buf, pin)) return false;
+            ports |= 1U << pin;
+      }
+      if (ports != 3) return false;
+      bool overridable = false;
+      for (unsigned i = 0; i < ivl_scope_params(scope); i += 1) {
+            ivl_parameter_t p = ivl_scope_param(scope, i);
+            if (!ivl_parameter_is_specparam(p)) overridable = true;
+            if (ivl_parameter_is_type(p) || ivl_parameter_local(p) ||
+                !ivl_parameter_expr(p) ||
+                ivl_expr_type(ivl_parameter_expr(p)) != IVL_EX_NUMBER ||
+                !strncmp(ivl_parameter_basename(p), delay_prefix,
+                         sizeof delay_prefix - 1)) return false;
+      }
+      /* Fixed specify parameters alone need no overrides. */
+      return overridable;
+}
+
+/* Check all uses of a candidate type before sharing it. */
+static int collect_buffers(ivl_scope_t scope, void *unused)
+{
+      if (ivl_scope_type(scope) != IVL_SCT_MODULE) return 0;
+      if (nested_leaf(scope) && ivl_scope_logs(scope) == 1 &&
+          ivl_logic_delay(ivl_scope_log(scope, 0), 0)) {
+            struct buffer_type *type = find_buffer(scope);
+            if (type) {
+                  type->repeated = true;
+            } else {
+                  type = malloc(sizeof *type);
+                  type->name = ivl_scope_tname(scope);
+                  type->repeated = false;
+                  type->count = 1;
+                  type->next = buffers;
+                  buffers = type;
+            }
+      }
+      return ivl_scope_children(scope, collect_buffers, unused);
+}
+
+static int check_buffers(ivl_scope_t scope, void *unused)
+{
+      struct buffer_type *type = find_buffer(scope);
+      if (type && type->repeated && type->count &&
+          !delay_buffer_body(scope, type))
+            type->count = 0;
+      return ivl_scope_children(scope, check_buffers, unused);
+}
+
+static int exclude_process(ivl_process_t proc, void *unused)
+{
+      (void)unused;
+      struct buffer_type *type = find_buffer(ivl_process_scope(proc));
+      if (type) type->count = 0;
+      return 0;
+}
+
+void prepare_delay_buffers(ivl_scope_t *roots, unsigned count)
+{
+      for (unsigned i = 0; i < count; i += 1)
+            ivl_scope_children(roots[i], collect_buffers, 0);
+      if (!buffers) return;
+      for (unsigned i = 0; i < count; i += 1) check_buffers(roots[i], 0);
+      ivl_design_process(design, exclude_process, 0);
+}
+
+/* Only a root is guaranteed to be emitted once per instance. */
+static int emit_buffer_overrides(ivl_scope_t scope, void *root)
+{
+      unsigned count = buffer_delays(scope);
+      if (count) {
+            for (unsigned i = 0; i < ivl_scope_params(scope); i += 1) {
+                  ivl_parameter_t p = ivl_scope_param(scope, i);
+                  fprintf(vlog_out, "%*cdefparam ", indent, ' ');
+                  emit_scope_module_path(root, scope);
+                  emit_id(ivl_parameter_basename(p));
+                  fprintf(vlog_out, " = ");
+                  ivl_expr_t e = ivl_parameter_expr(p);
+                  emit_number(ivl_expr_bits(e), ivl_expr_width(e),
+                              ivl_expr_signed(e), ivl_expr_file(e),
+                              ivl_expr_lineno(e));
+                  fprintf(vlog_out, ";\n");
+            }
+            ivl_net_logic_t buf = ivl_scope_log(scope, 0);
+            for (unsigned i = 0; i < count; i += 1) {
+                  fprintf(vlog_out, "%*cdefparam ", indent, ' ');
+                  emit_scope_module_path(root, scope);
+                  fprintf(vlog_out, "%s%u = ", delay_prefix, i);
+                  emit_scaled_delayx(scope, ivl_logic_delay(buf, i), 0);
+                  fprintf(vlog_out, ";\n");
+            }
+      }
+      return ivl_scope_children(scope, emit_buffer_overrides, root);
+}
+
+bool emit_buffer_delay(ivl_scope_t scope)
+{
+      unsigned count = buffer_delays(scope);
+      if (!count) return false;
+      fprintf(vlog_out, " #(%s0", delay_prefix);
+      if (count == 3)
+            fprintf(vlog_out, ", %s1, %s2", delay_prefix, delay_prefix);
+      fprintf(vlog_out, ")");
+      return true;
+}
+
 static bool module_body_is_reusable(ivl_scope_t scope)
 {
+      if (buffer_delays(scope)) return true;
       unsigned int count = ivl_scope_params(scope);
 
       for (unsigned int idx = 0; idx < count; idx++) {
@@ -341,14 +531,6 @@ static int requires_specialization(ivl_scope_t scope, void *unused)
       return ivl_scope_children(scope, requires_specialization, 0);
 }
 
-static bool has_timing_checks(ivl_scope_t scope)
-{
-      return ivl_scope_widths(scope) || ivl_scope_periods(scope) ||
-          ivl_scope_setups(scope) || ivl_scope_holds(scope) ||
-          ivl_scope_recoveries(scope) || ivl_scope_removals(scope) ||
-          ivl_scope_recrems(scope) || ivl_scope_setupholds(scope);
-}
-
 static bool has_module_paths(ivl_scope_t scope)
 {
       for (unsigned idx = 0; idx < ivl_scope_sigs(scope); ++idx) {
@@ -381,28 +563,91 @@ static bool scope_is_unique(ivl_scope_t scope)
       return true;
 }
 
+/*
+ * A specialized module normally uses type[instance.path]. An escaped
+ * identifier can contain dots or even spell the entire generated name.
+ * Keep the spelling for the first use and remember which scope owns it
+ * so the instance and definition always agree. A null owner reserves a
+ * name from the input design, including definitions we emit later.
+ */
+struct module_name {
+      struct module_name *next;
+      ivl_scope_t owner;
+      char name[];
+};
+
+enum { MODULE_NAME_BUCKETS = 1021 };
+static struct module_name *module_names[MODULE_NAME_BUCKETS];
+static bool names_reserved;
+
+static bool claim_module_name(const char *name, ivl_scope_t owner)
+{
+      unsigned hash = 0;
+      for (const char *s = name; *s; s += 1)
+            hash = 31 * hash + (unsigned char)*s;
+      hash %= MODULE_NAME_BUCKETS;
+
+      struct module_name *cur;
+      for (cur = module_names[hash]; cur; cur = cur->next)
+            if (!strcmp(cur->name, name)) return cur->owner == owner;
+
+      cur = malloc(sizeof(*cur) + strlen(name) + 1);
+      strcpy(cur->name, name);
+      cur->owner = owner;
+      cur->next = module_names[hash];
+      module_names[hash] = cur;
+      return true;
+}
+
+/* Only names containing a bracket can clash with type[instance.path]. */
+static int reserve_module_names(ivl_scope_t scope, void *unused)
+{
+      (void)unused;
+      if (ivl_scope_type(scope) == IVL_SCT_MODULE) {
+            const char *name = ivl_scope_tname(scope);
+            if (strchr(name, '[')) claim_module_name(name, 0);
+      } else if (ivl_scope_type(scope) == IVL_SCT_PACKAGE) {
+            char *name = get_package_name(scope);
+            if (strchr(name, '[')) claim_module_name(name, 0);
+            free(name);
+      }
+      for (unsigned idx = 0; idx < ivl_scope_logs(scope); idx += 1) {
+            ivl_net_logic_t gate = ivl_scope_log(scope, idx);
+            if (ivl_logic_type(gate) != IVL_LO_UDP) continue;
+            const char *name = ivl_udp_name(ivl_logic_udp(gate));
+            if (strchr(name, '[')) claim_module_name(name, 0);
+      }
+      return ivl_scope_children(scope, reserve_module_names, 0);
+}
+
 static void emit_mangled_name(ivl_scope_t scope, unsigned root)
 {
-	/* Parameter values or caller-specific input aliases may require a
-	 * specialized body. For non-root modules, use the existing instance
-	 * name mangling in both cases. The mangled name is of the form:
-	 *   <module_name>[<full_instance_scope>]. */
-      if (!root && !scope_is_unique(scope)) {
-	    char *name;
-	    size_t len = strlen(ivl_scope_name(scope)) +
-	                 strlen(ivl_scope_tname(scope)) + 3;
-	    name = (char *)malloc(len);
-	    (void) strcpy(name, ivl_scope_tname(scope));
-	    (void) strcat(name, "[");
-	    (void) strcat(name, ivl_scope_name(scope));
-	    (void) strcat(name, "]");
-	    assert(name[len-1] == 0);
-	      /* Emit the mangled name as an escaped identifier. */
-	    fprintf(vlog_out, "\\%s ", name);
-	    free(name);
-      } else {
-	    emit_id(ivl_scope_tname(scope));
+      if (root || scope_is_unique(scope)) {
+            emit_id(ivl_scope_tname(scope));
+            return;
       }
+
+        /* Only a design with specialized modules needs this scan. */
+      if (!names_reserved) {
+            ivl_scope_t *roots;
+            unsigned count;
+            ivl_design_roots(design, &roots, &count);
+            for (unsigned idx = 0; idx < count; idx += 1)
+                  reserve_module_names(roots[idx], 0);
+            names_reserved = true;
+      }
+
+      const char *type = ivl_scope_tname(scope);
+      const char *path = ivl_scope_name(scope);
+      size_t len = strlen(type) + strlen(path) + 2;
+        /* Allow three decimal digits per byte, a dollar sign and the NUL. */
+      size_t extra = 3 * sizeof(unsigned) + 2;
+      char *name = malloc(len + extra);
+      snprintf(name, len + extra, "%s[%s]", type, path);
+      for (unsigned idx = 1; !claim_module_name(name, scope); idx += 1)
+            snprintf(name + len, extra, "$%u", idx);
+      fprintf(vlog_out, "\\%s ", name);
+      free(name);
 }
 
 /*
@@ -492,6 +737,10 @@ void emit_scope_variables(ivl_scope_t scope)
 	    }
 	    fprintf(vlog_out, "\n");
       }
+      unsigned delays = buffer_delays(scope);
+      for (unsigned i = 0; i < delays; i += 1)
+            fprintf(vlog_out, "%*cparameter %s%u = 0;\n",
+                    indent, ' ', delay_prefix, i);
       if (count) fprintf(vlog_out, "\n");
 
 	/* Output the signals for this scope. */
@@ -1509,9 +1758,22 @@ static void add_scope_to_list(ivl_scope_t scope)
 
 void free_emitted_scope_list(void)
 {
+      for (unsigned idx = 0; idx < MODULE_NAME_BUCKETS; idx += 1) {
+            while (module_names[idx]) {
+                  struct module_name *cur = module_names[idx];
+                  module_names[idx] = cur->next;
+                  free(cur);
+            }
+      }
+      names_reserved = false;
       free(scopes_emitted);
       scopes_emitted = 0;
       num_scopes_emitted = 0;
+      while (buffers) {
+            struct buffer_type *next = buffers->next;
+            free(buffers);
+            buffers = next;
+      }
 }
 
 /*
@@ -1746,6 +2008,8 @@ int emit_scope(ivl_scope_t scope, const ivl_scope_t parent)
 
 	/* Print any sub-scopes. */
       ivl_scope_children(scope, (ivl_scope_f*) emit_scope, scope);
+      if (buffers && sc_type == IVL_SCT_MODULE && !emitting_scopes)
+            emit_buffer_overrides(scope, scope);
 
 	/* And finally print a specify block when needed. */
       if (sc_type == IVL_SCT_MODULE) emit_specify(scope);

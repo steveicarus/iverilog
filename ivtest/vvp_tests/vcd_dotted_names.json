@@ -1,0 +1,5 @@
+{
+    "type" : "normal",
+    "source" : "vcd_dotted_names.v",
+    "vvp-args-extended" : [ "-vcd" ]
+}
