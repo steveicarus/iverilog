@@ -4990,23 +4990,10 @@ bool of_LOAD_VEC4(vthread_t thr, vvp_code_t cp)
       thr->push_vec4(vvp_vector4_t());
       vvp_vector4_t&sig_value = thr->peek_vec4();
 
-      vvp_net_t*net = cp->net;
-
-	// For the %load to work, the functor must actually be a
-	// signal functor. Only signals save their vector value.
-      vvp_signal_value*sig = dynamic_cast<vvp_signal_value*> (net->fil);
-      if (sig == 0) {
-	    cerr << thr->get_fileline()
-	         << "%load/v error: Net arg not a signal? "
-		 << (net->fil ? typeid(*net->fil).name() :
-	                        typeid(*net->fun).name())
-	         << endl;
-	    assert(sig);
-	    return true;
-      }
-
-	// Extract the value from the signal and directly into the
+	// Extract the value from the signal directly into the
 	// target stack position.
+      vvp_signal_value*sig = cp->sig_val;
+      assert(sig);
       sig->vec4_value(sig_value);
 
       return true;

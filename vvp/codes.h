@@ -21,6 +21,7 @@
 
 # include  "config.h"
 # include  "vvp_net.h"
+# include  "vvp_net_sig.h"
 # include  "array.h"
 # include  "vthread.h"
 
@@ -429,6 +430,7 @@ struct vvp_code_s {
       union {
 	    unsigned long number;
 	    vvp_net_t    *net;
+	    vvp_signal_value*sig_val;
 	    waitable_hooks_s*wait;
 	    vvp_code_t   cptr;
 	    vvp_array_t array;
