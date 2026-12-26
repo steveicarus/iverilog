@@ -299,7 +299,6 @@ static PLI_INT32 atooct_calltf(ICARUS_VPI_CONST PLI_BYTE8*name)
 		case '5':
 		case '6':
 		case '7':
-		case '8':
 		  res = (res * 8) + (*bufp - '0');
 		  bufp += 1;
 		  break;

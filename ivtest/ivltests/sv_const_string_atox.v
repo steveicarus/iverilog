@@ -17,10 +17,18 @@ module top;
   parameter string str_osp = "2_000";
   parameter string str_omx = "37_777_777_777";
   parameter string str_oov = "40_000_000_001";
+  parameter string str_oinv = "8";
+  parameter string str_opre = "128";
+  parameter string str_ound = "7_8";
+  parameter string str_olead = "_8";
   parameter integer onav = str_nav.atooct();
   parameter integer osp  = str_osp.atooct();
   parameter integer omx  = str_omx.atooct();
   parameter integer oov  = str_oov.atooct();
+  parameter integer oinv = str_oinv.atooct();
+  parameter integer opre = str_opre.atooct();
+  parameter integer ound = str_ound.atooct();
+  parameter integer olead = str_olead.atooct();
   parameter string str_bsp = "100_0000_0000";
   parameter string str_bmx = "11111111_11111111_11111111_11111111";
   parameter string str_bov = "1_00000000_00000000_00000000_00000001";
@@ -93,6 +101,26 @@ module top;
 
     if (oov !== 1) begin
       $display("FAILED: Expected 1 on overflow (oct), got %0d", oov);
+      passed = 1'b0;
+    end
+
+    if (oinv !== 0) begin
+      $display("FAILED: Expected 0 on invalid digit (oct), got %0d", oinv);
+      passed = 1'b0;
+    end
+
+    if (opre !== 10) begin
+      $display("FAILED: Expected 10 on invalid digit (oct), got %0d", opre);
+      passed = 1'b0;
+    end
+
+    if (ound !== 7) begin
+      $display("FAILED: Expected 7 on invalid digit (oct), got %0d", ound);
+      passed = 1'b0;
+    end
+
+    if (olead !== 0) begin
+      $display("FAILED: Expected 0 after underscore (oct), got %0d", olead);
       passed = 1'b0;
     end
 
