@@ -42,8 +42,18 @@ static PLI_INT32 dobject_size_compiletf(ICARUS_VPI_CONST PLI_BYTE8*name)
       arg =  vpi_scan(argv);  /* This should never be zero. */
       assert(arg);
 
-	/* The argument must be a dynamic array, queue or string. */
+	/* The argument must be a dynamic array, queue or string. A string
+	 * that is not a variable is passed as a string constant. */
       switch (vpi_get(vpiType, arg)) {
+	case vpiConstant:
+	    if (vpi_get(vpiConstType, arg) == vpiStringConst) break;
+	    vpi_printf("ERROR: %s:%d: ", vpi_get_str(vpiFile, callh),
+	               (int)vpi_get(vpiLineNo, callh));
+	    vpi_printf("%s argument must be a dynamic array, queue or "
+	               "string.\n", name);
+	    vpip_set_return_value(1);
+	    vpi_control(vpiFinish, 1);
+	    break;
 	case vpiStringVar:
 	    break;
 	case vpiArrayVar:

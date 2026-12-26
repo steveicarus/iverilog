@@ -2177,6 +2177,29 @@ static bool check_dimension(const NetExpr*dim_expr, long &dim)
       return false;
 }
 
+/* Get the packed dimensions of a select. The result is empty if the
+ * selected item has none, for example a real element of a queue. */
+static netranges_t select_dimensions(const NetESelect*select)
+{
+      if (select->net_type())
+	    return select->net_type()->slice_dimensions();
+
+	/* A bit, part or slice select of a vector has no type. If it is
+	 * as wide as the inner dimensions of a multi-dimensional vector,
+	 * then those are the dimensions of the select. */
+      unsigned long wid = select->expr_width();
+      if (const NetESignal*esig = dynamic_cast<const NetESignal*>(select->sub_expr())) {
+	    const netranges_t&packed = esig->sig()->packed_dims();
+	    for (size_t idx = 1 ; idx < packed.size() ; idx += 1) {
+		  netranges_t inner (packed.begin()+idx, packed.end());
+		  if (netrange_width(inner) == wid) return inner;
+	    }
+      }
+
+	/* Otherwise it is a simple vector. */
+      return netranges_t(1, netrange_t(wid-1, 0));
+}
+
 /* Get the left and right values for the argument at the given dimension
  * if it exists. Return true if no values are available. Set defer to true
  * if this should be handled in the run time. */
@@ -2190,7 +2213,13 @@ static bool get_array_info(const NetExpr*arg, long dim,
 	    return false;
       }
       if (const NetESelect*select = dynamic_cast<const NetESelect*>(arg)) {
-	    const netranges_t&dim_vals = select->net_type()->slice_dimensions();
+	      /* A string in a queue or array must be handled by the run time. */
+	    if (select->expr_type() == IVL_VT_STRING) {
+		  defer = true;
+		  return true;
+	    }
+	    const netranges_t dim_vals = select_dimensions(select);
+	    if (dim > (long)dim_vals.size()) return true;
 	    const netrange_t&range = dim_vals[dim-1];
 	    left = range.get_msb();
 	    right = range.get_lsb();
