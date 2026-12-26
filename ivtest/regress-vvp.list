@@ -1896,3 +1896,4 @@ width_sdf_cond_select		vvp_tests/width_sdf_cond_select.json
 wild_cmp_delay			vvp_tests/wild_cmp_delay.json
 wreal				vvp_tests/wreal.json
 writemem-invalid		vvp_tests/writemem-invalid.json
+late_parameter_line_info	vvp_tests/late_parameter_line_info.json

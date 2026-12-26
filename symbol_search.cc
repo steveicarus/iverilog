@@ -167,17 +167,20 @@ static scope_object_search_result_t symbol_search_scope_objects(
 
       bool is_enum_name = false;
       unsigned int declaration_pos = UINT_MAX;
-      const bool has_constant = scope->get_constant_lexical_pos(
+      const LineInfo* constant_decl = scope->get_constant_lexical_pos(
 	    path_tail.name, declaration_pos, is_enum_name);
-      const bool constant_decl_after_use = has_constant &&
+      const bool constant_decl_after_use = constant_decl &&
 	    !(declaration_pos <= visibility_pos);
 
       // get_parameter() elaborates parameters on demand. Check declaration
       // visibility first so a later declaration cannot recursively elaborate
       // when strict ordering applies.
-      const NetExpr*par =
-	    enforce_parameter_declaration_order && constant_decl_after_use
-	    ? nullptr : scope->get_parameter(des, path_tail.name, res->type);
+      const bool skip_constant =
+	    enforce_parameter_declaration_order && constant_decl_after_use;
+      if (skip_constant && !res->decl_after_use)
+	    res->decl_after_use = constant_decl;
+      const NetExpr*par = skip_constant ? nullptr
+	    : scope->get_parameter(des, path_tail.name, res->type);
       if (par) {
 	    bool decl_after_use = !(declaration_pos <= visibility_pos);
 	    if (!enforce_parameter_declaration_order || !decl_after_use) {
