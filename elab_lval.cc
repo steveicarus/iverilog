@@ -1341,7 +1341,23 @@ NetAssign_* PEIdent::elaborate_lval_net_class_member_(Design*des, NetScope*scope
 			}
 		  }
 	    } else if (!member_cur.index.empty()) {
-		  if (const netsarray_t *stype = dynamic_cast<const netsarray_t*>(ptype)) {
+		  if (ptype->packed()) {
+			  // A select of a packed property. The select of a
+			  // member that is not the last is an error below.
+			if (member_path.empty()) {
+			      NetExpr*base;
+			      unsigned long wid;
+			      if (!calculate_packed_select_(des, scope, ptype,
+							    base, wid))
+				    return nullptr;
+				// An undefined base makes the assignment
+				// do nothing.
+			      if (!base)
+				    base = new NetEConst(verinum(verinum::Vx));
+			      lv->set_part(base, ptype, wid);
+			}
+
+		  } else if (const netsarray_t *stype = dynamic_cast<const netsarray_t*>(ptype)) {
 			canon_index = make_canonical_index(des, scope, this,
 							   member_cur.index, stype, false);
 
