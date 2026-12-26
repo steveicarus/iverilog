@@ -2366,6 +2366,9 @@ unsigned PEBLeftWidth::test_width(Design*des, NetScope*scope, width_mode_t&mode)
                         if (signed_flag_) use_width -= 1;
                         use_width *= (unsigned)r_val;
                         if (signed_flag_) use_width += 2;
+                          // An exponent of zero or less must not make the
+                          // expression narrower than the left operand.
+                        use_width = max(use_width, expr_width_);
                   }
                   break;
 
@@ -2379,9 +2382,10 @@ unsigned PEBLeftWidth::test_width(Design*des, NetScope*scope, width_mode_t&mode)
               // If the right operand is not constant, we could end up
               // grossly overestimating the required width. So in this
               // case, don't expand beyond the width of an integer
-              // (which meets the requirements of the standard).
+              // (which meets the requirements of the standard), but
+              // keep the width of the left operand if it is wider.
             if ((rc == 0) && (use_width > expr_width_) && (use_width > integer_width))
-                  use_width = integer_width;
+                  use_width = max(expr_width_, integer_width);
 
 	    if (use_width >= width_cap) {
 		  cerr << get_fileline() << ": warning: "
