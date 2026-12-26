@@ -307,6 +307,24 @@ static data_type_t *pform_new_scoped_type_identifier(const struct vlltype &loc,
       return tmp;
 }
 
+  /* Extract an unqualified class name from a class_scope for out-of-block
+     method definitions such as function C::f() or function C::new(). */
+static char *pform_extract_simple_class_name(data_type_t *scope)
+{
+      std::unique_ptr<data_type_t> owned(scope);
+      const auto *tid = dynamic_cast<const type_identifier_t*>(scope);
+      if (!tid || tid->has_params || !tid->identifier())
+	    return nullptr;
+      const pform_scoped_name_t &path = tid->identifier()->path();
+      if (path.is_scoped() || path.size() != 1)
+	    return nullptr;
+      const char *str = path.back().name.str();
+      size_t len = strlen(str);
+      char *out = new char[len + 1];
+      memcpy(out, str, len + 1);
+      return out;
+}
+
   /* A name in a class scope used as an expression, e.g. C#(8)::N. */
 static PExpr *pform_class_scope_ident(const struct vlltype &loc,
 				      data_type_t *scope,
@@ -2563,21 +2581,26 @@ function_declaration /* IEEE1800-2005: A.2.6 */
 	delete[]$3.id;
       }
 
-  | K_function lifetime_opt IDENTIFIER K_SCOPE_RES K_new
+  | K_function lifetime_opt class_scope K_new
       { assert(current_function == 0);
-	current_function = pform_push_extern_constructor_scope(@5, $3);
-	delete[] $3;
+	char *class_name = pform_extract_simple_class_name($3);
+	if (!class_name) {
+	      yyerror(@3, "syntax error");
+	      YYERROR;
+	}
+	current_function = pform_push_extern_constructor_scope(@4, class_name);
+	delete[] class_name;
       }
     tf_port_list_parens_opt ';'
     block_item_or_statement_list_opt
     K_endfunction endnew_opt
-      { std::unique_ptr<procedural_item_list_t> items($9);
-	pform_check_extern_ports(@5, $7);
-	current_function->set_ports($7);
+      { std::unique_ptr<procedural_item_list_t> items($8);
+	pform_check_extern_ports(@4, $6);
+	current_function->set_ports($6);
 	if (pform_in_class())
 	      pform_set_constructor_return(current_function);
-	pform_set_this_class(@5, current_function);
-	current_function_set_statement(@5, items->statements.get());
+	pform_set_this_class(@4, current_function);
+	current_function_set_statement(@4, items->statements.get());
 	pform_pop_scope();
 	current_function = 0;
       }
@@ -3565,6 +3588,16 @@ data_type_or_implicit_plus_id
 	set_type_id_range($$, pform_make_parray_type(@4, tmp, $4),
 			  $5, @5, nullptr);
       }
+  | class_scope IDENTIFIER dimensions_opt IDENTIFIER
+      { auto tmp = pform_new_scoped_type_identifier(@2, $1, $2);
+	set_type_id_range($$, pform_make_parray_type(@3, tmp, $3),
+			  $4, @4, nullptr);
+      }
+  | class_scope IDENTIFIER parameter_value_assignment dimensions_opt IDENTIFIER
+      { auto tmp = pform_new_scoped_type_identifier(@2, $1, $2, $3);
+	set_type_id_range($$, pform_make_parray_type(@4, tmp, $4),
+			  $5, @5, nullptr);
+      }
   ;
 
   // A plain identifier can be an implicit declaration name or the first token
@@ -3659,9 +3692,15 @@ method_data_type_or_implicit_or_void_plus_id
   : data_type_or_implicit_or_void_plus_id
       { $$ = $1;
       }
-  | IDENTIFIER K_SCOPE_RES IDENTIFIER
-      { set_type_id_range($$, nullptr, $3, @3, nullptr);
-	$$.scope_id = $1;
+  | class_scope IDENTIFIER
+      { char *scope_name = pform_extract_simple_class_name($1);
+	if (!scope_name) {
+	      yyerror(@1, "syntax error");
+	      delete[] $2;
+	      YYERROR;
+	}
+	set_type_id_range($$, nullptr, $2, @2, nullptr);
+	$$.scope_id = scope_name;
       }
   | IDENTIFIER dimensions_opt IDENTIFIER K_SCOPE_RES IDENTIFIER
       { auto tmp = pform_new_type_identifier(@1, nullptr, $1);
@@ -3676,7 +3715,41 @@ method_data_type_or_implicit_or_void_plus_id
 	set_type_id_range($$, tmp, $6, @6, nullptr);
 	$$.scope_id = $4;
       }
+  | package_scope IDENTIFIER dimensions_opt
+    IDENTIFIER K_SCOPE_RES IDENTIFIER
+      { lex_in_package_scope(nullptr);
+	auto tmp = pform_new_type_identifier(@2, $1, $2);
+	tmp = pform_make_parray_type(@3, tmp, $3);
+	set_type_id_range($$, tmp, $6, @6, nullptr);
+	$$.scope_id = $4;
+      }
+  | package_scope IDENTIFIER parameter_value_assignment dimensions_opt
+    IDENTIFIER K_SCOPE_RES IDENTIFIER
+      { lex_in_package_scope(nullptr);
+	auto tmp = pform_new_type_identifier(@2, $1, $2, $3);
+	tmp = pform_make_parray_type(@4, tmp, $4);
+	set_type_id_range($$, tmp, $7, @7, nullptr);
+	$$.scope_id = $5;
+      }
+  | class_scope IDENTIFIER dimensions_opt
+    IDENTIFIER K_SCOPE_RES IDENTIFIER
+      { auto tmp = pform_new_scoped_type_identifier(@2, $1, $2);
+	tmp = pform_make_parray_type(@3, tmp, $3);
+	set_type_id_range($$, tmp, $6, @6, nullptr);
+	$$.scope_id = $4;
+      }
+  | class_scope IDENTIFIER parameter_value_assignment dimensions_opt
+    IDENTIFIER K_SCOPE_RES IDENTIFIER
+      { auto tmp = pform_new_scoped_type_identifier(@2, $1, $2, $3);
+	tmp = pform_make_parray_type(@4, tmp, $4);
+	set_type_id_range($$, tmp, $7, @7, nullptr);
+	$$.scope_id = $5;
+      }
   | atomic_type IDENTIFIER K_SCOPE_RES IDENTIFIER
+      { set_type_id_range($$, $1, $4, @4, nullptr);
+	$$.scope_id = $2;
+      }
+  | virtual_interface_type IDENTIFIER K_SCOPE_RES IDENTIFIER
       { set_type_id_range($$, $1, $4, @4, nullptr);
 	$$.scope_id = $2;
       }

@@ -226,10 +226,10 @@ void PGAssign::elaborate(Design*des, NetScope*scope) const
 	    need_driver_flag = false;
       }
 
-	/* When we are given a non-default strength value and if the drive
-	 * source is a bit, part, indexed select or a concatenation we need
-	 * to add a driver (BUFZ) to convey the strength information. */
-      if (drive.has_drive() &&
+	/* A select (including a signedness cast) or a concatenation can
+	 * reuse an existing signal. Give the assignment its own driver
+	 * to carry strengths or delays independently of other loads. */
+      if ((drive.has_drive() || delays.has_delay()) &&
           ((dynamic_cast<NetESelect*>(rval_expr)) ||
 	   (dynamic_cast<NetEConcat*>(rval_expr)))) {
 	    need_driver_flag = true;
@@ -1337,7 +1337,7 @@ void elaborate_unpacked_port(Design *des, NetScope *scope, NetNet *port_net,
 	    // elaborate_unpacked_array normally elaborates a RHS expression
 	    // so does not perform this check.
 	    if (gn_var_can_be_uwire() && (expr_net->type() == NetNet::REG)) {
-		  if (expr_net->peek_lref() > 0) {
+		  if (expr_net->is_proc_assigned()) {
 			perm_string port_name = mod->get_port_name(port_idx);
 			cerr << expr->get_fileline() << ": error: "
 				"Cannot connect port '" << port_name
@@ -3206,6 +3206,25 @@ static bool lval_not_program_variable(const NetAssign_*lv)
       return false;
 }
 
+/*
+ * Delete each component of an l-value concatenation and its nested
+ * l-values. A component must be detached before it is deleted.
+ */
+static void delete_lval_list_(NetAssign_*lval)
+{
+      while (lval) {
+	    NetAssign_*next = lval->more;
+	    lval->more = nullptr;
+	    const NetAssign_*cur = lval;
+	    while (cur) {
+		  const NetAssign_*nest = cur->nest();
+		  delete cur;
+		  cur = nest;
+	    }
+	    lval = next;
+      }
+}
+
 NetProc* PAssign::elaborate(Design*des, NetScope*scope) const
 {
       ivl_assert(*this, scope);
@@ -3295,7 +3314,7 @@ NetProc* PAssign::elaborate(Design*des, NetScope*scope) const
       }
 
       if (rv == 0) {
-	    delete lv;
+	    delete_lval_list_(lv);
 	    return 0;
       }
       ivl_assert(*this, rv);
@@ -3421,11 +3440,24 @@ NetProc* PAssign::elaborate(Design*des, NetScope*scope) const
 }
 
 /*
- * True if the l-value is a single element of a dynamic array or queue.
+ * True if the l-value is a single element of a queue, dynamic or
+ * associative array.
  */
 static bool is_darray_element_(const NetAssign_*lv)
 {
       return lv->word() && !lv->nest() && lv->sig()->darray_type();
+}
+
+/*
+ * True if any component of an l-value concatenation is an element of a
+ * queue, dynamic or associative array.
+ */
+static bool has_darray_element_(const NetAssign_*lval)
+{
+      for (auto cur = lval; cur; cur = cur->more)
+	    if (is_darray_element_(cur) || is_darray_prop_element_(cur))
+		  return true;
+      return false;
 }
 
 /*
@@ -3473,12 +3505,12 @@ NetProc* PAssignNB::elaborate(Design*des, NetScope*scope) const
 	// IEEE 1800-2023 6.21 and 10.4.2: it is illegal to make
 	// nonblocking assignments to elements of dynamically sized
 	// array variables. Assigning the whole array is fine.
-      if (is_darray_element_(lv) || is_darray_prop_element_(lv)) {
+      if (has_darray_element_(lv)) {
 	    cerr << get_fileline() << ": error: elements of dynamically sized arrays "
 		    "may not be assigned values using non-blocking "
 		    "assignments." << endl;
 	    des->errors += 1;
-	    delete lv;
+	    delete_lval_list_(lv);
 	    return 0;
       }
 
@@ -4499,11 +4531,10 @@ NetProc* PCallTask::elaborate_usr(Design*des, NetScope*scope) const
 
 	      // A static method has no object to call a method of.
 	    NetScope*callee = task ? task : func_scope;
-	    const NetScope*c_scope = scope->get_class_scope();
-	    const NetScope*caller = c_scope
+	    const NetScope*caller = scope->get_class_scope()
 		  ? find_method_containing_scope(*this, scope) : nullptr;
 	    if (gn_system_verilog() && path_.size() == 1 && callee && caller
-		&& c_scope == callee->get_class_scope()
+		&& is_own_class_method(scope, callee)
 		&& caller->is_static_method()) {
 		  NetExpr*this_expr = class_scope_method_this(*this, des, callee,
 							      path_);
@@ -4549,8 +4580,7 @@ NetProc* PCallTask::elaborate_usr(Design*des, NetScope*scope) const
 	 * current class needs to be elaborated as a method with an
 	 * implicit this added.  */
       if (gn_system_verilog() && (path_.size() == 1)) {
-	    const NetScope *c_scope = scope->get_class_scope();
-	    if (c_scope && (c_scope == task->get_class_scope())) {
+	    if (is_own_class_method(scope, task)) {
 		  NetProc *tmp = elaborate_method_(des, scope, true);
 		  ivl_assert(*this, tmp);
 		  return tmp;
@@ -5955,19 +5985,7 @@ static NetAssign_* elaborate_proc_cassign_lval_(Design*des, NetScope*scope,
 	      "may not be assigned values using procedural continuous "
 	      "assignments." << endl;
       des->errors += 1;
-
-	// Detach each component before destroying it and its nested l-values.
-      while (lval) {
-	    NetAssign_*next = lval->more;
-	    lval->more = nullptr;
-	    const NetAssign_*cur = lval;
-	    while (cur) {
-		  const NetAssign_*nest = cur->nest();
-		  delete cur;
-		  cur = nest;
-	    }
-	    lval = next;
-      }
+      delete_lval_list_(lval);
       return nullptr;
 }
 
@@ -6002,12 +6020,12 @@ NetCAssign* PCAssign::elaborate(Design*des, NetScope*scope) const
       if (lval == 0)
 	    return 0;
 
-      if (is_darray_element_(lval)) {
+      if (has_darray_element_(lval)) {
 	    cerr << get_fileline() << ": error: elements of dynamically "
 		    "sized arrays may not be assigned values using "
 		    "procedural continuous assignments." << endl;
 	    des->errors += 1;
-	    delete lval;
+	    delete_lval_list_(lval);
 	    return 0;
       }
 
@@ -7192,12 +7210,12 @@ NetForce* PForce::elaborate(Design*des, NetScope*scope) const
       if (lval == 0)
 	    return 0;
 
-      if (is_darray_element_(lval)) {
+      if (has_darray_element_(lval)) {
 	    cerr << get_fileline() << ": error: elements of dynamically "
 		    "sized arrays may not be assigned values using "
 		    "procedural force statements." << endl;
 	    des->errors += 1;
-	    delete lval;
+	    delete_lval_list_(lval);
 	    return 0;
       }
 

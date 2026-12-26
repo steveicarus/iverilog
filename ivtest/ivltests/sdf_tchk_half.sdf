@@ -1,0 +1,5 @@
+(DELAYFILE (SDFVERSION "3.0") (TIMESCALE 1fs)
+  (CELL (CELLTYPE "checks") (INSTANCE tie)
+    (TIMINGCHECK (WIDTH (posedge W) (3500)) (PERIOD (posedge P) (3500))))
+  (CELL (CELLTYPE "checks") (INSTANCE below)
+    (TIMINGCHECK (WIDTH (posedge W) (3499)) (PERIOD (posedge P) (3499)))))

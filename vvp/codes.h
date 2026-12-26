@@ -21,6 +21,7 @@
 
 # include  "config.h"
 # include  "vvp_net.h"
+# include  "vvp_net_sig.h"
 # include  "array.h"
 # include  "vthread.h"
 
@@ -242,6 +243,7 @@ extern bool of_REF_GET(vthread_t thr, vvp_code_t code);
 extern bool of_REF_NET(vthread_t thr, vvp_code_t code);
 extern bool of_REF_PROP(vthread_t thr, vvp_code_t code);
 extern bool of_REPLICATE(vthread_t thr, vvp_code_t code);
+extern bool of_RET_PUTC_VEC4(vthread_t thr, vvp_code_t code);
 extern bool of_RET_REAL(vthread_t thr, vvp_code_t code);
 extern bool of_RET_STR(vthread_t thr, vvp_code_t code);
 extern bool of_RET_VEC4(vthread_t thr, vvp_code_t code);
@@ -430,6 +432,7 @@ struct vvp_code_s {
       union {
 	    unsigned long number;
 	    vvp_net_t    *net;
+	    vvp_signal_value*sig_val;
 	    waitable_hooks_s*wait;
 	    vvp_code_t   cptr;
 	    vvp_array_t array;

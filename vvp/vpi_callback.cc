@@ -36,6 +36,8 @@
 #endif
 # include  <cstdio>
 # include  <cassert>
+# include  <algorithm>
+# include  <vector>
 # include  <cstdlib>
 
 using namespace std;
@@ -207,6 +209,33 @@ value_callback::value_callback(p_cb_data data)
 	    cb_value.format = vpiSuppressVal;
       }
       cb_data.value = &cb_value;
+      list = 0;
+}
+
+/*
+ * The value change callback lists that are being run, innermost last.
+ * A list can be run again from inside one of its own callbacks, so it
+ * may be here more than once.
+ */
+static std::vector<__vpiCallback**> running_lists;
+
+vpip_callback_list_run::vpip_callback_list_run(__vpiCallback**list)
+: list_(list)
+{
+      running_lists.push_back(list);
+}
+
+vpip_callback_list_run::~vpip_callback_list_run()
+{
+      assert(! running_lists.empty() && running_lists.back() == list_);
+      running_lists.pop_back();
+}
+
+void vpip_add_value_callback(__vpiCallback**list, value_callback*cb)
+{
+      cb->list = list;
+      cb->next = *list;
+      *list = cb;
 }
 
 /*
@@ -847,14 +876,33 @@ vpiHandle vpi_register_cb(p_cb_data data)
 }
 
 /*
- * Removing a callback doesn't really delete it right away. Instead,
- * it clears the reference to the user callback function. This causes
- * the callback to quietly reap itself.
+ * A value change callback is unlinked from its list and deleted here,
+ * unless that list is being run (see vpip_callback_list_run). Every
+ * other callback, and a value change callback in a list that is being
+ * run, is not deleted right away. Instead, this clears the reference to
+ * the user callback function, which causes the callback to quietly reap
+ * itself.
  */
 PLI_INT32 vpi_remove_cb(vpiHandle ref)
 {
       struct __vpiCallback*obj = dynamic_cast<__vpiCallback*>(ref);
       assert(obj);
+
+      value_callback*vcb = dynamic_cast<value_callback*>(obj);
+      if (vcb && std::find(running_lists.begin(), running_lists.end(),
+                           vcb->list) == running_lists.end()) {
+	    if (vcb->list) {
+		  __vpiCallback**cur = vcb->list;
+		  while (*cur != vcb) {
+			assert(*cur);
+			cur = &(*cur)->next;
+		  }
+		  *cur = vcb->next;
+	    }
+	    delete vcb;
+	    return 1;
+      }
+
       obj->cb_data.cb_rtn = 0;
 
       return 1;
@@ -907,16 +955,14 @@ void vvp_vpi_callback::attach_as_word(vvp_array_t arr, unsigned long addr)
 
 void vvp_vpi_callback::add_vpi_callback(value_callback*cb)
 {
-      cb->next = vpi_callbacks_;
-      vpi_callbacks_ = cb;
+      vpip_add_value_callback(&vpi_callbacks_, cb);
 }
 
 #ifdef CHECK_WITH_VALGRIND
 void vvp_vpi_callback::clear_all_callbacks()
 {
       while (vpi_callbacks_) {
-	    value_callback *tmp = dynamic_cast<value_callback*>
-	                            (vpi_callbacks_->next);
+	    __vpiCallback *tmp = vpi_callbacks_->next;
 	    delete vpi_callbacks_;
 	    vpi_callbacks_ = tmp;
       }
@@ -942,12 +988,14 @@ void vvp_vpi_callback::run_vpi_callbacks()
 	    array_word = array_word->next;
       }
 
-      value_callback *next = vpi_callbacks_;
-      value_callback *prev = 0;
+      vpip_callback_list_run running (&vpi_callbacks_);
+      __vpiCallback *next = vpi_callbacks_;
+      __vpiCallback *prev = 0;
 
       while (next) {
-	    value_callback*cur = next;
-	    next = dynamic_cast<value_callback*>(cur->next);
+	    value_callback*cur = dynamic_cast<value_callback*>(next);
+	    assert(cur);
+	    next = cur->next;
 
 	    if (cur->cb_data.cb_rtn != 0) {
 		  if (cur->test_value_callback_ready()) {

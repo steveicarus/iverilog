@@ -371,8 +371,10 @@ void NetEvProbe::find_similar_probes(list<NetEvProbe*>&plist)
 	    if (edge() != tmp->edge())
 		  continue;
 
+	      // The nexus of my first pin may be connected to any pin of the
+	      // other probe, so the first pins need to be compared as well.
 	    bool ok_flag = true;
-	    for (unsigned idx = 1 ;  ok_flag && idx < pin_count() ;  idx += 1)
+	    for (unsigned idx = 0 ;  ok_flag && idx < pin_count() ;  idx += 1)
 		  if (! pin(idx).is_linked(tmp->pin(idx)))
 			ok_flag = false;
 

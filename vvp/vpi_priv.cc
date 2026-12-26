@@ -1786,9 +1786,8 @@ vpiHandle vpi_handle_multi(PLI_INT32 type,
       std::string port1_name(vpi_get_str(vpiName, ref1));
       std::string port2_name(vpi_get_str(vpiName, ref2));
 
-	// If both ports are vpiOutput, we have to reassign the __vpiSignal from port1
-	// to port2 because otherwise the non-delayed version of the signal is dumped
-	// even tho the intermodpath is correctly inserted
+	// For an upward connection, the containing module's output
+	// signal must follow the delayed value.
       __vpiSignal* output_signal = nullptr;
 
       if (port1->get_direction() == vpiOutput && port2->get_direction() == vpiOutput) {
@@ -1881,12 +1880,13 @@ vpiHandle vpi_handle_multi(PLI_INT32 type,
             *insertion.link = vvp_net_ptr_t(new_net, 0);
 
             if (output_signal && !port2_has_index) {
-                  // Move the output's value filter from the annotated driver.
-                  // For an indexed source this may be a slice of the port.
+                  // Put the output filter on the delay node. Replacing the
+                  // port buffer's filter would lose callbacks registered
+                  // on the receiving net before annotation (e.g. by $dumpvars).
                   vvp_net_t*driver = indexed ? insertion.driver : net1;
-                  net2->fil = driver->fil;
+                  new_net->fil = driver->fil;
                   driver->fil = nullptr;
-                  output_signal->node = net2;
+                  output_signal->node = new_net;
             }
 
             return vpip_make_intermodpath(new_net, port1, port2,

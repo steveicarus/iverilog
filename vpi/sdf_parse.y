@@ -64,13 +64,13 @@ static void set_timescale(double mult, const char*unit, int lineno)
       else {
 	    vpi_printf("SDF ERROR: %s:%d: Unknown TIMESCALE unit \"%s\"; "
 	               "assuming 1ns.\n", sdf_parse_path, lineno, unit);
-	    sdf_timescale = 1.0e-9;
+	    sdf_set_timescale(1.0, 1.0e-9);
 	    return;
       }
       if (mult != 1.0 && mult != 10.0 && mult != 100.0)
 	    vpi_printf("SDF WARNING: %s:%d: TIMESCALE multiplier %g is not 1, 10 "
 	               "or 100.\n", sdf_parse_path, lineno, mult);
-      sdf_timescale = mult * base;
+      sdf_set_timescale(mult, base);
 }
 
 /* The hierarchy production preserves escaped characters and joins components

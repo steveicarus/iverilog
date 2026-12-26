@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "br_gh1901.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+        "__comment" : "Automatic tasks and arrays of nets are not translated.",
+        "type"      : "CE"
+    }
+}

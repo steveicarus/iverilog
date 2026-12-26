@@ -1,0 +1,5 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_nba_concat_uarray.v",
+    "iverilog-args" : [ "-g2012" ]
+}

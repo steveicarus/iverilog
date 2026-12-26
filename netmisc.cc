@@ -1206,8 +1206,12 @@ NetExpr* elab_and_eval(Design*des, NetScope*scope, PExpr*pe,
 		  }
 
 		  // This is needed to handle the special case of `'{}` which
-		  // gets elaborated to NetENull.
-		  if (dynamic_cast<PEAssignPattern*>(pe))
+		  // gets elaborated to NetENull. A typed pattern can also be
+		  // a fixed-size array, which can not be assigned to an
+		  // associative array (IEEE 1800-2017 7.9.9).
+		  if (dynamic_cast<PEAssignPattern*>(pe) &&
+		      (dynamic_cast<NetENull*>(tmp) ||
+		       !dynamic_cast<const netassoc_t*>(lv_net_type)))
 			return tmp;
 		  // fall through
 		case IVL_VT_STRING:
@@ -1222,7 +1226,7 @@ NetExpr* elab_and_eval(Design*des, NetScope*scope, PExpr*pe,
 		  break;
 	    }
 
-	    cerr << tmp->get_fileline() << ": error: "
+	    cerr << pe->get_fileline() << ": error: "
 		    "The expression '" << *pe << "' cannot be implicitly "
 		    "cast to the target type." << endl;
 	    des->errors += 1;
@@ -2167,6 +2171,17 @@ static bool class_derives_from(const netclass_t*cls, const netclass_t*base)
       }
 
       return false;
+}
+
+bool is_own_class_method(const NetScope*scope, const NetScope*method)
+{
+      const NetScope*class_scope = scope->get_class_scope();
+      const NetScope*method_class = method->get_class_scope();
+      if (!class_scope || !method_class)
+	    return false;
+
+      return class_derives_from(class_scope->class_def(),
+				method_class->class_def());
 }
 
 bool check_class_cast_args(Design*des, const LineInfo*li,

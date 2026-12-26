@@ -511,6 +511,21 @@ static bool symbol_search_(const LineInfo *li, Design *des, NetScope *scope,
 		      li, des, scope, start_scope, path, path_tail, res))
 		  return true;
 
+	    // The methods inherited from the base classes are also members of
+	    // the class, so they hide the names in the enclosing scopes.
+	    if (!scope_is_bound && scope->type() == NetScope::CLASS &&
+		path_tail.index.empty()) {
+		  const netclass_t *super = scope->class_def()->get_super();
+		  NetScope *method = super
+			? super->method_from_name(path_tail.name) : nullptr;
+		  if (method) {
+			path.push_back(path_tail);
+			res->scope = method;
+			res->path_head = path;
+			return true;
+		  }
+	    }
+
 	      // Instance scopes were checked above. Gates and UDPs do not
 	      // introduce scopes, but hide outer names after their declarations.
 	    if (search_objects &&
@@ -688,6 +703,28 @@ bool symbol_search(const LineInfo *li, Design *des, NetScope *scope,
 	    found = symbol_search_(li, des, search_scope, path.name,
 				   terminal_lexical_pos, lexical_pos, res,
 				   search_scope, scope_is_bound, flags);
+      }
+
+	// Static properties are found as ordinary signals. Check access
+	// from the caller's scope, even for an inherited property.
+      if (found && class_type && res->net && res->scope == search_scope &&
+	  !(flags & SYMBOL_SEARCH_QUIET)) {
+	    int pidx = class_type->property_idx_from_name(res->net->name());
+	    if (pidx < 0)
+		  return found;
+
+	      // Width testing and elaboration look up the same reference.
+	    static std::set<const data_type_t*> reported;
+	    property_qualifier_t qual = class_type->get_prop_qual(pidx);
+	    if (qual.test_static() && qual.test_local() &&
+		!class_type->get_prop_owner(pidx)->test_scope_is_method(scope) &&
+		reported.insert(path.class_scope.get()).second) {
+		  cerr << li->get_fileline() << ": error: Local property "
+		       << class_type->get_prop_name(pidx)
+		       << " is not accessible in this context."
+		       << " (scope=" << scope_path(scope) << ")" << endl;
+		  des->errors += 1;
+	    }
       }
       return found;
 }
