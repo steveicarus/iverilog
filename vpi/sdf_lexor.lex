@@ -60,7 +60,7 @@ static int yywrap(void)
 <CCOMMENT>\n   { sdflloc.first_line += 1; }
 <CCOMMENT>"*/" { BEGIN(0); }
 
-[ \m\t] { /* Skip white space. */; }
+[ \t] { /* Skip white space. */; }
 
   /* Count lines so that the parser can assign line numbers. */
 \n { sdflloc.first_line += 1; }
