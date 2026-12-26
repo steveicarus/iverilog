@@ -715,8 +715,10 @@ vvp_vector4_t __vpiArray::get_word(unsigned address)
       if (vals) {
 	    assert(nets == 0);
 	    assert(vals4== 0);
+	      // Vector values in a darray are 2-state, so the default
+	      // value for a read outside the array is 0.
 	    if (address >= vals->get_size())
-		  return vvp_vector4_t(vals_width, BIT4_X);
+		  return vvp_vector4_t(vals_width, BIT4_0);
 
 	    vvp_vector4_t val;
 	    vals->get_word(address, val);
@@ -728,8 +730,9 @@ vvp_vector4_t __vpiArray::get_word(unsigned address)
       assert(nets != 0);
 
       if (address >= get_size()) {
-	      // Reading outside the array. Return X's but get the
-	      // width by looking at a word that we know is present.
+	      // Reading outside the array. Return X's, or 0 for a
+	      // 2-state net. Get the type and width by looking at a
+	      // word that we know is present.
 	    assert(get_size() > 0);
 	    vpiHandle word = nets[0];
 	    assert(word);
@@ -737,7 +740,8 @@ vvp_vector4_t __vpiArray::get_word(unsigned address)
 	    assert(vsig);
 	    vvp_signal_value*sig = dynamic_cast<vvp_signal_value*> (vsig->node->fil);
 	    assert(sig);
-	    return vvp_vector4_t(sig->value_size(), BIT4_X);
+	    return vvp_vector4_t(sig->value_size(),
+				 vsig->two_state ? BIT4_0 : BIT4_X);
       }
 
       vpiHandle word = nets[address];

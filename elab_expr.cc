@@ -4373,6 +4373,25 @@ static bool calculate_struct_member_part(const LineInfo*li,
 }
 
 /*
+ * Reading an array word with an invalid or undefined index returns the
+ * default value of the word type: 0 if it is 2-state, otherwise X.
+ */
+static NetEConst* make_default_word(const NetNet*net, unsigned long wid)
+{
+      if (net->data_type() != IVL_VT_BOOL)
+	    return make_const_x(wid);
+
+      NetEConst*res = make_const_0(wid);
+      res->cast_signed(net->get_signed());
+      return res;
+}
+
+static const char* default_word_name(const NetNet*net)
+{
+      return net->data_type() == IVL_VT_BOOL ? "'b0" : "'bx";
+}
+
+/*
  * Test if the tail name (method_name argument) is a member name and
  * the net is a struct. If that turns out to be the case, and the
  * struct is packed, then return a NetExpr that selects the member out
@@ -4447,11 +4466,12 @@ static NetExpr* check_for_struct_members(const LineInfo*li,
 
             if (idx_flags.undefined) {
                   cerr << li->get_fileline() << ": warning: "
-                       << "returning 'bx for undefined array access "
+                       << "returning " << default_word_name(net)
+                       << " for undefined array access "
                        << net->name()
                        << as_indices(unpacked_indices) << "." << endl;
 
-                  NetEConst*xxx = make_const_x(use_width);
+                  NetEConst*xxx = make_default_word(net, use_width);
                   xxx->set_line(*li);
                   return xxx;
             }
@@ -4467,11 +4487,12 @@ static NetExpr* check_for_struct_members(const LineInfo*li,
 
             if (canon_index == 0) {
                   cerr << li->get_fileline() << ": warning: "
-                       << "returning 'bx for out of bounds array access "
+                       << "returning " << default_word_name(net)
+                       << " for out of bounds array access "
                        << net->name()
                        << as_indices(unpacked_indices_const) << "." << endl;
 
-                  NetEConst*xxx = make_const_x(use_width);
+                  NetEConst*xxx = make_default_word(net, use_width);
                   xxx->set_line(*li);
                   return xxx;
             }
@@ -10700,7 +10721,8 @@ NetExpr* PEIdent::elaborate_expr_net_word_(Design*des, NetScope*scope,
 
       } else if (idx_flags.undefined) {
 	    cerr << get_fileline() << ": warning: "
-		 << "returning 'bx for undefined array access "
+		 << "returning " << default_word_name(net)
+		 << " for undefined array access "
 		 << net->name() << as_indices(unpacked_indices)
 		 << "." << endl;
 
@@ -10714,14 +10736,15 @@ NetExpr* PEIdent::elaborate_expr_net_word_(Design*des, NetScope*scope,
 
 	    if (canon_index == 0) {
 		  cerr << get_fileline() << ": warning: "
-		       << "returning 'bx for out of bounds array access "
+		       << "returning " << default_word_name(net)
+		       << " for out of bounds array access "
 		       << net->name() << as_indices(unpacked_indices_const)
 		       << "." << endl;
 	    }
       }
 
       if (canon_index == 0) {
-	    NetEConst*xxx = make_const_x(net->vector_width());
+	    NetEConst*xxx = make_default_word(net, net->vector_width());
 	    xxx->set_line(*this);
 	    return xxx;
       }

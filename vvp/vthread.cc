@@ -5021,14 +5021,12 @@ bool of_LOAD_VEC4A(vthread_t thr, vvp_code_t cp)
 
       long adr = thr->words[adr_index].w_int;
 
-	// If flag[3] is set, then the calculation of the address
-	// failed, and this load should return X instead of the actual
-	// value.
-      if (thr->flags[4] == BIT4_1) {
-	    vvp_vector4_t tmp (cp->array->get_word_size(), BIT4_X);
-	    thr->push_vec4(tmp);
-	    return true;
-      }
+	// If flag[4] is set, then the calculation of the address
+	// failed. Use an address outside the array, so that this load
+	// returns the default value for the array: X for a 4-state
+	// array or 0 for a 2-state array.
+      if (thr->flags[4] == BIT4_1)
+	    adr = cp->array->get_size();
 
       vvp_vector4_t tmp (cp->array->get_word(adr));
       thr->push_vec4(tmp);
