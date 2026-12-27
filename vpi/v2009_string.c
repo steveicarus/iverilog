@@ -363,6 +363,27 @@ static PLI_INT32 atobin_calltf(ICARUS_VPI_CONST PLI_BYTE8*name)
       return 0;
 }
 
+static double parse_real(const char*str)
+{
+      char*buf = malloc(strlen(str) + 1);
+      if (buf == 0)
+	    return 0.0;
+
+      char*cp = buf;
+      while (*str) {
+	    if (*str == '_' && cp != buf && isdigit((unsigned char)cp[-1])) {
+		  str += 1;
+	    } else {
+		  *cp++ = *str++;
+	    }
+      }
+      *cp = 0;
+
+      double res = strtod(buf, 0);
+      free(buf);
+      return res;
+}
+
 static PLI_INT32 atoreal_calltf(ICARUS_VPI_CONST PLI_BYTE8*name)
 {
       vpiHandle callh = vpi_handle(vpiSysTfCall, 0);
@@ -383,7 +404,7 @@ static PLI_INT32 atoreal_calltf(ICARUS_VPI_CONST PLI_BYTE8*name)
       value.format = vpiStringVal;
       vpi_get_value(arg, &value);
 
-      res = strtod(value.value.str, 0);
+      res = parse_real(value.value.str);
 
       value.format = vpiRealVal;
       value.value.real = res;
