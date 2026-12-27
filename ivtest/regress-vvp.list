@@ -45,6 +45,7 @@ automatic_error11		vvp_tests/automatic_error11.json
 automatic_error12		vvp_tests/automatic_error12.json
 automatic_error13		vvp_tests/automatic_error13.json
 automatic_fork_detach		vvp_tests/automatic_fork_detach.json
+automatic_fork_init		vvp_tests/automatic_fork_init.json
 automatic_func_var_init		vvp_tests/automatic_func_var_init.json
 automatic_static_block		vvp_tests/automatic_static_block.json
 automatic_static_block_array	vvp_tests/automatic_static_block_array.json

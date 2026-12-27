@@ -3665,6 +3665,10 @@ NetProc* PBlock::elaborate(Design*des, NetScope*scope) const
       }
 
       NetBlock*cur = new NetBlock(type, nscope);
+	// The initializations of the variables of a fork block are
+	// executed before any of its processes are started, so they
+	// cannot be processes of the fork block.
+      NetBlock*inits = 0;
 
       if (nscope) {
 	      // Handle any variable initialization statements in this scope.
@@ -3673,9 +3677,15 @@ NetProc* PBlock::elaborate(Design*des, NetScope*scope) const
 	      // block. For static scopes, put them in a separate process
 	      // that will be executed at the start of simulation.
 	    if (nscope->is_auto()) {
+		  NetBlock*dest = cur;
+		  if (type != NetBlock::SEQU && !var_inits.empty()) {
+			inits = new NetBlock(NetBlock::SEQU, 0);
+			inits->set_line(*this);
+			dest = inits;
+		  }
 		  for (unsigned idx = 0; idx < var_inits.size(); idx += 1) {
 			NetProc*tmp = var_inits[idx]->elaborate(des, nscope);
-			if (tmp) cur->append(tmp);
+			if (tmp) dest->append(tmp);
 		  }
 	    } else {
 		  elaborate_var_inits_(des, nscope);
@@ -3750,6 +3760,11 @@ NetProc* PBlock::elaborate(Design*des, NetScope*scope) const
 	    scope->calls_sys_task(true);
 
       cur->set_line(*this);
+      NetProc*res = cur;
+      if (inits) {
+	    inits->append(cur);
+	    res = inits;
+      }
       if (nscope->is_auto() && !scope->is_auto()) {
 	    NetBlock*block = new NetBlock(NetBlock::SEQU, 0);
 	    NetAlloc*alloc = new NetAlloc(nscope);
@@ -3758,11 +3773,11 @@ NetProc* PBlock::elaborate(Design*des, NetScope*scope) const
 	    free->set_line(*this);
 	    block->set_line(*this);
 	    block->append(alloc);
-	    block->append(cur);
+	    block->append(res);
 	    block->append(free);
 	    return block;
       }
-      return cur;
+      return res;
 }
 
 NetProc* PBreak::elaborate(Design*des, NetScope*) const
@@ -7690,9 +7705,12 @@ void PFunction::elaborate(Design*des, NetScope*scope) const
 	// of simulation.
       if (is_auto_) {
 	      // Get the NetBlock of the statement. If it is not a
-	      // NetBlock then create one to wrap the initialization
-	      // statements and the original statement.
+	      // sequential NetBlock then create one to wrap the
+	      // initialization statements and the original statement,
+	      // so that the initializations run before a fork.
 	    NetBlock*blk = dynamic_cast<NetBlock*> (st);
+	    if (blk && blk->type() != NetBlock::SEQU)
+		  blk = 0;
 	    if ((blk == 0) && (var_inits.size() > 0)) {
 		  blk = new NetBlock(NetBlock::SEQU, 0);
 		  blk->set_line(*this);
@@ -7929,9 +7947,12 @@ void PTask::elaborate(Design*des, NetScope*task) const
 	// of simulation.
       if (is_auto_) {
 	      // Get the NetBlock of the statement. If it is not a
-	      // NetBlock then create one to wrap the initialization
-	      // statements and the original statement.
+	      // sequential NetBlock then create one to wrap the
+	      // initialization statements and the original statement,
+	      // so that the initializations run before a fork.
 	    NetBlock*blk = dynamic_cast<NetBlock*> (st);
+	    if (blk && blk->type() != NetBlock::SEQU)
+		  blk = 0;
 	    if ((blk == 0) && (var_inits.size() > 0)) {
 		  blk = new NetBlock(NetBlock::SEQU, 0);
 		  blk->set_line(*this);
