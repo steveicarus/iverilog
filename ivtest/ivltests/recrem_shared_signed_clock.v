@@ -61,7 +61,11 @@ module tb;
 
    initial begin
 `ifdef STARTUP_RR
+`ifdef SINGLE_RR
+      $sdf_annotate("ivltests/recrem_sdf_startup_signed_single.sdf",tb);
+`else
       $sdf_annotate("ivltests/recrem_sdf_startup_signed.sdf",tb);
+`endif
 `ifdef REJECT_RR
       $sdf_annotate("ivltests/recrem_sdf_startup_signed_reject.sdf",tb);
 `endif
