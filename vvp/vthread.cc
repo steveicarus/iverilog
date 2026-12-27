@@ -282,6 +282,9 @@ struct vthread_s {
 	/* These are used to access automatically allocated items. */
       vvp_context_t wt_context, rd_context;
       vector<pair<__vpiScope*, vvp_context_t> > owned_contexts;
+	/* A detached child that shares the context of its parent
+	   keeps that context alive until the child is deleted. */
+      vvp_context_t held_context;
 	/* These are used to pass non-blocking event control information. */
       waitable_hooks_s*event;
       uint64_t ecount;
@@ -812,10 +815,65 @@ static vvp_context_t vthread_alloc_context(__vpiScope*scope)
  * onto the freed context stack. Remove it from the list of live contexts
  * in that scope.
  */
+static void vthread_free_context(vvp_context_t context, __vpiScope*scope);
+
+/*
+ * A thread created by a fork in an automatic scope shares the context
+ * of its parent. If the thread is detached by join_any or join_none,
+ * it may outlive the code that allocated the context, so the context
+ * is only freed after the last such thread is deleted. This counts
+ * the threads that hold each context, and records the scope of a
+ * context whose release has been deferred.
+ */
+struct context_hold_s {
+      unsigned count;
+      __vpiScope*deferred_scope;
+};
+static map<vvp_context_t, context_hold_s> context_holds;
+
+static void vthread_hold_context(vthread_t thr, vvp_context_t context)
+{
+      assert(thr->held_context == 0);
+      context_hold_s&hold = context_holds[context];
+      hold.count += 1;
+      thr->held_context = context;
+}
+
+static void vthread_unhold_context(vthread_t thr)
+{
+      vvp_context_t context = thr->held_context;
+      if (context == 0)
+	    return;
+      thr->held_context = 0;
+
+      map<vvp_context_t, context_hold_s>::iterator cur = context_holds.find(context);
+	// The cleanup at the end of a simulation may have already
+	// released the context.
+      if (cur == context_holds.end())
+	    return;
+      assert(cur->second.count > 0);
+      cur->second.count -= 1;
+      if (cur->second.count > 0)
+	    return;
+
+      __vpiScope*scope = cur->second.deferred_scope;
+      context_holds.erase(cur);
+      if (scope)
+	    vthread_free_context(context, scope);
+}
+
 static void vthread_free_context(vvp_context_t context, __vpiScope*scope)
 {
       assert(scope->is_automatic());
       assert(context);
+
+      map<vvp_context_t, context_hold_s>::iterator hold = context_holds.find(context);
+      if (hold != context_holds.end()) {
+	    assert(hold->second.count > 0);
+	    assert(hold->second.deferred_scope == 0);
+	    hold->second.deferred_scope = scope;
+	    return;
+      }
 
       if (context == scope->live_contexts) {
             scope->live_contexts = vvp_get_next_context(context);
@@ -849,8 +907,10 @@ static void vthread_release_context(vthread_t thr)
 void contexts_delete(class __vpiScope*scope)
 {
       // Simulation can finish while an automatic scope is still active.
-      while (scope->live_contexts)
+      while (scope->live_contexts) {
+	    context_holds.erase(scope->live_contexts);
 	    vthread_free_context(scope->live_contexts, scope);
+      }
 
       vvp_context_t context = scope->free_contexts;
 
@@ -879,6 +939,7 @@ vthread_t vthread_new(vvp_code_t pc, __vpiScope*scope)
       thr->wait_next = 0;
       thr->wt_context = 0;
       thr->rd_context = 0;
+      thr->held_context = 0;
 
       thr->i_am_joining  = 0;
       thr->i_am_detached = 0;
@@ -1000,6 +1061,7 @@ static void vthread_reap(vthread_t thr)
 
 void vthread_delete(vthread_t thr)
 {
+      vthread_unhold_context(thr);
       thr->cleanup();
       delete thr;
 }
@@ -4732,11 +4794,6 @@ bool of_JOIN_DETACH(vthread_t thr, vvp_code_t cp)
 	    vthread_t child = *thr->children.begin();
 	    assert(child->parent == thr);
 
-	      // We cannot detach automatic tasks/functions within an
-	      // automatic scope. If we try to do that, we might make
-	      // a mess of the allocation of the context. Note that it
-	      // is OK if the child context is distinct (See %exec_ufunc.)
-	    assert(child->wt_context==0 || thr->wt_context!=child->wt_context);
 	    if (child->i_have_ended) {
 		    // If the child has already ended, then reap it.
 		  vthread_reap(child);
@@ -4746,6 +4803,10 @@ bool of_JOIN_DETACH(vthread_t thr, vvp_code_t cp)
 		  assert(res == 1);
 		  child->i_am_detached = 1;
 		  thr->detached_children.insert(child);
+		    // A child in an automatic scope shares the context
+		    // of this thread, and may outlive it.
+		  if (child->wt_context && child->wt_context == thr->wt_context)
+			vthread_hold_context(child, child->wt_context);
 	    }
       }
 
