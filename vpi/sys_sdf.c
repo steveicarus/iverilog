@@ -1117,7 +1117,7 @@ static bool sdf_has_recrem_clock_pair(vpiHandle scope, vpiHandle term)
 
 /* On a shared rising clock the VPI pair holds the requested limits.
  * An omitted field must survive a temporary zero approximation. */
-static enum sdf_pair_result sdf_try_recrem(vpiHandle check, vpiHandle scope,
+static enum sdf_pair_result sdf_try_recrem(vpiHandle check, vpiHandle scope, bool single,
             const struct sdf_delay_s input[2], const struct sdf_signed_limit old[2],
             int lineno, struct sdf_negative_reports *reported,
             struct sdf_tchk_update *update)
@@ -1138,7 +1138,7 @@ static enum sdf_pair_result sdf_try_recrem(vpiHandle check, vpiHandle scope,
       s_vpi_time now = {0};
       now.type = vpiSimTime;
       vpi_get_time(NULL, &now);
-      if (!falling && !was_signed &&
+      if (!falling && (!was_signed || single) &&
           (now.high || now.low || !sdf_has_recrem_clock_pair(scope, clock)))
             return PAIR_RETAINED;
 
@@ -1251,6 +1251,11 @@ static void sdf_recovery_removal_values_cell(int check_type, struct sdf_tchk_por
             delays.da = values;
             delays.no_of_delays = target == vpiRecrem ? 2 : 1;
             delays.time_type = vpiScaledRealTime;
+            const double *limit = NULL;
+            if (check_type == vpiRecovery && recovery.value >= 0)
+                  limit = &scaled_recovery;
+            if (check_type == vpiRemoval && removal.value >= 0)
+                  limit = &scaled_removal;
             if (target == vpiRecrem) {
                   const bool negative = (recovery.defined && recovery.value < 0) ||
                                         (removal.defined && removal.value < 0);
@@ -1261,18 +1266,20 @@ static void sdf_recovery_removal_values_cell(int check_type, struct sdf_tchk_por
                         continue;
                   }
                   const bool was_signed = old[0].negative || old[1].negative;
-                  if ((negative || was_signed) && check_type == vpiRecrem) {
+                  /* A single RECOVERY or REMOVAL may update a signed pair at
+                   * startup. Only RECREM can supply a negative limit. */
+                  if (negative ? check_type == vpiRecrem : was_signed) {
                         const struct sdf_delay_s input[] = {
                               {recovery.defined, sdf_delay_value(recovery.value, scope)},
                               {removal.defined, sdf_delay_value(removal.value, scope)}
                         };
                         struct sdf_tchk_update update = {0};
-                        enum sdf_pair_result result = sdf_try_recrem(check, scope, input, old,
-                              lineno, &reported, &update);
+                        enum sdf_pair_result result = sdf_try_recrem(check, scope,
+                              check_type != vpiRecrem, input, old, lineno, &reported, &update);
                         if (sdf_flag_inform && (result == PAIR_CHANGED || result == PAIR_SAME)) {
                               update.unchanged = result == PAIR_SAME;
                               sdf_tchk_info(lineno, name, reference.port.string_val,
-                                            data.port.string_val, target, scope, update, NULL);
+                                            data.port.string_val, target, scope, update, limit);
                         }
                         if (result != PAIR_RETAINED) continue;
                   }
@@ -1305,11 +1312,6 @@ static void sdf_recovery_removal_values_cell(int check_type, struct sdf_tchk_por
                                       recovery.defined && recovery.value < 0;
                   update.zero_second = target != vpiRecovery &&
                                        removal.defined && removal.value < 0;
-                  const double *limit = NULL;
-                  if (check_type == vpiRecovery && !update.zero_first)
-                        limit = &scaled_recovery;
-                  if (check_type == vpiRemoval && !update.zero_second)
-                        limit = &scaled_removal;
                   sdf_tchk_info(lineno, name, reference.port.string_val, data.port.string_val,
                                 target, scope, update, limit);
             }
