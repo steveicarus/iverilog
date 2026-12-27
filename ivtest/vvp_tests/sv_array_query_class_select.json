@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_array_query_class_select.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+        "__comment" : "SystemVerilog array queries and classes are not supported.",
+        "type"      : "CE"
+    }
+}
