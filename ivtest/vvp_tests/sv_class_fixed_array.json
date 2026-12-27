@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_class_fixed_array.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+        "__comment" : "Classes are not supported.",
+        "type"      : "CE"
+    }
+}

@@ -739,6 +739,18 @@ NetExpr* make_canonical_index(Design*des, NetScope*scope,
       return canon_index;
 }
 
+NetExpr* make_property_index(Design*des, NetScope*scope, const LineInfo*loc,
+			     const std::list<index_component_t>&src,
+			     const netsarray_t*stype)
+{
+      NetExpr*index = make_canonical_index(des, scope, loc, src, stype, false);
+      if (index == nullptr) {
+	    index = make_const_x(integer_width);
+	    index->set_line(*loc);
+      }
+      return index;
+}
+
 NetEConst* make_const_x(unsigned long wid)
 {
       verinum xxx (verinum::Vx, wid);

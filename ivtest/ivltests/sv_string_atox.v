@@ -93,6 +93,34 @@ module top;
       passed = 1'b0;
     end
 
+    str = "8";
+    res = str.atooct();
+    if (res !== 0) begin
+      $display("FAILED: Expected 0 on invalid digit (oct), got %0d", res);
+      passed = 1'b0;
+    end
+
+    str = "128";
+    res = str.atooct();
+    if (res !== 10) begin
+      $display("FAILED: Expected 10 on invalid digit (oct), got %0d", res);
+      passed = 1'b0;
+    end
+
+    str = "7_8";
+    res = str.atooct();
+    if (res !== 7) begin
+      $display("FAILED: Expected 7 on invalid digit (oct), got %0d", res);
+      passed = 1'b0;
+    end
+
+    str = "_8";
+    res = str.atooct();
+    if (res !== 0) begin
+      $display("FAILED: Expected 0 after underscore (oct), got %0d", res);
+      passed = 1'b0;
+    end
+
     // Check atobin.
     str = "Not a value";
     res = str.atobin();
