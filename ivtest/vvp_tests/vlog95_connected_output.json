@@ -1,0 +1,5 @@
+{
+    "type": "normal",
+    "source": "vlog95_connected_output.v",
+    "iverilog-args": ["-ginterconnect"]
+}
