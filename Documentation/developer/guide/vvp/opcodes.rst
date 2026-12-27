@@ -65,6 +65,14 @@ See also the %sub/wr instruction.
 This instruction allocates the storage for a new instance of an
 automatically allocated scope.
 
+* %alloc/fork <scope-label>
+
+This instruction allocates the storage for a fork block with automatic
+variables that is entered from a static scope. The storage is pushed
+onto both the write and the read context stacks of the current thread,
+so the thread can initialize and read the variables, and the threads of
+the fork inherit the storage. %free releases it.
+
 * %and
 
 Perform the bitwise AND of the two vectors popped from the vec4 stack,

@@ -1211,6 +1211,21 @@ bool of_ALLOC(vthread_t thr, vvp_code_t cp)
       return true;
 }
 
+/*
+ * %alloc/fork <scope-label>
+ * Allocate the storage of a fork block with automatic variables that is
+ * entered from a static scope. The fork block runs in this thread, so
+ * the storage is pushed onto both the write and the read context stacks,
+ * and the processes of the fork inherit it.
+ */
+bool of_ALLOC_FORK(vthread_t thr, vvp_code_t cp)
+{
+      assert(thr->wt_context == thr->rd_context);
+      of_ALLOC(thr, cp);
+      thr->rd_context = thr->wt_context;
+      return true;
+}
+
 bool of_AND(vthread_t thr, vvp_code_t)
 {
       vvp_vector4_t valb = thr->pop_vec4();
