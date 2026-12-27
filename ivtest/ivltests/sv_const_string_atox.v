@@ -41,11 +41,13 @@ module top;
   parameter string str_rexp = "1_0e2";
   parameter string str_rpre = "1_2.5x";
   parameter string str_rneg = "-1_234.5";
+  parameter string str_rlead = "_1234";
   parameter real rfra = str_rfra.atoreal();
   parameter real rdup = str_rdup.atoreal();
   parameter real rexp = str_rexp.atoreal();
   parameter real rpre = str_rpre.atoreal();
   parameter real rneg = str_rneg.atoreal();
+  parameter real rlead = str_rlead.atoreal();
   reg passed;
 
   initial begin
@@ -178,6 +180,11 @@ module top;
 
     if (rneg != -1234.5) begin
       $display("FAILED: Expected -1234.5 (real), got %0f", rneg);
+      passed = 1'b0;
+    end
+
+    if (rlead != 0.0) begin
+      $display("FAILED: Expected 0 before underscore (real), got %0f", rlead);
       passed = 1'b0;
     end
 
