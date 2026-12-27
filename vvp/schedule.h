@@ -36,6 +36,7 @@ extern void schedule_vthread(vthread_t thr, vvp_time64_t delay,
 			     bool push_flag =false);
 
 extern void schedule_inactive(vthread_t thr);
+extern void schedule_inactive(struct vvp_gen_event_s*obj);
 
 extern void schedule_init_vthread(vthread_t thr);
 

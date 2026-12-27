@@ -925,6 +925,15 @@ void schedule_inactive(vthread_t thr)
       schedule_event_(cur, 0, SEQ_INACTIVE);
 }
 
+void schedule_inactive(vvp_gen_event_t obj)
+{
+      struct generic_event_s*cur = new generic_event_s;
+
+      cur->obj = obj;
+      cur->delete_obj_when_done = false;
+      schedule_event_(cur, 0, SEQ_INACTIVE);
+}
+
 void schedule_init_vthread(vthread_t thr)
 {
       struct vthread_event_s*cur = new vthread_event_s;

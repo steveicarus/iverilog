@@ -145,6 +145,22 @@ class vvp_fun_delay  : public vvp_net_fun_t, private vvp_gen_event_s {
 		  list_->next = cur->next;
 	    return cur;
       }
+
+	// An expression that drives the delay can pass through values that
+	// it only has while the functors settle. An input that would cancel
+	// a pending event is held until the active events have run.
+      struct settle_event_ : public vvp_gen_event_s {
+	    explicit settle_event_(vvp_fun_delay*f) : fun(f) { }
+	    void run_run() override { fun->settle_(); }
+	    vvp_fun_delay*fun;
+      };
+      struct settle_event_ settle_event_obj_;
+      struct event_*held_;
+      bool settle_scheduled_, settled_;
+      struct event_*hold_input_(vvp_time64_t use_delay, bool same_as_output);
+      void drop_held_input_();
+      void settle_();
+
       bool clean_pulse_events_(vvp_time64_t use_delay, const vvp_vector4_t&bit);
       bool clean_pulse_events_(vvp_time64_t use_delay, const vvp_vector8_t&bit);
       bool clean_pulse_events_(vvp_time64_t use_delay, double bit);
