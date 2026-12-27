@@ -406,10 +406,15 @@ NetAssign_*PEIdent::elaborate_lval_var_(Design *des, NetScope *scope,
       if (use_sel == index_component_t::SEL_BIT ||
 	  use_sel == index_component_t::SEL_BIT_LAST) {
 	    if (reg->darray_type()) {
-		  if (!elaborate_lval_darray_bit_(des, scope, lv, is_force)) {
+		  if (name_tail.index.size() > 1) {
+			cerr << get_fileline() << ": sorry: assigning to a bit select "
+			     << "of an element of " << reg->name()
+			     << " is not supported." << endl;
+			des->errors += 1;
 			delete lv;
 			return nullptr;
 		  }
+		  elaborate_lval_darray_bit_(des, scope, lv, is_force);
 		  return lv;
 	    } else {
 		  elaborate_lval_net_bit_(des, scope, lv, need_const_idx, is_force);
@@ -802,15 +807,7 @@ bool PEIdent::elaborate_lval_darray_bit_(Design*des,
 					 bool is_force) const
 {
       const name_component_t&name_tail = path_.back();
-      ivl_assert(*this, !name_tail.index.empty());
-
-      if (name_tail.index.size() > 1) {
-	    cerr << get_fileline() << ": sorry: assigning to a bit select "
-		 << "of an element of " << lv->sig()->name()
-		 << " is not supported." << endl;
-	    des->errors += 1;
-	    return false;
-      }
+      ivl_assert(*this, name_tail.index.size() == 1);
 
       if ((lv->sig()->type()==NetNet::UNRESOLVED_WIRE) && !is_force) {
 	    ivl_assert(*this, lv->sig()->coerced_to_uwire());
