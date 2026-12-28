@@ -36,6 +36,18 @@ module top;
   parameter integer bsp  = str_bsp.atobin();
   parameter integer bmx  = str_bmx.atobin();
   parameter integer bov  = str_bov.atobin();
+  parameter string str_rfra = "1_234.5";
+  parameter string str_rdup = "1__2.5_0";
+  parameter string str_rexp = "1_0e2";
+  parameter string str_rpre = "1_2.5x";
+  parameter string str_rneg = "-1_234.5";
+  parameter string str_rlead = "_1234";
+  parameter real rfra = str_rfra.atoreal();
+  parameter real rdup = str_rdup.atoreal();
+  parameter real rexp = str_rexp.atoreal();
+  parameter real rpre = str_rpre.atoreal();
+  parameter real rneg = str_rneg.atoreal();
+  parameter real rlead = str_rlead.atoreal();
   reg passed;
 
   initial begin
@@ -142,6 +154,37 @@ module top;
 
     if (bov !== 1) begin
       $display("FAILED: Expected 1 on overflow (bin), got %0d", bov);
+      passed = 1'b0;
+    end
+
+    // Check atoreal.
+    if (rfra != 1234.5) begin
+      $display("FAILED: Expected 1234.5 (real), got %0f", rfra);
+      passed = 1'b0;
+    end
+
+    if (rdup != 12.5) begin
+      $display("FAILED: Expected 12.5 (real), got %0f", rdup);
+      passed = 1'b0;
+    end
+
+    if (rexp != 1000.0) begin
+      $display("FAILED: Expected 1000 (real), got %0f", rexp);
+      passed = 1'b0;
+    end
+
+    if (rpre != 12.5) begin
+      $display("FAILED: Expected 12.5 after stop (real), got %0f", rpre);
+      passed = 1'b0;
+    end
+
+    if (rneg != -1234.5) begin
+      $display("FAILED: Expected -1234.5 (real), got %0f", rneg);
+      passed = 1'b0;
+    end
+
+    if (rlead != 0.0) begin
+      $display("FAILED: Expected 0 before underscore (real), got %0f", rlead);
       passed = 1'b0;
     end
 

@@ -1,6 +1,7 @@
 module top;
   integer res;
   string str;
+  real rres;
   reg passed;
 
   initial begin
@@ -148,6 +149,63 @@ module top;
     res = str.atobin();
     if (res !== 1) begin
       $display("FAILED: Expected 1 on overflow (bin), got %0d", res);
+      passed = 1'b0;
+    end
+
+    // Check atoreal.
+    str = "Not a value";
+    rres = str.atoreal();
+    if (rres != 0.0) begin
+      $display("FAILED: Expected 0 (real), got %0f", rres);
+      passed = 1'b0;
+    end
+
+    str = "1234";
+    rres = str.atoreal();
+    if (rres != 1234.0) begin
+      $display("FAILED: Expected 1234 (real), got %0f", rres);
+      passed = 1'b0;
+    end
+
+    str = "1_234.5";
+    rres = str.atoreal();
+    if (rres != 1234.5) begin
+      $display("FAILED: Expected 1234.5 (real), got %0f", rres);
+      passed = 1'b0;
+    end
+
+    str = "1__2.5_0";
+    rres = str.atoreal();
+    if (rres != 12.5) begin
+      $display("FAILED: Expected 12.5 (real), got %0f", rres);
+      passed = 1'b0;
+    end
+
+    str = "1_0e2";
+    rres = str.atoreal();
+    if (rres != 1000.0) begin
+      $display("FAILED: Expected 1000 (real), got %0f", rres);
+      passed = 1'b0;
+    end
+
+    str = "1_2.5x";
+    rres = str.atoreal();
+    if (rres != 12.5) begin
+      $display("FAILED: Expected 12.5 after stop (real), got %0f", rres);
+      passed = 1'b0;
+    end
+
+    str = "-1_234.5";
+    rres = str.atoreal();
+    if (rres != -1234.5) begin
+      $display("FAILED: Expected -1234.5 (real), got %0f", rres);
+      passed = 1'b0;
+    end
+
+    str = "_1234";
+    rres = str.atoreal();
+    if (rres != 0.0) begin
+      $display("FAILED: Expected 0 before underscore (real), got %0f", rres);
       passed = 1'b0;
     end
 
