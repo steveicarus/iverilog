@@ -2293,12 +2293,12 @@ void emit_tran(ivl_scope_t scope, ivl_switch_t tran)
 	    break;
 	case IVL_SW_RTRANIF0:
             fprintf(vlog_out, "rtranif0");
-            dly_count = 3;
+            dly_count = 2;
             pins = 3;
 	    break;
 	case IVL_SW_RTRANIF1:
             fprintf(vlog_out, "rtranif1");
-            dly_count = 3;
+            dly_count = 2;
             pins = 3;
 	    break;
 	case IVL_SW_TRAN:
@@ -2308,12 +2308,12 @@ void emit_tran(ivl_scope_t scope, ivl_switch_t tran)
 	    break;
 	case IVL_SW_TRANIF0:
             fprintf(vlog_out, "tranif0");
-            dly_count = 3;
+            dly_count = 2;
             pins = 3;
 	    break;
 	case IVL_SW_TRANIF1:
             fprintf(vlog_out, "tranif1");
-            dly_count = 3;
+            dly_count = 2;
             pins = 3;
 	    break;
 	case IVL_SW_TRAN_VP:
