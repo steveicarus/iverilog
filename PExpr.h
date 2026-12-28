@@ -589,10 +589,28 @@ class PEIdent : public PExpr {
       bool calculate_up_do_width_(Design*, NetScope*, unsigned long&wid) const;
 
 	// Calculate the base and the width of the select that the
-	// indices of the path tail make from a value of a packed type.
-	// The base is nil if the select is undefined or out of range.
+	// indices make from a value of a packed type. The base is nil
+	// if the select is undefined or out of range. The indices are
+	// the indices of the path tail, unless they are all bit selects.
       bool calculate_packed_select_(Design*, NetScope*, ivl_type_t type,
+				    const std::list<index_component_t>&indices,
 				    NetExpr*&base, unsigned long&wid) const;
+
+	// Calculate the part that the members of packed structs select
+	// from a value of a packed type. The path starts with the
+	// component that names the value.
+      struct packed_part_t {
+	      // The offset of the part, nil if it is undefined or out
+	      // of range.
+	    NetExpr*base = nullptr;
+	    unsigned long wid = 0;
+	    ivl_type_t type = nullptr;
+	      // False if the part is only some of the bits of the type.
+	    bool whole = true;
+      };
+      bool calculate_packed_member_(Design*, NetScope*, ivl_type_t type,
+				    const pform_name_t&path,
+				    packed_part_t&part) const;
 
 	// Evaluate the prefix indices. All but the final index in a
 	// chain of indices must be a single value and must evaluate
@@ -633,6 +651,9 @@ class PEIdent : public PExpr {
 						   const netclass_t *class_type,
 						   NetAssign_*,
 						   pform_name_t) const;
+      NetAssign_*elaborate_lval_packed_member_(Design*, NetScope*,
+					       NetAssign_*, ivl_type_t type,
+					       const pform_name_t&path) const;
       bool elaborate_lval_net_packed_member_(Design*, NetScope*,
 					     NetAssign_*,
 					     pform_name_t member_path, bool is_force) const;
