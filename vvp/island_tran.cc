@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2008-2025 Stephen Williams (steve@icarus.com)
+ * Copyright (c) 2026 Jerry Zhong
  *
  *    This source code is free software; you can redistribute it
  *    and/or modify it in source code form under the terms of the GNU
@@ -194,6 +195,17 @@ void vvp_island_tran::count_drivers(vvp_island_port*port, unsigned bit_idx,
       count_drivers_(endpoint, false, bit_idx, counts);
 }
 
+// The island caches its resolved output before the wire applies a force.
+// A switch controlled by this port must see the same value as other loads.
+static vvp_bit4_t resolved_enable(const vvp_net_t*net, const vvp_island_port*port)
+{
+      const vvp_wire_vec8*wire = dynamic_cast<const vvp_wire_vec8*>(net->fil);
+      if (wire && wire->is_forced(0))
+            return wire->value(0);
+
+      return port->outvalue.value(0).value();
+}
+
 void vvp_island_branch_tran::run_test_enabled()
 {
       const vvp_island_port*ep = en? dynamic_cast<vvp_island_port*> (en->fun) : NULL;
@@ -222,7 +234,7 @@ void vvp_island_branch_tran::run_test_enabled()
 	// .import after all, so just read the invalue.
       vvp_bit4_t enable_val;
       if (ep->outvalue.size() != 0)
-	    enable_val = ep->outvalue.value(0).value();
+	    enable_val = resolved_enable(en, ep);
       else if (ep->invalue.size() == 0)
 	    enable_val = BIT4_Z;
       else
@@ -254,7 +266,7 @@ bool vvp_island_branch_tran::rerun_test_enabled()
       if (ep->outvalue.size() == 0)
 	    return false;
 
-      vvp_bit4_t enable_val = ep->outvalue.value(0).value();
+      vvp_bit4_t enable_val = resolved_enable(en, ep);
 
       tran_state_t old_state = state;
 

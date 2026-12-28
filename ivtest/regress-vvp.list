@@ -1835,6 +1835,7 @@ timing_delayed_scalar_selected	vvp_tests/timing_delayed_scalar_selected.json
 timing_delayed_scalar_source_fail	vvp_tests/timing_delayed_scalar_source_fail.json
 timing_check_shared_copies	vvp_tests/timing_check_shared_copies.json
 timing_check_syntax		vvp_tests/timing_check_syntax.json
+tranif_force_control		vvp_tests/tranif_force_control.json
 uarray_ca_fail			vvp_tests/uarray_ca_fail.json
 uarray_subroutine_port		vvp_tests/uarray_subroutine_port.json
 udp_ansi_initial_nonreg_fail	vvp_tests/udp_ansi_initial_nonreg_fail.json
