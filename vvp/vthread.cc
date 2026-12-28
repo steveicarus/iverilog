@@ -429,6 +429,28 @@ string get_fileline()
       return running_thread->get_fileline();
 }
 
+/*
+ * Get the class object on the top of the object stack, for an
+ * instruction that uses one of its properties. The object stays on the
+ * stack. The object handle may be null. There is no property to use
+ * then, so report a fatal run time error, finish the simulation and
+ * return 0. The caller must then return false to stop the thread.
+ */
+static vvp_cobject* peek_cobject(vthread_t thr)
+{
+      const vvp_object_t&obj = thr->peek_object();
+      if (vvp_cobject*cobj = obj.peek<vvp_cobject>())
+	    return cobj;
+
+      assert(obj.test_nil());
+      cerr << thr->get_fileline()
+	   << "FATAL: Property accessed through a null object handle in "
+	   << vpi_get_str(vpiFullName, thr->parent_scope) << "." << endl;
+      vpip_set_return_value(1);
+      schedule_finish(0);
+      return 0;
+}
+
 void vthread_push(struct vthread_s*thr, double val)
 {
       thr->push_real(val);
@@ -2960,9 +2982,8 @@ bool of_REVERSE_PROP_OBJ(vthread_t thr, vvp_code_t cp)
 {
       size_t pid = cp->number;
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       vvp_object_t arr_obj;
       cobj->get_object(pid, arr_obj, 0);
@@ -3144,9 +3165,8 @@ bool of_SORT_PROP_OBJ(vthread_t thr, vvp_code_t cp)
 {
       size_t pid = cp->number;
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       vvp_object_t arr_obj;
       cobj->get_object(pid, arr_obj, 0);
@@ -3192,9 +3212,8 @@ bool of_RSORT_PROP_OBJ(vthread_t thr, vvp_code_t cp)
 {
       size_t pid = cp->number;
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       vvp_object_t arr_obj;
       cobj->get_object(pid, arr_obj, 0);
@@ -3240,9 +3259,8 @@ bool of_SORT_PROP_OBJ_S(vthread_t thr, vvp_code_t cp)
 {
       size_t pid = cp->number;
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       vvp_object_t arr_obj;
       cobj->get_object(pid, arr_obj, 0);
@@ -3288,9 +3306,8 @@ bool of_RSORT_PROP_OBJ_S(vthread_t thr, vvp_code_t cp)
 {
       size_t pid = cp->number;
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       vvp_object_t arr_obj;
       cobj->get_object(pid, arr_obj, 0);
@@ -3336,9 +3353,8 @@ bool of_SHUFFLE_PROP_OBJ(vthread_t thr, vvp_code_t cp)
 {
       size_t pid = cp->number;
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       vvp_object_t arr_obj;
       cobj->get_object(pid, arr_obj, 0);
@@ -4833,9 +4849,8 @@ static bool load_prop_dar(vthread_t thr, vvp_code_t cp, unsigned wid)
       size_t pid = cp->number;
       int64_t adr = thr->words[3].w_int;
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       vvp_object_t pobj;
       cobj->get_object(pid, pobj, 0);
@@ -5761,8 +5776,8 @@ bool of_PROP_OBJ(vthread_t thr, vvp_code_t cp)
       unsigned pid = cp->number;
       size_t idx = property_object_index(thr, cp->bit_idx[0]);
 
-      vvp_object_t&obj = thr->peek_object();
-      vvp_cobject*cobj = obj.peek<vvp_cobject>();
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       vvp_object_t val;
       cobj->get_object(pid, val, idx);
@@ -5792,9 +5807,8 @@ static bool prop(vthread_t thr, vvp_code_t cp)
 {
       unsigned pid = cp->number;
 
-      vvp_object_t&obj = thr->peek_object();
-      vvp_cobject*cobj = obj.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       ELEM val;
       get_from_obj(pid, cobj, val);
@@ -6887,9 +6901,8 @@ static bool store_prop_dar(vthread_t thr, vvp_code_t cp)
       ELEM value;
       dar_pop_value(thr, value);
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       vvp_object_t pobj;
       cobj->get_object(pid, pobj, 0);
@@ -6997,9 +7010,8 @@ bool of_STORE_PROP_OBJ(vthread_t thr, vvp_code_t cp)
       vvp_object_t val;
       thr->pop_object(val);
 
-      vvp_object_t&obj = thr->peek_object();
-      vvp_cobject*cobj = obj.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       cobj->set_object(pid, val, idx);
 
@@ -7045,9 +7057,8 @@ static bool store_prop(vthread_t thr, vvp_code_t cp, unsigned wid=0)
       ELEM val;
       pop_prop_val(thr, val, wid); // Pop the value to store.
 
-      vvp_object_t&obj = thr->peek_object();
-      vvp_cobject*cobj = obj.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       set_val(cobj, pid, val);
 
@@ -7111,9 +7122,8 @@ bool of_STORE_PROP_V_OFF(vthread_t thr, vvp_code_t cp)
       if (off_index != 0 && thr->flags[4] == BIT4_1)
 	    return true;
 
-      vvp_object_t&obj = thr->peek_object();
-      vvp_cobject*cobj = obj.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       vvp_vector4_t prop_val;
       cobj->get_vec4(pid, prop_val);
@@ -7148,9 +7158,8 @@ static bool store_prop_qb(vthread_t thr, vvp_code_t cp, unsigned wid)
       unsigned max_size = thr->words[cp->bit_idx[0]].w_uint;
       pop_value(thr, value, wid);
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       QTYPE* queue = get_queue_prop<QTYPE>(cobj, pid, wid);
       assert(queue);
@@ -7166,9 +7175,8 @@ static bool store_prop_qf(vthread_t thr, vvp_code_t cp, unsigned wid)
       unsigned max_size = thr->words[cp->bit_idx[0]].w_uint;
       pop_value(thr, value, wid);
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       QTYPE* queue = get_queue_prop<QTYPE>(cobj, pid, wid);
       assert(queue);
@@ -7214,9 +7222,8 @@ static bool qinsert_prop(vthread_t thr, vvp_code_t cp, unsigned wid)
       size_t pid = cp->number;
       pop_value(thr, value, wid);
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       QTYPE* queue = get_queue_prop<QTYPE>(cobj, pid, wid);
       assert(queue);
@@ -7262,9 +7269,8 @@ static bool q_pop_prop(vthread_t thr, vvp_code_t cp,
 {
       size_t pid = cp->number;
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       QTYPE* queue = get_queue_prop<QTYPE>(cobj, pid, wid);
       assert(queue);
@@ -7764,9 +7770,8 @@ bool of_QUEUE_FIND_PROP_V(vthread_t thr, vvp_code_t cp)
       unsigned wid = cp->bit_idx[0];
       assert(cmp.size() == wid);
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       vvp_object_t qobj;
       cobj->get_object(pid, qobj, 0);
@@ -7807,9 +7812,8 @@ bool of_QUEUE_FIND_INDEX_PROP_V(vthread_t thr, vvp_code_t cp)
       unsigned wid = cp->bit_idx[0];
       assert(cmp.size() == wid);
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       vvp_object_t qobj;
       cobj->get_object(pid, qobj, 0);
@@ -7850,9 +7854,8 @@ bool of_QUEUE_FIND_FIRST_PROP_V(vthread_t thr, vvp_code_t cp)
       unsigned wid = cp->bit_idx[0];
       assert(cmp.size() == wid);
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       vvp_object_t qobj;
       cobj->get_object(pid, qobj, 0);
@@ -7894,9 +7897,8 @@ bool of_QUEUE_FIND_FIRST_INDEX_PROP_V(vthread_t thr, vvp_code_t cp)
       unsigned wid = cp->bit_idx[0];
       assert(cmp.size() == wid);
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       vvp_object_t qobj;
       cobj->get_object(pid, qobj, 0);
@@ -7938,9 +7940,8 @@ bool of_QUEUE_FIND_LAST_PROP_V(vthread_t thr, vvp_code_t cp)
       unsigned wid = cp->bit_idx[0];
       assert(cmp.size() == wid);
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       vvp_object_t qobj;
       cobj->get_object(pid, qobj, 0);
@@ -7982,9 +7983,8 @@ bool of_QUEUE_FIND_LAST_INDEX_PROP_V(vthread_t thr, vvp_code_t cp)
       unsigned wid = cp->bit_idx[0];
       assert(cmp.size() == wid);
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       vvp_object_t qobj;
       cobj->get_object(pid, qobj, 0);
@@ -8033,15 +8033,14 @@ static void queue_minmax_obj_v_impl(vthread_t thr, vvp_code_t cp,
       thr->push_object(vvp_object_t(dst));
 }
 
-static void queue_minmax_prop_v_impl(vthread_t thr, vvp_code_t cp,
+static bool queue_minmax_prop_v_impl(vthread_t thr, vvp_code_t cp,
 				     bool want_max, bool is_signed)
 {
       size_t pid = cp->number;
       unsigned wid = cp->bit_idx[0];
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       vvp_object_t qobj;
       cobj->get_object(pid, qobj, 0);
@@ -8052,6 +8051,7 @@ static void queue_minmax_prop_v_impl(vthread_t thr, vvp_code_t cp,
 	    qsrc ? queue_run_min_max_src(qsrc, wid, want_max, is_signed)
 		 : queue_run_min_max_src(dsrc, wid, want_max, is_signed);
       thr->push_object(vvp_object_t(dst));
+      return true;
 }
 
 bool of_QUEUE_MIN_V(vthread_t thr, vvp_code_t cp)
@@ -8080,14 +8080,12 @@ bool of_QUEUE_MIN_OBJ_V_S(vthread_t thr, vvp_code_t cp)
 
 bool of_QUEUE_MIN_PROP_V(vthread_t thr, vvp_code_t cp)
 {
-      queue_minmax_prop_v_impl(thr, cp, false, false);
-      return true;
+      return queue_minmax_prop_v_impl(thr, cp, false, false);
 }
 
 bool of_QUEUE_MIN_PROP_V_S(vthread_t thr, vvp_code_t cp)
 {
-      queue_minmax_prop_v_impl(thr, cp, false, true);
-      return true;
+      return queue_minmax_prop_v_impl(thr, cp, false, true);
 }
 
 bool of_QUEUE_MAX_V(vthread_t thr, vvp_code_t cp)
@@ -8116,14 +8114,12 @@ bool of_QUEUE_MAX_OBJ_V_S(vthread_t thr, vvp_code_t cp)
 
 bool of_QUEUE_MAX_PROP_V(vthread_t thr, vvp_code_t cp)
 {
-      queue_minmax_prop_v_impl(thr, cp, true, false);
-      return true;
+      return queue_minmax_prop_v_impl(thr, cp, true, false);
 }
 
 bool of_QUEUE_MAX_PROP_V_S(vthread_t thr, vvp_code_t cp)
 {
-      queue_minmax_prop_v_impl(thr, cp, true, true);
-      return true;
+      return queue_minmax_prop_v_impl(thr, cp, true, true);
 }
 
 bool of_QUEUE_UNIQUE_OBJ_V(vthread_t thr, vvp_code_t cp)
@@ -8258,9 +8254,8 @@ bool of_QUEUE_UNIQUE_PROP_V(vthread_t thr, vvp_code_t cp)
       size_t pid = cp->number;
       unsigned wid = cp->bit_idx[0];
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       vvp_object_t qobj;
       cobj->get_object(pid, qobj, 0);
@@ -8297,9 +8292,8 @@ bool of_QUEUE_UNIQUE_INDEX_PROP_V(vthread_t thr, vvp_code_t cp)
       size_t pid = cp->number;
       unsigned wid = cp->bit_idx[0];
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       vvp_object_t qobj;
       cobj->get_object(pid, qobj, 0);
@@ -8316,9 +8310,8 @@ bool of_PROP_QUEUE_SIZE(vthread_t thr, vvp_code_t cp)
 {
       size_t pid = cp->number;
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       vvp_object_t qobj;
       cobj->get_object(pid, qobj, 0);
@@ -8627,9 +8620,8 @@ bool of_DELETE_PROP_ELEM(vthread_t thr, vvp_code_t cp)
       }
       size_t idx = idx_val;
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       vvp_object_t qobj;
       cobj->get_object(pid, qobj, 0);
@@ -8656,9 +8648,8 @@ bool of_DELETE_PROP_OBJ(vthread_t thr, vvp_code_t cp)
 {
       size_t pid = cp->number;
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       cobj->set_object(pid, vvp_object_t(), 0);
 
@@ -8787,9 +8778,8 @@ static bool store_prop_qdar(vthread_t thr, vvp_code_t cp, unsigned wid=0)
       ELEM value;
       pop_value(thr, value, wid); // Pop the value to store.
 
-      vvp_object_t& top = thr->peek_object();
-      vvp_cobject*cobj = top.peek<vvp_cobject>();
-      assert(cobj);
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       QTYPE*queue = get_queue_prop<QTYPE>(cobj, pid, wid);
       store_qdar_word(thr, queue, thr->words[cp->bit_idx[0]].w_int, value);
@@ -9237,8 +9227,8 @@ bool of_TEST_NUL_PROP(vthread_t thr, vvp_code_t cp)
       unsigned pid = cp->number;
       size_t idx = property_object_index(thr, cp->bit_idx[0]);
 
-      vvp_object_t&obj = thr->peek_object();
-      vvp_cobject*cobj  = obj.peek<vvp_cobject>();
+      vvp_cobject*cobj = peek_cobject(thr);
+      if (cobj == 0) return false;
 
       vvp_object_t val;
       cobj->get_object(pid, val, idx);
