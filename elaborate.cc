@@ -7544,7 +7544,9 @@ NetProc* PForStatement::elaborate(Design*des, NetScope*scope) const
 	    // If there is an initialization assignment, make the expression,
 	    // and later the initial assignment to the condition variable. The
 	    // statement in the for loop is very specifically an assignment.
-	    sig = des->find_signal(scope, id1->path().name);
+	    symbol_search_results sr;
+	    symbol_search(id1, des, scope, id1->path(), id1->lexical_pos(), &sr);
+	    sig = sr.path_tail.empty() ? sr.net : nullptr;
 	    if (sig == 0) {
 		  cerr << id1->get_fileline() << ": register ``" << id1->path()
 		       << "'' unknown in " << scope_path(scope) << "." << endl;

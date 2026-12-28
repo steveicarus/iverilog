@@ -192,6 +192,10 @@ br_gh1793e			vvp_tests/br_gh1793e.json
 br_gh1793f			vvp_tests/br_gh1793f.json
 br_gh1812			vvp_tests/br_gh1812.json
 br_gh1824			vvp_tests/br_gh1824.json
+br_gh1827_fail			vvp_tests/br_gh1827_fail.json
+br_gh1827a			vvp_tests/br_gh1827a.json
+br_gh1827b			vvp_tests/br_gh1827b.json
+br_gh1827c			vvp_tests/br_gh1827c.json
 br_gh1833			vvp_tests/br_gh1833.json
 br_gh1833b			vvp_tests/br_gh1833b.json
 br_gh1840			vvp_tests/br_gh1840.json
