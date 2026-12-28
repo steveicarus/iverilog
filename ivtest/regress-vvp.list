@@ -354,6 +354,8 @@ final_nested_block_task_fail	vvp_tests/final_nested_block_task_fail.json
 fmonitor1			vvp_tests/fmonitor1.json
 fmonitor2			vvp_tests/fmonitor2.json
 force_concat_invalid_array	vvp_tests/force_concat_invalid_array.json
+force_delayed_switch		vvp_tests/force_delayed_switch.json
+force_part_strength		vvp_tests/force_part_strength.json
 force_select_bounds		vvp_tests/force_select_bounds.json
 force_unknown_select		vvp_tests/force_unknown_select.json
 fread-error			vvp_tests/fread-error.json

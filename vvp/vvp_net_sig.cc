@@ -124,7 +124,13 @@ void vvp_net_t::force_vec4(const vvp_vector4_t&val, const vvp_vector2_t&mask)
       assert(fil);
       fil->force_fil_vec4(val, mask);
       fun->force_flag(false);
-      vvp_send_vec4(out_, val, 0);
+
+      // A strength-aware wire must keep driving vec8 under force.
+      // Read back the filtered value to preserve unforced bit strengths.
+      if (const auto*wire = dynamic_cast<const vvp_wire_vec8*>(fil))
+            vvp_send_vec8(out_, wire->vec8_value());
+      else
+            vvp_send_vec4(out_, val, 0);
 }
 
 void vvp_net_t::force_vec8(const vvp_vector8_t&val, const vvp_vector2_t&mask)
@@ -1374,8 +1380,9 @@ void vvp_wire_vec8::release_pv(vvp_net_ptr_t ptr, unsigned base, unsigned wid, b
 
       if (net_flag) {
 	    needs_init_ = !force8_.subvalue(base,wid) .eeq((bits8_.subvalue(base,wid)));
-	    ptr.ptr()->send_vec8_pv(bits8_.subvalue(base,wid),
-				    base, bits8_.size());
+            // Propagate the whole drive through any remaining force mask.
+            // A partial update can lose strengths at a part-select load.
+            ptr.ptr()->send_vec8(bits8_);
 	    run_vpi_callbacks();
       } else {
 	// Variable do not know about strength so this should not be able
