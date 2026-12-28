@@ -257,6 +257,9 @@ big_int			normal			ivltests # PR#405
 ca_pow_signed		normal			ivltests
 urand			normal			ivltests gold=urand.gold
 
+# The sizer target
+br_gh1170		CO,-g2009,-tsizer	ivltests
+
 # Avoiding time-0 races
 race			normal			ivltests
 

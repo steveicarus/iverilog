@@ -92,6 +92,12 @@ int target_design(ivl_design_t des)
 	// multiple root scopes, we will give isolated numbers for
 	// each and keep then separate.
       for (unsigned idx = 0 ; idx < nroots ; idx += 1) {
+	      // In SystemVerilog the packages, and the compilation unit
+	      // scope ($unit), are also root scopes. They only contain
+	      // declarations, so there is nothing in them to count.
+	    if (ivl_scope_type(roots[idx]) == IVL_SCT_PACKAGE)
+		  continue;
+
 	    if (ivl_scope_type(roots[idx]) != IVL_SCT_MODULE) {
 		  fprintf(stderr, "SIZER: The root scope %s must be a module.\n", ivl_scope_basename(roots[idx]));
 		  sizer_errors += 1;
