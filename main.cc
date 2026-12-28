@@ -183,6 +183,7 @@ bool warn_sens_entire_arr = false;
 bool warn_anachronisms = false;
 bool warn_decl_after_use = false;
 bool warn_floating_nets = false;
+bool warn_enum_conditional = false;
 
 /*
  * Ignore errors about missing modules
@@ -773,6 +774,9 @@ static void read_iconfig_file(const char*ipath)
 			break;
 		      case 'd':
 			warn_implicit_dimensions = true;
+			break;
+		      case 'e':
+			warn_enum_conditional = true;
 			break;
 		      case 'l':
 			warn_inf_loop = true;

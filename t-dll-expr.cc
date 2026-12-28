@@ -609,6 +609,7 @@ void dll_target::expr_ternary(const NetETernary*net)
       net->false_expr()->expr_scan(this);
       assert(expr_);
       expr->u_.ternary_.false_e = expr_;
+      expr->u_.ternary_.blend_warning = net->blend_warning();
 
       expr_ = expr;
 }

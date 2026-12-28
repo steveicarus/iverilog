@@ -1,0 +1,10 @@
+ivltests/sv_enum_ternary_xprop.v:39: warning: An x or z condition blends the enum values of this conditional operator into a value that may not be in the enumeration.
+ivltests/sv_enum_ternary_xprop.v:47: warning: An x or z condition blends the enum values of this conditional operator into a value that may not be in the enumeration.
+ivltests/sv_enum_ternary_xprop.v:50: warning: An x or z condition blends the enum values of this conditional operator into a value that may not be in the enumeration.
+ivltests/sv_enum_ternary_xprop.v:62: warning: An x or z condition blends the enum values of this conditional operator into a value that may not be in the enumeration.
+ivltests/sv_enum_ternary_xprop.v:65: warning: An x or z condition blends the enum values of this conditional operator into a value that may not be in the enumeration.
+ivltests/sv_enum_ternary_xprop.v:75: warning: An x or z condition blends the enum values of this conditional operator into a value that may not be in the enumeration.
+ivltests/sv_enum_ternary_xprop.v:75: warning: An x or z condition blends the enum values of this conditional operator into a value that may not be in the enumeration.
+ivltests/sv_enum_ternary_xprop.v:96: warning: An x or z condition blends the enum values of this conditional operator into a value that may not be in the enumeration.
+ivltests/sv_enum_ternary_xprop.v:98: warning: An x or z condition blends the enum values of this conditional operator into a value that may not be in the enumeration.
+ivltests/sv_enum_ternary_xprop.v:100: warning: An x or z condition blends the enum values of this conditional operator into a value that may not be in the enumeration.

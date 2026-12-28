@@ -290,6 +290,7 @@ NetETernary* NetETernary::dup_expr() const
                                         has_sign());
       ivl_assert(*this, tmp);
       tmp->set_line(*this);
+      tmp->set_blend_warning(blend_warning_);
       return tmp;
 }
 

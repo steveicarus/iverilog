@@ -495,6 +495,7 @@ These flags affect the general behavior of the compiler.
     enables these warnings::
 
       -Wanachronisms
+      -Wenum-conditional
       -Wimplicit
       -Wimplicit-dimensions
       -Wdeclaration-after-use
@@ -508,6 +509,23 @@ These flags affect the general behavior of the compiler.
 
     This enables warnings for use of features that have been deprecated or
     removed in the selected generation of the Verilog language.
+
+  * enum-conditional
+
+    This enables warnings for a conditional operator whose operands are two
+    different values of the same enum type with a 4-state base type, when its
+    condition is 4-state and the result is assigned to a variable of that enum
+    type. An x or z condition blends the two operands bit by bit (IEEE
+    1800-2023 11.4.11), which can give a value that is not in the
+    enumeration. The compiler then warns, and the simulation prints a warning
+    when the condition of a conditional operator in procedural code is x or z.
+    Division, modulus and power are 4-state conditions even for 2-state
+    operands, because division by zero and zero to a negative power give x.
+    A 2-state condition, or two operands that are the same constant or
+    variable, gives no warning. This warning is off by default and is
+    enabled by -Wall. A
+    conditional operator selecting between values of an enum with a 2-state
+    base type always needs a cast when its condition is 4-state.
 
   * implicit
 
