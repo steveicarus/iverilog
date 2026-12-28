@@ -27,6 +27,9 @@
 
 # include  "netlist.h"
 # include  "netclass.h"
+# include  "netdarray.h"
+# include  "netparray.h"
+# include  "netscalar.h"
 # include  "ivl_assert.h"
 # include  "netmisc.h"
 
@@ -2043,21 +2046,100 @@ NetEConst* NetESFunc::evaluate_countones_(const NetExpr* arg) const
       return res;
 }
 
+/* Return the type represented by an array query argument. */
+static ivl_type_t array_query_type(const NetExpr*arg)
+{
+      if (const NetESignal*esig = dynamic_cast<const NetESignal*>(arg)) {
+	    const NetNet*sig = esig->sig();
+	    if (esig->word_index()) return esig->net_type();
+	    if (sig->unpacked_dimensions()) return sig->array_type();
+	    return sig->net_type();
+      }
+      return arg->net_type();
+}
+
+static long type_unpacked_dimensions(ivl_type_t type)
+{
+      if (const netdarray_t*darray = dynamic_cast<const netdarray_t*>(type))
+	    return 1 + type_unpacked_dimensions(darray->element_type());
+      if (const netuarray_t*uarray = dynamic_cast<const netuarray_t*>(type))
+	    return uarray->static_dimensions().size()
+		 + type_unpacked_dimensions(uarray->element_type());
+      return 0;
+}
+
+static long type_packed_dimensions(ivl_type_t type)
+{
+      if (dynamic_cast<const netstring_t*>(type)) return 1;
+      if (const netdarray_t*darray = dynamic_cast<const netdarray_t*>(type))
+	    return type_packed_dimensions(darray->element_type());
+      if (const netuarray_t*uarray = dynamic_cast<const netuarray_t*>(type))
+	    return type_packed_dimensions(uarray->element_type());
+      return type->slice_dimensions().size();
+}
+
+static void collect_unpacked_ranges(ivl_type_t type, netranges_t&ranges)
+{
+      if (const netdarray_t*darray = dynamic_cast<const netdarray_t*>(type)) {
+	    collect_unpacked_ranges(darray->element_type(), ranges);
+      } else if (const netuarray_t*uarray = dynamic_cast<const netuarray_t*>(type)) {
+	    collect_unpacked_ranges(uarray->element_type(), ranges);
+	    const netranges_t&dims = uarray->static_dimensions();
+	    ranges.insert(ranges.end(), dims.begin(), dims.end());
+      }
+}
+
+static netranges_t type_ranges(ivl_type_t type)
+{
+      netranges_t ranges;
+      if (!type) return ranges;
+      collect_unpacked_ranges(type, ranges);
+      netranges_t packed;
+      for (ivl_type_t cur = type ; cur ; ) {
+	    if (const netdarray_t*darray = dynamic_cast<const netdarray_t*>(cur)) {
+		  cur = darray->element_type();
+	    } else if (const netuarray_t*uarray = dynamic_cast<const netuarray_t*>(cur)) {
+		  cur = uarray->element_type();
+	    } else {
+		  packed = cur->slice_dimensions();
+		  break;
+	    }
+      }
+      ranges.insert(ranges.end(), packed.begin(), packed.end());
+      return ranges;
+}
+
+/* Get the packed dimensions of a select. The result is empty if the
+ * selected item has none, for example a real element of a queue. */
+static netranges_t select_dimensions(const NetESelect*select)
+{
+      if (select->net_type())
+	    return type_ranges(select->net_type());
+
+	/* A bit, part or slice select of a vector has no type. If it is
+	 * as wide as the inner dimensions of a multi-dimensional vector,
+	 * then those are the dimensions of the select. */
+      unsigned long wid = select->expr_width();
+      if (const NetESignal*esig = dynamic_cast<const NetESignal*>(select->sub_expr())) {
+	    const netranges_t&packed = esig->sig()->packed_dims();
+	    for (size_t idx = 1 ; idx < packed.size() ; idx += 1) {
+		  netranges_t inner (packed.begin()+idx, packed.end());
+		  if (netrange_width(inner) == wid) return inner;
+	    }
+      }
+
+	/* Otherwise it is a simple vector. */
+      return netranges_t(1, netrange_t(wid-1, 0));
+}
+
 /* Get the total number of dimensions for the given expression. */
 NetEConst* NetESFunc::evaluate_dimensions_(const NetExpr*arg) const
 {
-      const NetESignal*esig = dynamic_cast<const NetESignal*>(arg);
       long res = 0;
-      if (esig != 0) {
-	    const NetNet *sig = esig->sig();
-	    res = sig->packed_dimensions() + sig->unpacked_dimensions();
-	      /* Icarus does not think a string has a packed size so to
-	       * make these routines work correct add one if this is a
-	       * string data type. */
-	    if (sig->data_type() == IVL_VT_STRING) {
-		  ivl_assert(*this, sig->packed_dimensions() == 0);
-		  res += 1;
-	    }
+      if (ivl_type_t type = array_query_type(arg)) {
+	    res = type_unpacked_dimensions(type) + type_packed_dimensions(type);
+      } else if (const NetESelect*select = dynamic_cast<const NetESelect*>(arg)) {
+	    res = select_dimensions(select).size();
       }
 	/* Return the result as an integer sized constant. */
       return new NetEConst(verinum(verinum(res), integer_width));
@@ -2154,12 +2236,9 @@ NetEConst* NetESFunc::evaluate_onehot0_(const NetExpr* arg) const
 /* Get the number of unpacked dimensions for the given expression. */
 NetEConst* NetESFunc::evaluate_unpacked_dimensions_(const NetExpr*arg)
 {
-      const NetESignal*esig = dynamic_cast<const NetESignal*>(arg);
       long res = 0;
-      if (esig != 0) {
-	    const NetNet *sig = esig->sig();
-	    res = sig->unpacked_dimensions();
-      }
+      if (ivl_type_t type = array_query_type(arg))
+	    res = type_unpacked_dimensions(type);
 	/* Return the result as an integer sized constant. */
       return new NetEConst(verinum(verinum(res), integer_width));
 }
@@ -2177,29 +2256,6 @@ static bool check_dimension(const NetExpr*dim_expr, long &dim)
       return false;
 }
 
-/* Get the packed dimensions of a select. The result is empty if the
- * selected item has none, for example a real element of a queue. */
-static netranges_t select_dimensions(const NetESelect*select)
-{
-      if (select->net_type())
-	    return select->net_type()->slice_dimensions();
-
-	/* A bit, part or slice select of a vector has no type. If it is
-	 * as wide as the inner dimensions of a multi-dimensional vector,
-	 * then those are the dimensions of the select. */
-      unsigned long wid = select->expr_width();
-      if (const NetESignal*esig = dynamic_cast<const NetESignal*>(select->sub_expr())) {
-	    const netranges_t&packed = esig->sig()->packed_dims();
-	    for (size_t idx = 1 ; idx < packed.size() ; idx += 1) {
-		  netranges_t inner (packed.begin()+idx, packed.end());
-		  if (netrange_width(inner) == wid) return inner;
-	    }
-      }
-
-	/* Otherwise it is a simple vector. */
-      return netranges_t(1, netrange_t(wid-1, 0));
-}
-
 /* Get the left and right values for the argument at the given dimension
  * if it exists. Return true if no values are available. Set defer to true
  * if this should be handled in the run time. */
@@ -2212,68 +2268,35 @@ static bool get_array_info(const NetExpr*arg, long dim,
 	    right = 0;
 	    return false;
       }
+      if (arg->expr_type() == IVL_VT_STRING) {
+	    defer = true;
+	    return true;
+      }
       if (const NetESelect*select = dynamic_cast<const NetESelect*>(arg)) {
-	      /* A string in a queue or array must be handled by the run time. */
-	    if (select->expr_type() == IVL_VT_STRING) {
+	    ivl_type_t type = select->net_type();
+	    if (dynamic_cast<const netdarray_t*>(type)) {
 		  defer = true;
 		  return true;
 	    }
-	    const netranges_t dim_vals = select_dimensions(select);
+	    const netranges_t dim_vals = type ? type_ranges(type)
+					      : select_dimensions(select);
 	    if (dim > (long)dim_vals.size()) return true;
 	    const netrange_t&range = dim_vals[dim-1];
 	    left = range.get_msb();
 	    right = range.get_lsb();
 	    return false;
       }
-	/* Class property (e.g. queue field): size is dynamic; defer to runtime
-	 * instead of folding to all-X in evaluate_array_funcs_. */
-      if (const NetEProperty*prop = dynamic_cast<const NetEProperty*>(arg)) {
-	    const NetNet*obj = prop->get_sig();
-	    const netclass_t*cls = dynamic_cast<const netclass_t*>(obj->net_type());
-	    if (cls == 0) return true;
-	    ivl_type_t ptype = cls->get_prop_type(prop->property_idx());
-	    if (ptype == 0) return true;
-	    switch (ptype->base_type()) {
-		  case IVL_VT_DARRAY:
-		  case IVL_VT_QUEUE:
-		  case IVL_VT_STRING:
-		    defer = true;
-		    return true;
-		  default:
-		    break;
-	    }
-	    return true;
-      }
-	/* The argument must be a signal that has enough dimensions. */
-      const NetESignal*esig = dynamic_cast<const NetESignal*>(arg);
-      if (esig == 0) return true;
-      const NetNet *sig = esig->sig();
-	/* A string or dynamic array must be handled by the run time. */
-      switch (sig->data_type()) {
-	case IVL_VT_DARRAY:
-	case IVL_VT_QUEUE:
-	case IVL_VT_STRING:
+      ivl_type_t type = array_query_type(arg);
+      if (!type) return true;
+      if (dynamic_cast<const netdarray_t*>(type)) {
 	    defer = true;
 	    return true;
-	    break;
-	default:
-	    break;
       }
-      long pdims = sig->packed_dimensions();
-      long updims = sig->unpacked_dimensions();
-      if (dim > (pdims + updims)) return true;
-	/* Get the appropriate unpacked or packed dimension information. */
-      if (dim > updims) {
-	    const netranges_t&dim_vals = sig->packed_dims();
-	    const netrange_t&range = dim_vals[dim-updims-1];
-	    left = range.get_msb();
-	    right = range.get_lsb();
-      } else {
-	    const netranges_t&dim_vals = sig->unpacked_dims();
-	    const netrange_t&range = dim_vals[dim-1];
-	    left = range.get_msb();
-	    right = range.get_lsb();
-      }
+      const netranges_t dim_vals = type_ranges(type);
+      if (dim > (long)dim_vals.size()) return true;
+      const netrange_t&range = dim_vals[dim-1];
+      left = range.get_msb();
+      right = range.get_lsb();
       return false;
 }
 
