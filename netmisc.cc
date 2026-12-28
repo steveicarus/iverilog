@@ -21,6 +21,7 @@
 
 # include  <cstdlib>
 # include  <climits>
+# include  <cstdint>
 # include  "netdarray.h"
 # include  "netlist.h"
 # include  "netclass.h"
@@ -1305,8 +1306,43 @@ NetExpr* elab_sys_task_arg(Design*des, NetScope*scope, perm_string name,
       return tmp;
 }
 
-bool evaluate_range(Design*des, NetScope*scope, const LineInfo*li,
-		    const pform_range_t&range, long&index_l, long&index_r)
+/*
+ * Get the value of a constant dimension expression. This uses a fixed size
+ * type because a native long only has 32 bits on some hosts (e.g. Windows)
+ * and can not hold the bounds of a range such as [4294967295:0]. A value
+ * that does not fit in 64 bits is limited to the largest or smallest value.
+ */
+static bool eval_as_int64_(int64_t&value, const NetExpr*expr)
+{
+      if (const NetEConst*tmp = dynamic_cast<const NetEConst*>(expr)) {
+	    const verinum&val = tmp->value();
+	    if (! val.is_defined()) return false;
+
+	    if (val.is_negative()) {
+		    // The complement of a negative value is not negative,
+		    // and -1 - (~val) == val.
+		  uint64_t inv = (~val).as_ulong64();
+		  if (inv > (uint64_t)INT64_MAX) inv = INT64_MAX;
+		  value = -1 - (int64_t)inv;
+	    } else {
+		  uint64_t use_val = val.as_ulong64();
+		  if (use_val > (uint64_t)INT64_MAX) use_val = INT64_MAX;
+		  value = (int64_t)use_val;
+	    }
+	    return true;
+      }
+
+      if (const NetECReal*rtmp = dynamic_cast<const NetECReal*>(expr)) {
+	    value = rtmp->value().as_long64();
+	    return true;
+      }
+
+      return false;
+}
+
+static bool evaluate_range64_(Design*des, NetScope*scope, const LineInfo*li,
+			      const pform_range_t&range,
+			      int64_t&index_l, int64_t&index_r)
 {
       bool dimension_ok = true;
 
@@ -1330,7 +1366,7 @@ bool evaluate_range(Design*des, NetScope*scope, const LineInfo*li,
             des->errors += 1;
       } else {
             NetExpr*texpr = elab_and_eval(des, scope, range.first, -1, true);
-            if (! eval_as_long(index_l, texpr)) {
+            if (! eval_as_int64_(index_l, texpr)) {
 		  cerr << range.first->get_fileline() << ": error: "
 		          "Dimensions must be a constant with no unknown or high-Z bits."
 		       << endl;
@@ -1363,7 +1399,7 @@ bool evaluate_range(Design*des, NetScope*scope, const LineInfo*li,
                   }
             } else {
                   texpr = elab_and_eval(des, scope, range.second, -1, true);
-                  if (! eval_as_long(index_r, texpr)) {
+                  if (! eval_as_int64_(index_r, texpr)) {
 			cerr << range.second->get_fileline() << ": error: "
 			        "Dimensions must be a constant with no unknown or high-Z bits."
 			     << endl;
@@ -1386,16 +1422,93 @@ bool evaluate_range(Design*des, NetScope*scope, const LineInfo*li,
       return dimension_ok;
 }
 
+/*
+ * The number of elements in the range, limited to UINT64_MAX.
+ */
+static uint64_t range_width64_(int64_t index_l, int64_t index_r)
+{
+      uint64_t diff = index_l >= index_r
+		    ? (uint64_t)index_l - (uint64_t)index_r
+		    : (uint64_t)index_r - (uint64_t)index_l;
+      return diff == UINT64_MAX ? diff : diff + 1;
+}
+
+/*
+ * Ranges are stored as native long values. Report an error if the bounds
+ * do not fit. This can only happen if a long has less than 64 bits.
+ */
+static bool range_fits_long_(Design*des, const LineInfo*li,
+			     int64_t index_l, int64_t index_r)
+{
+      if (index_l >= LONG_MIN && index_l <= LONG_MAX &&
+	  index_r >= LONG_MIN && index_r <= LONG_MAX)
+	    return true;
+
+      cerr << li->get_fileline() << ": error: "
+	      "The bounds of the dimension [" << index_l << ":" << index_r
+	   << "] are not in the supported range (" << LONG_MIN << " to "
+	   << LONG_MAX << ")." << endl;
+      des->errors += 1;
+      return false;
+}
+
+bool evaluate_range(Design*des, NetScope*scope, const LineInfo*li,
+		    const pform_range_t&range, long&index_l, long&index_r)
+{
+      int64_t use_l, use_r;
+      bool dimension_ok = evaluate_range64_(des, scope, li, range, use_l, use_r);
+
+      if (dimension_ok)
+	    dimension_ok = range_fits_long_(des, li, use_l, use_r);
+
+      index_l = dimension_ok ? (long)use_l : 0;
+      index_r = dimension_ok ? (long)use_r : 0;
+
+      return dimension_ok;
+}
+
 bool evaluate_ranges(Design*des, NetScope*scope, const LineInfo*li,
 		     netranges_t&llist, const list<pform_range_t>&rlist)
 {
       bool dimensions_ok = true;
+      bool total_ok = true;
+      const size_t first = llist.size();
+      uint64_t total = 1;
 
       for (list<pform_range_t>::const_iterator cur = rlist.begin()
 		 ; cur != rlist.end() ; ++cur) {
-            long index_l, index_r;
-            dimensions_ok &= evaluate_range(des, scope, li, *cur, index_l, index_r);
-            llist.push_back(netrange_t(index_l, index_r));
+	    int64_t index_l, index_r;
+	    dimensions_ok &= evaluate_range64_(des, scope, li, *cur, index_l, index_r);
+
+	      // Both factors are at most UINT_MAX, so the product fits.
+	    uint64_t use_wid = range_width64_(index_l, index_r);
+	    if (use_wid > UINT_MAX || total * use_wid > UINT_MAX) {
+		  total_ok = false;
+		  index_l = 0;
+		  index_r = 0;
+	    } else {
+		  total *= use_wid;
+		  if (! range_fits_long_(des, li, index_l, index_r)) {
+			dimensions_ok = false;
+			index_l = 0;
+			index_r = 0;
+		  }
+	    }
+
+	    llist.push_back(netrange_t((long)index_l, (long)index_r));
+      }
+
+	// Widths and sizes are held in an unsigned, so a larger total
+	// (e.g. [W-1:0] with an unsigned W of 0) would silently wrap.
+      if (! total_ok) {
+	    cerr << li->get_fileline() << ": error: "
+		    "The total size of these dimensions exceeds the maximum ("
+		 << UINT_MAX << ")." << endl;
+	    des->errors += 1;
+	    dimensions_ok = false;
+	      /* Error recovery */
+	    for (size_t idx = first ; idx < llist.size() ; idx += 1)
+		  llist[idx] = netrange_t(0, 0);
       }
 
       return dimensions_ok;
