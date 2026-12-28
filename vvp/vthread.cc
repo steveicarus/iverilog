@@ -10297,3 +10297,29 @@ bool of_ASSOC_ITER_V(vthread_t thr, vvp_code_t cp)
       }
       return true;
 }
+
+/*
+ * %assoc/query <var>, <op>
+ *   Push a 32-bit integer for an associative array with integral keys:
+ *   op 0/1 gives the lowest/highest key or x if empty, op 2 the size.
+ */
+bool of_ASSOC_QUERY(vthread_t thr, vvp_code_t cp)
+{
+      const vvp_assoc*aa = assoc_of(cp->net);
+      int op = cp->bit_idx[0];
+      vvp_vector4_t res (32, BIT4_X);
+      if (op == 2) {
+	    res = vvp_vector4_t(32, BIT4_0);
+	    if (aa) {
+		  unsigned long tmp[1];
+		  tmp[0] = (unsigned long)aa->get_size() & 0xffffffffUL;
+		  res.setarray(0, 32, tmp);
+	    }
+      } else if (aa) {
+	    std::string key;
+	    if (aa->step(op, std::string(), key))
+		  aa->decode_key(key, res);
+      }
+      thr->push_vec4(res);
+      return true;
+}

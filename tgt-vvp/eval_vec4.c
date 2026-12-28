@@ -842,6 +842,9 @@ static void draw_sfunc_vec4(ivl_expr_t expr)
       if (draw_assoc_method_vec4(expr))
 	    return;
 
+      if (draw_assoc_query_vec4(expr))
+	    return;
+
       if (strcmp(ivl_expr_name(expr), "$ivl_string_method$getc") == 0 ) {
 	    draw_string_getc(expr);
 	    return;
