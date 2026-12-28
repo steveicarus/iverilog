@@ -348,6 +348,9 @@ extern void draw_eval_darray_word(ivl_signal_t sig, ivl_expr_t word_ex,
  */
 extern int draw_assoc_method_vec4(ivl_expr_t expr);
 
+/* The array query functions of an integral-index associative array. */
+extern int draw_assoc_query_vec4(ivl_expr_t expr);
+
 /*
  * These are various statement code generators.
  */

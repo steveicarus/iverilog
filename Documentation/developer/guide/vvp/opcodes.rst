@@ -239,6 +239,13 @@ cleared.
 Remove the entry of the associative array whose slot is in index
 register 3, unless flag 4 is set.
 
+* %assoc/query <var-label>, <op>
+
+Push a 32 bit integer from the associative array <var-label>: <op> 0
+is the lowest key (or all x if empty), 1 the highest key (or all x if
+empty) and 2 the number of entries. The keys are decoded with the sign
+of the integral index type.
+
 * %blend
 
 This instruction blends the bits of two vectors into a result in a

@@ -63,6 +63,7 @@ extern bool of_ASSOC_IX_STR(vthread_t thr, vvp_code_t code);
 extern bool of_ASSOC_IX_STR_W(vthread_t thr, vvp_code_t code);
 extern bool of_ASSOC_IX_V(vthread_t thr, vvp_code_t code);
 extern bool of_ASSOC_IX_V_W(vthread_t thr, vvp_code_t code);
+extern bool of_ASSOC_QUERY(vthread_t thr, vvp_code_t code);
 extern bool of_BLEND(vthread_t thr, vvp_code_t code);
 extern bool of_BLEND_OBJ(vthread_t thr, vvp_code_t code);
 extern bool of_BLEND_STR(vthread_t thr, vvp_code_t code);
