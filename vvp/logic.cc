@@ -272,6 +272,15 @@ void vvp_fun_buft::recv_vec8(vvp_net_ptr_t ptr, const vvp_vector8_t&bit)
       ptr.ptr()->send_vec8(bit);
 }
 
+void vvp_fun_buft::recv_vec8_pv(vvp_net_ptr_t ptr, const vvp_vector8_t&bit,
+                               unsigned base, unsigned vwid)
+{
+      if (ptr.port() != 0)
+	    return;
+
+      ptr.ptr()->send_vec8_pv(bit, base, vwid);
+}
+
 vvp_fun_muxr::vvp_fun_muxr()
 : a_(0.0), b_(0.0)
 {

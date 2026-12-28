@@ -405,6 +405,9 @@ implicit_cast21			vvp_tests/implicit_cast21.json
 initial_null			vvp_tests/initial_null.json
 initial_null_verilog_fail	vvp_tests/initial_null_verilog_fail.json
 inout_static_part		vvp_tests/inout_static_part.json
+interconnect_partial_output	vvp_tests/interconnect_partial_output.json
+interconnect_partial_release	vvp_tests/interconnect_partial_release.json
+interconnect_partial_strength	vvp_tests/interconnect_partial_strength.json
 line_directive			vvp_tests/line_directive.json
 line_directive_long		vvp_tests/line_directive_long.json
 localparam_type			vvp_tests/localparam_type.json
