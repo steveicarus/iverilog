@@ -5316,6 +5316,9 @@ class NetETernary  : public NetExpr {
 
     public:
       NetETernary(NetExpr*c, NetExpr*t, NetExpr*f, unsigned wid, bool signed_flag);
+	// This is for alternatives that are class handles. The type is
+	// nil if both alternatives are null.
+      NetETernary(NetExpr*c, NetExpr*t, NetExpr*f, ivl_type_t type);
       ~NetETernary() override;
 
       const netenum_t* enumeration() const override;
@@ -5336,6 +5339,8 @@ class NetETernary  : public NetExpr {
       virtual NetNet*synthesize(Design*, NetScope*scope, NetExpr*root) override;
 
     public:
+	// The type of an alternative. A null is a class handle.
+      static ivl_variable_type_t operand_type(const NetExpr*expr);
       static bool test_operand_compat(ivl_variable_type_t tru, ivl_variable_type_t fal);
 
     private:

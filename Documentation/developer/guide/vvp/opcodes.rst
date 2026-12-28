@@ -255,6 +255,13 @@ result pushed in their place. The truth table for each bit is:
 In other words, if the bits are identical, then take that
 value. Otherwise, the value is x.
 
+* %blend/obj
+
+This instruction blends object handles for the ternary operator. If both
+handles refer to the same object then return that handle, otherwise
+return null. Two handles are popped from the object stack, one is pushed
+back.
+
 * %blend/wr
 
 This instruction blends real values for the ternary operator. If the

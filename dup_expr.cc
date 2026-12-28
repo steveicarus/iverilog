@@ -283,11 +283,18 @@ NetESignal* NetESignal::dup_expr() const
 
 NetETernary* NetETernary::dup_expr() const
 {
-      NetETernary*tmp = new NetETernary(cond_->dup_expr(),
-					true_val_->dup_expr(),
-					false_val_->dup_expr(),
-                                        expr_width(),
-                                        has_sign());
+      NetETernary*tmp;
+      if (expr_type() == IVL_VT_CLASS)
+	    tmp = new NetETernary(cond_->dup_expr(),
+				  true_val_->dup_expr(),
+				  false_val_->dup_expr(),
+				  net_type());
+      else
+	    tmp = new NetETernary(cond_->dup_expr(),
+				  true_val_->dup_expr(),
+				  false_val_->dup_expr(),
+				  expr_width(),
+				  has_sign());
       ivl_assert(*this, tmp);
       tmp->set_line(*this);
       return tmp;

@@ -1231,7 +1231,8 @@ NetExpr* elab_and_eval(Design*des, NetScope*scope, PExpr*pe,
 			return tmp;
 		  break;
 		case IVL_VT_CLASS:
-		  if (dynamic_cast<PENull*>(pe))
+		    // This is null, or a constant ternary that selects it.
+		  if (dynamic_cast<NetENull*>(tmp))
 			return tmp;
 		  break;
 		default:

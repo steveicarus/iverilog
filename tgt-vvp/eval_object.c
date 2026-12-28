@@ -1439,6 +1439,11 @@ static int eval_queue_slice(ivl_expr_t expr)
       return errors;
 }
 
+static void eval_object_alternative(ivl_expr_t ex)
+{
+      vvp_errors += draw_eval_object(ex);
+}
+
 int draw_eval_object(ivl_expr_t ex)
 {
       switch (ivl_expr_type(ex)) {
@@ -1475,6 +1480,15 @@ int draw_eval_object(ivl_expr_t ex)
 
 	  case IVL_EX_SIGNAL:
 	    return eval_object_signal(ex);
+
+	  case IVL_EX_TERNARY:
+	    if (ivl_expr_value(ex) != IVL_VT_CLASS) {
+		  fprintf(vvp_out, "; ERROR: draw_eval_object: Invalid type (%d) for ?:\n",
+			  ivl_expr_value(ex));
+		  return 1;
+	    }
+	    draw_eval_ternary(ex, eval_object_alternative, "%blend/obj");
+	    return 0;
 
 	  case IVL_EX_UFUNC:
 	    return eval_object_ufunc(ex);

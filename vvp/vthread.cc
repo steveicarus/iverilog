@@ -1679,6 +1679,15 @@ bool of_BLEND(vthread_t thr, vvp_code_t)
       return true;
 }
 
+bool of_BLEND_OBJ(vthread_t thr, vvp_code_t)
+{
+      vvp_object_t f, t;
+      thr->pop_object(f);
+      thr->pop_object(t);
+      thr->push_object((t == f) ? t : vvp_object_t());
+      return true;
+}
+
 bool of_BLEND_STR(vthread_t thr, vvp_code_t)
 {
       string f = thr->pop_str();

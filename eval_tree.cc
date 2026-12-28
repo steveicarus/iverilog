@@ -1342,6 +1342,10 @@ NetExpr* NetETernary::eval_tree()
       eval_expr(true_val_);
       eval_expr(false_val_);
 
+	/* Class handles are blended at run time. */
+      if (expr_type() == IVL_VT_CLASS)
+	    return 0;
+
       return blended_arguments_(true_val_.get(), false_val_.get());
 }
 
