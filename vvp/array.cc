@@ -715,8 +715,9 @@ vvp_vector4_t __vpiArray::get_word(unsigned address)
       if (vals) {
 	    assert(nets == 0);
 	    assert(vals4== 0);
-	      // Vector values in a darray are 2-state, so the default
-	      // value for a read outside the array is 0.
+	      // The words are 2-state here, because 4-state variable
+	      // arrays use vals4. So the default value for a read
+	      // outside the array is 0.
 	    if (address >= vals->get_size())
 		  return vvp_vector4_t(vals_width, BIT4_0);
 

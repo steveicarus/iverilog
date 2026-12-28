@@ -4362,12 +4362,10 @@ static bool calculate_struct_member_part(const LineInfo*li,
  */
 static NetEConst* make_default_word(const NetNet*net, unsigned long wid)
 {
-      if (net->data_type() != IVL_VT_BOOL)
-	    return make_const_x(wid);
+      if (net->data_type() == IVL_VT_BOOL)
+	    return make_const_0(wid);
 
-      NetEConst*res = make_const_0(wid);
-      res->cast_signed(net->get_signed());
-      return res;
+      return make_const_x(wid);
 }
 
 static const char* default_word_name(const NetNet*net)
