@@ -1,0 +1,5 @@
+{
+    "type": "normal",
+    "source": "interconnect_partial_strength.v",
+    "iverilog-args": ["-g2005", "-ginterconnect", "-s", "tb"]
+}

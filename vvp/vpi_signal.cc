@@ -1309,6 +1309,7 @@ static vpiHandle fill_in_net4(struct __vpiSignal*obj, __vpiScope*scope,
       obj->signed_flag = signed_flag? 1 : 0;
       obj->is_netarray = 0;
       obj->vec_flag = 0;
+      obj->two_state = 0;
       obj->node = node;
 
 	// Place this object within a scope. If this object is

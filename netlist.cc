@@ -2522,6 +2522,13 @@ NetETernary::NetETernary(NetExpr*c, NetExpr*t, NetExpr*f,
       cast_signed_base_(signed_flag);
 }
 
+NetETernary::NetETernary(NetExpr*c, NetExpr*t, NetExpr*f, ivl_type_t type)
+: NetExpr(type), cond_(c), true_val_(t), false_val_(f)
+{
+      if (!type)
+	    expr_width(1);
+}
+
 NetETernary::~NetETernary() = default;
 
 const netenum_t* NetETernary::enumeration() const
@@ -2553,12 +2560,20 @@ const NetExpr* NetETernary::false_expr() const
       return false_val_.get();
 }
 
+ivl_variable_type_t NetETernary::operand_type(const NetExpr*expr)
+{
+      if (dynamic_cast<const NetENull*>(expr))
+	    return IVL_VT_CLASS;
+
+      return expr->expr_type();
+}
+
 ivl_variable_type_t NetETernary::expr_type() const
 {
       ivl_assert(*this, true_val_);
       ivl_assert(*this, false_val_);
-      ivl_variable_type_t tru = true_val_->expr_type();
-      ivl_variable_type_t fal = false_val_->expr_type();
+      ivl_variable_type_t tru = operand_type(true_val_.get());
+      ivl_variable_type_t fal = operand_type(false_val_.get());
       ivl_variable_type_t sel = cond_->expr_type();
       if (tru == IVL_VT_LOGIC && fal == IVL_VT_BOOL)
 	    return IVL_VT_LOGIC;

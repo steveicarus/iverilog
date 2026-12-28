@@ -1,0 +1,21 @@
+ivltests/br_gh1857b.v:23: error: the type of the variable 'o' doesn't match the context type.
+ivltests/br_gh1857b.v:23:      : variable type=class other{}
+ivltests/br_gh1857b.v:23:      : context type=class base{}
+ivltests/br_gh1857b.v:24: error: the type of the variable 'b' doesn't match the context type.
+ivltests/br_gh1857b.v:24:      : variable type=class base{}
+ivltests/br_gh1857b.v:24:      : context type=class derived{}
+ivltests/br_gh1857b.v:25: error: The expression ''sd5' cannot be implicitly cast to the target type.
+ivltests/br_gh1857b.v:26: error: the type of the variable 'o' doesn't match the context type.
+ivltests/br_gh1857b.v:26:      : variable type=class other{}
+ivltests/br_gh1857b.v:26:      : context type=class base{}
+ivltests/br_gh1857b.v:28: error: The alternatives of the ternary do not have a common base class.
+ivltests/br_gh1857b.v:28:      : true type=class base{}
+ivltests/br_gh1857b.v:28:      : false type=class other{}
+ivltests/br_gh1857b.v:28: error: Unable to elaborate condition expression.
+ivltests/br_gh1857b.v:29: error: Both arguments (logic, class) must be class/null for '==' operator.
+ivltests/br_gh1857b.v:29: error: Data types class and bool of ternary do not match.
+ivltests/br_gh1857b.v:29: error: Unable to elaborate condition expression.
+ivltests/br_gh1857b.v:30: error: Data types bool and class of ternary do not match.
+ivltests/br_gh1857b.v:30: error: Unable to elaborate condition expression.
+ivltests/br_gh1857b.v:31: Error: Class/null r-value not allowed in this context.
+12 error(s) during elaboration.

@@ -1015,6 +1015,33 @@ static unsigned emit_inout_part(ivl_scope_t scope, ivl_nexus_t part)
       return 0;
 }
 
+/* An output may also feed buffered inputs inside the instance. Follow
+ * the instance's own buffer to the parent, not one of those loads. */
+static ivl_nexus_t output_connection(ivl_scope_t scope, unsigned idx,
+                                     ivl_signal_t port, ivl_nexus_t nex)
+{
+      if (idx < ivl_scope_mod_module_ports(scope)) {
+            ivl_net_logic_t buf = ivl_scope_mod_module_port_buffer(scope, idx);
+            if (buf && ivl_logic_type(buf) == IVL_LO_BUFT &&
+                ivl_logic_pin(buf, 1) == nex)
+                  return ivl_logic_pin(buf, 0);
+      }
+
+      /* A specify destination can be isolated without -ginterconnect.
+       * Its buffer has no port index. Require a unique match. */
+      if (!ivl_signal_npath(port)) return 0;
+      ivl_nexus_t out = 0;
+      for (unsigned i = 0; i < ivl_nexus_ptrs(nex); i += 1) {
+            ivl_net_logic_t buf = ivl_nexus_ptr_log(ivl_nexus_ptr(nex, i));
+            if (!buf || ivl_logic_type(buf) != IVL_LO_BUFT ||
+                ivl_logic_scope(buf) != scope || ivl_logic_pin(buf, 1) != nex)
+                  continue;
+            if (out) return 0;
+            out = ivl_logic_pin(buf, 0);
+      }
+      return out;
+}
+
 static void emit_module_call_expr(ivl_scope_t scope, unsigned idx)
 {
       unsigned word;
@@ -1029,8 +1056,11 @@ static void emit_module_call_expr(ivl_scope_t scope, unsigned idx)
 	                                 ivl_signal_nex(port, word));
 	/* For an output we need to emit the signal the output is driving. */
       } else {
-	    emit_nexus_as_ca(ivl_scope_parent(scope),
-	                     ivl_signal_nex(port, word), 0, 0);
+            ivl_nexus_t net = ivl_signal_nex(port, word);
+            ivl_nexus_t out = ivl_signal_port(port) == IVL_SIP_OUTPUT
+                  ? output_connection(scope, idx, port, net) : 0;
+            if (out) emit_name_of_nexus(ivl_scope_parent(scope), out, 0);
+            else emit_nexus_as_ca(ivl_scope_parent(scope), net, 0, 0);
       }
 }
 

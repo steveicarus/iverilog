@@ -124,7 +124,13 @@ void vvp_net_t::force_vec4(const vvp_vector4_t&val, const vvp_vector2_t&mask)
       assert(fil);
       fil->force_fil_vec4(val, mask);
       fun->force_flag(false);
-      vvp_send_vec4(out_, val, 0);
+
+      // A strength-aware wire must keep driving vec8 under force.
+      // Read back the filtered value to preserve unforced bit strengths.
+      if (const auto*wire = dynamic_cast<const vvp_wire_vec8*>(fil))
+            vvp_send_vec8(out_, wire->vec8_value());
+      else
+            vvp_send_vec4(out_, val, 0);
 }
 
 void vvp_net_t::force_vec8(const vvp_vector8_t&val, const vvp_vector2_t&mask)
@@ -1270,15 +1276,13 @@ vvp_net_fil_t::prop_t vvp_wire_vec8::filter_vec4(const vvp_vector4_t&bit,
                                                  unsigned base,
                                                  unsigned vwid)
 {
-	// For now there is no support for a non-zero base.
-      assert(0 == base);
       assert(bits8_.size() == vwid);
-      assert(bits8_.size() == bit.size());
-	// QUESTION: Is it really correct to propagate a vec4 if this
-	// is a vec8 node? In fact, it is really possible for a vec4
-	// value to get through to a vec8 filter?
+      assert(base <= vwid && bit.size() <= vwid - base);
+
+	// A transparent port buffer can forward a part of a vector.
+	// Keep the offset when converting the driven bits to strong values.
       vvp_vector8_t rep8;
-      prop_t rc = filter_vec8(vvp_vector8_t(bit,6,6), rep8, 0, vwid);
+      prop_t rc = filter_vec8(vvp_vector8_t(bit,6,6), rep8, base, vwid);
       if (rc == REPL)
 	    rep = reduce4(rep8);
 
@@ -1374,8 +1378,9 @@ void vvp_wire_vec8::release_pv(vvp_net_ptr_t ptr, unsigned base, unsigned wid, b
 
       if (net_flag) {
 	    needs_init_ = !force8_.subvalue(base,wid) .eeq((bits8_.subvalue(base,wid)));
-	    ptr.ptr()->send_vec8_pv(bits8_.subvalue(base,wid),
-				    base, bits8_.size());
+            // Propagate the whole drive through any remaining force mask.
+            // A partial update can lose strengths at a part-select load.
+            ptr.ptr()->send_vec8(bits8_);
 	    run_vpi_callbacks();
       } else {
 	// Variable do not know about strength so this should not be able

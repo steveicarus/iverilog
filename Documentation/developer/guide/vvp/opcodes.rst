@@ -239,6 +239,13 @@ cleared.
 Remove the entry of the associative array whose slot is in index
 register 3, unless flag 4 is set.
 
+* %assoc/query <var-label>, <op>
+
+Push a 32 bit integer from the associative array <var-label>: <op> 0
+is the lowest key (or all x if empty), 1 the highest key (or all x if
+empty) and 2 the number of entries. The keys are decoded with the sign
+of the integral index type.
+
 * %blend
 
 This instruction blends the bits of two vectors into a result in a
@@ -254,6 +261,13 @@ result pushed in their place. The truth table for each bit is:
 
 In other words, if the bits are identical, then take that
 value. Otherwise, the value is x.
+
+* %blend/obj
+
+This instruction blends object handles for the ternary operator. If both
+handles refer to the same object then return that handle, otherwise
+return null. Two handles are popped from the object stack, one is pushed
+back.
 
 * %blend/wr
 
@@ -875,8 +889,9 @@ This instruction loads a vec4 value from the array and pushes the
 value onto the stack. The <addr-index> is the index register that
 holds the canonical array index.
 
-The load checks flag bit 4. If it is 1, then the load it cancelled and
-replaced with a load of all X bits. See %ix/vec4.
+The load checks flag bit 4. If it is 1, or if the index is outside the
+array, then the load is cancelled and replaced with a load of all X
+bits, or all 0 bits if the array is 2-state. See %ix/vec4.
 
 * %load/vif "member", <file>, <line>
 

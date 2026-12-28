@@ -3,11 +3,17 @@
 module test;
 
   int ia[4];
+  int da[3:0];
+  int dna[-1:-4];
   int one[1];
   logic [7:0] ua[4];
+  logic [7:0] dua[4:1];
   logic signed [7:0] s8[4];
+  logic signed [7:0] ds8[4:1];
   real ra[3];
+  real dra[3:0];
   string xs[3];
+  string dxs[3:0];
   integer i;
   reg [15:0] seen;
   bit failed = 0;
@@ -86,6 +92,44 @@ module test;
     xs = '{"bbb", "a", "cc"};
     xs.sort with (item.len());
     `CHK(xs[0] == "a" && xs[1] == "cc" && xs[2] == "bbb");
+
+    // Reversed declaration ranges order elements from the declared left
+    // bound to the declared right bound.
+    da = '{4, 1, 3, 2};
+    da.sort();
+    `CHK(da[3] == 1 && da[2] == 2 && da[1] == 3 && da[0] == 4);
+    da.rsort();
+    `CHK(da[3] == 4 && da[2] == 3 && da[1] == 2 && da[0] == 1);
+
+    da = '{4, 1, 3, 2};
+    da.reverse();
+    `CHK(da[3] == 2 && da[2] == 3 && da[1] == 1 && da[0] == 4);
+
+    da = '{4, 1, 3, 2};
+    da.sort with (-item);
+    `CHK(da[3] == 4 && da[2] == 3 && da[1] == 2 && da[0] == 1);
+
+    dna = '{4, 1, 3, 2};
+    dna.sort();
+    `CHK(dna[-1] == 1 && dna[-2] == 2 && dna[-3] == 3 && dna[-4] == 4);
+
+    dua = '{8'd200, 8'd3, 8'd128, 8'd7};
+    dua.sort();
+    `CHK(dua[4] == 3 && dua[3] == 7 && dua[2] == 128 && dua[1] == 200);
+
+    ds8 = '{8'sd4, -8'sd1, 8'sd3, -8'sd2};
+    ds8.sort();
+    `CHK(ds8[4] == -2 && ds8[3] == -1 && ds8[2] == 3 && ds8[1] == 4);
+
+    dra = '{3.5, 1.25, 2.0, 0.5};
+    dra.sort();
+    `CHK(dra[3] == 0.5 && dra[2] == 1.25 &&
+         dra[1] == 2.0 && dra[0] == 3.5);
+
+    dxs = '{"pear", "apple", "orange", "banana"};
+    dxs.sort();
+    `CHK(dxs[3] == "apple" && dxs[2] == "banana" &&
+         dxs[1] == "orange" && dxs[0] == "pear");
 
     if (!failed)
       $display("PASSED");

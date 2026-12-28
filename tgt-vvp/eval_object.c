@@ -275,6 +275,108 @@ int draw_assoc_method_vec4(ivl_expr_t expr)
       return 1;
 }
 
+static void draw_assoc_query_const(unsigned long value)
+{
+      fprintf(vvp_out, "    %%pushi/vec4 %lu, 0, 32;\n",
+	      value & 0xffffffffUL);
+}
+
+/*
+ * Draw the array query functions of an associative array with an
+ * integral index type. The result is pushed to the vec4 stack.
+ */
+int draw_assoc_query_vec4(ivl_expr_t expr)
+{
+      const char*name = ivl_expr_name(expr);
+      int func;
+      if (strcmp(name, "$left") == 0) func = 0;
+      else if (strcmp(name, "$right") == 0) func = 1;
+      else if (strcmp(name, "$low") == 0) func = 2;
+      else if (strcmp(name, "$high") == 0) func = 3;
+      else if (strcmp(name, "$increment") == 0) func = 4;
+      else if (strcmp(name, "$size") == 0) func = 5;
+      else return 0;
+
+      unsigned parm_count = ivl_expr_parms(expr);
+      if (parm_count < 1 || parm_count > 2)
+	    return 0;
+
+      ivl_expr_t arg = ivl_expr_parm(expr, 0);
+      if (ivl_expr_type(arg) != IVL_EX_SIGNAL &&
+	  ivl_expr_type(arg) != IVL_EX_ARRAY)
+	    return 0;
+      ivl_signal_t sig = ivl_expr_signal(arg);
+      ivl_type_t type = ivl_signal_net_type(sig);
+      if (ivl_type_assoc_kind(type) != IVL_ASSOC_INTEGRAL)
+	    return 0;
+
+      long dim = 1;
+      if (parm_count == 2) {
+	    ivl_expr_t dim_expr = ivl_expr_parm(expr, 1);
+	    if (!number_is_immediate(dim_expr, 32, 1) ||
+		number_is_unknown(dim_expr))
+		  return 0;
+	    dim = get_number_immediate(dim_expr);
+      }
+
+      if (dim < 1) {
+	    fprintf(vvp_out, "    %%pushi/vec4 4294967295, 4294967295, 32;\n");
+	    return 1;
+      }
+
+      if (dim == 1) {
+	    if (func == 2 || func == 3 || func == 5) {
+		  int op = func == 2 ? 0 : func == 3 ? 1 : 2;
+		  fprintf(vvp_out, "    %%assoc/query v%p_0, %d;\n", sig, op);
+		  return 1;
+	    }
+	    if (func == 0) {
+		  draw_assoc_query_const(0);
+		  return 1;
+	    }
+	    if (func == 4) {
+		  draw_assoc_query_const(0xffffffffUL);
+		  return 1;
+	    }
+	      /* $right is the highest value of the integral key type. */
+	    ivl_type_t key = ivl_type_assoc_key(type);
+	    unsigned kwid = ivl_type_packed_width(key);
+	    unsigned long res;
+	    if (ivl_type_signed(key)) {
+		  if (kwid > 32) res = 0xffffffffUL;
+		  else res = (1UL << (kwid > 0 ? kwid - 1 : 0)) - 1;
+	    } else {
+		  if (kwid >= 32) res = 0xffffffffUL;
+		  else res = (1UL << kwid) - 1;
+	    }
+	    draw_assoc_query_const(res);
+	    return 1;
+      }
+
+      ivl_type_t elem = ivl_type_element(type);
+      if (ivl_type_base(elem) == IVL_VT_STRING)
+	    return 0;
+      unsigned elem_dims = ivl_type_packed_dimensions(elem);
+      if ((unsigned long)(dim - 2) >= elem_dims) {
+	    fprintf(vvp_out, "    %%pushi/vec4 4294967295, 4294967295, 32;\n");
+	    return 1;
+      }
+
+      long left = ivl_type_packed_msb(elem, dim - 2);
+      long right = ivl_type_packed_lsb(elem, dim - 2);
+      long res;
+      switch (func) {
+	  case 0: res = left; break;
+	  case 1: res = right; break;
+	  case 2: res = (right > left) ? left : right; break;
+	  case 3: res = (right > left) ? right : left; break;
+	  case 4: res = (right > left) ? -1 : 1; break;
+	  default: res = (right > left) ? right - left : left - right; res += 1; break;
+      }
+      draw_assoc_query_const(res);
+      return 1;
+}
+
 static int eval_darray_new(ivl_expr_t ex)
 {
       int errors = 0;
@@ -1508,6 +1610,11 @@ static int eval_unpacked_concat(ivl_expr_t expr)
       return errors;
 }
 
+static void eval_object_alternative(ivl_expr_t ex)
+{
+      vvp_errors += draw_eval_object(ex);
+}
+
 int draw_eval_object(ivl_expr_t ex)
 {
       switch (ivl_expr_type(ex)) {
@@ -1544,6 +1651,15 @@ int draw_eval_object(ivl_expr_t ex)
 
 	  case IVL_EX_SIGNAL:
 	    return eval_object_signal(ex);
+
+	  case IVL_EX_TERNARY:
+	    if (ivl_expr_value(ex) != IVL_VT_CLASS) {
+		  fprintf(vvp_out, "; ERROR: draw_eval_object: Invalid type (%d) for ?:\n",
+			  ivl_expr_value(ex));
+		  return 1;
+	    }
+	    draw_eval_ternary(ex, eval_object_alternative, "%blend/obj");
+	    return 0;
 
 	  case IVL_EX_UFUNC:
 	    return eval_object_ufunc(ex);

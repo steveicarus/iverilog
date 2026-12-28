@@ -4404,6 +4404,23 @@ static bool calculate_struct_member_part(const LineInfo*li,
 }
 
 /*
+ * Reading an array word with an invalid or undefined index returns the
+ * default value of the word type: 0 if it is 2-state, otherwise X.
+ */
+static NetEConst* make_default_word(const NetNet*net, unsigned long wid)
+{
+      if (net->data_type() == IVL_VT_BOOL)
+	    return make_const_0(wid);
+
+      return make_const_x(wid);
+}
+
+static const char* default_word_name(const NetNet*net)
+{
+      return net->data_type() == IVL_VT_BOOL ? "'b0" : "'bx";
+}
+
+/*
  * Test if the tail name (method_name argument) is a member name and
  * the net is a struct. If that turns out to be the case, and the
  * struct is packed, then return a NetExpr that selects the member out
@@ -4478,11 +4495,12 @@ static NetExpr* check_for_struct_members(const LineInfo*li,
 
             if (idx_flags.undefined) {
                   cerr << li->get_fileline() << ": warning: "
-                       << "returning 'bx for undefined array access "
+                       << "returning " << default_word_name(net)
+                       << " for undefined array access "
                        << net->name()
                        << as_indices(unpacked_indices) << "." << endl;
 
-                  NetEConst*xxx = make_const_x(use_width);
+                  NetEConst*xxx = make_default_word(net, use_width);
                   xxx->set_line(*li);
                   return xxx;
             }
@@ -4498,11 +4516,12 @@ static NetExpr* check_for_struct_members(const LineInfo*li,
 
             if (canon_index == 0) {
                   cerr << li->get_fileline() << ": warning: "
-                       << "returning 'bx for out of bounds array access "
+                       << "returning " << default_word_name(net)
+                       << " for out of bounds array access "
                        << net->name()
                        << as_indices(unpacked_indices_const) << "." << endl;
 
-                  NetEConst*xxx = make_const_x(use_width);
+                  NetEConst*xxx = make_default_word(net, use_width);
                   xxx->set_line(*li);
                   return xxx;
             }
@@ -10985,7 +11004,8 @@ NetExpr* PEIdent::elaborate_expr_net_word_(Design*des, NetScope*scope,
 
       } else if (idx_flags.undefined) {
 	    cerr << get_fileline() << ": warning: "
-		 << "returning 'bx for undefined array access "
+		 << "returning " << default_word_name(net)
+		 << " for undefined array access "
 		 << net->name() << as_indices(unpacked_indices)
 		 << "." << endl;
 
@@ -10999,14 +11019,15 @@ NetExpr* PEIdent::elaborate_expr_net_word_(Design*des, NetScope*scope,
 
 	    if (canon_index == 0) {
 		  cerr << get_fileline() << ": warning: "
-		       << "returning 'bx for out of bounds array access "
+		       << "returning " << default_word_name(net)
+		       << " for out of bounds array access "
 		       << net->name() << as_indices(unpacked_indices_const)
 		       << "." << endl;
 	    }
       }
 
       if (canon_index == 0) {
-	    NetEConst*xxx = make_const_x(net->vector_width());
+	    NetEConst*xxx = make_default_word(net, net->vector_width());
 	    xxx->set_line(*this);
 	    return xxx;
       }
@@ -12377,6 +12398,55 @@ bool NetETernary::test_operand_compat(ivl_variable_type_t l,
 }
 
 /*
+ * Find the type of a ternary that selects between two class (or virtual
+ * interface) handles. A null takes the type of the other alternative, and
+ * two different classes give their closest common base class. The type is
+ * nil if both alternatives are null. Return false if the types of the
+ * alternatives have nothing in common. (IEEE 1800-2017 11.4.11)
+ */
+static bool ternary_handle_type(const NetExpr*tru, const NetExpr*fal,
+				ivl_type_t&type)
+{
+      ivl_type_t tru_type = tru->net_type();
+      ivl_type_t fal_type = fal->net_type();
+
+      if (!tru_type || !fal_type) {
+	    type = tru_type ? tru_type : fal_type;
+	    return true;
+      }
+
+      if (tru_type->type_compatible(fal_type)) {
+	    type = tru_type;
+	    return true;
+      }
+
+      const netclass_t*base = dynamic_cast<const netclass_t*>(tru_type);
+      while (base) {
+	    base = base->get_super();
+	    if (base && base->type_compatible(fal_type)) {
+		  type = base;
+		  return true;
+	    }
+      }
+
+      return false;
+}
+
+/*
+ * Elaborate and evaluate the condition expression. Note that it is
+ * always self-determined, and reduced to a single bit.
+ */
+NetExpr*PETernary::elaborate_condition_(Design*des, NetScope*scope,
+					unsigned flags) const
+{
+      NetExpr*con = elab_and_eval(des, scope, expr_, -1, NEED_CONST & flags);
+      if (con == 0)
+	    return 0;
+
+      return condition_reduce(des, con);
+}
+
+/*
  * Elaborate the Ternary operator. I know that the expressions were
  * parsed so I can presume that they exist, and call elaboration
  * methods. If any elaboration fails, then give up and return 0.
@@ -12390,14 +12460,9 @@ NetExpr*PETernary::elaborate_expr(Design*des, NetScope*scope,
       ivl_assert(*this, tru_);
       ivl_assert(*this, fal_);
 
-	// Elaborate and evaluate the condition expression. Note that
-	// it is always self-determined.
-      NetExpr*con = elab_and_eval(des, scope, expr_, -1, NEED_CONST & flags);
+      NetExpr*con = elaborate_condition_(des, scope, flags);
       if (con == 0)
 	    return 0;
-
-	/* Make sure the condition expression reduces to a single bit. */
-      con = condition_reduce(des, con);
 
 	// Verilog doesn't say that we must do short circuit evaluation
 	// of ternary expressions, but it doesn't disallow it.
@@ -12461,16 +12526,82 @@ NetExpr*PETernary::elaborate_expr(Design*des, NetScope*scope,
 	    return 0;
       }
 
-      if (! NetETernary::test_operand_compat(tru->expr_type(), fal->expr_type())) {
+      ivl_variable_type_t tru_type = NetETernary::operand_type(tru);
+      ivl_variable_type_t fal_type = NetETernary::operand_type(fal);
+      if (! NetETernary::test_operand_compat(tru_type, fal_type)) {
 	    cerr << get_fileline() << ": error: Data types "
-		 << tru->expr_type() << " and "
-		 << fal->expr_type() << " of ternary"
+		 << tru_type << " and "
+		 << fal_type << " of ternary"
 		 << " do not match." << endl;
 	    des->errors += 1;
 	    return 0;
       }
 
+      if (tru_type == IVL_VT_CLASS) {
+	    ivl_type_t type;
+	    if (!ternary_handle_type(tru, fal, type)) {
+		  cerr << get_fileline() << ": error: The alternatives of the"
+		       << " ternary do not have a common base class." << endl;
+		  cerr << get_fileline() << ":      : true type="
+		       << *tru->net_type() << endl;
+		  cerr << get_fileline() << ":      : false type="
+		       << *fal->net_type() << endl;
+		  des->errors += 1;
+		  delete con;
+		  delete tru;
+		  delete fal;
+		  return 0;
+	    }
+
+	    NetETernary*res = new NetETernary(con, tru, fal, type);
+	    res->set_line(*this);
+	    return res;
+      }
+
       NetETernary*res = new NetETernary(con, tru, fal, expr_wid, signed_flag_);
+      res->set_line(*this);
+      return res;
+}
+
+/*
+ * If the target is a class handle or a virtual interface, then both
+ * alternatives must be assignment compatible with the target. Elaborate
+ * them with the type of the target, so that they are checked (and a null
+ * or an interface instance is accepted) as in a direct assignment.
+ */
+NetExpr*PETernary::elaborate_expr(Design*des, NetScope*scope,
+				  ivl_type_t type, unsigned flags) const
+{
+      if (!dynamic_cast<const netclass_t*>(type) &&
+	  !dynamic_cast<const netvirtual_interface_t*>(type))
+	    return PExpr::elaborate_expr(des, scope, type, flags);
+
+      NetExpr*con = elaborate_condition_(des, scope, flags);
+      if (con == 0)
+	    return 0;
+
+      bool need_const = NEED_CONST & flags;
+      NetExpr*tru = elab_and_eval(des, scope, tru_, type, need_const);
+      NetExpr*fal = elab_and_eval(des, scope, fal_, type, need_const);
+      if (tru == 0 || fal == 0) {
+	    delete con;
+	    delete tru;
+	    delete fal;
+	    return 0;
+      }
+
+	// A constant condition leaves only the selected alternative.
+      if (const NetEConst*tmp = dynamic_cast<NetEConst*> (con)) {
+	    verinum::V cval = tmp->value().get(0);
+	    if (cval == verinum::V1 || cval == verinum::V0) {
+		  NetExpr*res = cval == verinum::V1 ? tru : fal;
+		  delete (cval == verinum::V1 ? fal : tru);
+		  delete con;
+		  return res;
+	    }
+      }
+
+      NetETernary*res = new NetETernary(con, tru, fal, type);
       res->set_line(*this);
       return res;
 }

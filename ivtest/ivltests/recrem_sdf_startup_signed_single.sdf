@@ -1,0 +1,13 @@
+(DELAYFILE (SDFVERSION "3.0") (TIMESCALE 1ps)
+  (CELL (CELLTYPE "reset_ff") (INSTANCE p)
+    (TIMINGCHECK
+      (SETUPHOLD (posedge d) (posedge clk) (261) (-43))
+      (SETUPHOLD (negedge d) (posedge clk) (205) (45))
+      (RECREM (posedge rst_n) (posedge clk) (-1) (3))
+      (REMOVAL (posedge rst_n) (posedge clk) (176))))
+  (CELL (CELLTYPE "reset_ff") (INSTANCE n)
+    (TIMINGCHECK
+      (SETUPHOLD (posedge d) (posedge clk) (408) (-133))
+      (SETUPHOLD (negedge d) (posedge clk) (580) (-244))
+      (RECREM (posedge rst_n) (posedge clk) (49) (-47))
+      (RECOVERY (posedge rst_n) (posedge clk) (391)))))

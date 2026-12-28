@@ -41,7 +41,8 @@ verireal::verireal(const char*txt)
       char*tmp = new char[strlen(txt)+1];
       char*cp = tmp;
       for (unsigned idx = 0 ;  txt[idx] ;  idx += 1) {
-	    if (txt[idx] == '_')
+	    if (txt[idx] == '_' && cp != tmp
+		&& isdigit(static_cast<unsigned char>(cp[-1])))
 		  continue;
 
 	    *cp++ = txt[idx];
