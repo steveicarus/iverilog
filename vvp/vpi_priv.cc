@@ -1708,12 +1708,19 @@ static interconnect_edge connection_to_port_bit(vvp_net_ptr_t edg, vvp_net_t*des
 // Starting at X would drop the first transition to X. Read the drive
 // at the insertion point, which may be a slice. A forced receiver can
 // differ from that drive. Use the same logic strength as recv_vec4.
-static vvp_fun_intermodpath* make_interconnect_delay(vvp_net_t*node, const vvp_net_t*driver)
+static vvp_fun_intermodpath* make_interconnect_delay(vvp_net_t*node,
+      const vvp_net_t*driver, const vvp_net_t*input)
 {
-      const vvp_wire_base*wire = dynamic_cast<const vvp_wire_vec4*>(driver->fil);
-      if (!wire) wire = dynamic_cast<const vvp_wire_vec8*>(driver->fil);
-      if (wire && wire->value_size() == 1)
-            return new vvp_fun_intermodpath(node, vvp_scalar_t(wire->value(0), 6, 6));
+      // An earlier upward path can take the driver's filter. A direct
+      // input buffer still has the drive underneath any force on it.
+      const bool use_input = !driver->fil && input;
+      auto*filter = use_input ? input->fil : driver->fil;
+      const vvp_wire_base*wire = dynamic_cast<const vvp_wire_vec4*>(filter);
+      if (!wire) wire = dynamic_cast<const vvp_wire_vec8*>(filter);
+      if (wire && wire->value_size() == 1) {
+            auto value = use_input ? wire->driven_value(0) : wire->value(0);
+            return new vvp_fun_intermodpath(node, vvp_scalar_t(value, 6, 6));
+      }
       return new vvp_fun_intermodpath(node, 1);
 }
 
@@ -1871,8 +1878,10 @@ vpiHandle vpi_handle_multi(PLI_INT32 type,
             }
 
             vvp_net_ptr_t load = *insertion.link;
+            auto*input = load.ptr() == net2 && port2->get_direction() == vpiInput
+                  ? net2 : nullptr;
             vvp_net_t*new_net = new vvp_net_t;
-            auto*obj = make_interconnect_delay(new_net, insertion.driver);
+            auto*obj = make_interconnect_delay(new_net, insertion.driver, input);
             new_net->fun = obj;
             new_net->out_ = load;
             new_net->port[0] = load.ptr()->port[load.port()];

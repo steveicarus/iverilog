@@ -1,0 +1,12 @@
+(DELAYFILE
+  (SDFVERSION "3.0")
+  (DIVIDER .)
+  (TIMESCALE 1 ps)
+  (CELL
+    (CELLTYPE "interconnect_cell")
+    (INSTANCE)
+    (DELAY
+      (ABSOLUTE
+        (INTERCONNECT src.y y (8))
+        (INTERCONNECT src.y peer.b (4))
+        (INTERCONNECT src.y masked.b (6))))))
