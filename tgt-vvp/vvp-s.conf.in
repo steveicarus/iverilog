@@ -4,3 +4,4 @@ functor:syn-rules
 functor:cprop
 functor:nodangle
 flag:DLL=vvp.tgt
+flag:PRESERVE_PART_STRENGTHS=true

@@ -40,6 +40,7 @@ using namespace std;
 struct cprop_functor  : public functor_t {
 
       unsigned count;
+      bool preserve_part_strengths;
 
       virtual void signal(Design*des, NetNet*obj) override;
       virtual void lpm_add_sub(Design*des, NetAddSub*obj) override;
@@ -209,6 +210,40 @@ void cprop_functor::lpm_mux(Design*des, NetMux*obj)
       count += 1;
 }
 
+// A part assignment can pass on a non-default drive even when its
+// own output pin has the default strength. Inspect the input drivers.
+static bool part_has_strength(NetPartSelect*part)
+{
+      Nexus*input = part->pin(0).nexus();
+      for (Link*cur = input->first_nlink() ; cur ; cur = cur->next_nlink()) {
+	    if (cur->get_dir() != Link::OUTPUT)
+		  continue;
+	    if (cur->drive().has_drive())
+		  return true;
+
+	    NetPins*node = cur->get_obj();
+	    if (auto*buf = dynamic_cast<NetBUFZ*>(node)) {
+		  if (buf->transparent()) return true;
+	    } else if (auto*cat = dynamic_cast<NetConcat*>(node)) {
+		  if (cat->transparent()) return true;
+	    } else if (auto*sel = dynamic_cast<NetPartSelect*>(node)) {
+		  if (sel->dir() == NetPartSelect::PV) return true;
+	    } else if (auto*gate = dynamic_cast<NetLogic*>(node)) {
+		  switch (gate->type()) {
+		      case NetLogic::BUFIF0: case NetLogic::BUFIF1:
+		      case NetLogic::NOTIF0: case NetLogic::NOTIF1:
+		      case NetLogic::NMOS:   case NetLogic::PMOS:
+		      case NetLogic::RNMOS:  case NetLogic::RPMOS:
+		      case NetLogic::CMOS:   case NetLogic::RCMOS:
+			return true;
+		      default:
+			break;
+		  }
+	    }
+      }
+      return false;
+}
+
 static bool compare_base(const NetPartSelect*a, const NetPartSelect*b)
 {
       return a->base() < b->base();
@@ -236,6 +271,7 @@ void cprop_functor::lpm_part_select(Design*des, NetPartSelect*obj)
 
       bool output_2_state = false;
       bool output_variable = false;
+      bool preserve_strength = preserve_part_strengths;
 
       for (Link*cur = nex->first_nlink() ; cur ; cur = cur->next_nlink()) {
 
@@ -249,8 +285,11 @@ void cprop_functor::lpm_part_select(Design*des, NetPartSelect*obj)
 	      // in untouched bits even after conversion to an unresolved wire.
 	      // Procedurally assigned bits must remain separate from this
 	      // concatenation so that input changes do not overwrite them.
-	    if (net_obj && net_obj->coerced_to_uwire() && net_obj->peek_lref() == 0)
-		  output_variable = true;
+	    if (net_obj && net_obj->coerced_to_uwire()) {
+		  preserve_strength = false;
+		  if (net_obj->peek_lref() == 0)
+			output_variable = true;
+	    }
 
 	      // If this is an input (or passive) then ignore it.
 	    if (cur->get_dir() != Link::OUTPUT)
@@ -273,11 +312,17 @@ void cprop_functor::lpm_part_select(Design*des, NetPartSelect*obj)
 	    obj_set.push_back(cur_obj);
       }
 
+	// Use a transparent concatenation even for one part if its
+	// strength could otherwise be lost on the way to the wire.
+      preserve_strength = preserve_strength && !output_2_state &&
+            any_of(obj_set.begin(), obj_set.end(), part_has_strength);
+
 	// Variables need a concatenation even for a single part select
 	// so that untouched bits retain their default value: X for
 	// four-state variables and zero for two-state values.
       if ((obj_set.size() == 0) ||
-          ((obj_set.size() == 1) && !output_2_state && !output_variable))
+          ((obj_set.size() == 1) && !output_2_state && !output_variable &&
+           !preserve_strength))
 	    return;
 
       if (debug_optimizer)
@@ -331,7 +376,7 @@ void cprop_functor::lpm_part_select(Design*des, NetPartSelect*obj)
 	    part_count += 1;
 
       NetConcat*cncat = new NetConcat(scope, scope->local_symbol(),
-				       sig_width, part_count);
+				       sig_width, part_count, preserve_strength);
       cncat->set_line(*obj);
       des->add_node(cncat);
       connect(cncat->pin(0), obj->pin(1));
@@ -474,6 +519,8 @@ void cprop(Design*des)
 	// Continually propagate constants until a scan finds nothing
 	// to do.
       cprop_functor prop;
+      prop.preserve_part_strengths = !disable_concatz_generation &&
+	    string(des->get_flag("PRESERVE_PART_STRENGTHS")) == "true";
       do {
 	    prop.count = 0;
 	    des->functor(&prop);
