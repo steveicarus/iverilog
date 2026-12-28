@@ -246,6 +246,26 @@ extern bool calculate_part(const LineInfo*li, Design*des, NetScope*scope,
 			   long&off, unsigned long&wid);
 
 /*
+ * Calculate the part that constant indices select from a member of a packed
+ * struct. The dims are the packed dimensions of the member. Return false if
+ * there are errors.
+ */
+struct member_part_t {
+	// The offset and the width, in units of the innermost dimension.
+      long off = 0;
+      unsigned long wid = 0;
+	// False if the LSB of the part is out of range.
+      bool in_range = true;
+	// True if only one end of the part is out of range.
+      bool partial = false;
+	// True if there is a bit select for every dimension.
+      bool element = false;
+};
+extern bool calculate_member_part(const LineInfo*li, Design*des, NetScope*scope,
+				  const std::list<index_component_t>&indices,
+				  const netranges_t&dims, member_part_t&part);
+
+/*
  * These functions generate an equation to normalize an expression using
  * the provided vector/array information.
  */
