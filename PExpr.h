@@ -434,6 +434,11 @@ class PEEvent : public PExpr {
       edge_t type() const;
       PExpr* expr() const;
 
+	// The condition of an "iff" qualifier (IEEE 1800 9.4.2.3), or
+	// nullptr if the event is not qualified.
+      void set_iff(PExpr*cond);
+      PExpr* iff() const;
+
       virtual void dump(std::ostream&) const override;
 
       virtual bool has_aa_term(Design*des, NetScope*scope) const override;
@@ -441,6 +446,7 @@ class PEEvent : public PExpr {
     private:
       edge_t type_;
       PExpr *expr_;
+      PExpr *iff_;
 };
 
 /*

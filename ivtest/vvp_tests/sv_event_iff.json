@@ -1,0 +1,5 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_event_iff.v",
+    "iverilog-args" : [ "-g2012" ]
+}

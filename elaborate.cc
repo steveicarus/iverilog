@@ -3578,6 +3578,14 @@ NetProc* PAssignNB::elaborate(Design*des, NetScope*scope) const
                   return 0;
             }
 
+	    if (event_->has_iff()) {
+		  cerr << event_->get_fileline() << ": sorry: An iff qualifier"
+			" in the event control of a non-blocking assignment"
+			" is not currently supported." << endl;
+		  des->errors += 1;
+		  return 0;
+	    }
+
 	    NetProc*st = event_->elaborate(des, scope);
 	    if (st == 0) {
 		  cerr << get_fileline() << ": unable to elaborate "
@@ -6441,8 +6449,83 @@ static void sorry_ref_port_event(Design*des, const LineInfo&loc)
       des->errors += 1;
 }
 
+/*
+ * An event expression with an iff qualifier (IEEE 1800 9.4.2.3) only
+ * matches when its condition is true:
+ *
+ *     @(<event> iff <cond>) <statement>
+ *
+ * becomes
+ *
+ *     begin
+ *         do @(<event>);
+ *         while (1 !== <cond>);
+ *         <statement>;
+ *     end
+ *
+ * When the event statement is the whole body of an always process, the
+ * process loop already repeats the wait, so this becomes the simpler
+ * form below, which is also accepted as the body of an always_ff:
+ *
+ *     @(<event>) if (<cond>) <statement>;
+ */
 NetProc* PEventStatement::elaborate_st(Design*des, NetScope*scope,
-				       NetProc*enet) const
+				       NetProc*enet, bool in_process_loop) const
+{
+      if (!has_iff())
+	    return elaborate_events_(des, scope, enet);
+
+      if (expr_.size() != 1) {
+	    cerr << get_fileline() << ": sorry: An iff qualifier in a list"
+	            " of events is not currently supported." << endl;
+	    des->errors += 1;
+	    delete enet;
+	    return 0;
+      }
+
+      PExpr*pe = expr_[0]->iff();
+      NetExpr*cond = elab_and_eval(des, scope, pe, -1);
+      if (cond == 0) {
+	    cerr << pe->get_fileline() << ": error: Unable to elaborate"
+	            " iff condition expression." << endl;
+	    des->errors += 1;
+	    delete enet;
+	    return 0;
+      }
+      cond = condition_reduce(des, cond);
+
+      if (in_process_loop) {
+	    ivl_assert(*this, enet);
+	    NetCondit*cst = new NetCondit(cond, enet, 0);
+	    cst->set_line(*pe);
+	    return elaborate_events_(des, scope, cst);
+      }
+
+      cond = new NetEBComp('N', cond, new NetEConst(verinum(verinum::V1)));
+      cond->set_line(*pe);
+      eval_expr(cond);
+
+      NetProc*wait = elaborate_events_(des, scope, 0);
+      if (wait == 0) {
+	    delete cond;
+	    delete enet;
+	    return 0;
+      }
+      NetDoWhile*loop = new NetDoWhile(cond, wait);
+      loop->set_line(*this);
+
+      if (enet == 0)
+	    return loop;
+
+      NetBlock*block = new NetBlock(NetBlock::SEQU, 0);
+      block->set_line(*this);
+      block->append(loop);
+      block->append(enet);
+      return block;
+}
+
+NetProc* PEventStatement::elaborate_events_(Design*des, NetScope*scope,
+					    NetProc*enet) const
 {
       ivl_assert(*this, scope);
 
@@ -7134,6 +7217,17 @@ NetProc* PEventStatement::elaborate_wait_fork(Design*des, const NetScope*scope) 
 
 NetProc* PEventStatement::elaborate(Design*des, NetScope*scope) const
 {
+      return elaborate_(des, scope, false);
+}
+
+NetProc* PEventStatement::elaborate_process(Design*des, NetScope*scope) const
+{
+      return elaborate_(des, scope, true);
+}
+
+NetProc* PEventStatement::elaborate_(Design*des, NetScope*scope,
+				     bool in_process_loop) const
+{
 	/* Check to see if this is a wait fork statement. */
       if ((expr_.size() == 1) && (expr_[0] == 0))
 		  return elaborate_wait_fork(des, scope);
@@ -7152,7 +7246,7 @@ NetProc* PEventStatement::elaborate(Design*des, NetScope*scope) const
       if ((expr_.size() == 1) && (expr_[0]->type() == PEEvent::POSITIVE))
 	    return elaborate_wait(des, scope, enet);
 
-      return elaborate_st(des, scope, enet);
+      return elaborate_st(des, scope, enet, in_process_loop);
 }
 
 /*
@@ -8081,7 +8175,12 @@ NetProc* PWhile::elaborate(Design*des, NetScope*scope) const
 bool PProcess::elaborate(Design*des, NetScope*scope) const
 {
       scope->in_final(type() == IVL_PR_FINAL);
-      NetProc*cur = statement_->elaborate(des, scope);
+      NetProc*cur;
+      const PEventStatement*evst = dynamic_cast<const PEventStatement*>(statement_);
+      if (evst && ((type() == IVL_PR_ALWAYS) || (type() == IVL_PR_ALWAYS_FF)))
+	    cur = evst->elaborate_process(des, scope);
+      else
+	    cur = statement_->elaborate(des, scope);
       scope->in_final(false);
       if (cur == 0) {
 	    return false;

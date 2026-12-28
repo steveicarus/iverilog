@@ -492,6 +492,8 @@ void PEEvent::dump(ostream&out) const
 	    break;
       }
       out << *expr_;
+      if (iff_)
+	    out << " iff " << *iff_;
 
 }
 

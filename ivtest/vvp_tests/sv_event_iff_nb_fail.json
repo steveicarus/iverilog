@@ -1,0 +1,5 @@
+{
+    "type"          : "CE",
+    "source"        : "sv_event_iff_nb_fail.v",
+    "iverilog-args" : [ "-g2012" ]
+}
