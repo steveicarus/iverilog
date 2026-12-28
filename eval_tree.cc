@@ -32,6 +32,7 @@
 # include  "netscalar.h"
 # include  "ivl_assert.h"
 # include  "netmisc.h"
+# include  "netvector.h"
 
 using namespace std;
 
@@ -2136,11 +2137,35 @@ static netranges_t select_dimensions(const NetESelect*select)
       return netranges_t(1, netrange_t(wid-1, 0));
 }
 
+/* Get the declared type of a parameter. */
+static ivl_type_t param_type(const NetEConstParam*param)
+{
+      auto cur = param->scope()->parameters.find(param->name());
+      if (cur == param->scope()->parameters.end()) return nullptr;
+      return cur->second.ivl_type;
+}
+
+/* Get the dimensions of a parameter. */
+static netranges_t param_dimensions(const NetEConstParam*param)
+{
+      const netranges_t ranges = type_ranges(param_type(param));
+      if (!ranges.empty() && netrange_width(ranges) == param->expr_width())
+	    return ranges;
+
+	/* A parameter without a declared range is a simple vector that
+	 * is as wide as its value. */
+      return netranges_t(1, netrange_t(param->expr_width()-1, 0));
+}
+
 /* Get the total number of dimensions for the given expression. */
 NetEConst* NetESFunc::evaluate_dimensions_(const NetExpr*arg) const
 {
       long res = 0;
-      if (ivl_type_t type = array_query_type(arg)) {
+      if (const NetEConstParam*param = dynamic_cast<const NetEConstParam*>(arg)) {
+	    const netvector_t*vec = dynamic_cast<const netvector_t*>(param_type(param));
+	    if (!vec || !vec->get_scalar() || vec->get_implicit())
+		  res = param_dimensions(param).size();
+      } else if (ivl_type_t type = array_query_type(arg)) {
 	    res = type_unpacked_dimensions(type) + type_packed_dimensions(type);
       } else if (const NetESelect*select = dynamic_cast<const NetESelect*>(arg)) {
 	    res = select_dimensions(select).size();
@@ -2241,7 +2266,8 @@ NetEConst* NetESFunc::evaluate_onehot0_(const NetExpr* arg) const
 NetEConst* NetESFunc::evaluate_unpacked_dimensions_(const NetExpr*arg)
 {
       long res = 0;
-      if (ivl_type_t type = array_query_type(arg))
+      const NetEConstParam*param = dynamic_cast<const NetEConstParam*>(arg);
+      if (ivl_type_t type = param ? param_type(param) : array_query_type(arg))
 	    res = type_unpacked_dimensions(type);
 	/* Return the result as an integer sized constant. */
       return new NetEConst(verinum(verinum(res), integer_width));
@@ -2267,9 +2293,11 @@ static bool get_array_info(const NetExpr*arg, long dim,
                            long &left, long &right, bool&defer)
 {
       if (const NetEConstParam*param = dynamic_cast<const NetEConstParam*>(arg)) {
-	    ivl_assert(*arg, dim == 1);
-	    left = param->expr_width() - 1;
-	    right = 0;
+	    const netranges_t dim_vals = param_dimensions(param);
+	    if (dim > (long)dim_vals.size()) return true;
+	    const netrange_t&range = dim_vals[dim-1];
+	    left = range.get_msb();
+	    right = range.get_lsb();
 	    return false;
       }
       if (arg->expr_type() == IVL_VT_STRING) {
