@@ -1,0 +1,7 @@
+ivltests/br_gh1827_fail.v:21: error: Net pkg::a is not defined in this context.
+ivltests/br_gh1827_fail.v:22: error: Net pkg::b is not defined in this context.
+ivltests/br_gh1827_fail.v:22: error: Output port expression must support a continuous assignment.
+ivltests/br_gh1827_fail.v:22:      : Port 1 (value) of source is connected to test.pkg::b
+ivltests/br_gh1827_fail.v:25: error: Could not find variable ``pkg::c'' in ``test''
+ivltests/br_gh1827_fail.v:26: register ``pkg::d'' unknown in test.
+5 error(s) during elaboration.

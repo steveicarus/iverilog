@@ -1,0 +1,8 @@
+{
+    "type"          : "normal",
+    "source"        : "br_gh1827a.v",
+    "iverilog-args" : [ "-g2009" ],
+    "vlog95" : {
+        "iverilog-args" : [ "-pallowsigned=1" ]
+    }
+}

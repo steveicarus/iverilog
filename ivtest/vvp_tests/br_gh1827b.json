@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "br_gh1827b.v",
+    "iverilog-args" : [ "-g2009" ],
+    "vlog95" : {
+        "__comment" : "Continuous assignments to package variables are not translated",
+        "type"      : "EF"
+    }
+}
