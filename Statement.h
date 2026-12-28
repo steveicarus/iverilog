@@ -396,9 +396,7 @@ class PCondit  : public Statement {
 
 	// Apply a unique/unique0/priority qualifier to this if
 	// statement and to the "else if" statements that continue its
-	// chain (IEEE 1800-2017 12.4.2). For unique and priority, a
-	// chain that ends without an explicit else gets an else that
-	// reports the violation if no condition matches.
+	// chain (IEEE 1800-2017 12.4.2).
       void set_quality_chain(ivl_case_quality_t q);
 
       virtual NetProc* elaborate(Design*des, NetScope*scope) const override;
@@ -413,6 +411,7 @@ class PCondit  : public Statement {
       ivl_case_quality_t quality_;
 	// True if the source had an else, even an empty "else ;".
       bool explicit_else_;
+      bool quality_continuation_;
 
     private: // not implemented
       PCondit(const PCondit&);

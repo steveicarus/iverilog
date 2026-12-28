@@ -3657,6 +3657,11 @@ class NetCondit  : public NetProc {
 	// Replace the condition expression.
       void set_expr(NetExpr*ex);
 
+      void set_quality(ivl_case_quality_t quality, bool explicit_else, bool continuation);
+      ivl_case_quality_t quality() const;
+      bool explicit_else() const;
+      bool quality_continuation() const;
+
       bool emit_recurse_if(struct target_t*) const;
       bool emit_recurse_else(struct target_t*) const;
 
@@ -3689,6 +3694,9 @@ class NetCondit  : public NetProc {
       NetExpr::Ptr expr_;
       NetProc::Ptr if_;
       NetProc::Ptr else_;
+      ivl_case_quality_t quality_ = IVL_CASE_QUALITY_BASIC;
+      bool explicit_else_ = false;
+      bool quality_continuation_ = false;
 };
 
 class NetContinue : public NetProc {

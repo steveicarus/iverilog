@@ -965,6 +965,9 @@ struct ivl_statement_s {
 	    } case_;
 
 	    struct { /* IVL_ST_CONDIT */
+		  ivl_case_quality_t quality;
+		  bool explicit_else;
+		  bool quality_continuation;
 		    /* This is the condition expression */
 		  ivl_expr_t cond_;
 		    /* This is two statements, the true and false. */

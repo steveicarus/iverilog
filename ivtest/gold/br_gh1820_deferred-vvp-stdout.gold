@@ -1,0 +1,4 @@
+BODY_DONE
+WARNING: ivltests/br_gh1820_deferred.v:59: no condition matched in priority if statement
+         Time: 0  Scope: test
+PASSED

@@ -19,7 +19,6 @@
 
 # include "config.h"
 
-# include  <cstring>
 # include  "Statement.h"
 # include  "PExpr.h"
 # include  "ivl_assert.h"
@@ -235,7 +234,7 @@ PChainConstructor::~PChainConstructor()
 PCondit::PCondit(PExpr*ex, Statement*i, Statement*e,
 		 ivl_case_quality_t q, bool explicit_else)
 : expr_(ex), if_(i), else_(e), quality_(q),
-  explicit_else_(explicit_else || e != 0)
+  explicit_else_(explicit_else || e != 0), quality_continuation_(false)
 {
 }
 
@@ -248,24 +247,9 @@ void PCondit::set_quality_chain(ivl_case_quality_t q)
 	    if (nxt->quality_ != IVL_CASE_QUALITY_BASIC)
 		  return;
 	    nxt->quality_ = q;
+	    nxt->quality_continuation_ = true;
 	    cur = nxt;
       }
-
-      if (cur->explicit_else_ || q == IVL_CASE_QUALITY_UNIQUE0)
-	    return;
-
-      const char*msg = q == IVL_CASE_QUALITY_PRIORITY
-		     ? "no condition matched in priority if statement"
-		     : "no condition matched in unique if statement";
-      char*text = new char[strlen(msg)+1];
-      strcpy(text, msg);
-      PEString*str = new PEString(text);
-      str->set_line(*cur);
-      std::list<named_pexpr_t> args(1);
-      args.front().parm = str;
-      PCallTask*warn = new PCallTask(perm_string::literal("$warning"), args);
-      warn->set_line(*cur);
-      cur->else_ = warn;
 }
 
 PCondit::~PCondit()

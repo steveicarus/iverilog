@@ -400,6 +400,19 @@ To run the generated program:
 You can use the `-o` switch to name the output command to be generated
 by the compiler. See the `iverilog`(1) man page.
 
+With `-g2012` or another SystemVerilog generation, the VVP target supports
+`unique if`, `unique0 if` and `priority if`. Unique qualifiers check the
+whole else-if chain for multiple true conditions; priority retains
+short-circuit evaluation. Unique and priority also check for no match
+when there is no final else. An empty else counts as a final else and
+suppresses that warning. Unique0 does not report no-match violations.
+
+Violation warnings are deferred to the Observed region. Resuming a
+process after an event control or a suspended wait discards its pending
+reports, preventing warnings from transient combinational values.
+The vlog95 target rejects qualified if statements because it cannot
+preserve these violation checks.
+
 ## Unsupported Constructs
 
 Icarus Verilog is in development - as such it still only supports a

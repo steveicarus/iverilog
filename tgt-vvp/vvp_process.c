@@ -1486,11 +1486,78 @@ static int show_stmt_deassign(ivl_statement_t net)
       return 0;
 }
 
+static int show_stmt_qualified_if(ivl_statement_t net, ivl_scope_t sscope)
+{
+      ivl_statement_t*chain = 0;
+      unsigned count = 0;
+      ivl_statement_t cur = net, final_else;
+      ivl_case_quality_t quality = ivl_stmt_case_quality(net);
+      unsigned mode = quality == IVL_CASE_QUALITY_UNIQUE0 ? 1 : 0;
+      unsigned lab_out = local_count++;
+      int rc = 0;
+
+      do {
+	    count += 1;
+	    chain = realloc(chain, count * sizeof(*chain));
+	    assert(chain);
+	    chain[count-1] = cur;
+	    final_else = ivl_stmt_cond_false(cur);
+	    cur = final_else;
+      } while (cur && ivl_statement_type(cur) == IVL_ST_CONDIT
+	       && ivl_stmt_cond_is_chain(cur));
+
+      if (ivl_stmt_cond_has_else(chain[count-1]))
+	    mode |= 4;
+
+      if (quality != IVL_CASE_QUALITY_PRIORITY) {
+	    for (unsigned idx = 0; idx < count; idx += 1) {
+		  int flag = draw_eval_condition(ivl_stmt_cond_expr(chain[idx]));
+		  fprintf(vvp_out, "    %%flag_get/vec4 %d;\n", flag);
+		  clr_flag(flag);
+	    }
+	    fprintf(vvp_out, "    %%if/check %lu, %u, %u;\n",
+		    (unsigned long)count * 8 + mode,
+		    ivl_file_table_index(ivl_stmt_file(net)), ivl_stmt_lineno(net));
+      }
+
+      for (unsigned idx = 0; idx < count; idx += 1) {
+	    unsigned lab_next = local_count++;
+	    int flag;
+	    if (quality == IVL_CASE_QUALITY_PRIORITY) {
+		  flag = draw_eval_condition(ivl_stmt_cond_expr(chain[idx]));
+	    } else {
+		  flag = allocate_flag();
+		  fprintf(vvp_out, "    %%flag_set/vec4 %d;\n", flag);
+	    }
+	    fprintf(vvp_out, "    %%jmp/0xz T_%u.%u, %d;\n",
+		    thread_count, lab_next, flag);
+	    clr_flag(flag);
+	    if (quality != IVL_CASE_QUALITY_PRIORITY && idx + 1 < count)
+		  fprintf(vvp_out, "    %%pop/vec4 %u;\n", count - idx - 1);
+	    if (ivl_stmt_cond_true(chain[idx]))
+		  rc += show_statement(ivl_stmt_cond_true(chain[idx]), sscope);
+	    fprintf(vvp_out, "    %%jmp T_%u.%u;\n", thread_count, lab_out);
+	    fprintf(vvp_out, "T_%u.%u ;\n", thread_count, lab_next);
+      }
+      if (final_else) {
+	    rc += show_statement(final_else, sscope);
+      } else if (quality == IVL_CASE_QUALITY_PRIORITY && !(mode & 4)) {
+	    fprintf(vvp_out, "    %%if/report 2, %u, %u;\n",
+		    ivl_file_table_index(ivl_stmt_file(net)), ivl_stmt_lineno(net));
+      }
+      fprintf(vvp_out, "T_%u.%u ;\n", thread_count, lab_out);
+      free(chain);
+      return rc;
+}
+
 static int show_stmt_condit(ivl_statement_t net, ivl_scope_t sscope)
 {
       int rc = 0;
       unsigned lab_false, lab_out;
       ivl_expr_t expr = ivl_stmt_cond_expr(net);
+
+      if (ivl_stmt_case_quality(net) != IVL_CASE_QUALITY_BASIC)
+	    return show_stmt_qualified_if(net, sscope);
 
       show_stmt_file_line(net, "If statement.");
 

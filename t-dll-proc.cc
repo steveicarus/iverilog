@@ -573,6 +573,9 @@ bool dll_target::proc_condit(const NetCondit*net)
       FILE_NAME(stmt_cur_, net);
 
       stmt_cur_->type_ = IVL_ST_CONDIT;
+      stmt_cur_->u_.condit_.quality = net->quality();
+      stmt_cur_->u_.condit_.explicit_else = net->explicit_else();
+      stmt_cur_->u_.condit_.quality_continuation = net->quality_continuation();
       stmt_cur_->u_.condit_.stmt_ = static_cast<struct ivl_statement_s*>
                                     (calloc(2, sizeof(struct ivl_statement_s)));
 

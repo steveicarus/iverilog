@@ -8490,8 +8490,6 @@ non_block_statement_item
 	FILE_NAME(tmp, @2);
 	if ($1 != IVL_CASE_QUALITY_BASIC)
 	      tmp->set_quality_chain($1);
-	if ($1 == IVL_CASE_QUALITY_UNIQUE || $1 == IVL_CASE_QUALITY_UNIQUE0)
-	      yywarn(@1, "sorry: unique/unique0 if overlap checks are not currently supported.");
 	$$ = tmp;
       }
   | unique_priority K_if '(' expression ')' statement_or_null K_else statement_or_null
@@ -8499,8 +8497,6 @@ non_block_statement_item
 	FILE_NAME(tmp, @2);
 	if ($1 != IVL_CASE_QUALITY_BASIC)
 	      tmp->set_quality_chain($1);
-	if ($1 == IVL_CASE_QUALITY_UNIQUE || $1 == IVL_CASE_QUALITY_UNIQUE0)
-	      yywarn(@1, "sorry: unique/unique0 if overlap checks are not currently supported.");
 	$$ = tmp;
       }
   | unique_priority K_if '(' error ')' statement_or_null %prec less_than_K_else

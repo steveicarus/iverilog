@@ -2066,6 +2066,28 @@ NetProc* NetCondit::else_clause()
       return else_.get();
 }
 
+void NetCondit::set_quality(ivl_case_quality_t quality, bool explicit_else, bool continuation)
+{
+      quality_ = quality;
+      explicit_else_ = explicit_else;
+      quality_continuation_ = continuation;
+}
+
+ivl_case_quality_t NetCondit::quality() const
+{
+      return quality_;
+}
+
+bool NetCondit::explicit_else() const
+{
+      return explicit_else_;
+}
+
+bool NetCondit::quality_continuation() const
+{
+      return quality_continuation_;
+}
+
 NetConst::NetConst(NetScope*s, perm_string n, verinum::V v)
 : NetNode(s, n, 1), value_(v, 1)
 {

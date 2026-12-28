@@ -4100,7 +4100,8 @@ NetProc* PCondit::elaborate(Design*des, NetScope*scope) const
 	// then look at the value and elaborate either the if statement
 	// or the else statement. I don't need both. If there is no
 	// else_ statement, then use an empty block as a noop.
-      if (const NetEConst*ce = dynamic_cast<NetEConst*>(expr)) {
+      if (const NetEConst*ce = quality_ == IVL_CASE_QUALITY_BASIC
+	  ? dynamic_cast<NetEConst*>(expr) : nullptr) {
 	    verinum val = ce->value();
 	    if (debug_elaborate) {
 		  cerr << get_fileline() << ": debug: Condition expression "
@@ -4162,6 +4163,8 @@ NetProc* PCondit::elaborate(Design*des, NetScope*scope) const
       }
 
       NetCondit*res = new NetCondit(expr, i, e);
+      res->set_quality(quality_continuation_ ? IVL_CASE_QUALITY_BASIC : quality_,
+		       explicit_else_, quality_continuation_);
       res->set_line(*this);
       return res;
 }

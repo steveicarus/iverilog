@@ -3270,6 +3270,8 @@ extern "C" ivl_case_quality_t ivl_stmt_case_quality(ivl_statement_t net)
 {
       assert(net);
       switch (net->type_) {
+	  case IVL_ST_CONDIT:
+	    return net->u_.condit_.quality;
 	  case IVL_ST_CASE:
 	  case IVL_ST_CASER:
 	  case IVL_ST_CASEX:
@@ -3337,6 +3339,18 @@ extern "C" ivl_statement_t ivl_stmt_cond_false(ivl_statement_t net)
 	    return 0;
       else
 	    return net->u_.condit_.stmt_ + 1;
+}
+
+extern "C" int ivl_stmt_cond_has_else(ivl_statement_t net)
+{
+      assert(net && net->type_ == IVL_ST_CONDIT);
+      return net->u_.condit_.explicit_else;
+}
+
+extern "C" int ivl_stmt_cond_is_chain(ivl_statement_t net)
+{
+      assert(net && net->type_ == IVL_ST_CONDIT);
+      return net->u_.condit_.quality_continuation;
 }
 
 extern "C" ivl_statement_t ivl_stmt_cond_true(ivl_statement_t net)

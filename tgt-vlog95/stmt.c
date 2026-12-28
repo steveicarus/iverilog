@@ -1047,6 +1047,12 @@ static void emit_stmt_cassign(ivl_scope_t scope, ivl_statement_t stmt)
 
 static void emit_stmt_condit(ivl_scope_t scope, ivl_statement_t stmt)
 {
+      if (ivl_stmt_case_quality(stmt) != IVL_CASE_QUALITY_BASIC) {
+	    fprintf(stderr, "%s:%u: vlog95 sorry: qualified if violation "
+			    "checks cannot be translated.\n",
+			    ivl_stmt_file(stmt), ivl_stmt_lineno(stmt));
+	    vlog_errors += 1;
+      }
       ivl_statement_t true_stmt = ivl_stmt_cond_true(stmt);
       ivl_statement_t false_stmt = ivl_stmt_cond_false(stmt);
       unsigned nest = 0;
