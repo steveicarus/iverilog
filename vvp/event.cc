@@ -762,6 +762,24 @@ void vvp_fun_anyedge_aa::recv_string(vvp_net_ptr_t port, const std::string&bit,
       }
 }
 
+void vvp_fun_anyedge_aa::recv_object(vvp_net_ptr_t port, vvp_object_t bit,
+				     vvp_context_t context)
+{
+      if (context) {
+            vvp_fun_anyedge_state_s*state = static_cast<vvp_fun_anyedge_state_s*>
+                  (vvp_get_context_item(context, context_idx_));
+            run_waiting_threads_(state->threads);
+            vvp_net_t*net = port.ptr();
+            net->send_vec4(vvp_vector4_t(), context);
+      } else {
+            context = context_scope_->live_contexts;
+            while (context) {
+                  recv_object(port, bit, context);
+                  context = vvp_get_next_context(context);
+            }
+      }
+}
+
 vvp_fun_event_or::vvp_fun_event_or(vvp_net_t*base_net)
 : base_net_(base_net)
 {
