@@ -708,6 +708,13 @@ The %fork instruction has no effect other than to push a child thread.
 
 See also %join.
 
+* %fork/parallel <code-label>, <scope-label>
+
+Creates a child like %fork, but gives the child independent qualified-if
+report state. Used for parallel fork branches, including unnamed forks
+within task and sequential named-block scopes. Ordinary %fork calls retain
+shared process report state for task and sequential-block execution.
+
 * %free <scope-label>
 
 This instruction de-allocates the storage for a previously allocated

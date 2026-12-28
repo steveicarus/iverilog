@@ -65,4 +65,44 @@ module test;
       $fatal(1, "a suspended process did not resume");
     $display("PASSED");
   end
+
+  initial begin : parallel_block
+    #2;
+    fork
+      begin
+        priority if (0) ;
+      end
+      begin
+        priority if (0) ;
+        @(changed);
+      end
+      begin
+        #0;
+        -> changed;
+      end
+    join
+    $display("NAMED_FORK_DONE");
+  end
+
+  task automatic parallel_task;
+    fork
+      begin
+        unique if (0) ;
+      end
+      begin
+        unique if (0) ;
+        @(changed);
+      end
+      begin
+        #0;
+        -> changed;
+      end
+    join
+    $display("TASK_FORK_DONE");
+  endtask
+  initial begin
+    #3;
+    parallel_task();
+    #1;
+  end
 endmodule

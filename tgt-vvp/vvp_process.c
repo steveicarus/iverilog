@@ -1756,7 +1756,7 @@ static int show_stmt_fork(ivl_statement_t net, ivl_scope_t sscope)
 	   fork/join. Send the threads off to a bit of code where they
 	   are implemented. */
       for (idx = 0 ;  idx < (join_count+join_detach_count) ;  idx += 1) {
-	    fprintf(vvp_out, "    %%fork t_%u, S_%p;\n",
+	    fprintf(vvp_out, "    %%fork/parallel t_%u, S_%p;\n",
 		    id_base+idx, scope);
       }
 

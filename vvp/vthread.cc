@@ -4321,9 +4321,11 @@ bool of_FORCE_WR(vthread_t thr, vvp_code_t cp)
  * added to the list of children, and for me to be the parent of the
  * new child.
  */
-bool of_FORK(vthread_t thr, vvp_code_t cp)
+static bool do_fork(vthread_t thr, vvp_code_t cp, bool parallel)
 {
       vthread_t child = vthread_new(cp->cptr2, cp->scope);
+      if (parallel)
+	    child->if_report_generation.reset();
 
       if (cp->scope->is_automatic()) {
               /* The context allocated for this child is the top entry
@@ -4349,6 +4351,16 @@ bool of_FORK(vthread_t thr, vvp_code_t cp)
 	    schedule_vthread(child, 0, true);
       }
       return true;
+}
+
+bool of_FORK(vthread_t thr, vvp_code_t cp)
+{
+      return do_fork(thr, cp, false);
+}
+
+bool of_FORK_PARALLEL(vthread_t thr, vvp_code_t cp)
+{
+      return do_fork(thr, cp, true);
 }
 
 bool of_FREE(vthread_t thr, vvp_code_t cp)

@@ -2,3 +2,9 @@ BODY_DONE
 WARNING: ivltests/br_gh1820_deferred.v:59: no condition matched in priority if statement
          Time: 0  Scope: test
 PASSED
+NAMED_FORK_DONE
+WARNING: ivltests/br_gh1820_deferred.v:73: no condition matched in priority if statement
+         Time: 2  Scope: test.parallel_block
+TASK_FORK_DONE
+WARNING: ivltests/br_gh1820_deferred.v:90: no condition matched in unique if statement
+         Time: 3  Scope: test.parallel_task
