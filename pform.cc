@@ -3624,18 +3624,58 @@ void pform_check_net_data_type(const struct vlltype&loc, NetNet::Type net_type,
 FILE*vl_input = 0;
 extern void reset_lexor();
 
+/*
+ * Build the command that pipes a source file through the preprocessor.
+ * The file name has to reach ivlpp unchanged, and wrapping it in double
+ * quotes does not do that: the shell still expands $, ` and \ inside
+ * them, and a name that contains a double quote closes the quoting
+ * early. Wrap the name in single quotes instead, writing an embedded
+ * single quote as '\''. Windows file names cannot hold either quote
+ * character, and cmd.exe does not substitute inside double quotes, so
+ * keep the double quoted form there.
+ */
+static char*make_preprocess_command(const char*path)
+{
+      size_t pp_len = strlen(ivlpp_string);
+      size_t size = pp_len + strlen(path) + 4;
+#if !defined(__MINGW32__)
+      size += 3 * strlen(path);
+#endif
+      char*cmdline = static_cast<char*>(malloc(size));
+      char*cp = cmdline;
+
+      memcpy(cp, ivlpp_string, pp_len);
+      cp += pp_len;
+      *cp++ = ' ';
+#if defined(__MINGW32__)
+      *cp++ = '"';
+      strcpy(cp, path);
+      cp += strlen(path);
+      *cp++ = '"';
+#else
+      *cp++ = '\'';
+      for (const char*sp = path ; *sp ; sp += 1) {
+	    if (*sp == '\'') {
+		  memcpy(cp, "'\\''", 4);
+		  cp += 4;
+	    } else {
+		  *cp++ = *sp;
+	    }
+      }
+      *cp++ = '\'';
+#endif
+      *cp = 0;
+
+      return cmdline;
+}
+
 int pform_parse(const char*path)
 {
       vl_file = path;
       if (strcmp(path, "-") == 0) {
 	    vl_input = stdin;
       } else if (ivlpp_string) {
-	    char*cmdline = static_cast<char*>(malloc(strlen(ivlpp_string) +
-	                                             strlen(path) + 4));
-	    strcpy(cmdline, ivlpp_string);
-	    strcat(cmdline, " \"");
-	    strcat(cmdline, path);
-	    strcat(cmdline, "\"");
+	    char*cmdline = make_preprocess_command(path);
 
 	    if (verbose_flag)
 		  cerr << "Executing: " << cmdline << endl<< flush;
