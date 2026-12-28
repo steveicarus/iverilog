@@ -139,6 +139,7 @@ static const struct opcode_table_s opcode_table[] = {
       { "%assoc/ix/v",     of_ASSOC_IX_V,     3,{OA_FUNC_PTR, OA_BIT1,      OA_BIT2} },
       { "%assoc/ix/v/w",   of_ASSOC_IX_V_W,   2,{OA_STRING,   OA_FUNC_PTR2, OA_NONE} },
       { "%blend",     of_BLEND,     0, {OA_NONE, OA_NONE, OA_NONE} },
+      { "%blend/obj", of_BLEND_OBJ, 0, {OA_NONE, OA_NONE, OA_NONE} },
       { "%blend/str", of_BLEND_STR, 0, {OA_NONE, OA_NONE, OA_NONE} },
       { "%blend/wr",  of_BLEND_WR,  0, {OA_NONE, OA_NONE, OA_NONE} },
       { "%breakpoint", of_BREAKPOINT, 0,  {OA_NONE, OA_NONE, OA_NONE} },

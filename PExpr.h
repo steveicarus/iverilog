@@ -1139,8 +1139,13 @@ class PETernary : public PExpr {
       virtual NetExpr*elaborate_expr(Design*des, NetScope*,
 		                     unsigned expr_wid,
                                      unsigned flags) const override;
+      virtual NetExpr*elaborate_expr(Design*des, NetScope*scope,
+				     ivl_type_t type,
+				     unsigned flags) const override;
 
     private:
+      NetExpr* elaborate_condition_(Design*des, NetScope*scope,
+				    unsigned flags) const;
       NetExpr* elab_and_eval_alternative_(Design*des, NetScope*scope,
 					  PExpr*expr, unsigned expr_wid,
                                           unsigned flags, bool short_cct) const;
