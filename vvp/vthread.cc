@@ -3093,11 +3093,17 @@ bool of_ARRAY_SHUFFLE(vthread_t /*thr*/, vvp_code_t cp)
       return true;
 }
 
+/* A reversed declaration range stores the leftmost element last. */
+static bool array_fixed_sort_descending(const __vpiArray*arr, unsigned flags)
+{
+      return ((flags & 1) != 0) != arr->swap_addr;
+}
+
 bool of_ARRAY_SORT(vthread_t /*thr*/, vvp_code_t cp)
 {
       __vpiArray*arr = cp->array;
       unsigned flags = cp->bit_idx[0];
-      bool descending = flags & 1;
+      bool descending = array_fixed_sort_descending(arr, flags);
       bool is_signed = flags & 2;
       if (arr->vals4) {
 	    vvp_darray_vec4 tmp(arr->get_size(), arr->vals4->width());
@@ -3119,7 +3125,7 @@ bool of_ARRAY_SORT_KEY(vthread_t thr, vvp_code_t cp)
       thr->pop_object(keys_obj);
       __vpiArray*arr = cp->array;
       unsigned flags = cp->bit_idx[0];
-      bool descending = flags & 1;
+      bool descending = array_fixed_sort_descending(arr, flags);
 
       if (arr->vals4) {
 	    vvp_darray_vec4 tmp(arr->get_size(), arr->vals4->width());
