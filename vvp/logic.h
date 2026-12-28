@@ -141,6 +141,8 @@ class vvp_fun_buft: public vvp_fun_bufz {
 
     public:
       void recv_vec8(vvp_net_ptr_t port, const vvp_vector8_t&bit) override;
+      void recv_vec8_pv(vvp_net_ptr_t port, const vvp_vector8_t&bit,
+                        unsigned base, unsigned vwid) override;
     private:
 };
 

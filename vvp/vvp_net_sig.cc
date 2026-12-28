@@ -1276,15 +1276,13 @@ vvp_net_fil_t::prop_t vvp_wire_vec8::filter_vec4(const vvp_vector4_t&bit,
                                                  unsigned base,
                                                  unsigned vwid)
 {
-	// For now there is no support for a non-zero base.
-      assert(0 == base);
       assert(bits8_.size() == vwid);
-      assert(bits8_.size() == bit.size());
-	// QUESTION: Is it really correct to propagate a vec4 if this
-	// is a vec8 node? In fact, it is really possible for a vec4
-	// value to get through to a vec8 filter?
+      assert(base <= vwid && bit.size() <= vwid - base);
+
+	// A transparent port buffer can forward a part of a vector.
+	// Keep the offset when converting the driven bits to strong values.
       vvp_vector8_t rep8;
-      prop_t rc = filter_vec8(vvp_vector8_t(bit,6,6), rep8, 0, vwid);
+      prop_t rc = filter_vec8(vvp_vector8_t(bit,6,6), rep8, base, vwid);
       if (rc == REPL)
 	    rep = reduce4(rep8);
 
