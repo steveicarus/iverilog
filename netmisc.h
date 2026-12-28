@@ -241,6 +241,12 @@ extern NetExpr*condition_reduce(Design*des, NetExpr*expr);
  */
 extern NetNet*crop_to_width(Design*des, NetNet*n, unsigned w);
 
+/*
+ * If the type is a packed struct, or a packed array of packed structs, then
+ * return the type of the struct. Otherwise return nil.
+ */
+extern const netstruct_t* packed_struct_element(ivl_type_t type);
+
 extern bool calculate_part(const LineInfo*li, Design*des, NetScope*scope,
 			   const index_component_t&index,
 			   long&off, unsigned long&wid);

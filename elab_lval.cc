@@ -1245,8 +1245,45 @@ NetAssign_* PEIdent::elaborate_lval_net_class_member_(Design*des, NetScope*scope
 			return nullptr;
 		  }
 
-		  return elaborate_lval_var_(des, scope, is_force, is_cassign,
-					     psig, psig->net_type(), path_.name, pform_name_t());
+		    // A member can only be selected from an element of
+		    // an array.
+		  const size_t dims = psig->unpacked_dimensions();
+		  if (!member_path.empty() && member_cur.index.size() < dims) {
+			cerr << get_fileline() << ": error: "
+			     << "Got " << member_cur.index.size() << " indices, "
+			     << "expecting " << dims
+			     << " to index the property " << method_name
+			     << "." << endl;
+			des->errors += 1;
+			return nullptr;
+		  }
+
+		    // The path to this property, without the members that
+		    // are still to be processed.
+		  pform_name_t base_path = path_.name;
+		  for (size_t idx = 0 ; idx < member_path.size() ; idx += 1)
+			base_path.pop_back();
+
+		  if (member_path.empty() || !packed_struct_element(psig->net_type()))
+			return elaborate_lval_var_(des, scope, is_force, is_cassign,
+						   psig, psig->net_type(),
+						   base_path, member_path);
+
+		  if (dims > 0)
+			lv = elaborate_lval_net_word_(des, scope, psig, base_path,
+						      is_cassign || is_force,
+						      is_force);
+		  else
+			lv = new NetAssign_(psig);
+		  if (!lv)
+			return nullptr;
+
+		  for (size_t idx = 0 ; idx < dims ; idx += 1)
+			member_cur.index.pop_front();
+		  member_path.push_front(member_cur);
+		  return elaborate_lval_packed_member_(des, scope, lv,
+						       psig->net_type(),
+						       member_path);
 
 	    } else if (qual.test_const()) {
 		 const auto method_scope = find_method_containing_scope(*this, scope);
@@ -1292,6 +1329,16 @@ NetAssign_* PEIdent::elaborate_lval_net_class_member_(Design*des, NetScope*scope
 		  des->errors++;
 		  return nullptr;
 	    }
+
+	      // The rest of the path can be members of a packed struct,
+	      // such as obj.pt.x or obj.pt[i].x. This is a part of the
+	      // property.
+	    if (!member_path.empty() && packed_struct_element(ptype)) {
+		  member_path.push_front(member_cur);
+		  return elaborate_lval_packed_member_(des, scope, lv, ptype,
+						       member_path);
+	    }
+
 	    NetExpr *canon_index = nullptr;
 	    if (dynamic_cast<const netdarray_t*> (ptype)) {
 		    // Queue or dynamic array property: optional element index.
@@ -1348,6 +1395,7 @@ NetAssign_* PEIdent::elaborate_lval_net_class_member_(Design*des, NetScope*scope
 			      NetExpr*base;
 			      unsigned long wid;
 			      if (!calculate_packed_select_(des, scope, ptype,
+							    member_cur.index,
 							    base, wid))
 				    return nullptr;
 				// An undefined base makes the assignment
@@ -1425,6 +1473,32 @@ NetAssign_* PEIdent::elaborate_lval_net_class_member_(Design*des, NetScope*scope
 
       } while (!member_path.empty());
 
+
+      return lv;
+}
+
+/*
+ * Select the part of a class property that a path of packed struct members
+ * names. The lv is the property, or an element of it, and type is its type.
+ * The first component of the path is the name of the property.
+ */
+NetAssign_* PEIdent::elaborate_lval_packed_member_(Design*des, NetScope*scope,
+						   NetAssign_*lv,
+						   ivl_type_t type,
+						   const pform_name_t&path) const
+{
+      packed_part_t part;
+      if (!calculate_packed_member_(des, scope, type, path, part))
+	    return nullptr;
+
+	// An undefined base makes the assignment do nothing.
+      if (!part.base)
+	    part.base = new NetEConst(verinum(verinum::Vx));
+
+      if (part.whole)
+	    lv->set_part(part.base, part.type);
+      else
+	    lv->set_part(part.base, part.type, part.wid);
 
       return lv;
 }

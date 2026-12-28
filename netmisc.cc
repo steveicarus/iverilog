@@ -739,6 +739,15 @@ NetExpr* make_canonical_index(Design*des, NetScope*scope,
       return canon_index;
 }
 
+const netstruct_t* packed_struct_element(ivl_type_t type)
+{
+      while (const netparray_t*array = dynamic_cast<const netparray_t*>(type))
+	    type = array->element_type();
+
+      const netstruct_t*res = dynamic_cast<const netstruct_t*>(type);
+      return res && res->packed() ? res : nullptr;
+}
+
 NetExpr* make_property_index(Design*des, NetScope*scope, const LineInfo*loc,
 			     const std::list<index_component_t>&src,
 			     const netsarray_t*stype)

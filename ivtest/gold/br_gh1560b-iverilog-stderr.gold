@@ -1,0 +1,22 @@
+ivltests/br_gh1560b.v:25: error: Member z is not a member of the struct pt in c.pt.z.
+ivltests/br_gh1560b.v:26: error: Member z is not a member of the struct pt in c.pt.z.
+ivltests/br_gh1560b.v:27: error: Member z is not a member of the struct sp in c.sp.z.
+ivltests/br_gh1560b.v:28: error: Member z is not a member of the struct sp in c.sp.z.
+ivltests/br_gh1560b.v:31: error: x in c.pt.x.y is not a struct, so it has no member y.
+ivltests/br_gh1560b.v:32: error: x in c.pt.x.y is not a struct, so it has no member y.
+ivltests/br_gh1560b.v:35: error: pa in c.pa.x is not a struct, so it has no member x.
+ivltests/br_gh1560b.v:36: error: pa in c.pa.x is not a struct, so it has no member x.
+ivltests/br_gh1560b.v:37: error: Got 0 indices, expecting 1 to index the property ua.
+ivltests/br_gh1560b.v:38: error: Got 0 indices, expecting 1 to index the property sa.
+ivltests/br_gh1560b.v:39: error: Got 0 indices, expecting 1 to index the property sa.
+ivltests/br_gh1560b.v:42: error: pa['sd1:'sd0] in c.pa['sd1:'sd0].x is not a struct, so it has no member x.
+ivltests/br_gh1560b.v:43: error: pa['sd1:'sd0] in c.pa['sd1:'sd0].x is not a struct, so it has no member x.
+ivltests/br_gh1560b.v:44: error: pt['sd1] in c.pt['sd1].x is not a struct, so it has no member x.
+ivltests/br_gh1560b.v:45: error: pt['sd1] in c.pt['sd1].x is not a struct, so it has no member x.
+ivltests/br_gh1560b.v:46: error: sp['sd1] in c.sp['sd1].x is not a struct, so it has no member x.
+ivltests/br_gh1560b.v:49: sorry: The index of struct member x[i] in c.pt.x[i] must be constant.
+ivltests/br_gh1560b.v:50: sorry: The index of struct member x[i] in c.pt.x[i] must be constant.
+ivltests/br_gh1560b.v:51: sorry: The select of struct member y['sd9:'sd6] in c.pt.y['sd9:'sd6] is partly out of range. This is not supported.
+ivltests/br_gh1560b.v:52: sorry: The select of struct member y['sd9:'sd6] in c.pt.y['sd9:'sd6] is partly out of range. This is not supported.
+ivltests/br_gh1560b.v:53: sorry: Writing a member of property ua of this type is not supported (c.ua['sd1].x).
+21 error(s) during elaboration.

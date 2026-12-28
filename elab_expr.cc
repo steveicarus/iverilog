@@ -4640,6 +4640,16 @@ NetExpr* PEIdent::elaborate_vif_handle_path_(Design*des, NetScope*scope,
       return tmp;
 }
 
+/*
+ * Test if the type is a packed struct, or an array of packed structs.
+ */
+static bool is_packed_struct_or_array(ivl_type_t type)
+{
+      if (const netuarray_t*array = dynamic_cast<const netuarray_t*>(type))
+	    type = array->element_type();
+      return packed_struct_element(type) != nullptr;
+}
+
 NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 					      const symbol_search_results &sr,
 					      unsigned expr_wid,
@@ -4654,7 +4664,16 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 		 << " look for property " << comp << endl;
       }
 
+	// The members after the property can only be members of a packed
+	// struct.
+      bool struct_member = false;
       if (sr.path_tail.size() > 1) {
+	    int idx = class_type->property_idx_from_name(comp.name);
+	    struct_member = idx >= 0
+		  && is_packed_struct_or_array(class_type->get_prop_type(idx));
+      }
+
+      if (sr.path_tail.size() > 1 && !struct_member) {
 	    if (NetExpr*tmp = elaborate_vif_handle_path_(des, scope, sr,
 							 expr_wid, flags))
 		  return tmp;
@@ -4710,13 +4729,16 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 	    des->errors += 1;
       }
 
+      NetNet*static_sig = nullptr;
       if (qual.test_static()) {
 	    perm_string prop_name = lex_strings.make(class_type->get_prop_name(pidx));
-	    NetNet*sig = class_type->find_static_property(prop_name);
-	    ivl_assert(*this, sig);
+	    static_sig = class_type->find_static_property(prop_name);
+	    ivl_assert(*this, static_sig);
 
-	    return elaborate_expr_net(des, scope, sig, sig->scope(),
-				      expr_wid, flags);
+	    if (!struct_member)
+		  return elaborate_expr_net(des, scope, static_sig,
+					    static_sig->scope(),
+					    expr_wid, flags);
       }
 
       NetExpr *canon_index = nullptr;
@@ -4731,7 +4753,8 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 		       << " got " << comp.index.size() << " indices." << endl;
 	    }
 
-	    if (!comp.index.empty() || !(WHOLE_VARIABLE & flags)) {
+	    if (!comp.index.empty() || !(WHOLE_VARIABLE & flags)
+		|| struct_member) {
 		  if (dims.size() != comp.index.size()) {
 			cerr << get_fileline() << ": error: "
 			     << "Got " << comp.index.size() << " indices, "
@@ -4810,12 +4833,13 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 			}
 		  }
 	    }
-      } else if (!comp.index.empty()) {
+      } else if (!comp.index.empty() && !struct_member) {
 	      // A select of a packed property (IEEE1800-2023 11.5.1), such
 	      // as c.vect[i], c.vect[7:4] or c.vect[i +: 8].
 	    NetExpr*base;
 	    unsigned long wid;
-	    if (!calculate_packed_select_(des, scope, tmp_type, base, wid))
+	    if (!calculate_packed_select_(des, scope, tmp_type, comp.index,
+					  base, wid))
 		  return nullptr;
 	    if (!base) {
 		  NetEConst*tmp = make_const_x(min_width_);
@@ -4835,6 +4859,56 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 	    cerr << get_fileline() << ": PEIdent::elaborate_expr_class_member_: "
 		 << "Property " << class_type->get_prop_name(pidx)
 		 << " canonical index: " << *canon_index << endl;
+      }
+
+      if (struct_member) {
+	      // Select a member of a packed struct, such as c.pt.x or
+	      // c.pt[i].x. The indices of an unpacked array are done.
+	    pform_name_t member_path = sr.path_tail;
+	    if (const netuarray_t*array = dynamic_cast<const netuarray_t*>(tmp_type)) {
+		  if (!canon_index)
+			return nullptr;
+		  tmp_type = array->element_type();
+		  member_path.front().index.clear();
+	    }
+
+	    packed_part_t part;
+	    if (!calculate_packed_member_(des, scope, tmp_type, member_path, part)) {
+		  delete canon_index;
+		  return nullptr;
+	    }
+	    if (!part.base) {
+		  delete canon_index;
+		  NetEConst*tmp = make_const_x(part.wid);
+		  tmp->set_line(*this);
+		  return tmp;
+	    }
+
+	      // There is no word of a static property to read if the
+	      // index is a constant that is undefined or out of range.
+	    const NetEConst*const_index = dynamic_cast<const NetEConst*>(canon_index);
+	    if (static_sig && const_index && !const_index->value().is_defined()) {
+		  delete canon_index;
+		  delete part.base;
+		  NetEConst*tmp = make_default_word(static_sig, part.wid);
+		  tmp->set_line(*this);
+		  return tmp;
+	    }
+
+	    NetExpr*prop;
+	    if (static_sig && canon_index)
+		  prop = new NetESignal(static_sig, canon_index);
+	    else if (static_sig)
+		  prop = new NetESignal(static_sig);
+	    else
+		  prop = new NetEProperty(sr.net, pidx, canon_index);
+	    prop->set_line(*this);
+
+	    NetESelect*sel = part.whole
+		  ? new NetESelect(prop, part.base, part.wid, part.type)
+		  : new NetESelect(prop, part.base, part.wid);
+	    sel->set_line(*this);
+	    return sel;
       }
 
       NetEProperty *tmp = new NetEProperty(sr.net, pidx, canon_index);
@@ -9316,7 +9390,7 @@ NetExpr* PEIdent::elaborate_expr_(Design*des, NetScope*scope,
 		  NetExpr*base;
 		  unsigned long wid;
 		  if (!calculate_packed_select_(des, scope, utype->element_type(),
-						base, wid))
+						path_.back().index, base, wid))
 			return nullptr;
 		  if (!base) {
 			NetEConst*tmp = make_const_x(min_width_);
@@ -9745,18 +9819,19 @@ static NetExpr* scale_expr_by_const(NetExpr*expr, unsigned long val)
 }
 
 /*
- * Calculate the select that the indices of the last component of path_ make
- * from a value of the given packed type. This is for a value that is not a
- * net, such as a class property. The base is the offset of the least
- * significant bit of the select, and wid is the width of the select. If the
- * index is a constant that is undefined or selects no bits of the value,
- * then the base is nil. Return false if there are errors.
+ * Calculate the select that the indices of a component of path_ make from a
+ * value of the given packed type. This is for a value that is not a net, such
+ * as a class property. Only the last component can have a part select. The
+ * base is the offset of the least significant bit of the select, and wid is
+ * the width of the select. If the index is a constant that is undefined or
+ * selects no bits of the value, then the base is nil. Return false if there
+ * are errors.
  */
 bool PEIdent::calculate_packed_select_(Design*des, NetScope*scope,
-				       ivl_type_t type, NetExpr*&base,
-				       unsigned long&wid) const
+				       ivl_type_t type,
+				       const list<index_component_t>&indices,
+				       NetExpr*&base, unsigned long&wid) const
 {
-      const list<index_component_t>&indices = path_.back().index;
       ivl_assert(*this, !indices.empty());
       const index_component_t&idx = indices.back();
 
@@ -9868,6 +9943,166 @@ bool PEIdent::calculate_packed_select_(Design*des, NetScope*scope,
 	    base = expr;
       else
 	    delete expr;
+      return true;
+}
+
+/*
+ * Return the type of the element that the indices select from a value of a
+ * packed type, or nil if they do not select a whole element of an array.
+ */
+static ivl_type_t packed_element_type(ivl_type_t type,
+				      const list<index_component_t>&indices)
+{
+      size_t count = indices.size();
+      if (count > 0 && indices.back().sel != index_component_t::SEL_BIT)
+	    return nullptr;
+
+      while (count > 0) {
+	    const netparray_t*array = dynamic_cast<const netparray_t*>(type);
+	    if (!array || array->static_dimensions().size() > count)
+		  return nullptr;
+	    count -= array->static_dimensions().size();
+	    type = array->element_type();
+      }
+      return type;
+}
+
+/*
+ * Calculate the part that a path such as "prop[i].member.vect[3:0]" selects
+ * from a value of the given packed type. The first component of the path
+ * names the value. Each other component is a member of the packed struct that
+ * the components before it select. This is for a value that is not a net, such
+ * as a class property. Return false if there are errors.
+ */
+bool PEIdent::calculate_packed_member_(Design*des, NetScope*scope,
+				       ivl_type_t type,
+				       const pform_name_t&path,
+				       packed_part_t&part) const
+{
+	// The offset is off, plus base if there is a variable index.
+      NetExpr*base = nullptr;
+      long off = 0;
+      bool defined = true;
+
+      part.type = type;
+      part.wid = type->packed_width();
+      part.whole = true;
+
+      for (auto comp = path.begin() ; comp != path.end() ; ++comp) {
+	    if (comp != path.begin()) {
+		    // Step to the member of the selected struct.
+		  const netstruct_t*struct_type = part.whole
+			? dynamic_cast<const netstruct_t*>(part.type) : nullptr;
+		  if (!struct_type) {
+			cerr << get_fileline() << ": error: "
+			     << *std::prev(comp) << " in " << path_
+			     << " is not a struct, so it has no member "
+			     << comp->name << "." << endl;
+			des->errors += 1;
+			delete base;
+			return false;
+		  }
+
+		  unsigned long member_off;
+		  const netstruct_t::member_t*member =
+			struct_type->packed_member(comp->name, member_off);
+		  if (!member) {
+			cerr << get_fileline() << ": error: Member "
+			     << comp->name << " is not a member of the struct "
+			     << *std::prev(comp) << " in " << path_ << "."
+			     << endl;
+			des->errors += 1;
+			delete base;
+			return false;
+		  }
+		  off += member_off;
+		  part.type = member->net_type;
+		  part.wid = part.type->packed_width();
+	    }
+
+	    if (comp->index.empty())
+		  continue;
+
+	      // Only the last component can have a part select. A part
+	      // select of a component before that is not a struct.
+	    if (std::next(comp) != path.end()
+		&& comp->index.back().sel != index_component_t::SEL_BIT) {
+		  part.whole = false;
+		  continue;
+	    }
+
+	    NetExpr*sel_base;
+	    unsigned long value_wid = part.wid;
+	    if (!calculate_packed_select_(des, scope, part.type, comp->index,
+					  sel_base, part.wid)) {
+		  delete base;
+		  return false;
+	    }
+
+	    if (ivl_type_t type_tmp = packed_element_type(part.type, comp->index))
+		  part.type = type_tmp;
+	    else
+		  part.whole = false;
+
+	    long sel_off;
+	    if (!sel_base) {
+		  defined = false;
+
+	    } else if (eval_as_long(sel_off, sel_base)) {
+		    // Do not select bits of the other members.
+		  if (comp != path.begin() && (sel_off < 0
+			|| sel_off + part.wid > value_wid)) {
+			cerr << get_fileline() << ": sorry: The select of "
+			     << "struct member " << *comp << " in " << path_
+			     << " is partly out of range. This is not "
+			     << "supported." << endl;
+			des->errors += 1;
+			delete sel_base;
+			delete base;
+			return false;
+		  }
+		  off += sel_off;
+		  delete sel_base;
+
+	    } else if (comp == path.begin()) {
+		  base = sel_base;
+
+	    } else {
+		    // An index that is out of range at run time would
+		    // select bits of the other members.
+		  cerr << get_fileline() << ": sorry: The index of struct "
+		       << "member " << *comp << " in " << path_
+		       << " must be constant." << endl;
+		  des->errors += 1;
+		  delete sel_base;
+		  delete base;
+		  return false;
+	    }
+      }
+
+      if (!defined) {
+	    delete base;
+	    part.base = nullptr;
+	    return true;
+      }
+
+      NetExpr*off_expr = make_const_val_s(off);
+      off_expr->set_line(*this);
+      if (base && off != 0) {
+	      // Make room for the sum, so that it cannot overflow.
+	    unsigned use_wid = max(base->expr_width(), off_expr->expr_width()) + 1;
+	    bool sign_flag = base->has_sign();
+	    base = pad_to_width(base, use_wid, *this);
+	    off_expr = pad_to_width(off_expr, use_wid, *this);
+	    base = new NetEBAdd('+', base, off_expr, use_wid, sign_flag);
+	    base->set_line(*this);
+      } else if (base) {
+	    delete off_expr;
+      } else {
+	    base = off_expr;
+      }
+
+      part.base = base;
       return true;
 }
 
