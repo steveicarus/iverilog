@@ -5673,7 +5673,6 @@ NetProc* PCallTask::elaborate_build_call_(Design*des, NetScope*scope,
 	   expression that can be a target to a procedural
 	   assignment, including a memory word. */
 
-      list<NetAssign*> copy_out;
       for (unsigned int idx = off; idx < parm_count; idx++) {
 
 	    size_t parms_idx = idx - off;
@@ -5718,24 +5717,7 @@ NetProc* PCallTask::elaborate_build_call_(Design*des, NetScope*scope,
 	    if (lv == 0)
 		  continue;
 
-	      /* While the callee's context is the read context, the
-		 caller's automatic variables cannot be read, and that
-		 includes the object a store to a container element
-		 needs. So between an automatic caller and an automatic
-		 callee, copy the port to a temporary of the caller and do
-		 the copy-out to the l-value after the context is freed. */
-	    NetNet*src = port;
-	    if (task->is_auto() && scope->is_auto()) {
-		  src = new NetNet(scope, scope->local_symbol(), NetNet::REG,
-				   port->unpacked_dims(), port->net_type());
-		  src->set_line(*this);
-		  NetAssign*tmp_ass = new NetAssign(new NetAssign_(src),
-						    new NetESignal(port));
-		  tmp_ass->set_line(*this);
-		  block->append(tmp_ass);
-	    }
-
-	    NetExpr*rv = new NetESignal(src);
+	    NetExpr*rv = new NetESignal(port);
 
 	      /* Handle any implicit cast. */
 	    const auto lval_info = get_lval_info(lv);
@@ -5772,10 +5754,7 @@ NetProc* PCallTask::elaborate_build_call_(Design*des, NetScope*scope,
 	    NetAssign*ass = new NetAssign(lv, rv);
 	    ass->set_line(*this);
 
-	    if (src == port)
-		  block->append(ass);
-	    else
-		  copy_out.push_back(ass);
+	    block->append(ass);
       }
 
         /* If this is an automatic task, generate a statement to free
@@ -5785,9 +5764,6 @@ NetProc* PCallTask::elaborate_build_call_(Design*des, NetScope*scope,
 	    fp->set_line(*this);
 	    block->append(fp);
       }
-
-      for (NetAssign*ass : copy_out)
-	    block->append(ass);
 
       return block;
 }
