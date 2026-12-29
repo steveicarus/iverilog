@@ -199,8 +199,29 @@ void __vpiStringConst::vpi_get_value(p_vpi_value vp)
 	      break;
 
           case vpiOctStrVal:
-	      fprintf(stderr, "ERROR (vpi_const.cc): %%o display of constant strings not yet implemented\n");
-	      assert(0);
+	      {
+		      // Each octal digit is 3 bits, starting from the
+		      // least significant one.
+		    unsigned nbits = 8 * size;
+		    unsigned ndigits = (nbits + 2) / 3;
+		    rbuf = static_cast<char *>(need_result_buf(ndigits + 1, RBUF_VAL));
+		    for (unsigned digit = 0; digit < ndigits; digit += 1) {
+			  unsigned oct = 0;
+			  for (unsigned bit = 3*digit; bit < 3*digit+3 && bit < nbits; bit += 1) {
+				if ((value_[size-1-bit/8] >> (bit%8)) & 1)
+				      oct |= 1 << (bit - 3*digit);
+			  }
+			  rbuf[ndigits-1-digit] = '0' + oct;
+		    }
+		    rbuf[ndigits] = 0;
+		    vp->value.str = rbuf;
+	      }
+	      break;
+
+          case vpiRealVal:
+	      vp->value.real = 0.0;
+	      for (unsigned i = 0; i < size; i += 1)
+		    vp->value.real = vp->value.real * 256.0 + (unsigned char)(value_[i]);
 	      break;
 
           case vpiIntVal:
