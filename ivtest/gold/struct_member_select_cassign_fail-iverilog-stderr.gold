@@ -1,0 +1,6 @@
+ivltests/struct_member_select_cassign_fail.v:11: error: Index s.hi['sd11] is out of range.
+ivltests/struct_member_select_cassign_fail.v:12: error: Index s.hi['sd6] is out of range.
+ivltests/struct_member_select_cassign_fail.v:13: error: Index s.b['sd2] is out of range.
+ivltests/struct_member_select_cassign_fail.v:14: error: A reference to a net or variable (`i') is not allowed in a constant expression.
+ivltests/struct_member_select_cassign_fail.v:14: error: Array/part index expressions must be constant here.
+5 error(s) during elaboration.

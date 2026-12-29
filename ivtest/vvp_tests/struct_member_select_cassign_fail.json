@@ -1,0 +1,6 @@
+{
+    "type"          : "CE",
+    "source"        : "struct_member_select_cassign_fail.v",
+    "iverilog-args" : [ "-g2012" ],
+    "gold"          : "struct_member_select_cassign_fail"
+}
