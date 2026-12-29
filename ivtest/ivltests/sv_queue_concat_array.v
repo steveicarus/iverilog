@@ -18,6 +18,7 @@ module top;
   real rq[$];
   string sq[$];
   logic [7:0] lq[$];
+  bit [3:0] bq4[$];
 
   function automatic int count(input int a[$]);
     int t[$];
@@ -29,6 +30,9 @@ module top;
     q = {1, 2};
     r = {q, q};
     `CHK(r.size() === 4 && r[0] === 1 && r[1] === 2 && r[2] === 1 && r[3] === 2);
+    q[0] = 9;
+    `CHK(r[0] === 1 && r[2] === 1);
+    q[0] = 1;
 
     // Append and prepend, reading the old value of the target.
     q = {q, 3};
@@ -55,6 +59,12 @@ module top;
     `CHK(r.size() === 5 && r[0] === 10 && r[1] === 20 && r[2] === 2);
     d = {q, d};
     `CHK(d.size() === 5 && d[0] === 2 && d[3] === 10 && d[4] === 20);
+    q[0] = 9;
+    `CHK(d[0] === 2);
+    d[0] = 8;
+    `CHK(q[0] === 9);
+    q[0] = 2;
+    d[0] = 2;
     d = new[6](d);
     `CHK(d.size() === 6 && d[4] === 20 && d[5] === 0);
 
@@ -73,6 +83,9 @@ module top;
     lq = {8'bxxxx_zzzz};
     lq = {lq, 8'h5a};
     `CHK(lq.size() === 2 && lq[0] === 8'bxxxx_zzzz && lq[1] === 8'h5a);
+    bq4 = {4'h3};
+    bq4 = {bq4, 8'hf5};
+    `CHK(bq4.size() === 2 && bq4[0] === 4'h3 && bq4[1] === 4'h5);
 
     `CHK(count(q) === 6);
     `CHK(count({q, 7}) === 8);

@@ -1,5 +1,6 @@
 {
     "type"          : "CE",
     "source"        : "sv_queue_concat_array_fail.v",
+    "gold"          : "sv_queue_concat_array_fail",
     "iverilog-args" : [ "-g2005-sv" ]
 }

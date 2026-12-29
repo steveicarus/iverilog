@@ -7404,7 +7404,7 @@ NetExpr* PEConcat::elaborate_expr(Design*des, NetScope*scope,
 			if (item_type == 0)
 			      continue;
 			if (!array_type->type_compatible(item_type)) {
-			      cerr << parms_[idx]->get_fileline() << ": sorry: "
+			      cerr << parms_[idx]->get_fileline() << ": error: "
 				      "an unpacked array item in a queue or "
 				      "dynamic array concatenation must have "
 				      "the element type of the target." << endl;
@@ -7422,10 +7422,21 @@ NetExpr* PEConcat::elaborate_expr(Design*des, NetScope*scope,
 			    case IVL_VT_REAL:
 			    case IVL_VT_STRING:
 			      break;
-			    default:
+			    case IVL_VT_CLASS:
+			    case IVL_VT_DARRAY:
+			    case IVL_VT_QUEUE:
+			    case IVL_VT_EVENT:
 			      cerr << get_fileline() << ": sorry: an unpacked "
-				      "array item in a concatenation of this "
-				      "element type is not supported yet."
+				      "array concatenation with class, nested "
+				      "array, queue or event elements is not "
+				      "supported yet."
+				   << endl;
+			      des->errors += 1;
+			      return 0;
+			    default:
+			      cerr << get_fileline() << ": error: unsupported "
+				      "element type " << elem_type->base_type()
+				   << " in an unpacked array concatenation."
 				   << endl;
 			      des->errors += 1;
 			      return 0;
@@ -7445,7 +7456,7 @@ NetExpr* PEConcat::elaborate_expr(Design*des, NetScope*scope,
 							      parms_[idx],
 							      flags & NEED_CONST);
 				    if (tmp && is_whole_unpacked_array_expr(tmp)) {
-					  cerr << get_fileline() << ": sorry: an "
+					  cerr << parms_[idx]->get_fileline() << ": error: an "
 						  "unpacked array item in a queue or "
 						  "dynamic array concatenation is not "
 						  "supported yet." << endl;

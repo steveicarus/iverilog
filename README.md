@@ -402,6 +402,13 @@ by the compiler. See the `iverilog`(1) man page.
 
 ## Unsupported Constructs
 
+Queue and dynamic-array operands in unpacked array concatenations require
+equivalent element types; incompatible array operands are errors, not
+implicitly converted element by element. Scalar operands retain assignment
+conversions. Array operands with class, nested-array, queue or event elements
+are not supported. The result copies element values rather than aliasing
+the source array.
+
 Icarus Verilog is in development - as such it still only supports a
 (growing) subset of Verilog.  Below is a description of some of the
 currently unsupported Verilog features. This list is not exhaustive
