@@ -40,10 +40,7 @@ void vpip_bin_str_to_vec4(vvp_vector4_t&vec4, const char*buf)
       while (ebuf > buf) {
 	    ebuf -= 1;
 	      /* Skip any "_" characters in the string. */
-	    while (*ebuf == '_') {
-		  ebuf -= 1;
-		  assert(ebuf > buf);
-	    }
+	    if (*ebuf == '_') continue;
 
 	      /*  If we find a "-" it must be at the head of the string. */
 	    if (*ebuf == '-') {
