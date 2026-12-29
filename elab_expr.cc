@@ -12996,6 +12996,16 @@ NetExpr* PEUnary::elaborate_expr(Design*des, NetScope*scope,
 	    sub_width = expr_->expr_width();
 	    break;
 
+            // Increment and decrement operate on the variable itself, so
+            // keep its own width and type.
+	  case 'I':
+	  case 'i':
+	  case 'D':
+	  case 'd':
+	    sub_width = expr_->expr_width();
+	    expr_->cast_signed(signed_flag_);
+	    break;
+
             // Other operators have context determined operands, so propagate
             // the expression type (signed/unsigned) down to the operands.
 	  default:
@@ -13024,7 +13034,17 @@ NetExpr* PEUnary::elaborate_expr(Design*des, NetScope*scope,
 	  case 'D':
 	  case 'd':
 		t = ip->expr_type();
-		if (expr_wid != expr_->expr_width()) {
+		if (ip->enumeration()) {
+			  // The result is not of the enumeration type
+			  // (IEEE 1800-2017 6.19.4).
+			cerr << get_fileline() << ": error: "
+			     << human_readable_op(op_, true)
+			     << " of an enumeration variable "
+			     << "requires an explicit cast." << endl;
+			des->errors += 1;
+			delete ip;
+			return 0;
+		} else if (expr_wid != expr_->expr_width()) {
 			/*
 			 * TODO: Need to modify draw_unary_expr() to support
 			 * increment/decrement operations on slice of vector.

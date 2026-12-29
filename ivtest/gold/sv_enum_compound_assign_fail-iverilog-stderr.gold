@@ -1,0 +1,11 @@
+ivltests/sv_enum_compound_assign_fail.v:19: error: This assignment requires an explicit cast.
+ivltests/sv_enum_compound_assign_fail.v:20: error: This assignment requires an explicit cast.
+ivltests/sv_enum_compound_assign_fail.v:21: error: This assignment requires an explicit cast.
+ivltests/sv_enum_compound_assign_fail.v:22: error: This assignment requires an explicit cast.
+ivltests/sv_enum_compound_assign_fail.v:23: error: This assignment requires an explicit cast.
+ivltests/sv_enum_compound_assign_fail.v:24: error: This assignment requires an explicit cast.
+ivltests/sv_enum_compound_assign_fail.v:25: error: ++ of an enumeration variable requires an explicit cast.
+ivltests/sv_enum_compound_assign_fail.v:26: error: -- of an enumeration variable requires an explicit cast.
+ivltests/sv_enum_compound_assign_fail.v:27: error: This assignment requires an explicit cast.
+ivltests/sv_enum_compound_assign_fail.v:28: error: This assignment requires an explicit cast.
+10 error(s) during elaboration.

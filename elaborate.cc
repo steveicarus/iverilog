@@ -3150,6 +3150,8 @@ static bool is_darray_prop_element_(const NetAssign_*lv)
 			  cls->get_prop_type(lv->get_property_idx()));
 }
 
+static void delete_lval_list_(NetAssign_*lval);
+
 NetProc* PAssign::elaborate_compressed_(Design*des, NetScope*scope) const
 {
       ivl_assert(*this, ! delay_);
@@ -3160,6 +3162,17 @@ NetProc* PAssign::elaborate_compressed_(Design*des, NetScope*scope) const
       if (!lv) return nullptr;
 
       const auto lval_info = get_lval_info(lv);
+
+	// The operator result is not of the enumeration type, so storing it
+	// back to an enumeration variable needs an explicit cast
+	// (IEEE 1800-2017 6.19.3 and 6.19.4).
+      if (dynamic_cast<const netenum_t*>(lv->net_type())) {
+	    cerr << get_fileline() << ": error: This assignment requires "
+		    "an explicit cast." << endl;
+	    des->errors += 1;
+	    delete_lval_list_(lv);
+	    return nullptr;
+      }
 
 	// Unsigned arithmetic right shifts use the logical shift opcode.
       char op = op_;
