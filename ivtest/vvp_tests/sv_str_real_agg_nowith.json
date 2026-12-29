@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_str_real_agg_nowith.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+	"__comment"     : "SystemVerilog string/real unique and min/max without with clause",
+	"type"          : "CE"
+    }
+}
