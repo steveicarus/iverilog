@@ -191,7 +191,8 @@ static NetExpr* elab_queue_locator_with_predicate(
     Design* des, NetScope* scope, const LineInfo& loc,
     PExpr* with_expr, NetExpr* queue_arg, ivl_type_t element_type,
     ivl_type_t result_type, perm_string method_suffix,
-    NetNet*item_net = nullptr, NetNet*index_net = nullptr)
+    NetNet*item_net = nullptr, NetNet*index_net = nullptr,
+    bool implicit_with = false)
 {
       unsigned ew = ivl_type_packed_width(element_type);
       bool is_real = ivl_type_base(element_type) == IVL_VT_REAL;
@@ -202,7 +203,16 @@ static NetExpr* elab_queue_locator_with_predicate(
       bool use_with_type = false;
 
       NetExpr* pred = 0;
-      if (method_suffix == "unique" || method_suffix == "unique_index") {
+      if (implicit_with &&
+	  (method_suffix == "unique" || method_suffix == "unique_index")) {
+	    NetESignal*item_expr = new NetESignal(item_net);
+	    item_expr->set_line(loc);
+	    pred = item_expr;
+      } else if (implicit_with) {
+	    NetEConst*true_value = new NetEConst(verinum(verinum::V1));
+	    true_value->set_line(loc);
+	    pred = true_value;
+      } else if (method_suffix == "unique" || method_suffix == "unique_index") {
 	    /* The expression is the uniqueness key: keep its own width and
 	       four-state value, so X and Z form their own groups. */
 	    pred = elab_and_eval(des, ws, with_expr, -1, false, false,
@@ -322,9 +332,12 @@ static NetExpr* elab_array_locator_method(Design* des, NetScope* scope,
 	    method_name == "unique_index" ||
 	    method_name == "min" || method_name == "max";
       ivl_variable_type_t ebase = ivl_type_base(element_type);
+      bool real_string_agg = is_agg && !with_expr &&
+	    (ebase == IVL_VT_REAL || ebase == IVL_VT_STRING);
       bool elem_ok = method_supports_integral(element_type) ||
 	    ((is_find || is_agg) && with_expr &&
-	     (ebase == IVL_VT_REAL || ebase == IVL_VT_STRING));
+	     (ebase == IVL_VT_REAL || ebase == IVL_VT_STRING)) ||
+	    real_string_agg;
       if (!elem_ok) {
 	    cerr << loc.get_fileline() << ": sorry: " << kind << " "
 		 << method_name << "() for this element type ("
@@ -354,6 +367,19 @@ static NetExpr* elab_array_locator_method(Design* des, NetScope* scope,
 	    return elab_queue_locator_with_predicate(des, scope, loc, with_expr,
 						     array_arg, element_type,
 						     result_type, method_name);
+      }
+
+      if (real_string_agg) {
+	    if (!parms.empty()) {
+		  cerr << loc.get_fileline() << ": error: " << method_name
+		       << "() method takes no arguments" << endl;
+		  des->errors += 1;
+		  return 0;
+	    }
+	    return elab_queue_locator_with_predicate(des, scope, loc, nullptr,
+						     array_arg, element_type,
+						     result_type, method_name,
+						     nullptr, nullptr, true);
       }
 
       if (no_arg) {
