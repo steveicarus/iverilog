@@ -218,6 +218,9 @@ br_gh1863			vvp_tests/br_gh1863.json
 br_gh1864			vvp_tests/br_gh1864.json
 br_gh1864_fail			vvp_tests/br_gh1864_fail.json
 br_gh1866			vvp_tests/br_gh1866.json
+br_gh1869_fail			vvp_tests/br_gh1869_fail.json
+br_gh1869a			vvp_tests/br_gh1869a.json
+br_gh1869b			vvp_tests/br_gh1869b.json
 br_gh1872			vvp_tests/br_gh1872.json
 br_gh1873			vvp_tests/br_gh1873.json
 br_gh1898_fail			vvp_tests/br_gh1898_fail.json
