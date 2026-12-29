@@ -4091,6 +4091,49 @@ bool calculate_part(const LineInfo*li, Design*des, NetScope*scope,
       return true;
 }
 
+bool calculate_member_part(const LineInfo*li, Design*des, NetScope*scope,
+			   const list<index_component_t>&indices,
+			   const netranges_t&dims, member_part_t&part)
+{
+      ivl_assert(*li, !indices.empty() && indices.size() <= dims.size());
+
+	// Evaluate all but the last index expression, into prefix_indices.
+      list<long>prefix_indices;
+      if (!evaluate_index_prefix(des, scope, prefix_indices, indices))
+	    return false;
+
+      const index_component_t&tail = indices.back();
+      long tail_off = 0;
+      unsigned long tail_wid = 0;
+      if (!calculate_part(li, des, scope, tail, tail_off, tail_wid))
+	    return false;
+
+	// The tail_off is the index of the LSB of the part. For an indexed
+	// part select, calculate_part() assumes a descending range.
+      const netrange_t&dim = dims[prefix_indices.size()];
+      const bool descending = dim.get_msb() >= dim.get_lsb();
+      if (!descending && (tail.sel == index_component_t::SEL_IDX_UP
+			  || tail.sel == index_component_t::SEL_IDX_DO))
+	    tail_off += (long)tail_wid - 1;
+
+      unsigned long slice_wid;
+      part.in_range = prefix_to_slice(dims, prefix_indices, tail_off,
+				      part.off, slice_wid);
+      part.wid = slice_wid * tail_wid;
+
+      const long tail_msb = descending ? tail_off + (long)tail_wid - 1
+				       : tail_off - (long)tail_wid + 1;
+      const long low = min(dim.get_msb(), dim.get_lsb());
+      const long high = max(dim.get_msb(), dim.get_lsb());
+      part.partial = (tail_off >= low && tail_off <= high)
+	    != (tail_msb >= low && tail_msb <= high);
+
+      part.element = indices.size() == dims.size()
+	    && tail.sel == index_component_t::SEL_BIT;
+
+      return true;
+}
+
 /*
  * Follow the member path through the packed struct type, and calculate
  * the part of the struct that it selects: the offset of the part from
@@ -4238,60 +4281,30 @@ static bool calculate_struct_member_part(const LineInfo*li,
 			      return false;
 			}
 
-			  // Evaluate all but the last index expression, into prefix_indices.
-			list<long>prefix_indices;
-			bool rc = evaluate_index_prefix(des, scope, prefix_indices, member_comp.index);
-			ivl_assert(*li, rc);
+			member_part_t part;
+			if (!calculate_member_part(li, des, scope, member_comp.index,
+						   mem_packed_dims, part))
+			      return false;
 
-			if (debug_elaborate) {
-			      cerr << li->get_fileline() << ": check_for_struct_members: "
-				   << "prefix_indices.size()==" << prefix_indices.size()
-				   << ", mem_packed_dims.size()==" << mem_packed_dims.size()
-				   << endl;
-			}
-
-			long tail_off = 0;
-			unsigned long tail_wid = 0;
-			rc = calculate_part(li, des, scope, member_comp.index.back(), tail_off, tail_wid);
-			if (! rc) return false;
-
-			if (debug_elaborate) {
-			      cerr << li->get_fileline() << ": check_for_struct_member: "
-				   << "calculate_part for tail returns tail_off=" << tail_off
-				   << ", tail_wid=" << tail_wid
-				   << endl;
-			}
-
-
-			  // Now use the prefix_to_slice function to calculate the
-			  // offset and width of the addressed slice
-			  // of the member. The lwid comming out of
-			  // the prefix_to_slice is the number of
-			  // elements, and should be 1. The tmp_wid it
-			  // the bit with of the result.
-			long loff;
-			unsigned long lwid;
-			if (!prefix_to_slice(mem_packed_dims, prefix_indices, tail_off, loff, lwid)) {
+			use_width = part.wid;
+			if (!part.in_range) {
 			      if (warn_ob_select) {
 				    cerr << li->get_fileline() << ": warning: "
 					 << "Select of member " << member_name
 					 << " is out of range, returning 'bx." << endl;
 			      }
-			      use_width = lwid * tail_wid;
 			      out_of_range = true;
 			      return true;
 			}
 
 			if (debug_elaborate) {
 			      cerr << li->get_fileline() << ": check_for_struct_members: "
-				   << "Calculate loff=" << loff << " lwid=" << lwid
-				   << " tail_off=" << tail_off << " tail_wid=" << tail_wid
-				   << " off=" << off << " use_width=" << use_width
+				   << "Calculate loff=" << part.off << " lwid=" << part.wid
+				   << " off=" << off
 				   << endl;
 			}
 
-			off += loff;
-			use_width = lwid * tail_wid;
+			off += part.off;
 		  }
 
 		    // The netvector_t only has atom elements, so
@@ -4311,78 +4324,69 @@ static bool calculate_struct_member_part(const LineInfo*li,
 		    // We only need to process this if there are any
 		    // index expressions. If not, then the packed
 		    // array can be handled atomically.
-		  if (member_comp.index.empty()) {
-			struct_type = 0;
-			continue;
-		  }
+		  struct_type = 0;
+		  if (!member_comp.index.empty()) {
+			  // These are the dimensions defined by the type
+			const netranges_t&mem_packed_dims = array->static_dimensions();
 
-		    // These are the dimensions defined by the type
-		  const netranges_t&mem_packed_dims = array->static_dimensions();
-
-		  if (member_comp.index.size() > mem_packed_dims.size()) {
-			cerr << li->get_fileline() << ": error: "
-			     << "Too many index expressions for member "
-			     << member_name << "." << endl;
-			des->errors += 1;
-			return false;
-		  }
-
-		    // Evaluate all but the last index expression, into prefix_indices.
-		  list<long>prefix_indices;
-		  bool rc = evaluate_index_prefix(des, scope, prefix_indices, member_comp.index);
-		  ivl_assert(*li, rc);
-
-		    // Evaluate the last index expression into a constant long.
-		  NetExpr*texpr = elab_and_eval(des, scope, member_comp.index.back().msb, -1, true);
-		  long tmp;
-		  if (texpr == 0 || !eval_as_long(tmp, texpr)) {
-			cerr << li->get_fileline() << ": error: "
-			     << "Array index expressions for member " << member_name
-			     << " must be constant here." << endl;
-			des->errors += 1;
-			return false;
-		  }
-
-		  delete texpr;
-
-		    // Now use the prefix_to_slice function to calculate the
-		    // offset and width of the addressed slice of the member.
-		  long loff;
-		  unsigned long lwid;
-		  bool in_range = prefix_to_slice(mem_packed_dims, prefix_indices, tmp, loff, lwid);
-
-		  ivl_type_t element_type = array->element_type();
-		  long element_width = element_type->packed_width();
-		  if (!in_range) {
-			if (warn_ob_select) {
-			      cerr << li->get_fileline() << ": warning: "
-				   << "Select of member " << member_name
-				   << " is out of range, returning 'bx." << endl;
+			if (member_comp.index.size() > mem_packed_dims.size()) {
+			      cerr << li->get_fileline() << ": error: "
+				   << "Too many index expressions for member "
+				   << member_name << "." << endl;
+			      des->errors += 1;
+			      return false;
 			}
-			use_width = lwid * element_width;
-			out_of_range = true;
-			return true;
-		  }
-		  if (debug_elaborate) {
-			cerr << li->get_fileline() << ": PEIdent::elaborate_lval_net_packed_member_: "
-			     << "parray subselection loff=" << loff
-			     << ", lwid=" << lwid
-			     << ", element_width=" << element_width
-			     << endl;
-		  }
 
-		    // The width and offset calculated from the
-		    // indices is actually in elements, and not
-		    // bits.
-		  off += loff * element_width;
-		  use_width = lwid * element_width;
+			member_part_t part;
+			if (!calculate_member_part(li, des, scope, member_comp.index,
+						   mem_packed_dims, part))
+			      return false;
 
-		    // To move on to the next component in the member
-		    // path, get the element type. For example, for
-		    // the path a.b[1].c, we are processing b[1] here,
-		    // and the element type should be a netstruct_t
-		    // that will wind up containing the member c.
-		  struct_type = dynamic_cast<const netstruct_t*> (element_type);
+			  // The part must not reach into the other members.
+			if (part.partial) {
+			      cerr << li->get_fileline() << ": sorry: The select of array "
+				   << "member " << member_comp << " is partly out "
+				   << "of range. This is not supported." << endl;
+			      des->errors += 1;
+			      return false;
+			}
+
+			  // The width and offset calculated from the
+			  // indices is actually in elements, and not
+			  // bits.
+			ivl_type_t element_type = array->element_type();
+			long element_width = element_type->packed_width();
+			use_width = part.wid * element_width;
+			if (!part.in_range) {
+			      if (warn_ob_select) {
+				    cerr << li->get_fileline() << ": warning: "
+					 << "Select of member " << member_name
+					 << " is out of range, returning 'bx." << endl;
+			      }
+			      out_of_range = true;
+			      return true;
+			}
+
+			if (debug_elaborate) {
+			      cerr << li->get_fileline() << ": check_for_struct_members: "
+				   << "parray subselection loff=" << part.off
+				   << ", lwid=" << part.wid
+				   << ", element_width=" << element_width
+				   << endl;
+			}
+
+			off += part.off * element_width;
+
+			  // To move on to the next component in the member
+			  // path, get the element type. For example, for
+			  // the path a.b[1].c, we are processing b[1] here,
+			  // and the element type should be a netstruct_t
+			  // that will wind up containing the member c.
+			if (part.element) {
+			      member_type = element_type;
+			      struct_type = dynamic_cast<const netstruct_t*> (element_type);
+			}
+		  }
 
 	    } else {
 		    // Unknown type?
@@ -4398,7 +4402,15 @@ static bool calculate_struct_member_part(const LineInfo*li,
 	    completed_path .push_back(member_comp);
 	    member_path.pop_front();
 
-      } while (!member_path.empty() && struct_type != 0);
+	    if (!member_path.empty() && struct_type == 0) {
+		  cerr << li->get_fileline() << ": error: " << name << "."
+		       << completed_path << " is not a struct, so it has no member "
+		       << member_path.front().name << "." << endl;
+		  des->errors += 1;
+		  return false;
+	    }
+
+      } while (!member_path.empty());
 
       return true;
 }

@@ -1,0 +1,13 @@
+ivltests/struct_member_array_select_fail.v:22: error: s.p is not a struct, so it has no member hi.
+ivltests/struct_member_array_select_fail.v:23: error: s.p is not a struct, so it has no member hi.
+ivltests/struct_member_array_select_fail.v:24: error: s.p['sd1:'sd0] is not a struct, so it has no member hi.
+ivltests/struct_member_array_select_fail.v:25: error: s.p['sd1:'sd0] is not a struct, so it has no member hi.
+ivltests/struct_member_array_select_fail.v:26: error: s.m['sd1] is not a struct, so it has no member hi.
+ivltests/struct_member_array_select_fail.v:27: error: s.m['sd1] is not a struct, so it has no member hi.
+ivltests/struct_member_array_select_fail.v:28: error: s.v is not a struct, so it has no member hi.
+ivltests/struct_member_array_select_fail.v:29: error: s.v is not a struct, so it has no member hi.
+ivltests/struct_member_array_select_fail.v:32: sorry: The select of array member p['sd3:'sd2] is partly out of range. This is not supported.
+ivltests/struct_member_array_select_fail.v:33: sorry: The select of array member p['sd3:'sd2] is partly out of range. This is not supported.
+ivltests/struct_member_array_select_fail.v:34: sorry: The select of array member p['sd0-:'sd2] is partly out of range. This is not supported.
+ivltests/struct_member_array_select_fail.v:35: sorry: The select of array member p['sd0-:'sd2] is partly out of range. This is not supported.
+12 error(s) during elaboration.
