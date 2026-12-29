@@ -1935,12 +1935,6 @@ NetExpr*collapse_array_exprs(Design*des, NetScope*scope,
                              false, flags, exprs, exprs_const);
       ivl_assert(*loc, exprs.size() == net->packed_dimensions());
 
-	// Special Case: there is only 1 packed dimension, so the
-	// single expression should already be naturally canonical.
-      if (net->slice_width(1) == 1) {
-	    return *exprs.begin();
-      }
-
       const netranges_t&pdims = net->packed_dims();
       netranges_t::const_iterator pcur = pdims.begin();
 

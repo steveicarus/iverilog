@@ -1,0 +1,5 @@
+{
+    "type"          : "normal",
+    "source"        : "struct_packed_1bit_select.v",
+    "iverilog-args" : [ "-g2012" ]
+}
