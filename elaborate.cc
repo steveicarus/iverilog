@@ -10124,6 +10124,44 @@ class elaborate_package_t : public elaborator_work_item_t {
       PPackage*package_;
 };
 
+static void elaborate_root_port_default(Design*des, NetScope*scope,
+					const Module*rmod, unsigned idx)
+{
+      PExpr*default_value = rmod->get_port_default_value(idx);
+      if (default_value == nullptr) return;
+
+      perm_string port_name = rmod->get_port_name(idx);
+      NetNet*port = scope->find_signal(port_name);
+      ivl_assert(*default_value, port);
+
+      if (port->unpacked_dimensions() > 0) {
+	    elaborate_unpacked_port(des, scope, port, default_value,
+				    port->port_type(), rmod, idx);
+	    return;
+      }
+
+      NetExpr*expr = elaborate_rval_expr(des, scope, port->net_type(),
+					 default_value, true);
+      NetNet*sig = expr ? expr->synthesize(des, scope, expr) : nullptr;
+      if (sig == nullptr) {
+	    cerr << default_value->get_fileline()
+		 << ": error: Failed to elaborate input port '" << port_name
+		 << "' default value (" << *default_value
+		 << ") in root module: " << rmod->mod_name() << "." << endl;
+	    des->errors += 1;
+	    return;
+      }
+      delete expr;
+
+      if (port->type() == NetNet::REG && gn_var_can_be_uwire())
+	    port->type(NetNet::UNRESOLVED_WIRE);
+
+      if (sig->vector_width() > port->vector_width())
+	    sig = crop_to_width(des, sig, port->vector_width());
+
+      connect(port->pin(0), sig->pin(0));
+}
+
 class elaborate_root_scope_t : public elaborator_work_item_t {
     public:
       elaborate_root_scope_t(Design*des__, NetScope*scope, Module*rmod)
@@ -10658,6 +10696,7 @@ struct root_elem {
 
 Design* elaborate(list<perm_string>roots)
 {
+      extern bool synthesis;  // Synthesis flag from main.cc
       unsigned npackages = pform_packages.size();
       if (gn_system_verilog())
 	    npackages += pform_units.size();
@@ -10917,6 +10956,12 @@ Design* elaborate(list<perm_string>roots)
 	    const Module *rmod = root_elems[i].mod;
 	    NetScope *scope = root_elems[i].scope;
 	    rc &= rmod->elaborate(des, scope);
+
+	      // Nothing drives the input ports of a root module, so use
+	      // their default values. Synthesis leaves them undriven.
+	    if (synthesis) continue;
+	    for (unsigned idx = 0; idx < rmod->port_count(); idx += 1)
+		  elaborate_root_port_default(des, scope, rmod, idx);
       }
 
 	// Elaborating a class specialization may make more of them.

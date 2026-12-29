@@ -1,0 +1,5 @@
+{
+    "type" : "CE",
+    "source" : "sv_default_port_value6.v",
+    "iverilog-args" : [ "-g2009" ]
+}
