@@ -660,14 +660,21 @@ NetExpr* normalize_variable_unpacked(const LineInfo&loc, const netranges_t&dims,
 		    // Special case: the index is constant, so this
 		    // iteration can be replaced with a constant
 		    // expression.
-		  int64_t val = tmp_const->value().as_long();
-		  val -= use_base;
-		  val *= use_stride;
-		    // Very special case: the index is zero, so we can
-		    // skip this iteration
-		  if (val == 0)
-			continue;
-		  tmp_scaled = new NetEConst(verinum(val));
+		    // A constant coordinate can be out of bounds even
+		    // when the flattened address is a valid word. Keep
+		    // the other indices in the expression so they are
+		    // still evaluated once.
+		  long val;
+		  if (!tmp_const->value().try_long(val) ||
+		      (dims[idx].defined() &&
+		       (val < use_base || val > max(dims[idx].get_msb(), dims[idx].get_lsb())))) {
+			tmp_scaled = make_const_x(min_wid);
+		  } else {
+			int64_t offset = (val - use_base) * use_stride;
+			if (offset == 0)
+			      continue;
+			tmp_scaled = new NetEConst(verinum(offset));
+		  }
 
 	    } else {
 		  tmp_scaled = tmp;
