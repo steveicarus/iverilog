@@ -325,9 +325,17 @@ NetAssign_*PEIdent::elaborate_lval_var_(Design *des, NetScope *scope,
       if (lv == nullptr)
 	    return nullptr;
 
+	// A member of a packed struct that is an element of a queue, or of
+	// a dynamic or associative array.
+      if (reg->darray_type() && !member_path.empty() &&
+	  !base_path.back().index.empty() &&
+	  packed_struct_element(reg->darray_type()->element_type()))
+	    return elaborate_lval_darray_member_(des, scope, lv, base_path,
+						 member_path, is_force);
+
 	// If we find that the matched variable is a packed struct,
 	// then we can handled it with the net_packed_member_ method.
-      if (reg->struct_type() && !member_path.empty()) {
+      if (reg->struct_type() && !reg->darray_type() && !member_path.empty()) {
 	    elaborate_lval_net_packed_member_(des, scope, lv, member_path, is_force);
 	    return lv;
       }
@@ -835,6 +843,42 @@ bool PEIdent::elaborate_lval_darray_bit_(Design*des,
       lv->set_word(mux);
 
       return true;
+}
+
+/*
+ * The l-value is a member of a packed struct that is an element of a queue, or
+ * of a dynamic or associative array, such as q[i].x. The first index selects
+ * the element, and the member is a part of that element.
+ */
+NetAssign_* PEIdent::elaborate_lval_darray_member_(Design*des, NetScope*scope,
+						   NetAssign_*lv,
+						   const pform_name_t&base_path,
+						   const pform_name_t&member_path,
+						   bool is_force) const
+{
+      NetNet*reg = lv->sig();
+      if ((reg->type()==NetNet::UNRESOLVED_WIRE) && !is_force) {
+	    ivl_assert(*this, reg->coerced_to_uwire());
+	    report_mixed_assignment_conflict_("darray word");
+	    des->errors += 1;
+	    delete lv;
+	    return nullptr;
+      }
+
+      pform_name_t path = member_path;
+      path.push_front(base_path.back());
+      NetExpr*word = elab_darray_index(des, scope, this, reg,
+				       path.front().index.front());
+      if (!word) {
+	    delete lv;
+	    return nullptr;
+      }
+      lv->set_word(word);
+
+      path.front().index.pop_front();
+      return elaborate_lval_packed_member_(des, scope, lv,
+					   reg->darray_type()->element_type(),
+					   path);
 }
 
 bool PEIdent::elaborate_lval_net_part_(Design*des,

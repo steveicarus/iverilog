@@ -641,7 +641,7 @@ NetNet* PEIdent::elaborate_lnet_common_(Design*des, NetScope*scope,
 
 	// IEEE 1800-2023 6.21: elements of dynamically sized arrays
 	// cannot be written by continuous assignments.
-      if (sig->darray_type() && member_path.empty() && !path_tail.index.empty()) {
+      if (sig->darray_type() && !path_tail.index.empty()) {
 	    cerr << get_fileline() << ": error: elements of dynamically "
 		    "sized arrays may not be assigned values using "
 		    "continuous assignments." << endl;

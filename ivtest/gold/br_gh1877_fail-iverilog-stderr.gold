@@ -1,0 +1,13 @@
+ivltests/br_gh1877_fail.v:17: error: elements of dynamically sized arrays may not be assigned values using continuous assignments.
+ivltests/br_gh1877_fail.v:20: error: Member c is not a member of the struct q in q['sd0].c.
+ivltests/br_gh1877_fail.v:21: error: Member c is not a member of the struct q in q['sd0].c.
+ivltests/br_gh1877_fail.v:22: error: Variable q does not have a field named: a.
+ivltests/br_gh1877_fail.v:23: error: Variable q does not have a field named: a.
+ivltests/br_gh1877_fail.v:24: error: A slice of q can not be used as an element.
+ivltests/br_gh1877_fail.v:25: error: A slice of q can not be used as an element.
+ivltests/br_gh1877_fail.v:26: error: The $ index is only allowed for queues.
+ivltests/br_gh1877_fail.v:27: error: The $ index is only allowed for queues.
+ivltests/br_gh1877_fail.v:28: error: Invalid index 1.50000 for an element of q.
+ivltests/br_gh1877_fail.v:29: error: Invalid index 1.50000 for an element of q.
+ivltests/br_gh1877_fail.v:30: error: elements of dynamically sized arrays may not be assigned values using non-blocking assignments.
+12 error(s) during elaboration.
