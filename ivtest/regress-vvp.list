@@ -446,6 +446,7 @@ lval_concat_rval_fail		vvp_tests/lval_concat_rval_fail.json
 macro_arg_buf_fill		vvp_tests/macro_arg_buf_fill.json
 macro_many_args			vvp_tests/macro_many_args.json
 macro_str_esc			vvp_tests/macro_str_esc.json
+md_const_index			vvp_tests/md_const_index.json
 memsynth1			vvp_tests/memsynth1.json
 memsynth2			vvp_tests/memsynth2.json
 memsynth2-synth			vvp_tests/memsynth2-synth.json
