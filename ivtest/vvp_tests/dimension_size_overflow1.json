@@ -1,0 +1,6 @@
+{
+    "type"          : "CE",
+    "source"        : "dimension_size_overflow1.v",
+    "iverilog-args" : [ "-g2012" ],
+    "gold"          : "dimension_size_overflow1"
+}
