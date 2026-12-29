@@ -512,8 +512,13 @@ void NetScope::emit_scope(struct target_t*tgt) const
 	    tgt->enumeration(this, cur->second);
 
       for (map<hname_t,NetScope*>::const_iterator cur = children_.begin()
-		 ; cur != children_.end() ; ++ cur )
+		 ; cur != children_.end() ; ++ cur ) {
+	      // Non-template class scopes are already emitted via classes_ above.
+	    if (cur->second->type() == CLASS && cur->second->class_def()
+		&& !cur->second->class_def()->is_template())
+		  continue;
 	    cur->second->emit_scope(tgt);
+      }
 
       for (signals_map_iter_t cur = signals_map_.begin()
 		 ; cur != signals_map_.end() ; ++ cur ) {
