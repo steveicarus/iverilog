@@ -1,0 +1,5 @@
+{
+    "type"          : "normal",
+    "source"        : "dff_enable.v",
+    "iverilog-args" : [ "-S" ]
+}

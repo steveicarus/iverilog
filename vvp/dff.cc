@@ -75,12 +75,11 @@ void vvp_dff::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
 
 	  case 1: // CLK
 	    assert(bit.size() == 1);
-	    if (asc_ != BIT4_0)
-		  break;
-	    if (ena_ != BIT4_1)
-		  break;
+	      // Clock history is needed even while the output is held.
 	    tmp = clk_;
 	    clk_ = bit.value(0);
+	    if (asc_ != BIT4_0 || ena_ != BIT4_1)
+		  break;
 	    if (clk_ == clk_active_ && tmp != clk_active_)
 		  schedule_propagate_vector(port.ptr(), 0, d_);
 	    break;
