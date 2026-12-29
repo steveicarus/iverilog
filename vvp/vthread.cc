@@ -9349,6 +9349,20 @@ bool of_SWCTX_RD(vthread_t thr, vvp_code_t)
       return true;
 }
 
+/*
+ * %swctx/wt
+ */
+bool of_SWCTX_WT(vthread_t thr, vvp_code_t)
+{
+      if (thr->wt_context == thr->rd_context) {
+	    assert(!thr->owned_contexts.empty());
+	    thr->wt_context = thr->owned_contexts.back().second;
+      } else {
+	    thr->wt_context = thr->rd_context;
+      }
+      return true;
+}
+
 bool of_FILE_LINE(vthread_t thr, vvp_code_t cp)
 {
       vpiHandle handle = cp->handle;

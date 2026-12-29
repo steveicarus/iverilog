@@ -471,6 +471,103 @@ static void store_vec4_to_lval(ivl_lval_t lval, struct vec_slice_info*slice)
       put_vec_to_lval_slice(lval, slice, ivl_lval_width(lval));
 }
 
+/*
+ * Return true if the evaluation of the expression may write to a
+ * variable. Calls are not looked at in detail.
+ */
+static bool expr_may_write(ivl_expr_t expr)
+{
+      if (expr == 0)
+	    return false;
+
+      switch (ivl_expr_type(expr)) {
+	  case IVL_EX_ARRAY:
+	  case IVL_EX_DELAY:
+	  case IVL_EX_ENUMTYPE:
+	  case IVL_EX_EVENT:
+	  case IVL_EX_NULL:
+	  case IVL_EX_NUMBER:
+	  case IVL_EX_REALNUM:
+	  case IVL_EX_SCOPE:
+	  case IVL_EX_STRING:
+	  case IVL_EX_ULONG:
+	    return false;
+
+	  case IVL_EX_SIGNAL:
+	    return expr_may_write(ivl_expr_oper1(expr));
+
+	  case IVL_EX_UNARY:
+	    switch (ivl_expr_opcode(expr)) {
+		case 'D': /* --x */
+		case 'd': /* x-- */
+		case 'I': /* ++x */
+		case 'i': /* x++ */
+		  return true;
+		default:
+		  return expr_may_write(ivl_expr_oper1(expr));
+	    }
+
+	  case IVL_EX_BINARY:
+	  case IVL_EX_PROPERTY:
+	  case IVL_EX_SELECT:
+	    return expr_may_write(ivl_expr_oper1(expr)) ||
+		   expr_may_write(ivl_expr_oper2(expr));
+
+	  case IVL_EX_TERNARY:
+	    return expr_may_write(ivl_expr_oper1(expr)) ||
+		   expr_may_write(ivl_expr_oper2(expr)) ||
+		   expr_may_write(ivl_expr_oper3(expr));
+
+	  case IVL_EX_ARRAY_PATTERN:
+	  case IVL_EX_CONCAT:
+	    for (unsigned idx = 0 ; idx < ivl_expr_parms(expr) ; idx += 1) {
+		  if (expr_may_write(ivl_expr_parm(expr, idx)))
+			return true;
+	    }
+	    return false;
+
+	  default:
+	    return true;
+      }
+}
+
+/*
+ * This is called before and after the r-value of an assignment is
+ * evaluated. If the assignment copies an argument of an automatic scope
+ * to an automatic task, then the write context of the thread is already
+ * the context of the task. Temporarily switch it to the context of the
+ * caller if the expression may write to a variable of the caller, for
+ * example with i++ or $urandom(seed).
+ */
+static void switch_rval_context(ivl_statement_t net)
+{
+      if (ivl_stmt_across_contexts(net) &&
+	  expr_may_write(ivl_stmt_rval(net)))
+	    fprintf(vvp_out, "    %%swctx/wt;\n");
+}
+
+/*
+ * This is called before and after the l-value of an assignment is
+ * written. If the assignment copies an output of an automatic task to
+ * another automatic scope, then the read context of the thread is still
+ * the context of the task. Temporarily switch it to the context of the
+ * destination if the l-value may read a variable, for example an index.
+ */
+static void switch_lval_context(ivl_statement_t net)
+{
+      if (!ivl_stmt_across_contexts(net))
+	    return;
+
+      for (unsigned idx = 0 ; idx < ivl_stmt_lvals(net) ; idx += 1) {
+	    ivl_lval_t lval = ivl_stmt_lval(net, idx);
+	    if (ivl_lval_idx(lval) || ivl_lval_part_off(lval) ||
+		ivl_lval_property_idx(lval) >= 0) {
+		  fprintf(vvp_out, "    %%swctx/rd;\n");
+		  return;
+	    }
+      }
+}
+
 /* Evaluate every element against the old destination. Flatten nested
    patterns in source order, then consume the values in reverse order. */
 static int draw_pattern_values(ivl_variable_type_t type, ivl_expr_t pattern,
@@ -508,11 +605,14 @@ static int draw_pattern_values(ivl_variable_type_t type, ivl_expr_t pattern,
       return errors;
 }
 
-static int draw_array_pattern(ivl_signal_t var, ivl_expr_t rval)
+static int draw_array_pattern(ivl_statement_t net)
 {
+      ivl_signal_t var = ivl_lval_sig(ivl_stmt_lval(net, 0));
       ivl_variable_type_t type = ivl_type_base(ivl_signal_net_type(var));
       unsigned count = 0;
-      int errors = draw_pattern_values(type, rval, &count);
+      switch_rval_context(net);
+      int errors = draw_pattern_values(type, ivl_stmt_rval(net), &count);
+      switch_rval_context(net);
       if (errors) return errors;
 
       while (count > 0) {
@@ -754,9 +854,7 @@ static int show_stmt_assign_vector(ivl_statement_t net)
       ivl_expr_t rval = ivl_stmt_rval(net);
 
       if (ivl_expr_type(rval) == IVL_EX_ARRAY_PATTERN) {
-	    ivl_lval_t lval = ivl_stmt_lval(net, 0);
-	    ivl_signal_t sig = ivl_lval_sig(lval);
-	    return draw_array_pattern(sig, rval);
+	    return draw_array_pattern(net);
       }
 
 	/* A whole unpacked array as the r-value (IVL_EX_ARRAY with no index)
@@ -781,18 +879,13 @@ static int show_stmt_assign_vector(ivl_statement_t net)
       if (opcode) {
 	    draw_stmt_assign_vector_op(net);
       } else {
+	    switch_rval_context(net);
 	    draw_eval_vec4(rval);
+	    switch_rval_context(net);
 	    resize_vec4_wid(rval, ivl_stmt_lwidth(net));
       }
 
-	// This catches the case of copying an automatic task output into
-	// another automatic scope. Temporarily switch the thread rd_context
-	// to the destination scope in case the LHS includes a variable index.
-	// NOTE: This could be further optimised by observing whether the LHS
-	// requires any variables to be read, and skipping if not.
-      if (ivl_stmt_across_contexts(net))
-	    fprintf(vvp_out, "    %%swctx/rd;\n");
-
+      switch_lval_context(net);
       for (unsigned lidx = 0 ; lidx < ivl_stmt_lvals(net) ; lidx += 1) {
 	    ivl_lval_t lval = ivl_stmt_lval(net, lidx);
 	    if (lidx+1 < ivl_stmt_lvals(net)) {
@@ -805,9 +898,7 @@ static int show_stmt_assign_vector(ivl_statement_t net)
 	    store_vec4_to_lval(lval, slices ? slices+lidx : NULL);
       }
       free(slices);
-
-      if (ivl_stmt_across_contexts(net))
-	    fprintf(vvp_out, "    %%swctx/rd;\n");
+      switch_lval_context(net);
 
       return 0;
 }
@@ -1124,8 +1215,7 @@ static int show_stmt_assign_real(ivl_statement_t net)
 
       ivl_expr_t rval = ivl_stmt_rval(net);
       if (ivl_expr_type(rval) == IVL_EX_ARRAY_PATTERN) {
-	    ivl_signal_t sig = ivl_lval_sig(lval);
-	    return draw_array_pattern(sig, rval);
+	    return draw_array_pattern(net);
       }
 
 	/* A whole real array as the r-value is an array-to-array copy. */
@@ -1145,16 +1235,13 @@ static int show_stmt_assign_real(ivl_statement_t net)
 	    draw_stmt_assign_real_opcode(ivl_stmt_opcode(net));
 	    put_real_to_lval(lval, &slice);
       } else {
+	    switch_rval_context(net);
 	    draw_eval_real(rval);
+	    switch_rval_context(net);
 
-	      // See comment in show_stmt_assign_vector().
-	    if (ivl_stmt_across_contexts(net))
-		  fprintf(vvp_out, "	%%swctx/rd;\n");
-
+	    switch_lval_context(net);
 	    store_real_string_to_lval(lval, true);
-
-	    if (ivl_stmt_across_contexts(net))
-		  fprintf(vvp_out, "	%%swctx/rd;\n");
+	    switch_lval_context(net);
       }
 
       return 0;
@@ -1164,26 +1251,22 @@ static int show_stmt_assign_string(ivl_statement_t net)
 {
       ivl_lval_t lval = ivl_stmt_lval(net, 0);
       ivl_expr_t rval = ivl_stmt_rval(net);
-      ivl_signal_t var = ivl_lval_sig(lval);
 
       assert(ivl_stmt_lvals(net) == 1);
       assert(ivl_stmt_opcode(net) == 0);
       assert(!ivl_lval_part_off(lval));
 
       if (ivl_expr_type(rval) == IVL_EX_ARRAY_PATTERN) {
-	    return draw_array_pattern(var, rval);
+	    return draw_array_pattern(net);
       }
 
+      switch_rval_context(net);
       draw_eval_string(rval);
+      switch_rval_context(net);
 
-	// See comment in show_stmt_assign_vector().
-      if (ivl_stmt_across_contexts(net))
-	    fprintf(vvp_out, "    %%swctx/rd;\n");
-
+      switch_lval_context(net);
       store_real_string_to_lval(lval, false);
-
-      if (ivl_stmt_across_contexts(net))
-	    fprintf(vvp_out, "    %%swctx/rd;\n");
+      switch_lval_context(net);
 
       return 0;
 }
@@ -1220,7 +1303,7 @@ static int show_stmt_assign_object(ivl_statement_t net)
       assert(ivl_stmt_opcode(net) == 0);
 
       if (prop_idx >= 0) {
-	      // See comment in show_stmt_assign_vector(). The object that owns
+	      // See comment for switch_lval_context(). The object that owns
 	      // the property belongs to the destination scope.
 	    if (ivl_stmt_across_contexts(net))
 		  fprintf(vvp_out, "    %%swctx/rd;\n");
@@ -1260,12 +1343,14 @@ static int show_stmt_assign_object(ivl_statement_t net)
       }
 
       if (ivl_expr_type(rval) == IVL_EX_ARRAY_PATTERN) {
-	    return draw_array_pattern(sig, rval);
+	    return draw_array_pattern(net);
       }
 
+      switch_rval_context(net);
       int errors = draw_eval_object(rval);
+      switch_rval_context(net);
 
-	// See comment in show_stmt_assign_vector(). Only an index reads
+	// See comment for switch_lval_context(). Only an index reads
 	// variables of the destination scope.
       int switch_ctx = ivl_stmt_across_contexts(net) && ivl_lval_idx(lval);
       if (switch_ctx)
@@ -1308,7 +1393,9 @@ static int show_stmt_assign_darray_pattern(ivl_statement_t net)
       ivl_type_t element = ivl_type_element(ivl_signal_net_type(var));
       ivl_variable_type_t type = ivl_type_base(element);
       unsigned count = 0;
+      switch_rval_context(net);
       int errors = draw_pattern_values(type, ivl_stmt_rval(net), &count);
+      switch_rval_context(net);
       if (errors) return errors;
 
       unsigned size_reg = allocate_word();
@@ -1383,7 +1470,9 @@ static int show_stmt_assign_darray(ivl_statement_t net)
 	    // a "signal" or class property expression. Store a duplicate
 	    // into the lvalue by using the %dup/obj. Remember to pop the
 	    // rvalue that is no longer needed.
+	    switch_rval_context(net);
 	    errors += draw_eval_object(rval);
+	    switch_rval_context(net);
 	    fprintf(vvp_out, "    %%dup/obj;\n");
 	    fprintf(vvp_out, "    %%store/obj v%p_0; %s:%u: %s = <signal>\n",
 		    var, ivl_stmt_file(net), ivl_stmt_lineno(net),
@@ -1395,7 +1484,9 @@ static int show_stmt_assign_darray(ivl_statement_t net)
 	    // There is no l-value mux, so this must be an
 	    // assignment to the array as a whole. Evaluate the
 	    // "object", and store the evaluated result.
+	    switch_rval_context(net);
 	    errors += draw_eval_object(rval);
+	    switch_rval_context(net);
 	    fprintf(vvp_out, "    %%store/obj v%p_0; %s:%u: %s = <expr type %d>\n",
 		    var, ivl_stmt_file(net), ivl_stmt_lineno(net),
 		    ivl_signal_basename(var), ivl_expr_type(rval));
@@ -1409,13 +1500,17 @@ static int show_stmt_assign_darray(ivl_statement_t net)
  * pattern to a queue. Handle this by assigning each element.
  * The array pattern will have a fixed size.
  */
-static int show_stmt_assign_queue_pattern(ivl_signal_t var, ivl_expr_t rval,
+static int show_stmt_assign_queue_pattern(ivl_statement_t net,
                                           ivl_type_t element_type, int max_idx)
 {
+      ivl_signal_t var = ivl_lval_sig(ivl_stmt_lval(net, 0));
+      ivl_expr_t rval = ivl_stmt_rval(net);
       ivl_variable_type_t type = ivl_type_base(element_type);
       unsigned max_size = ivl_signal_array_count(var);
       unsigned count = 0;
+      switch_rval_context(net);
       int errors = draw_pattern_values(type, rval, &count);
+      switch_rval_context(net);
       if (errors) return errors;
 
       if (max_size && count > max_size) {
@@ -1500,7 +1595,7 @@ static int show_stmt_assign_queue(ivl_statement_t net)
 	      /* There is no l-value mux, but the r-value is an array
 		 pattern. This is a special case of an assignment to
 		 the l-value. */
-	    errors += show_stmt_assign_queue_pattern(var, rval, element_type, idx);
+	    errors += show_stmt_assign_queue_pattern(net, element_type, idx);
 
       } else {
 	    assert(ivl_stmt_opcode(net) == 0);
@@ -1508,7 +1603,9 @@ static int show_stmt_assign_queue(ivl_statement_t net)
 	      /* There is no l-value mux, so this must be an
 		 assignment to the array as a whole. Evaluate the
 		 "object", and store the evaluated result. */
+	    switch_rval_context(net);
 	    errors += draw_eval_object(rval);
+	    switch_rval_context(net);
 	    if (ivl_type_base(element_type) == IVL_VT_REAL)
 		  fprintf(vvp_out, "    %%store/qobj/r v%p_0, %d;\n", var, idx);
 	    else if (ivl_type_base(element_type) == IVL_VT_STRING)

@@ -5651,6 +5651,10 @@ NetProc* PCallTask::elaborate_build_call_(Design*des, NetScope*scope,
 	    block->append(ap);
       }
 
+	/* If both scopes are automatic, then the assignments to and from
+	   the ports of the task are between two different contexts. */
+      const bool across_contexts = scope->is_auto() && task->is_auto();
+
 	/* If this is a method call, then the use_this pointer will
 	   have an expression for the "this" argument. The "this"
 	   argument is the first argument of any method, so emit it
@@ -5662,7 +5666,7 @@ NetProc* PCallTask::elaborate_build_call_(Design*des, NetScope*scope,
 	    ivl_assert(*this, port->port_type()==NetNet::PINPUT);
 
 	    NetAssign_*lv = new NetAssign_(port);
-	    NetAssign*pr = new NetAssign(lv, use_this);
+	    NetAssign*pr = new NetAssign(lv, use_this, across_contexts);
 	    pr->set_line(*this);
 	    block->append(pr);
       }
@@ -5751,7 +5755,7 @@ NetProc* PCallTask::elaborate_build_call_(Design*des, NetScope*scope,
 		  continue;
 	    }
 
-	    NetAssign*pr = new NetAssign(lv, rv);
+	    NetAssign*pr = new NetAssign(lv, rv, across_contexts);
 	    pr->set_line(*this);
 	    block->append(pr);
       }
@@ -5850,7 +5854,7 @@ NetProc* PCallTask::elaborate_build_call_(Design*des, NetScope*scope,
 	    rv = pad_to_width(rv, lval_info.width, *this);
 
 	      /* Generate the assignment statement. */
-	    NetAssign*ass = new NetAssign(lv, rv, scope->is_auto() && task->is_auto());
+	    NetAssign*ass = new NetAssign(lv, rv, across_contexts);
 	    ass->set_line(*this);
 
 	    block->append(ass);
