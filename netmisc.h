@@ -304,6 +304,17 @@ extern NetExpr*normalize_variable_slice_base(const std::list<long>&indices, NetE
 					     const NetNet*reg, unsigned long&lwid);
 
 /*
+ * This is for an indexed part select that selects whole elements of a
+ * multi-dimensional packed array, for example x[1][<base> +: 2] where x
+ * has three packed dimensions. The indices are the prefix indices, and cnt
+ * is the number of elements. The result is the canonical bit offset of the
+ * part select, and is signed if it can be less than 0.
+ */
+extern NetExpr*normalize_variable_slices_base(const std::list<long>&indices, NetExpr *base,
+					      const NetNet*reg, unsigned long cnt,
+					      bool is_up);
+
+/*
  * The as_indices() manipulator is a convenient way to emit a list of
  * index values in the form [<>][<>]....
  */

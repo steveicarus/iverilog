@@ -464,6 +464,38 @@ NetExpr *normalize_variable_slice_base(const list<long>&indices, NetExpr*base,
       return base;
 }
 
+NetExpr *normalize_variable_slices_base(const list<long>&indices, NetExpr*base,
+					const NetNet*reg, unsigned long cnt,
+					bool is_up)
+{
+      const netranges_t&packed_dims = reg->packed_dims();
+      ivl_assert(*base, indices.size()+1 < packed_dims.size());
+
+      netranges_t::const_iterator pcur = packed_dims.begin();
+      advance(pcur, indices.size());
+
+	// Get the canonical number of the lowest element that is selected.
+	// This is signed if it can be less than 0.
+      base = normalize_variable_base(base, pcur->get_msb(), pcur->get_lsb(),
+				     cnt, is_up, 0);
+
+	// Convert the element number to a bit offset.
+      long loff;
+      unsigned long lwid;
+      bool rc = reg->sb_to_slice(indices, pcur->get_lsb(), loff, lwid);
+      ivl_assert(*base, rc);
+      base = make_mult_expr(base, lwid);
+
+	// Add the offset of the sub-array that the prefix indices select.
+      if (loff != 0) {
+	    unsigned off_wid = num_bits(loff) + (base->has_sign()? 1 : 0);
+	    unsigned min_wid = 1 + max(off_wid, base->expr_width());
+	    base = pad_to_width(base, min_wid, *base);
+	    base = make_add_expr(base, loff);
+      }
+      return base;
+}
+
 ostream& operator << (ostream&o, __IndicesManip<long> val)
 {
       for (list<long>::const_iterator cur = val.val.begin()
