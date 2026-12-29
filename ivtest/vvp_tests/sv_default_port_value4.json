@@ -1,0 +1,8 @@
+{
+    "type" : "normal",
+    "source" : "sv_default_port_value4.v",
+    "iverilog-args" : [ "-g2009" ],
+    "vlog95" : {
+        "iverilog-args" : [ "-pallowsigned=1" ]
+    }
+}

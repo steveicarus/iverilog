@@ -1,0 +1,9 @@
+{
+    "type" : "normal",
+    "source" : "sv_default_port_value5.v",
+    "iverilog-args" : [ "-g2009" ],
+    "vlog95" : {
+        "__comment" : "Real and array ports are not supported",
+        "type" : "CE"
+    }
+}
