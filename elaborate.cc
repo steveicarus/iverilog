@@ -4408,6 +4408,26 @@ NetProc* PCallTask::elaborate(Design*des, NetScope*scope) const
  * memory. However, it is possible to take a system task parameter a
  * memory if the expression is trivial.
  */
+/*
+ * These tasks read their arguments after the call returns, so a copy
+ * made at the time of the call would show the wrong value.
+ */
+static bool is_deferred_display_task(perm_string name)
+{
+      static const char*const prefixes[] = {
+	    "$monitor", "$fmonitor", "$strobe", "$fstrobe"
+      };
+      for (const char*pre : prefixes) {
+	    size_t len = strlen(pre);
+	    if (strncmp(name.str(), pre, len) != 0)
+		  continue;
+	    const char*rest = name.str() + len;
+	    if (rest[0] == 0 || (rest[1] == 0 && strchr("bho", rest[0])))
+		  return true;
+      }
+      return false;
+}
+
 NetProc* PCallTask::elaborate_sys(Design*des, NetScope*scope) const
 {
       ivl_assert(*this, scope);
@@ -4466,11 +4486,53 @@ NetProc* PCallTask::elaborate_sys(Design*des, NetScope*scope) const
 	    }
       }
 
+	// A queue or dynamic array value that is not a variable (e.g. the
+	// result of a locator method or of a function call) cannot be
+	// passed to VPI directly, so copy it to a temporary variable and
+	// pass that.
+      vector<NetProc*> copies;
+      for (unsigned idx = 0 ; idx < parm_count ; idx += 1) {
+	    NetExpr*expr = eparms[idx];
+	    if (!expr || dynamic_cast<NetESignal*>(expr)
+		|| dynamic_cast<NetEProperty*>(expr))
+		  continue;
+	    const netdarray_t*dtype = dynamic_cast<const netdarray_t*>
+						    (expr->net_type());
+	    if (!dtype)
+		  continue;
+	    if (is_deferred_display_task(name)) {
+		  cerr << expr->get_fileline() << ": sorry: Passing a "
+		       << (dynamic_cast<const netqueue_t*>(dtype) ? "queue"
+							      : "dynamic array")
+		       << " expression that is not a variable to " << name
+		       << " is not currently supported." << endl;
+		  des->errors += 1;
+		  continue;
+	    }
+	    NetNet*tmp = new NetNet(scope, scope->local_symbol(),
+				    NetNet::REG, dtype);
+	    tmp->set_line(*expr);
+	    NetAssign*cpy = new NetAssign(new NetAssign_(tmp), expr);
+	    cpy->set_line(*expr);
+	    copies.push_back(cpy);
+	    NetESignal*sig = new NetESignal(tmp);
+	    sig->set_line(*expr);
+	    eparms[idx] = sig;
+      }
+
       scope->calls_sys_task(true);
 
       NetSTask*cur = new NetSTask(name, def_sfunc_as_task, eparms);
       cur->set_line(*this);
-      return cur;
+      if (copies.empty())
+	    return cur;
+
+      NetBlock*blk = new NetBlock(NetBlock::SEQU, 0);
+      blk->set_line(*this);
+      for (NetProc*cpy : copies)
+	    blk->append(cpy);
+      blk->append(cur);
+      return blk;
 }
 
 /*

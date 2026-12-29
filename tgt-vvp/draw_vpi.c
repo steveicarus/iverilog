@@ -512,10 +512,29 @@ static void draw_vpi_taskfunc_args(const char*call_string,
 	    }
 
 	    switch (ivl_expr_value(expr)) {
-		case IVL_VT_LOGIC:
-		case IVL_VT_BOOL:
 		case IVL_VT_QUEUE:
 		case IVL_VT_DARRAY:
+		    /* A whole queue or dynamic array value that is not a
+		     * variable cannot be passed to VPI. System tasks get a
+		     * copy in a variable during elaboration, but system
+		     * functions do not. */
+		  if (ivl_expr_type(expr) != IVL_EX_PROPERTY &&
+		      !(ivl_expr_type(expr) == IVL_EX_SELECT &&
+		        ivl_expr_oper2(expr) != 0)) {
+			fprintf(stderr, "%s:%u: sorry: Passing a %s expression "
+			        "that is not a variable to %s is not "
+			        "currently supported.\n",
+			        ivl_expr_file(expr), ivl_expr_lineno(expr),
+			        ivl_expr_value(expr) == IVL_VT_QUEUE ?
+			        "queue" : "dynamic array",
+			        tnet ? ivl_stmt_name(tnet) : ivl_expr_name(fnet));
+			vvp_errors += 1;
+			buffer[0] = 0;
+			break;
+		  }
+		    /* Fall through */
+		case IVL_VT_LOGIC:
+		case IVL_VT_BOOL:
 		    /* Queue/darray element selects may still carry the
 		     * container ivl_expr_value; evaluate as vec4 like logic. */
 		  draw_eval_vec4(expr);

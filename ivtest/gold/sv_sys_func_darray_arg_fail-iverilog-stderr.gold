@@ -1,0 +1,2 @@
+ivltests/sv_sys_func_darray_arg_fail.v:9: sorry: Passing a queue expression that is not a variable to $sformatf is not currently supported.
+error: Code generation had 1 error(s).

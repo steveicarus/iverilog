@@ -1,0 +1,3 @@
+ivltests/sv_sys_task_darray_arg_fail.v:8: sorry: Passing a queue expression that is not a variable to $monitor is not currently supported.
+ivltests/sv_sys_task_darray_arg_fail.v:9: sorry: Passing a dynamic array expression that is not a variable to $strobeh is not currently supported.
+2 error(s) during elaboration.

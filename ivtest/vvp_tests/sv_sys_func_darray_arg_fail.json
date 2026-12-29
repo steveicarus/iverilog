@@ -1,0 +1,11 @@
+{
+    "type"          : "CE",
+    "source"        : "sv_sys_func_darray_arg_fail.v",
+    "iverilog-args" : [ "-g2012" ],
+    "gold"          : "sv_sys_func_darray_arg_fail",
+    "vlog95" : {
+        "__comment"     : "SystemVerilog queues and dynamic arrays",
+        "type"          : "CE",
+        "gold"          : ""
+    }
+}

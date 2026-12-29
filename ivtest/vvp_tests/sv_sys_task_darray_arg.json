@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_sys_task_darray_arg.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+        "__comment"     : "SystemVerilog queues and dynamic arrays",
+        "type"          : "CE"
+    }
+}
