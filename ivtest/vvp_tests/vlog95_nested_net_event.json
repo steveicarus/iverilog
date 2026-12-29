@@ -1,0 +1,5 @@
+{
+    "type": "normal",
+    "source": "vlog95_nested_net_event.v",
+    "iverilog-args": ["-g2005", "-s", "tb"]
+}

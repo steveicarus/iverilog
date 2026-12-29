@@ -580,20 +580,21 @@ static ivl_signal_t unique_named_signal(ivl_nexus_t nex)
       return found;
 }
 
-/* An input with an INTERCONNECT delay changes after its driver. Keep
- * the receiver's name for a downward event reference when unambiguous. */
+/* A downward event can observe a delayed input or an internal net
+ * after its driver changes. Keep the name when it is unambiguous. */
 void emit_event_nexus(ivl_scope_t scope, ivl_nexus_t nex)
 {
-      ivl_signal_t port = nex ? unique_named_signal(nex) : 0;
-      if (port && ivl_signal_port(port) == IVL_SIP_INPUT &&
-          ivl_signal_width(port) == 1 && !ivl_signal_dimensions(port) &&
-          ivl_scope_type(ivl_signal_scope(port)) == IVL_SCT_MODULE) {
+      ivl_signal_t sig = nex ? unique_named_signal(nex) : 0;
+      if (sig && !ivl_signal_dimensions(sig) &&
+          ivl_scope_type(ivl_signal_scope(sig)) == IVL_SCT_MODULE &&
+          (ivl_signal_port(sig) == IVL_SIP_NONE ||
+           (ivl_signal_port(sig) == IVL_SIP_INPUT && ivl_signal_width(sig) == 1))) {
             ivl_scope_t mod = get_module_scope(scope);
-            ivl_scope_t parent = ivl_scope_parent(ivl_signal_scope(port));
+            ivl_scope_t parent = ivl_scope_parent(ivl_signal_scope(sig));
             for (; parent; parent = ivl_scope_parent(parent)) {
                   if (parent != mod) continue;
-                  emit_scope_call_path(scope, ivl_signal_scope(port));
-                  emit_id(ivl_signal_basename(port));
+                  emit_scope_call_path(scope, ivl_signal_scope(sig));
+                  emit_id(ivl_signal_basename(sig));
                   return;
             }
       }
