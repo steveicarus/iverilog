@@ -85,6 +85,7 @@ extern bool emit_buffer_delay(ivl_scope_t scope);
 extern void prepare_delay_buffers(ivl_scope_t *roots, unsigned count);
 extern void emit_logic(ivl_scope_t scope, ivl_net_logic_t nlogic);
 extern void emit_lpm(ivl_scope_t scope, ivl_lpm_t lpm);
+extern unsigned emit_output_part(ivl_scope_t scope, ivl_nexus_t nex);
 extern void emit_child_select_drivers(ivl_scope_t scope, ivl_signal_t sig);
 extern void emit_process(ivl_scope_t scope, ivl_process_t proc);
 extern int emit_scope(ivl_scope_t scope, ivl_scope_t parent);

@@ -1047,6 +1047,9 @@ static void emit_module_call_expr(ivl_scope_t scope, unsigned idx)
       unsigned word;
       ivl_nexus_t nex = ivl_scope_mod_port(scope, idx);
       ivl_signal_t port = get_port_from_nexus(scope, nex, &word);
+      if (ivl_signal_port(port) == IVL_SIP_OUTPUT &&
+          emit_output_part(scope, ivl_signal_nex(port, word)))
+            return;
       if (ivl_signal_port(port) == IVL_SIP_INOUT &&
           emit_inout_part(ivl_scope_parent(scope), ivl_signal_nex(port, word)))
             return;

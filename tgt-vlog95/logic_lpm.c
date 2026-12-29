@@ -1931,6 +1931,77 @@ static void emit_lpm_part_pv(ivl_scope_t scope, ivl_lpm_t lpm)
       fprintf(vlog_out, "]");
 }
 
+/* Elaboration isolates outputs for INTERCONNECT and specify paths.
+ * Other transparent buffers need not represent a module connection. */
+static unsigned output_buffer(ivl_net_logic_t gate)
+{
+      if (!gate || ivl_logic_type(gate) != IVL_LO_BUFT) return 0;
+      ivl_nexus_t in = ivl_logic_pin(gate, 1);
+      if (!in) return 0;
+      for (unsigned idx = 0; idx < ivl_nexus_ptrs(in); idx += 1) {
+            ivl_signal_t sig = ivl_nexus_ptr_sig(ivl_nexus_ptr(in, idx));
+            if (sig && ivl_signal_scope(sig) == ivl_logic_scope(gate) &&
+                ivl_signal_port(sig) == IVL_SIP_OUTPUT)
+                  return ivl_logic_port_buffer(gate) || ivl_signal_npath(sig);
+      }
+      return 0;
+}
+
+/* A child output connected to a part of a parent wire has a PART_PV
+ * on its narrow side. Keep the select in the port list so that the
+ * driver delay is applied just once and INTERCONNECT retains its path.
+ * The port and the assignment must agree on which part to emit. */
+static ivl_lpm_t output_part(ivl_scope_t scope, ivl_nexus_t nex)
+{
+      ivl_lpm_t part = 0;
+      unsigned ports = 0;
+      for (unsigned idx = 0; idx < ivl_nexus_ptrs(nex); idx += 1) {
+            ivl_nexus_ptr_t ptr = ivl_nexus_ptr(nex, idx);
+            ivl_signal_t sig = ivl_nexus_ptr_sig(ptr);
+            if (sig && !ivl_signal_local(sig)) {
+                  if (ivl_signal_scope(sig) == scope) return 0;
+                  if (ivl_scope_parent(ivl_signal_scope(sig)) == scope) {
+                        if (ivl_signal_port(sig) != IVL_SIP_OUTPUT) return 0;
+                        ports += 1;
+                  }
+            }
+            ivl_net_logic_t gate = ivl_nexus_ptr_log(ptr);
+            if (gate && ivl_logic_scope(gate) == scope) return 0;
+            if (gate && ivl_logic_pin(gate, 0) == nex &&
+                ivl_scope_parent(ivl_logic_scope(gate)) == scope &&
+                output_buffer(gate))
+                  ports += 1;
+            ivl_lpm_t lpm = ivl_nexus_ptr_lpm(ptr);
+            if (!lpm || ivl_lpm_scope(lpm) != scope) continue;
+            if (part || ivl_lpm_type(lpm) != IVL_LPM_PART_PV ||
+                ivl_lpm_data(lpm, 0) != nex) return 0;
+            part = lpm;
+      }
+      if (ports != 1 || !part) return 0;
+      int64_t word = 0;
+      ivl_signal_t bus = get_output_from_nexus(scope, ivl_lpm_q(part), &word);
+      if (!bus || ivl_signal_dimensions(bus) ||
+          ivl_signal_packed_dimensions(bus) != 1) return 0;
+      return part;
+}
+
+unsigned emit_output_part(ivl_scope_t scope, ivl_nexus_t nex)
+{
+      ivl_scope_t parent = ivl_scope_parent(scope);
+      if (!nex) return 0;
+      ivl_lpm_t part = output_part(parent, nex);
+      for (unsigned idx = 0; !part && idx < ivl_nexus_ptrs(nex); idx += 1) {
+            ivl_net_logic_t gate = ivl_nexus_ptr_log(ivl_nexus_ptr(nex, idx));
+            if (gate && ivl_logic_scope(gate) == scope &&
+                ivl_logic_type(gate) == IVL_LO_BUFT &&
+                ivl_logic_pin(gate, 1) == nex)
+                  part = output_part(parent, ivl_logic_pin(gate, 0));
+      }
+      if (!part) return 0;
+      emit_lpm_part_pv(parent, part);
+      return 1;
+}
+
 static unsigned output_is_module_instantiation_input(const ivl_scope_t scope,
                                                      ivl_nexus_t nex)
 {
@@ -1974,6 +2045,8 @@ void emit_lpm(ivl_scope_t scope, ivl_lpm_t lpm)
 // HERE: Look for a select passed to a pull device (pr2019553).
 	/* Skip assignments to a module instantiation input. */
       if (output_is_module_instantiation_input(scope, output)) return;
+      if (type == IVL_LPM_PART_PV &&
+          output_part(scope, ivl_lpm_data(lpm, 0)) == lpm) return;
       fprintf(vlog_out, "%*cassign", indent, ' ');
       emit_lpm_strength(lpm);
       if (type == IVL_LPM_PART_PV) {
