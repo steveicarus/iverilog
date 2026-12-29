@@ -24,6 +24,7 @@
 # include "vpi_priv.h"
 # include "vvp_net_sig.h"
 # include <cmath>
+# include <cstring>
 # include <utility>
 
 bool vpip_tchk_delay_to_ticks(double value, const __vpiScope* scope,
@@ -43,6 +44,27 @@ bool vpip_tchk_delay_to_ticks(double value, const __vpiScope* scope,
             return false;
       ticks = vpip_scaled_real_to_time64(value, scope);
       return true;
+}
+
+/* The extended argument -notimingchecks on the vvp command line turns the
+ * timing checks off for the whole run. No check is evaluated, so no
+ * violation is reported, no notifier toggles and no violation callback is
+ * made. Delayed reference and data signals keep their delays, so a model
+ * behaves the same with and without the flag. */
+static bool timing_checks_off()
+{
+      static int off = -1;
+      if (off < 0) {
+            off = 0;
+            s_vpi_vlog_info info;
+            if (vpi_get_vlog_info(&info)) {
+                  for (int idx = 0; idx < info.argc; idx += 1) {
+                        if (strcmp(info.argv[idx], "-notimingchecks") == 0)
+                              off = 1;
+                  }
+            }
+      }
+      return off != 0;
 }
 
 // Sample the current scalar directly at a physical reference delivery. A
@@ -77,6 +99,7 @@ void vvp_fun_tchk_width::recv_vec4(vvp_net_ptr_t port,
                                   const vvp_vector4_t& value, vvp_context_t)
 {
       assert(port.port() <= 1 && value.size() == 1);
+      if (timing_checks_off()) return;
       if (!accepts_input(port)) return;
       int transition = edge(previous_, value.value(0));
       previous_ = value.value(0);
@@ -145,6 +168,7 @@ void vvp_fun_tchk_period::recv_vec4(vvp_net_ptr_t port,
                                    const vvp_vector4_t& value, vvp_context_t)
 {
       assert(port.port() <= 1 && value.size() == 1);
+      if (timing_checks_off()) return;
       if (!accepts_input(port)) return;
       int transition = edge(previous_, value.value(0));
       previous_ = value.value(0);
@@ -228,6 +252,7 @@ void vvp_fun_tchk_two_event::recv_vec4(vvp_net_ptr_t port,
                                        vvp_context_t)
 {
       assert(port.port() < 2 && vpi_tchk);
+      if (timing_checks_off()) return;
       unsigned index = port.port();
       unsigned bit = index == 1 && data_bit_plus_one ? data_bit_plus_one - 1 : 0;
       assert((index == 1 && data_bit_plus_one) ? bit < value.size() : value.size() == 1);
@@ -519,6 +544,7 @@ void vvp_fun_tchk_recrem::recv_vec4(vvp_net_ptr_t port,
                                        vvp_context_t)
 {
       assert(port.port() < 4 && value.size() == 1 && vpi_tchk);
+      if (timing_checks_off()) return;
       unsigned index = port.port();
       if ((index == 0 && control_shift_) || (index == 1 && clock_shift_)) return;
       if (index >= 2) index -= 2;
@@ -890,6 +916,7 @@ void vvp_fun_tchk_setuphold::recv_vec4(vvp_net_ptr_t port,
                                        vvp_context_t)
 {
       assert(port.port() < 4 && value.size() == 1 && vpi_tchk);
+      if (timing_checks_off()) return;
       unsigned index = port.port();
       if (index == 0 && reference_shift) return;
       if (index == 3) index = 0;
