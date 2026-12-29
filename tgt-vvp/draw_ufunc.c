@@ -246,8 +246,15 @@ static void draw_copy_out_argument(ivl_signal_t port, ivl_expr_t expr)
       }
 
       if (ivl_signal_dimensions(sig) > 0) {
+	      /* The thread still reads from the context of the function
+		 here, but the index belongs to the caller. */
+	    int switch_ctx = ivl_scope_is_auto(ivl_signal_scope(port));
 	    word_ix = allocate_word();
+	    if (switch_ctx)
+		  fprintf(vvp_out, "    %%swctx/rd;\n");
 	    draw_eval_expr_into_integer(ivl_expr_oper1(expr), word_ix);
+	    if (switch_ctx)
+		  fprintf(vvp_out, "    %%swctx/rd;\n");
       }
 
       switch (ivl_signal_data_type(sig)) {
