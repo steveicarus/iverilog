@@ -20,6 +20,7 @@
 # define __STDC_LIMIT_MACROS
 # include  "compile.h"
 # include  "part.h"
+# include  "vvp_net_sig.h"
 # include  <cstdlib>
 # include  <climits>
 # include  <stdint.h>
@@ -58,6 +59,10 @@ void vvp_fun_part_sa::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
 {
       assert(port.port() == 0);
 
+      if (val8_) {
+            recv_vec8(port, vvp_vector8_t(bit, 6, 6));
+            return;
+      }
       vvp_vector4_t tmp (bit, base_, wid_);
       if (val_ .eeq( tmp ))
 	    return;
@@ -80,16 +85,51 @@ void vvp_fun_part_sa::recv_vec4_pv(vvp_net_ptr_t port, const vvp_vector4_t&bit,
 				   unsigned base, unsigned vwid, vvp_context_t)
 {
       vvp_vector4_t tmp (vwid, BIT4_Z);
-      tmp.set_vec(base_, val_);
+      tmp.set_vec(base_, val8_ ? reduce4(*val8_) : val_);
       tmp.set_vec(base, bit);
       recv_vec4(port, tmp, 0);
+}
+
+void vvp_fun_part_sa::recv_vec8(vvp_net_ptr_t port, const vvp_vector8_t&bit)
+{
+      if (!dynamic_cast<vvp_wire_vec8*>(port.ptr()->fil)) {
+            vvp_net_fun_t::recv_vec8(port, bit);
+            return;
+      }
+
+      vvp_vector8_t tmp = bit.subvalue(base_, wid_);
+      if (!val8_) val8_.reset(new vvp_vector8_t);
+      if (val8_->eeq(tmp)) return;
+
+      *val8_ = tmp;
+      if (!net_) {
+            net_ = port.ptr();
+            schedule_functor(this);
+      }
+}
+
+void vvp_fun_part_sa::recv_vec8_pv(vvp_net_ptr_t port, const vvp_vector8_t&bit,
+                                    unsigned base, unsigned vwid)
+{
+      if (!dynamic_cast<vvp_wire_vec8*>(port.ptr()->fil)) {
+            vvp_net_fun_t::recv_vec8_pv(port, bit, base, vwid);
+            return;
+      }
+      vvp_vector8_t tmp(vwid);
+      if (val8_) tmp.set_vec(base_, *val8_);
+      else if (val_.size()) tmp.set_vec(base_, vvp_vector8_t(val_, 6, 6));
+      tmp.set_vec(base, bit);
+      recv_vec8(port, tmp);
 }
 
 void vvp_fun_part_sa::run_run()
 {
       vvp_net_t*ptr = net_;
       net_ = 0;
-      ptr->send_vec4(val_, 0);
+      if (val8_)
+            ptr->send_vec8(*val8_);
+      else
+            ptr->send_vec4(val_, 0);
 }
 
 vvp_fun_part_aa::vvp_fun_part_aa(unsigned base, unsigned wid)
