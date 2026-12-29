@@ -1,0 +1,9 @@
+{
+    "type"   : "normal",
+    "source" : "assign_delay_settle.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+         "__comment" : "real nets are not supported",
+         "type"      : "CE"
+    }
+}

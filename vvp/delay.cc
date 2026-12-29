@@ -157,7 +157,8 @@ void vvp_delay_t::set_decay(vvp_time64_t val)
 }
 
 vvp_fun_delay::vvp_fun_delay(vvp_net_t*n, unsigned width, const vvp_delay_t&d)
-: net_(n), delay_(d)
+: net_(n), delay_(d), settle_event_obj_(this), held_(0),
+  settle_scheduled_(false), settled_(false)
 {
       cur_real_ = 0.0;
       if (width > 0) {
@@ -187,6 +188,63 @@ vvp_fun_delay::~vvp_fun_delay()
 {
       while (struct event_*cur = dequeue_())
 	    delete cur;
+      delete held_;
+}
+
+/*
+ * Return the event that holds the new input value if the value would cancel
+ * a pending event, or 0 if the value is to be used right away.
+ */
+struct vvp_fun_delay::event_* vvp_fun_delay::hold_input_(vvp_time64_t use_delay,
+							 bool same_as_output)
+{
+      if (settled_ || list_->next->sim_time <= schedule_simtime() ||
+	  (use_delay == 0 && !same_as_output)) {
+	    drop_held_input_();
+	    return 0;
+      }
+
+      if (held_ == 0)
+	    held_ = new struct event_(schedule_simtime());
+
+      if (!settle_scheduled_) {
+	    settle_scheduled_ = true;
+	    schedule_inactive(&settle_event_obj_);
+      }
+      return held_;
+}
+
+void vvp_fun_delay::drop_held_input_()
+{
+      delete held_;
+      held_ = 0;
+}
+
+void vvp_fun_delay::settle_()
+{
+      settle_scheduled_ = false;
+      if (held_ == 0) return;
+
+      const struct event_*cur = held_;
+      held_ = 0;
+      settled_ = true;
+      vvp_net_ptr_t port (net_, 0);
+      switch (type_) {
+	  case VEC4_DELAY:
+	    recv_vec4(port, cur->ptr_vec4, 0);
+	    break;
+	  case VEC8_DELAY:
+	    recv_vec8(port, cur->ptr_vec8);
+	    break;
+	  case REAL_DELAY:
+	    recv_real(port, cur->ptr_real, 0);
+	    break;
+	  case UNKNOWN_DELAY:
+	    assert(0);
+	    break;
+      }
+      settled_ = false;
+      delete cur;
 }
 
 bool vvp_fun_delay::clean_pulse_events_(vvp_time64_t use_delay,
@@ -196,7 +254,15 @@ bool vvp_fun_delay::clean_pulse_events_(vvp_time64_t use_delay,
 
 	/* If the most recent event and the new event have the same
 	 * value then we need to skip the new event. */
-      if (list_->next->ptr_vec4.eeq(bit)) return true;
+      if (list_->next->ptr_vec4.eeq(bit)) {
+	    drop_held_input_();
+	    return true;
+      }
+
+      if (struct event_*held = hold_input_(use_delay, bit.eeq(cur_vec4_))) {
+	    held->ptr_vec4 = bit;
+	    return true;
+      }
 
       clean_pulse_events_(use_delay);
       return false;
@@ -209,7 +275,15 @@ bool vvp_fun_delay::clean_pulse_events_(vvp_time64_t use_delay,
 
 	/* If the most recent event and the new event have the same
 	 * value then we need to skip the new event. */
-      if (list_->next->ptr_vec8.eeq(bit)) return true;
+      if (list_->next->ptr_vec8.eeq(bit)) {
+	    drop_held_input_();
+	    return true;
+      }
+
+      if (struct event_*held = hold_input_(use_delay, bit.eeq(cur_vec8_))) {
+	    held->ptr_vec8 = bit;
+	    return true;
+      }
 
       clean_pulse_events_(use_delay);
       return false;
@@ -222,7 +296,15 @@ bool vvp_fun_delay::clean_pulse_events_(vvp_time64_t use_delay,
 
 	/* If the most recent event and the new event have the same
 	 * value then we need to skip the new event. */
-      if (list_->next->ptr_real == bit) return true;
+      if (list_->next->ptr_real == bit) {
+	    drop_held_input_();
+	    return true;
+      }
+
+      if (struct event_*held = hold_input_(use_delay, bit == cur_real_)) {
+	    held->ptr_real = bit;
+	    return true;
+      }
 
       clean_pulse_events_(use_delay);
       return false;
