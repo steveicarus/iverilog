@@ -28,6 +28,16 @@ module top;
     r = empty.max();
     `CHK(r.size == 0);
 
+    // The parentheses are optional when there are no arguments.
+    r = a.min;
+    `CHK(r.size == 1);
+    `CHK(r[0] == 1);
+    r = a.max;
+    `CHK(r.size == 1);
+    `CHK(r[0] == 7);
+    r = empty.min;
+    `CHK(r.size == 0);
+
     if (!failed)
       $display("PASSED");
   end

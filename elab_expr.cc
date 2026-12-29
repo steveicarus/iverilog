@@ -9040,6 +9040,35 @@ static NetExpr* build_queue_locator_method(Design *des,
 }
 
 /*
+ * A dynamic array locator method called without parentheses
+ * (e.g. darr.min) is the same as the call with empty parentheses.
+ */
+static bool is_darray_locator_ident(const symbol_search_results&sr)
+{
+      if (!sr.net || !sr.net->darray_type() || sr.net->queue_type() ||
+	  dynamic_cast<const netassoc_t*>(sr.net->darray_type()) ||
+	  sr.path_tail.size() != 1 || !sr.path_tail.front().index.empty())
+	    return false;
+      perm_string name = sr.path_tail.front().name;
+      return name == "min" || name == "max" ||
+	     name == "unique" || name == "unique_index";
+}
+
+static NetExpr* build_darray_locator_method(Design*des, NetScope*scope,
+					    const LineInfo&loc,
+					    const symbol_search_results&sr)
+{
+      const netdarray_t*dar = sr.net->darray_type();
+      NetESignal*arg = new NetESignal(sr.net);
+      arg->set_line(*sr.net);
+      return elab_array_locator_method(des, scope, loc,
+				       sr.path_tail.front().name, arg,
+				       dar->element_type(), dar,
+				       vector<named_pexpr_t>(), nullptr,
+				       "dynamic array");
+}
+
+/*
  * Test if the interface instances have the same parameter values, so
  * that they have the same virtual interface type.
  */
@@ -9201,6 +9230,9 @@ NetExpr* PEIdent::elaborate_expr(Design*des, NetScope*scope,
 	    des->errors += 1;
 	    return 0;
       }
+
+      if (is_darray_locator_ident(sr))
+	    return build_darray_locator_method(des, scope, *this, sr);
 
       const name_component_t&use_comp = path_.back();
 
@@ -9639,6 +9671,9 @@ NetExpr* PEIdent::elaborate_expr_(Design*des, NetScope*scope,
 			     << endl;
 			des->errors += 1;
 			return 0;
+		  } else if (is_darray_locator_ident(sr)) {
+			return build_darray_locator_method(des, scope, *this,
+							   sr);
 		  } else if (member_comp.name == "min") {
 			cerr << get_fileline() << ": sorry: 'min()' "
 			        "array location method is not currently "
