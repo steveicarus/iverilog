@@ -347,6 +347,39 @@ static bool symbol_search_child_scope(
 }
 
 /*
+ * Static properties are found as ordinary signals. Report an error if the
+ * search found a local property of the class that is not accessible in the
+ * scope. Width testing and elaboration look up the same reference, so use the
+ * key to report the error only once.
+ */
+static void check_static_property_access(const LineInfo *li, const void *key,
+					 Design *des,
+					 const netclass_t *class_type,
+					 const NetScope *scope,
+					 const struct symbol_search_results *res,
+					 unsigned int flags)
+{
+      if (!res->net || (flags & SYMBOL_SEARCH_QUIET))
+	    return;
+
+      int pidx = class_type->property_idx_from_name(res->net->name());
+      if (pidx < 0)
+	    return;
+
+      static std::set<const void*> reported;
+      property_qualifier_t qual = class_type->get_prop_qual(pidx);
+      if (qual.test_static() && qual.test_local() &&
+	  !class_type->get_prop_owner(pidx)->test_scope_is_method(scope) &&
+	  reported.insert(key).second) {
+	    cerr << li->get_fileline() << ": error: Local property "
+		 << class_type->get_prop_name(pidx)
+		 << " is not accessible in this context."
+		 << " (scope=" << scope_path(scope) << ")" << endl;
+	    des->errors += 1;
+      }
+}
+
+/*
  * Search for the hierarchical name. The path may have multiple components. If
  * that's the case, then recursively pull the path apart until we find the
  * first item in the path, look that up, and work our way up. In most cases,
@@ -523,6 +556,27 @@ static bool symbol_search_(const LineInfo *li, Design *des, NetScope *scope,
 			res->scope = method;
 			res->path_head = path;
 			return true;
+		  }
+	    }
+
+	    // The same is true for the types, parameters, enum constants and
+	    // static properties. The properties of an object were found above.
+	    if (!scope_is_bound && scope->type() == NetScope::CLASS) {
+		  for (const netclass_t *super = scope->class_def()->get_super();
+		       super; super = super->get_super()) {
+			NetScope *super_scope =
+			      const_cast<NetScope*>(super->class_scope());
+			scope_object_search_result_t object_result =
+			      symbol_search_scope_objects(
+				    li, des, super_scope, start_scope, path,
+				    path_tail, UINT_MAX, res, flags);
+			if (object_result == scope_object_search_result_t::failed)
+			      return false;
+			if (object_result == scope_object_search_result_t::found) {
+			      check_static_property_access(
+				    li, li, des, super, start_scope, res, flags);
+			      return true;
+			}
 		  }
 	    }
 
@@ -705,27 +759,10 @@ bool symbol_search(const LineInfo *li, Design *des, NetScope *scope,
 				   search_scope, scope_is_bound, flags);
       }
 
-	// Static properties are found as ordinary signals. Check access
-	// from the caller's scope, even for an inherited property.
-      if (found && class_type && res->net && res->scope == search_scope &&
-	  !(flags & SYMBOL_SEARCH_QUIET)) {
-	    int pidx = class_type->property_idx_from_name(res->net->name());
-	    if (pidx < 0)
-		  return found;
-
-	      // Width testing and elaboration look up the same reference.
-	    static std::set<const data_type_t*> reported;
-	    property_qualifier_t qual = class_type->get_prop_qual(pidx);
-	    if (qual.test_static() && qual.test_local() &&
-		!class_type->get_prop_owner(pidx)->test_scope_is_method(scope) &&
-		reported.insert(path.class_scope.get()).second) {
-		  cerr << li->get_fileline() << ": error: Local property "
-		       << class_type->get_prop_name(pidx)
-		       << " is not accessible in this context."
-		       << " (scope=" << scope_path(scope) << ")" << endl;
-		  des->errors += 1;
-	    }
-      }
+	// Check access from the caller's scope, even for an inherited property.
+      if (found && class_type && res->scope == search_scope)
+	    check_static_property_access(li, path.class_scope.get(), des,
+					 class_type, scope, res, flags);
       return found;
 }
 

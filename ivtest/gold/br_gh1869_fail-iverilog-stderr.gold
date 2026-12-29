@@ -1,0 +1,7 @@
+ivltests/br_gh1869_fail.v:10: error: `missing_t` is not a type.
+ivltests/br_gh1869_fail.v:23: error: `item_t` is not a type.
+ivltests/br_gh1869_fail.v:34: error: `item_t` is not a type.
+ivltests/br_gh1869_fail.v:13: error: Local property secret is not accessible in this context. (scope=$unit.Derived.get)
+ivltests/br_gh1869_fail.v:17: error: Local property secret is not accessible in this context. (scope=$unit.Derived.set)
+ivltests/br_gh1869_fail.v:26: error: Unable to bind wire/reg/memory `COUNT' in `$unit.Other.count'
+6 error(s) during elaboration.
