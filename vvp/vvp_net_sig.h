@@ -389,7 +389,10 @@ class vvp_fun_signal_object : public vvp_fun_signal_base {
       explicit vvp_fun_signal_object(unsigned size) { size_ = size; };
       unsigned size() const { return size_; }
 
+	// Get the object from the read context of the running thread.
       virtual vvp_object_t get_object() const =0;
+	// Get the object from the given context.
+      virtual vvp_object_t get_object(vvp_context_t context) const =0;
     private:
       unsigned size_;
 };
@@ -406,6 +409,7 @@ class vvp_fun_signal_object_sa : public vvp_fun_signal_object {
 		    vvp_context_t context) override;
 
       vvp_object_t get_object() const override;
+      vvp_object_t get_object(vvp_context_t context) const override;
 
     private:
       vvp_object_t value_;
@@ -438,6 +442,7 @@ class vvp_fun_signal_object_aa : public vvp_fun_signal_object, public automatic_
 	//void get_signal_value(struct t_vpi_value*vp);
 
       vvp_object_t get_object() const override;
+      vvp_object_t get_object(vvp_context_t context) const override;
 
     public: // These objects are only permallocated.
       static void* operator new(std::size_t size);

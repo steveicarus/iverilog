@@ -944,6 +944,11 @@ vvp_object_t vvp_fun_signal_object_sa::get_object() const
       return value_;
 }
 
+vvp_object_t vvp_fun_signal_object_sa::get_object(vvp_context_t) const
+{
+      return value_;
+}
+
 vvp_fun_signal_object_aa::vvp_fun_signal_object_aa(unsigned size)
 : vvp_fun_signal_object(size)
 {
@@ -971,11 +976,18 @@ void vvp_fun_signal_object_aa::reset_instance(vvp_context_t context)
 
 vvp_object_t vvp_fun_signal_object_aa::get_object() const
 {
-      if (const vvp_var_ref*ref = ref_rd())
+      return get_object(vthread_get_rd_context());
+}
+
+vvp_object_t vvp_fun_signal_object_aa::get_object(vvp_context_t context) const
+{
+      assert(context);
+
+      if (const vvp_var_ref*ref = ref_wt(context))
 	    return ref->get_object();
 
       const vvp_object_t*bits = static_cast<vvp_object_t*>
-	    (vthread_get_rd_context_item(context_idx_));
+	    (vvp_get_context_item(context, context_idx_));
       return *bits;
 }
 
