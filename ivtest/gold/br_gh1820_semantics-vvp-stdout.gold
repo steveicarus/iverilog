@@ -1,0 +1,11 @@
+BODY_DONE
+WARNING: ivltests/br_gh1820_semantics.v:15: multiple conditions matched in unique if statement
+         Time: 0  Scope: test
+WARNING: ivltests/br_gh1820_semantics.v:22: multiple conditions matched in unique0 if statement
+         Time: 0  Scope: test
+WARNING: ivltests/br_gh1820_semantics.v:40: no condition matched in priority if statement
+         Time: 0  Scope: test
+WARNING: ivltests/br_gh1820_semantics.v:42: multiple conditions matched in unique if statement
+         Time: 0  Scope: test
+WARNING: ivltests/br_gh1820_semantics.v:52: no condition matched in unique if statement
+         Time: 0  Scope: test

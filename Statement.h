@@ -389,8 +389,15 @@ class PChainConstructor : public Statement {
 class PCondit  : public Statement {
 
     public:
-      PCondit(PExpr*ex, Statement*i, Statement*e);
+      PCondit(PExpr*ex, Statement*i, Statement*e,
+	      ivl_case_quality_t q = IVL_CASE_QUALITY_BASIC,
+	      bool explicit_else = false);
       ~PCondit() override;
+
+	// Apply a unique/unique0/priority qualifier to this if
+	// statement and to the "else if" statements that continue its
+	// chain (IEEE 1800-2017 12.4.2).
+      void set_quality_chain(ivl_case_quality_t q);
 
       virtual NetProc* elaborate(Design*des, NetScope*scope) const override;
       virtual void elaborate_scope(Design*des, NetScope*scope) const override;
@@ -401,6 +408,10 @@ class PCondit  : public Statement {
       PExpr*expr_;
       Statement*if_;
       Statement*else_;
+      ivl_case_quality_t quality_;
+	// True if the source had an else, even an empty "else ;".
+      bool explicit_else_;
+      bool quality_continuation_;
 
     private: // not implemented
       PCondit(const PCondit&);

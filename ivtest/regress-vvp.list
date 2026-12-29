@@ -193,6 +193,9 @@ br_gh1793d			vvp_tests/br_gh1793d.json
 br_gh1793e			vvp_tests/br_gh1793e.json
 br_gh1793f			vvp_tests/br_gh1793f.json
 br_gh1812			vvp_tests/br_gh1812.json
+br_gh1820			vvp_tests/br_gh1820.json
+br_gh1820_semantics		vvp_tests/br_gh1820_semantics.json
+br_gh1820_deferred		vvp_tests/br_gh1820_deferred.json
 br_gh1824			vvp_tests/br_gh1824.json
 br_gh1827_fail			vvp_tests/br_gh1827_fail.json
 br_gh1827a			vvp_tests/br_gh1827a.json

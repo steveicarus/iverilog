@@ -36,6 +36,7 @@
 # include  <set>
 # include  <map>
 # include  <typeinfo>
+# include  <memory>
 # include  <vector>
 # include  <cstdlib>
 # include  <climits>
@@ -277,6 +278,8 @@ struct vthread_s {
       struct vthread_s*parent;
 	/* This points to the containing scope. */
       __vpiScope*parent_scope;
+      std::shared_ptr<unsigned long> if_report_generation;
+      bool flush_if_reports_on_resume = false;
 	/* This is used for keeping wait queues. */
       struct vthread_s*wait_next;
 	/* These are used to access automatically allocated items. */
@@ -898,6 +901,13 @@ vthread_t vthread_new(vvp_code_t pc, __vpiScope*scope)
 	//thr->bits4  = vvp_vector4_t(32);
       thr->parent = 0;
       thr->parent_scope = scope;
+      if (running_thread && (scope->get_type_code() == vpiTask
+			     || scope->get_type_code() == vpiFunction
+			     || scope->get_type_code() == vpiNamedBegin)) {
+	    if (!running_thread->if_report_generation)
+		  running_thread->if_report_generation = std::make_shared<unsigned long>(0);
+	    thr->if_report_generation = running_thread->if_report_generation;
+      }
       thr->wait_next = 0;
       thr->wt_context = 0;
       thr->rd_context = 0;
@@ -1070,6 +1080,12 @@ void vthread_run(vthread_t thr)
 
             running_thread = thr;
 
+	    if (thr->flush_if_reports_on_resume) {
+		  if (thr->if_report_generation)
+			++*thr->if_report_generation;
+		  thr->flush_if_reports_on_resume = false;
+	    }
+
 	    for (;;) {
 		  vvp_code_t cp = thr->pc;
 		  thr->pc += 1;
@@ -1108,6 +1124,7 @@ void vthread_schedule_list(vthread_t thr)
       for (vthread_t cur = thr ;  cur ;  cur = cur->wait_next) {
 	    assert(cur->waiting_for_event);
 	    cur->waiting_for_event = 0;
+	    cur->flush_if_reports_on_resume = true;
       }
 
       schedule_vthread(thr, 0);
@@ -4335,9 +4352,11 @@ bool of_FORCE_WR(vthread_t thr, vvp_code_t cp)
  * added to the list of children, and for me to be the parent of the
  * new child.
  */
-bool of_FORK(vthread_t thr, vvp_code_t cp)
+static bool do_fork(vthread_t thr, vvp_code_t cp, bool parallel)
 {
       vthread_t child = vthread_new(cp->cptr2, cp->scope);
+      if (parallel)
+	    child->if_report_generation.reset();
 
       if (cp->scope->is_automatic()) {
               /* The context allocated for this child is the top entry
@@ -4365,6 +4384,16 @@ bool of_FORK(vthread_t thr, vvp_code_t cp)
       return true;
 }
 
+bool of_FORK(vthread_t thr, vvp_code_t cp)
+{
+      return do_fork(thr, cp, false);
+}
+
+bool of_FORK_PARALLEL(vthread_t thr, vvp_code_t cp)
+{
+      return do_fork(thr, cp, true);
+}
+
 bool of_FREE(vthread_t thr, vvp_code_t cp)
 {
       assert(!thr->owned_contexts.empty());
@@ -4372,6 +4401,71 @@ bool of_FREE(vthread_t thr, vvp_code_t cp)
       assert(thr->owned_contexts.back().second == thr->rd_context);
       vthread_release_context(thr);
 
+      return true;
+}
+
+class if_report_event : public vvp_gen_event_s {
+    public:
+      if_report_event(vthread_t thr, vvp_code_t cp, unsigned mode, bool overlap)
+      : generation_(thr->if_report_generation), expected_(*generation_),
+	file_(file_names.at(cp->bit_idx[0])), line_(cp->bit_idx[1]),
+	scope_(thr->parent_scope->vpi_get_str(vpiFullName)), mode_(mode),
+	overlap_(overlap) { }
+
+      void run_run() override
+      {
+	    if (*generation_ != expected_) return;
+	    const char*quality = mode_ == 2 ? "priority" : mode_ == 1 ? "unique0" : "unique";
+	    vpi_mcd_printf(1, "WARNING: %s:%u: %s in %s if statement\n"
+			  "         Time: %llu  Scope: %s\n",
+			  file_.c_str(), line_,
+			  overlap_ ? "multiple conditions matched" : "no condition matched",
+			  quality, (unsigned long long)schedule_simtime(), scope_.c_str());
+      }
+
+    private:
+      std::shared_ptr<unsigned long> generation_;
+      unsigned long expected_;
+      string file_;
+      unsigned line_;
+      string scope_;
+      unsigned mode_;
+      bool overlap_;
+};
+
+static void schedule_if_report(vthread_t thr, vvp_code_t cp,
+			       unsigned mode, bool overlap)
+{
+      if (!thr->if_report_generation)
+	    thr->if_report_generation = std::make_shared<unsigned long>(0);
+      schedule_observed(new if_report_event(thr, cp, mode, overlap));
+}
+
+bool of_IF_CHECK(vthread_t thr, vvp_code_t cp)
+{
+      unsigned long count = cp->number / 8;
+      unsigned mode = cp->number % 8;
+      unsigned long first = count, matches = 0;
+      for (unsigned long idx = 0; idx < count; idx += 1) {
+	    if (thr->peek_vec4(count - idx - 1).value(0) == BIT4_1) {
+		  if (matches == 0) first = idx;
+		  matches += 1;
+	    }
+      }
+      thr->pop_vec4(count);
+      for (unsigned long idx = count; idx > 0; idx -= 1)
+	    thr->push_vec4(vvp_vector4_t(1, idx - 1 == first ? BIT4_1 : BIT4_0));
+
+      if (matches > 1)
+	    schedule_if_report(thr, cp, mode & 1, true);
+      else if (matches == 0 && !(mode & 5))
+	    schedule_if_report(thr, cp, 0, false);
+      return true;
+}
+
+bool of_IF_REPORT(vthread_t thr, vvp_code_t cp)
+{
+      schedule_if_report(thr, cp, cp->number, false);
       return true;
 }
 
@@ -10052,6 +10146,7 @@ bool of_WAIT_FORK(vthread_t thr, vvp_code_t)
 	/* Flag that this process is waiting for the detached children
 	 * to finish and suspend it. */
       thr->i_am_waiting = 1;
+      thr->flush_if_reports_on_resume = true;
       return false;
 }
 

@@ -34,6 +34,31 @@ flags. These are used as destinations for operations that return
 boolean values, for example comparisons. They are also used as inputs
 for test and branch opcodes.
 
+* %if/check <count-and-mode>, <file-index>, <line>
+
+The first operand is eight times the number of condition values, plus
+the mode. Mode bit 0 identifies ``unique0`` (otherwise ``unique``), and
+bit 2 indicates a final else, including an empty else. Each condition
+has already been reduced to one bit and pushed in source order.
+
+The instruction consumes the conditions and replaces them with one-bit
+branch selectors in reverse order, so the first branch selector is on
+top. Only the first true condition selects a branch; X and Z are not
+true. A multiple-match violation, or a no-match violation for unique
+without a final else, is scheduled in the Observed region.
+
+* %if/report <mode>, <file-index>, <line>
+
+Mode 2 schedules a no-match priority-if violation. The compiler emits
+this only after all conditions fail and there is no final else;
+priority conditions retain ordinary short-circuit evaluation.
+
+Pending reports belong to the executing process, including its task
+and function calls. Resumption after an event control or a suspended
+wait discards that process's pending reports. A delay, including #0,
+does not discard reports. Scheduled reports own their diagnostic
+information independently of the thread's lifetime.
+
 * %abs/wr
 
 This instruction calculates the absolute value of a real value. It uses
@@ -703,6 +728,13 @@ but is not necessarily started until the current thread yields.
 The %fork instruction has no effect other than to push a child thread.
 
 See also %join.
+
+* %fork/parallel <code-label>, <scope-label>
+
+Creates a child like %fork, but gives the child independent qualified-if
+report state. Used for parallel fork branches, including unnamed forks
+within task and sequential named-block scopes. Ordinary %fork calls retain
+shared process report state for task and sequential-block execution.
 
 * %free <scope-label>
 

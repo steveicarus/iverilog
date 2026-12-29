@@ -82,6 +82,7 @@ struct event_time_s {
 	    inactive = 0;
 	    nbassign = 0;
 	    rwsync = 0;
+	    observed = 0;
 	    rosync = 0;
 	    del_thr = 0;
 	    next = NULL;
@@ -93,6 +94,7 @@ struct event_time_s {
       struct event_s*inactive;
       struct event_s*nbassign;
       struct event_s*rwsync;
+      struct event_s*observed;
       struct event_s*rosync;
       struct event_s*del_thr;
 
@@ -746,7 +748,7 @@ static void schedule_final_event(struct event_s*cur)
  * queue.
  */
 typedef enum event_queue_e { SEQ_START, SEQ_ACTIVE, SEQ_INACTIVE, SEQ_NBASSIGN,
-			     SEQ_RWSYNC, SEQ_ROSYNC, DEL_THREAD } event_queue_t;
+			     SEQ_RWSYNC, SEQ_OBSERVED, SEQ_ROSYNC, DEL_THREAD } event_queue_t;
 
 static void schedule_event_(struct event_s*cur, vvp_time64_t delay,
 			    event_queue_t select_queue)
@@ -853,6 +855,10 @@ static void schedule_event_(struct event_s*cur, vvp_time64_t delay,
 
 	  case SEQ_ROSYNC:
 	    q = &ctim->rosync;
+	    break;
+
+	  case SEQ_OBSERVED:
+	    q = &ctim->observed;
 	    break;
 
 	  case DEL_THREAD:
@@ -1146,6 +1152,14 @@ void schedule_at_start_of_simtime(vvp_gen_event_t obj, vvp_time64_t delay)
  * after all of the non-blocking assignments, so is effectively the
  * same as the ReadWriteSync time.
  */
+void schedule_observed(vvp_gen_event_t obj)
+{
+      generic_event_s*cur = new generic_event_s;
+      cur->obj = obj;
+      cur->delete_obj_when_done = true;
+      schedule_event_(cur, 0, SEQ_OBSERVED);
+}
+
 void schedule_at_end_of_simtime(vvp_gen_event_t obj, vvp_time64_t delay)
 {
       struct generic_event_s*cur = new generic_event_s;
@@ -1200,7 +1214,8 @@ static void run_rosync(struct event_time_s*ctim)
 	    delete cur;
       }
 
-      if (ctim->active || ctim->inactive || ctim->nbassign || ctim->rwsync) {
+      if (ctim->active || ctim->inactive || ctim->nbassign || ctim->rwsync
+	  || ctim->observed) {
 	    cerr << "SCHEDULER ERROR: read-only sync events "
 		 << "created RW events!" << endl;
       }
@@ -1311,6 +1326,11 @@ void schedule_simulate(void)
 			if (ctim->active == 0) {
 			      ctim->active = ctim->rwsync;
 			      ctim->rwsync = 0;
+
+			      if (ctim->active == 0) {
+				    ctim->active = ctim->observed;
+				    ctim->observed = 0;
+			      }
 
 				/* If out of rw events, then run the rosync
 				   events and delete this time step. This also

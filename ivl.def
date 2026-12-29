@@ -427,6 +427,8 @@ ivl_stmt_case_quality
 ivl_stmt_case_stmt
 ivl_stmt_cond_expr
 ivl_stmt_cond_false
+ivl_stmt_cond_has_else
+ivl_stmt_cond_is_chain
 ivl_stmt_cond_true
 ivl_stmt_delay_expr
 ivl_stmt_delay_val

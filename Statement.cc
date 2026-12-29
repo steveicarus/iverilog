@@ -231,9 +231,25 @@ PChainConstructor::~PChainConstructor()
 {
 }
 
-PCondit::PCondit(PExpr*ex, Statement*i, Statement*e)
-: expr_(ex), if_(i), else_(e)
+PCondit::PCondit(PExpr*ex, Statement*i, Statement*e,
+		 ivl_case_quality_t q, bool explicit_else)
+: expr_(ex), if_(i), else_(e), quality_(q),
+  explicit_else_(explicit_else || e != 0), quality_continuation_(false)
 {
+}
+
+void PCondit::set_quality_chain(ivl_case_quality_t q)
+{
+      PCondit*cur = this;
+      cur->quality_ = q;
+      while (PCondit*nxt = dynamic_cast<PCondit*>(cur->else_)) {
+	      // An "else unique if" etc. starts a new chain.
+	    if (nxt->quality_ != IVL_CASE_QUALITY_BASIC)
+		  return;
+	    nxt->quality_ = q;
+	    nxt->quality_continuation_ = true;
+	    cur = nxt;
+      }
 }
 
 PCondit::~PCondit()

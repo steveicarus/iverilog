@@ -1,0 +1,10 @@
+{
+    "type"          : "normal",
+    "source"        : "br_gh1820.v",
+    "gold"          : "br_gh1820",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+        "type" : "CE",
+        "gold" : ""
+    }
+}

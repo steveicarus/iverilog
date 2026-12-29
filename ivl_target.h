@@ -458,7 +458,7 @@ typedef enum ivl_statement_type_e {
       IVL_ST_WHILE   = 23
 } ivl_statement_type_t;
 
-/* Case statements can be tagged as unique/unique0/priority. */
+/* Case and if statements can be tagged as unique/unique0/priority. */
 typedef enum ivl_case_quality_t {
       IVL_CASE_QUALITY_BASIC    = 0,  /* no quality flags */
       IVL_CASE_QUALITY_UNIQUE   = 1,
@@ -2582,7 +2582,7 @@ extern unsigned ivl_stmt_nonvirtual(ivl_statement_t net);
 extern unsigned ivl_stmt_case_count(ivl_statement_t net);
   /* IVL_ST_CASE,IVL_ST_CASER,IVL_ST_CASEX,IVL_ST_CASEZ */
 extern ivl_expr_t ivl_stmt_case_expr(ivl_statement_t net, unsigned i);
-  /* IVL+ST_CASE,IVL_ST_CASER,IVL_ST_CASEX,IVL_ST_CASEZ */
+  /* IVL_ST_CONDIT,IVL_ST_CASE,IVL_ST_CASER,IVL_ST_CASEX,IVL_ST_CASEZ */
 extern ivl_case_quality_t ivl_stmt_case_quality(ivl_statement_t net);
   /* IVL_ST_CASE,IVL_ST_CASER,IVL_ST_CASEX,IVL_ST_CASEZ */
 extern ivl_statement_t ivl_stmt_case_stmt(ivl_statement_t net, unsigned i);
@@ -2590,6 +2590,10 @@ extern ivl_statement_t ivl_stmt_case_stmt(ivl_statement_t net, unsigned i);
 extern ivl_expr_t      ivl_stmt_cond_expr(ivl_statement_t net);
   /* IVL_ST_CONDIT */
 extern ivl_statement_t ivl_stmt_cond_false(ivl_statement_t net);
+  /* IVL_ST_CONDIT: includes an explicit empty else statement. */
+extern int            ivl_stmt_cond_has_else(ivl_statement_t net);
+  /* IVL_ST_CONDIT: a syntactic else-if continuation of a qualified if. */
+extern int            ivl_stmt_cond_is_chain(ivl_statement_t net);
   /* IVL_ST_CONDIT */
 extern ivl_statement_t ivl_stmt_cond_true(ivl_statement_t net);
   /* IVL_ST_ASSIGN IVL_ST_ASSIGN_NB IVL_ST_DELAYX */

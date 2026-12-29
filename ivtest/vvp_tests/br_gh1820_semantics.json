@@ -1,0 +1,10 @@
+{
+    "type": "normal",
+    "source": "br_gh1820_semantics.v",
+    "gold": "br_gh1820_semantics",
+    "iverilog-args": ["-g2012"],
+    "vlog95": {
+        "type": "CE",
+        "gold": ""
+    }
+}

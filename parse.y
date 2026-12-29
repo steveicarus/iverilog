@@ -8529,23 +8529,27 @@ non_block_statement_item
   | unique_priority case_keyword '(' expression ')' error K_endcase
       { yyerrok; }
 
-  | K_if '(' expression ')' statement_or_null %prec less_than_K_else
-      { PCondit*tmp = new PCondit($3, $5, 0);
-	FILE_NAME(tmp, @1);
+  | unique_priority K_if '(' expression ')' statement_or_null %prec less_than_K_else
+      { PCondit*tmp = new PCondit($4, $6, 0);
+	FILE_NAME(tmp, @2);
+	if ($1 != IVL_CASE_QUALITY_BASIC)
+	      tmp->set_quality_chain($1);
 	$$ = tmp;
       }
-  | K_if '(' expression ')' statement_or_null K_else statement_or_null
-      { PCondit*tmp = new PCondit($3, $5, $7);
-	FILE_NAME(tmp, @1);
+  | unique_priority K_if '(' expression ')' statement_or_null K_else statement_or_null
+      { PCondit*tmp = new PCondit($4, $6, $8, IVL_CASE_QUALITY_BASIC, true);
+	FILE_NAME(tmp, @2);
+	if ($1 != IVL_CASE_QUALITY_BASIC)
+	      tmp->set_quality_chain($1);
 	$$ = tmp;
       }
-  | K_if '(' error ')' statement_or_null %prec less_than_K_else
-      { yyerror(@1, "error: Malformed conditional expression.");
-	$$ = $5;
+  | unique_priority K_if '(' error ')' statement_or_null %prec less_than_K_else
+      { yyerror(@2, "error: Malformed conditional expression.");
+	$$ = $6;
       }
-  | K_if '(' error ')' statement_or_null K_else statement_or_null
-      { yyerror(@1, "error: Malformed conditional expression.");
-	$$ = $5;
+  | unique_priority K_if '(' error ')' statement_or_null K_else statement_or_null
+      { yyerror(@2, "error: Malformed conditional expression.");
+	$$ = $6;
       }
   /* SystemVerilog adds the compressed_statement */
 

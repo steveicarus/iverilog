@@ -1,0 +1,10 @@
+{
+    "type": "normal",
+    "source": "br_gh1820_deferred.v",
+    "gold": "br_gh1820_deferred",
+    "iverilog-args": ["-g2012"],
+    "vlog95": {
+        "type": "CE",
+        "gold": ""
+    }
+}
