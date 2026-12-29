@@ -2125,8 +2125,13 @@ void PGModule::elaborate_mod_(Design*des, const Module*rmod, NetScope*scope) con
 
 	    } else if (ptype == NetNet::PINOUT) {
 
-		    // For now, do not support unpacked array outputs.
-		  ivl_assert(*this, prts[0]->unpacked_dimensions()==0);
+		    // For now, do not support unpacked array inouts.
+		  if (prts[0]->unpacked_dimensions() > 0) {
+			cerr << prts[0]->get_fileline() << ": sorry: Inout ports "
+			     << "with unpacked dimensions are not supported." << endl;
+			des->errors += 1;
+			continue;
+		  }
 
 		    /* Inout to/from module. This is a more
 		       complicated case, where the expression must be

@@ -1,0 +1,9 @@
+ivltests/br_gh1466_fail.v:5: error: Array port ``o'' [0:3] has a net declaration [0:4] at ivltests/br_gh1466_fail.v:6 that does not match.
+ivltests/br_gh1466_fail.v:10: error: Array port ``o'' [3:0] has a net declaration [0:3] at ivltests/br_gh1466_fail.v:11 that does not match.
+ivltests/br_gh1466_fail.v:15: error: Array port ``o'' [0:3] has a net declaration at ivltests/br_gh1466_fail.v:16 that is not an array.
+ivltests/br_gh1466_fail.v:47: error: Array port ``x'' [0:2] has a net declaration [0:1] at ivltests/br_gh1466_fail.v:48 that does not match.
+ivltests/br_gh1466_fail.v:37: error: the number of indices (2) is greater than the number of dimensions (1).
+ivltests/br_gh1466_fail.v:21: error: the number of indices (3) is greater than the number of dimensions (2).
+ivltests/br_gh1466_fail.v:25: sorry: Inout ports with unpacked dimensions are not supported.
+ivltests/br_gh1466_fail.v:29: sorry: Inout ports with unpacked dimensions are not supported.
+8 error(s) during elaboration.

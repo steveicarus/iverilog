@@ -143,6 +143,9 @@ br_gh1385a			vvp_tests/br_gh1385a.json
 br_gh1385b			vvp_tests/br_gh1385b.json
 br_gh1385c			vvp_tests/br_gh1385c.json
 br_gh1407			vvp_tests/br_gh1407.json
+br_gh1466_fail			vvp_tests/br_gh1466_fail.json
+br_gh1466a			vvp_tests/br_gh1466a.json
+br_gh1466b			vvp_tests/br_gh1466b.json
 br_gh1512			vvp_tests/br_gh1512.json
 br_gh1541			vvp_tests/br_gh1541.json
 br_gh1542			vvp_tests/br_gh1542.json

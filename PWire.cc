@@ -167,14 +167,16 @@ void PWire::set_range(const list<pform_range_t>&rlist, PWSRType type)
       }
 }
 
-void PWire::set_unpacked_idx(const list<pform_range_t>&ranges)
+void PWire::set_unpacked_idx(const list<pform_range_t>&ranges, PWSRType type)
 {
-      if (! unpacked_.empty()) {
+      list<pform_range_t>&indices = type == SR_PORT ? port_unpacked_ : unpacked_;
+
+      if (! indices.empty()) {
 	    cerr << get_fileline() << ": error: Array ``" << name_
 	         << "'' has already been declared." << endl;
 	    error_cnt_ += 1;
       } else {
-	    unpacked_ = ranges;
+	    indices = ranges;
       }
 }
 

@@ -1,0 +1,6 @@
+{
+    "type"          : "CE",
+    "source"        : "br_gh1466_fail.v",
+    "gold"          : "br_gh1466_fail",
+    "iverilog-args" : [ "-g2012" ]
+}

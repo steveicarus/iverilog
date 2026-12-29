@@ -2791,7 +2791,7 @@ void pform_module_define_port(const struct vlltype&li,
 	    cur->set_data_type(vtype);
 
       if (urange) {
-	    cur->set_unpacked_idx(*urange);
+	    cur->set_unpacked_idx(*urange, SR_BOTH);
 	    delete urange;
       }
 
@@ -2834,7 +2834,7 @@ PWire *pform_makewire(const vlltype&li, const pform_ident_t&name,
       ivl_assert(li, cur);
 
       if (indices && !indices->empty())
-	    cur->set_unpacked_idx(*indices);
+	    cur->set_unpacked_idx(*indices, SR_NET);
 
       return cur;
 }
@@ -2952,7 +2952,7 @@ vector<pform_tf_port_t>*pform_make_task_ports(const struct vlltype&loc,
 
 	    if (cur->udims) {
 		  if (pform_requires_sv(loc, "Task/function port with unpacked dimensions"))
-			curw->set_unpacked_idx(*cur->udims);
+			curw->set_unpacked_idx(*cur->udims, rt);
 	    }
 
 	    res->push_back(pform_tf_port_t(curw));
@@ -3411,12 +3411,7 @@ void pform_set_port_type(const struct vlltype&li,
 	    pform_set_net_range(wire, vt, SR_PORT, attr);
 
 	    if (cur->udims) {
-		  cerr << li << ": warning: "
-		       << "Array dimensions in incomplete port declarations "
-		       << "are currently ignored." << endl;
-		  cerr << li << ":        : "
-		       << "The dimensions specified in the net or variable "
-		       << "declaration will be used." << endl;
+		  wire->set_unpacked_idx(*cur->udims, SR_PORT);
 		  delete cur->udims;
 	    }
 	    if (cur->expr) {
