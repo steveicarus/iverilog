@@ -526,7 +526,7 @@ LineInfo NetScope::get_parameter_line_info(perm_string key) const
       return LineInfo();
 }
 
-bool NetScope::get_constant_lexical_pos(perm_string key,
+const LineInfo* NetScope::get_constant_lexical_pos(perm_string key,
 					unsigned int &lexical_pos,
 					bool &is_enum_name) const
 {
@@ -536,16 +536,16 @@ bool NetScope::get_constant_lexical_pos(perm_string key,
       if (idx != parameters.end()) {
 	    is_enum_name = false;
 	    lexical_pos = idx->second.lexical_pos;
-	    return true;
+	    return &idx->second;
       }
 
       auto enum_idx = enum_names_.find(key);
       if (enum_idx == enum_names_.end())
-	    return false;
+	    return nullptr;
 
       is_enum_name = true;
       lexical_pos = enum_idx->second->lexical_pos();
-      return true;
+      return enum_idx->second;
 }
 
 void NetScope::set_constant_lexical_pos(perm_string key,

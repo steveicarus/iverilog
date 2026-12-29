@@ -1,0 +1,6 @@
+{
+    "type"          : "CE",
+    "source"        : "late_parameter_line_info.v",
+    "iverilog-args" : [ "-g2012" ],
+    "gold"          : "late_parameter_line_info"
+}
