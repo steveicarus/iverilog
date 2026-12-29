@@ -530,22 +530,32 @@ template <> vvp_queue_vec4*make_queue<vvp_queue_vec4>(unsigned word_wid)
  * assign the value to the net. Note that this function is
  * parameterized by the queue type so that we can create the right
  * derived type of queue object.
+ *
+ * The context selects the instance of an automatic variable. An
+ * expression uses the read context of the thread, and the target of an
+ * assignment is in its write context. They are not the same while the
+ * arguments of a task are evaluated and stored.
  */
-template <class VVP_QUEUE> static vvp_queue*get_queue_object(vthread_t thr, vvp_net_t*net)
+template <class VVP_QUEUE> static vvp_queue*get_queue_object(vvp_net_t*net, vvp_context_t context)
 {
       vvp_fun_signal_object*obj = dynamic_cast<vvp_fun_signal_object*> (net->fun);
       assert(obj);
 
-      vvp_queue*queue = obj->get_object().peek<vvp_queue>();
+      vvp_queue*queue = obj->get_object(context).peek<vvp_queue>();
       if (queue == 0) {
-	    assert(obj->get_object().test_nil());
+	    assert(obj->get_object(context).test_nil());
 	    queue = make_queue<VVP_QUEUE>(obj->size());
 	    vvp_object_t val (queue);
 	    vvp_net_ptr_t ptr (net, 0);
-	    vvp_send_object(ptr, val, thr->wt_context);
+	    vvp_send_object(ptr, val, context);
       }
 
       return queue;
+}
+
+template <class VVP_QUEUE> static vvp_queue*get_queue_object(vthread_t thr, vvp_net_t*net)
+{
+      return get_queue_object<VVP_QUEUE>(net, thr->rd_context);
 }
 
 /*
@@ -575,7 +585,7 @@ static void get_queue_or_darray_vec4_from_net(vthread_t thr, vvp_net_t* net,
 	    qsrc = new vvp_queue_vec4(obj->size());
 	    vvp_object_t val(qsrc);
 	    vvp_net_ptr_t ptr(net, 0);
-	    vvp_send_object(ptr, val, thr->wt_context);
+	    vvp_send_object(ptr, val, thr->rd_context);
 	    dsrc = 0;
 	    return;
       }
@@ -605,7 +615,7 @@ static void get_queue_or_darray_real_from_net(vthread_t thr, vvp_net_t* net,
 	    qsrc = new vvp_queue_real();
 	    vvp_object_t val(qsrc);
 	    vvp_net_ptr_t ptr(net, 0);
-	    vvp_send_object(ptr, val, thr->wt_context);
+	    vvp_send_object(ptr, val, thr->rd_context);
 	    dsrc = 0;
 	    return;
       }
@@ -3415,8 +3425,9 @@ bool of_DELETE_TAIL(vthread_t thr, vvp_code_t cp)
       vvp_fun_signal_object*obj = dynamic_cast<vvp_fun_signal_object*> (net->fun);
       assert(obj);
 
-      if (obj->get_object().test_nil()) return true;
-      vvp_queue*queue = obj->get_object().peek<vvp_queue>();
+      vvp_object_t val = obj->get_object(thr->wt_context);
+      if (val.test_nil()) return true;
+      vvp_queue*queue = val.peek<vvp_queue>();
       assert(queue);
 
       unsigned idx = thr->words[cp->bit_idx[0]].w_int;
@@ -6148,7 +6159,7 @@ static bool qinsert(vthread_t thr, vvp_code_t cp, unsigned wid=0)
       vvp_net_t*net = cp->net;
       pop_value(thr, value, wid); // Pop the value to store.
 
-      vvp_queue*queue = get_queue_object<QTYPE>(thr, net);
+      vvp_queue*queue = get_queue_object<QTYPE>(net, thr->wt_context);
       assert(queue);
       if (idx < 0) {
 	    cerr << thr->get_fileline()
@@ -7038,7 +7049,7 @@ static bool store_dar(vthread_t thr, vvp_code_t cp)
       vvp_fun_signal_object*obj = dynamic_cast<vvp_fun_signal_object*> (net->fun);
       assert(obj);
 
-      store_dar_word(thr, obj->get_object().peek<vvp_darray>(), value);
+      store_dar_word(thr, obj->get_object(thr->wt_context).peek<vvp_darray>(), value);
       return true;
 }
 
@@ -8846,7 +8857,7 @@ static bool store_qb(vthread_t thr, vvp_code_t cp, unsigned wid=0)
       unsigned max_size = thr->words[cp->bit_idx[0]].w_int;
       pop_value(thr, value, wid); // Pop the value to store.
 
-      vvp_queue*queue = get_queue_object<QTYPE>(thr, net);
+      vvp_queue*queue = get_queue_object<QTYPE>(net, thr->wt_context);
       assert(queue);
       queue->push_back(value, max_size);
       return true;
@@ -8915,7 +8926,7 @@ static bool store_qdar(vthread_t thr, vvp_code_t cp, unsigned wid=0)
       vvp_net_t*net = cp->net;
       pop_value(thr, value, wid); // Pop the value to store.
 
-      vvp_queue*queue = get_queue_object<QTYPE>(thr, net);
+      vvp_queue*queue = get_queue_object<QTYPE>(net, thr->wt_context);
       assert(queue);
       store_qdar_word(thr, queue, thr->words[cp->bit_idx[0]].w_int, value);
       return true;
@@ -8998,7 +9009,7 @@ static bool store_qf(vthread_t thr, vvp_code_t cp, unsigned wid=0)
       unsigned max_size = thr->words[cp->bit_idx[0]].w_int;
       pop_value(thr, value, wid); // Pop the value to store.
 
-      vvp_queue*queue = get_queue_object<QTYPE>(thr, net);
+      vvp_queue*queue = get_queue_object<QTYPE>(net, thr->wt_context);
       assert(queue);
       queue->push_front(value, max_size);
       return true;
@@ -9042,7 +9053,7 @@ static bool store_qobj(vthread_t thr, vvp_code_t cp, unsigned wid=0)
       (void)wid;
       vvp_net_t*net = cp->net;
 
-      vvp_queue*queue = get_queue_object<QTYPE>(thr, net);
+      vvp_queue*queue = get_queue_object<QTYPE>(net, thr->wt_context);
       assert(queue);
 
       vvp_object_t src;
