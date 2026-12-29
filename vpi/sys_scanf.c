@@ -76,6 +76,39 @@ static void byte_ungetc(struct byte_source *src, int ch)
       ungetc(ch, src->fd);
 }
 
+/*
+ * Check if there is nothing left in the input for a format code. The codes
+ * for text other than %c and %% skip leading white space, so do that first.
+ */
+static int input_is_at_end(struct byte_source *src, int code)
+{
+      int ch;
+
+      switch (code) {
+	  case 'b':
+	  case 'd':
+	  case 'e':
+	  case 'f':
+	  case 'g':
+	  case 'h':
+	  case 'o':
+	  case 's':
+	  case 't':
+	  case 'x':
+	    ch = byte_getc(src);
+	    while (isspace(ch)) ch = byte_getc(src);
+	    break;
+	  case 'c':
+	  case '%':
+	    ch = byte_getc(src);
+	    break;
+	  default:
+	    return 0;
+      }
+      byte_ungetc(src, ch);
+
+      return ch == EOF;
+}
 
 /*
  * This function matches the input characters of a floating point
@@ -1098,6 +1131,7 @@ static int scan_format(vpiHandle callh, struct byte_source*src, vpiHandle argv,
 		    /* Characters other than % match themselves. */
 		  ch = byte_getc(src);
 		  if (ch != *fmtp) {
+			if ((ch == EOF) && (rc == 0)) rc = EOF;
 			byte_ungetc(src, ch);
 			break;
 		  }
@@ -1113,6 +1147,7 @@ static int scan_format(vpiHandle callh, struct byte_source*src, vpiHandle argv,
 		  unsigned suppress_flag = 0;
 		  unsigned max_width = UINT_MAX;
 		  int code = 0;
+		  int at_end;
 
 		    /* Look for the suppression character '*'. */
 		  fmtp += 1;
@@ -1139,6 +1174,7 @@ static int scan_format(vpiHandle callh, struct byte_source*src, vpiHandle argv,
 		     *   - code is the format code character,
 		     *   - suppress_flag is true if the match is to be ignored.
 		     * Now interpret the code. */
+		  at_end = input_is_at_end(src, code);
 		  switch (code) {
 
 			  /* Read a '%' character from the input. */
@@ -1252,6 +1288,10 @@ static int scan_format(vpiHandle callh, struct byte_source*src, vpiHandle argv,
 			vpi_control(vpiFinish, 1);
 			break;
 		  }
+
+		    /* If the input ends before anything is matched then
+		     * return EOF. */
+		  if (at_end && (match == 0) && (rc == 0)) rc = EOF;
 	    }
       }
 
