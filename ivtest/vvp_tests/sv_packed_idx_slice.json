@@ -1,0 +1,10 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_packed_idx_slice.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+	"__comment"     : "Zero padding is lost when an unsigned index is made signed",
+	"type"          : "EF",
+	"iverilog-args" : [ "-pallowsigned=1" ]
+    }
+}

@@ -1136,9 +1136,15 @@ bool PEIdent::elaborate_lval_net_idx_(Design*des,
 		  des->errors += 1;
 		  return false;
 	    }
-	    ivl_assert(*this, prefix_indices.size()+1 == reg->packed_dims().size());
 	      /* Correct the mux for the range of the vector. */
-	    if (use_sel == index_component_t::SEL_IDX_UP) {
+	    if (prefix_indices.size()+1 < reg->packed_dims().size()) {
+		    // Here we are selecting one or more sub-arrays.
+		  base = normalize_variable_slices_base(prefix_indices, base, reg, wid,
+							use_sel == index_component_t::SEL_IDX_UP);
+		  wid *= reg->slice_width(prefix_indices.size()+1);
+		    // The base is always that of the least significant bit.
+		  sel_type = IVL_SEL_IDX_UP;
+	    } else if (use_sel == index_component_t::SEL_IDX_UP) {
 		  base = normalize_variable_part_base(prefix_indices, base,
 						      reg, wid, true);
 		  sel_type = IVL_SEL_IDX_UP;

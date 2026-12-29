@@ -11665,6 +11665,19 @@ NetExpr* PEIdent::elaborate_expr_net_idx_up_do_(Design*des, NetScope*scope,
 	    return ss;
       }
 
+      if (prefix_indices.size()+1 < net->sig()->packed_dims().size()) {
+	      // Here we are selecting one or more sub-arrays.
+	    unsigned long swid = net->sig()->slice_width(prefix_indices.size()+1);
+	    ivl_assert(*this, swid > 0);
+	    base = normalize_variable_slices_base(prefix_indices, base,
+						  net->sig(), wid/swid, up);
+	    base->set_line(*this);
+
+	      // The base is always that of the least significant bit.
+	    NetESelect*ss = new NetESelect(net, base, wid, IVL_SEL_IDX_UP);
+	    ss->set_line(*this);
+	    return ss;
+      }
 
       ivl_assert(*this, prefix_indices.size()+1 == net->sig()->packed_dims().size());
 
