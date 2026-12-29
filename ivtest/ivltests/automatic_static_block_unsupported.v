@@ -1,12 +1,5 @@
 module automatic_static_block_unsupported;
-`ifdef DETACHED
-  initial begin
-    automatic int value = 1;
-    fork
-      #1 $display("%0d", value);
-    join_none
-  end
-`elsif NESTED
+`ifdef NESTED
   initial begin
     automatic int outer = 1;
     begin

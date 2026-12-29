@@ -2098,11 +2098,10 @@ void PBlock::elaborate_scope(Design*des, NetScope*scope) const
       NetScope*my_scope = scope;
 
       if (scope->is_auto() && default_lifetime == STATIC &&
-	  (bl_type_ == BL_JOIN_NONE || bl_type_ == BL_JOIN_ANY ||
-	   !automatic_variables.empty())) {
+	  !automatic_variables.empty()) {
 	    cerr << get_fileline()
-		 << ": sorry: Nested automatic lifetimes and detached forks "
-		    "in static blocks are not yet supported." << endl;
+		 << ": sorry: Nested automatic lifetimes in static blocks "
+		    "are not yet supported." << endl;
 	    des->errors += 1;
       }
 

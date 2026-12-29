@@ -383,7 +383,12 @@ static int show_stmt_alloc(ivl_statement_t net)
 {
       ivl_scope_t scope = ivl_stmt_call(net);
 
-      fprintf(vvp_out, "    %%alloc S_%p;\n", scope);
+	/* A fork block is only allocated when it is entered from a static
+	   scope, and it runs in the current thread. */
+      if (ivl_scope_type(scope) == IVL_SCT_FORK)
+	    fprintf(vvp_out, "    %%alloc/fork S_%p;\n", scope);
+      else
+	    fprintf(vvp_out, "    %%alloc S_%p;\n", scope);
       return 0;
 }
 

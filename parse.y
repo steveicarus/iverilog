@@ -4060,8 +4060,7 @@ variable_lifetime
 	} else if (pform_requires_sv(@1, "Overriding default variable lifetime") &&
 		   $1 != scope->default_lifetime) {
 	      const auto block = dynamic_cast<PBlock*>(scope);
-	      if ($1 != LexicalScope::AUTOMATIC || !block || current_function ||
-		  block->bl_type() != PBlock::BL_SEQ)
+	      if ($1 != LexicalScope::AUTOMATIC || !block || current_function)
 		    yyerror(@1, "sorry: Overriding the default variable "
 				"lifetime is not yet supported.");
 	}

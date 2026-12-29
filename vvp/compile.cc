@@ -108,6 +108,7 @@ static const struct opcode_table_s opcode_table[] = {
       { "%add/wr", of_ADD_WR, 0,  {OA_NONE,     OA_NONE,     OA_NONE} },
       { "%addi",   of_ADDI,   3,  {OA_BIT1,     OA_BIT2,     OA_NUMBER} },
       { "%alloc",  of_ALLOC,  1,  {OA_VPI_PTR,  OA_NONE,     OA_NONE} },
+      { "%alloc/fork", of_ALLOC_FORK, 1, {OA_VPI_PTR, OA_NONE, OA_NONE} },
       { "%and",    of_AND,    0,  {OA_NONE,     OA_NONE,     OA_NONE} },
       { "%and/r",  of_ANDR,   0,  {OA_NONE,     OA_NONE,     OA_NONE} },
       { "%array/reverse", of_ARRAY_REVERSE, 1, {OA_ARR_PTR, OA_NONE, OA_NONE} },
