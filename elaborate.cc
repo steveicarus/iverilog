@@ -198,6 +198,21 @@ void PGAssign::elaborate(Design*des, NetScope*scope) const
       if (dynamic_cast<NetESignal*>(rval_expr) ||!rval->is_linked())
 	    need_driver_flag = true;
 
+	// A cast or a concatenation with one nonempty operand
+	// can return the input net or a signedness alias of it.
+	// Keep other l-value drivers from driving that source.
+      if (const auto*sel = dynamic_cast<NetESelect*>(rval_expr)) {
+	    if (!sel->select() && sel->expr_width() == sel->sub_expr()->expr_width())
+		  need_driver_flag = true;
+      } else if (const auto*cat = dynamic_cast<NetEConcat*>(rval_expr)) {
+	    if (cat->repeat() == 1) {
+		  unsigned count = 0;
+		  for (unsigned idx = 0; idx < cat->nparms() && count < 2; ++idx)
+			if (cat->parm(idx)->expr_width()) count += 1;
+		  if (count == 1) need_driver_flag = true;
+	    }
+      }
+
 	// expression elaboration should have caused the rval width to
 	// match the l-value by now.
       if (rval->vector_width() < lval->vector_width()) {
