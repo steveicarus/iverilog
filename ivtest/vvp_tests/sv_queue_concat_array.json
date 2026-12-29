@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_queue_concat_array.v",
+    "iverilog-args" : [ "-g2005-sv" ],
+    "vlog95" : {
+        "__comment"     : "SystemVerilog queues and dynamic arrays",
+        "type"          : "CE"
+    }
+}

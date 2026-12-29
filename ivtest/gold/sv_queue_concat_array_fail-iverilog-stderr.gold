@@ -1,0 +1,2 @@
+ivltests/sv_queue_concat_array_fail.v:9: error: an unpacked array item in a queue or dynamic array concatenation must have the element type of the target.
+1 error(s) during elaboration.

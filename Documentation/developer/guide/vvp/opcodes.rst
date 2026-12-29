@@ -486,6 +486,13 @@ is <wid> wide. Non-integer precision is lost in the conversion, and
 the real value is popped from the stack. The result is pushed to the
 vec4 stack.
 
+* %darray/copy <type>
+
+Pop a queue or dynamic array from the object stack and push a new
+dynamic array of the given <type> (as for %new/darray) with a copy of
+its elements. A null source gives a null result. Elements that are
+class handles are not supported.
+
 * %deassign <var-label>, <base>, <width>
 
 Deactivate and disconnect a procedural continuous assignment to a
@@ -1170,6 +1177,12 @@ queue object from the object stack, and push a new queue with the
 elements from the low to the high bound, inclusive. The bounds are
 signed and are clamped to the queue. If either bound is X/Z, or the
 low bound is above the high bound, the new queue is empty.
+
+* %queue/append_obj
+
+Pop a queue or dynamic array from the object stack and append its
+elements, in order, to the queue that is then on the top of the object
+stack. A null source appends nothing.
 
 * %queue/copy <wid>, <max-size>, <type>
 

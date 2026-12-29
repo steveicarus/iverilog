@@ -21,7 +21,10 @@
 # include  <string.h>
 # include  <assert.h>
 
-void darray_new(ivl_type_t element_type, unsigned size_reg)
+/*
+ * Write the %new/darray type code for the element type to buf.
+ */
+static void darray_type_code(ivl_type_t element_type, char*buf, size_t len)
 {
       int wid;
       const char*signed_char;
@@ -42,35 +45,36 @@ void darray_new(ivl_type_t element_type, unsigned size_reg)
 
       switch (type) {
 	  case IVL_VT_REAL:
-	    fprintf(vvp_out, "    %%new/darray %u, \"r\";\n",
-	                     size_reg);
+	    snprintf(buf, len, "r");
 	    break;
 
 	  case IVL_VT_STRING:
-	    fprintf(vvp_out, "    %%new/darray %u, \"S\";\n",
-	                     size_reg);
+	    snprintf(buf, len, "S");
 	    break;
 
 	  case IVL_VT_BOOL:
-	    fprintf(vvp_out, "    %%new/darray %u, \"%sb%d\";\n",
-	                     size_reg, signed_char, wid);
+	    snprintf(buf, len, "%sb%d", signed_char, wid);
 	    break;
 
 	  case IVL_VT_LOGIC:
-	    fprintf(vvp_out, "    %%new/darray %u, \"%sv%d\";\n",
-	                     size_reg, signed_char, wid);
+	    snprintf(buf, len, "%sv%d", signed_char, wid);
 	    break;
 
 	  case IVL_VT_CLASS:
-	    fprintf(vvp_out, "    %%new/darray %u, \"o\";\n",
-	                     size_reg);
+	    snprintf(buf, len, "o");
 	    break;
 
 	  default:
 	    assert(0);
 	    break;
       }
+}
 
+void darray_new(ivl_type_t element_type, unsigned size_reg)
+{
+      char type_code[32];
+      darray_type_code(element_type, type_code, sizeof type_code);
+      fprintf(vvp_out, "    %%new/darray %u, \"%s\";\n", size_reg, type_code);
       clr_word(size_reg);
 }
 
@@ -1541,6 +1545,71 @@ static int eval_queue_slice(ivl_expr_t expr)
       return errors;
 }
 
+/*
+ * An unpacked array concatenation with queue or dynamic array items: build
+ * a new queue, appending each element item and the elements of each array
+ * item in order. The store to the target handles bounded queues.
+ */
+static int eval_unpacked_concat(ivl_expr_t expr)
+{
+      int errors = 0;
+      ivl_type_t element_type = ivl_type_element(ivl_expr_net_type(expr));
+      ivl_variable_type_t elem_base = ivl_type_base(element_type);
+      unsigned elem_wid = 0;
+      const char*elem_kind;
+      switch (elem_base) {
+	  case IVL_VT_BOOL:
+	  case IVL_VT_LOGIC:
+	    elem_kind = "vec4";
+	    elem_wid = ivl_type_packed_width(element_type);
+	    break;
+	  case IVL_VT_REAL:
+	    elem_kind = "real";
+	    break;
+	  case IVL_VT_STRING:
+	    elem_kind = "string";
+	    break;
+	  default:
+	    fprintf(vvp_out, "; ERROR: eval_unpacked_concat: unsupported "
+		    "element type\n");
+	    return 1;
+      }
+
+      fprintf(vvp_out, "    %%queue/new_empty %u, \"%s\";\n",
+	      elem_wid, elem_kind);
+      for (unsigned idx = 0 ; idx < ivl_expr_parms(expr) ; idx += 1) {
+	    ivl_expr_t item = ivl_expr_parm(expr, idx);
+	    switch (ivl_expr_value(item)) {
+		case IVL_VT_QUEUE:
+		case IVL_VT_DARRAY:
+		  errors += draw_eval_object(item);
+		  fprintf(vvp_out, "    %%queue/append_obj;\n");
+		  continue;
+		default:
+		  break;
+	    }
+	    switch (elem_base) {
+		case IVL_VT_REAL:
+		  draw_eval_real(item);
+		  break;
+		case IVL_VT_STRING:
+		  draw_eval_string(item);
+		  break;
+		default:
+		  draw_eval_vec4(item);
+		  break;
+	    }
+	    fprintf(vvp_out, "    %%queue/append_word %u;\n", elem_wid);
+      }
+
+      if (ivl_type_base(ivl_expr_net_type(expr)) == IVL_VT_DARRAY) {
+	    char type_code[32];
+	    darray_type_code(element_type, type_code, sizeof type_code);
+	    fprintf(vvp_out, "    %%darray/copy \"%s\";\n", type_code);
+      }
+      return errors;
+}
+
 static void eval_object_alternative(ivl_expr_t ex)
 {
       vvp_errors += draw_eval_object(ex);
@@ -1608,6 +1677,8 @@ int draw_eval_object(ivl_expr_t ex)
 	    }
 	    if (strcmp(ivl_expr_name(ex), "$ivl_queue_method$slice") == 0)
 		  return eval_queue_slice(ex);
+	    if (strcmp(ivl_expr_name(ex), "$ivl_unpacked_concat") == 0)
+		  return eval_unpacked_concat(ex);
 	    if (ivl_expr_value(ex) == IVL_VT_CLASS &&
 		(strcmp(ivl_expr_name(ex), "$ivl_queue_method$pop_back") == 0 ||
 		 strcmp(ivl_expr_name(ex), "$ivl_queue_method$pop_front") == 0))

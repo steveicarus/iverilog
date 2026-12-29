@@ -5538,11 +5538,8 @@ bool of_NEW_COBJ(vthread_t thr, vvp_code_t cp)
       return true;
 }
 
-bool of_NEW_DARRAY(vthread_t thr, vvp_code_t cp)
+static vvp_object_t new_darray(const char*text, size_t size)
 {
-      const char*text = cp->text;
-      size_t size = thr->words[cp->bit_idx[0]].w_int;
-
       vvp_object_t obj (vvp_darray::create(text, size));
       if (obj.test_nil()) {
 	    cerr << get_fileline()
@@ -5551,8 +5548,50 @@ bool of_NEW_DARRAY(vthread_t thr, vvp_code_t cp)
 	    assert(0);
       }
 
-      thr->push_object(obj);
+      return obj;
+}
 
+bool of_NEW_DARRAY(vthread_t thr, vvp_code_t cp)
+{
+      size_t size = thr->words[cp->bit_idx[0]].w_int;
+      thr->push_object(new_darray(cp->text, size));
+      return true;
+}
+
+template <typename ELEM>
+static void copy_darray_words(vvp_darray*dst, vvp_darray*src, size_t size)
+{
+      for (size_t idx = 0 ; idx < size ; idx += 1) {
+	    ELEM value;
+	    src->get_word(idx, value);
+	    dst->set_word(idx, value);
+      }
+}
+
+/* Pop a queue or dynamic array from the object stack and push a new dynamic
+   array of the given %new/darray type with a copy of its elements. A null
+   source gives a null result. Class handle elements are not supported. */
+bool of_DARRAY_COPY(vthread_t thr, vvp_code_t cp)
+{
+      vvp_object_t src;
+      thr->pop_object(src);
+      vvp_darray*src_array = src.peek<vvp_darray>();
+      if (!src_array) {
+	    thr->push_object(vvp_object_t());
+	    return true;
+      }
+
+      size_t size = src_array->get_size();
+      vvp_object_t obj = new_darray(cp->text, size);
+      vvp_darray*dst = obj.peek<vvp_darray>();
+      if (obj.peek<vvp_darray_real>()) {
+	    copy_darray_words<double>(dst, src_array, size);
+      } else if (obj.peek<vvp_darray_string>()) {
+	    copy_darray_words<string>(dst, src_array, size);
+      } else {
+	    copy_darray_words<vvp_vector4_t>(dst, src_array, size);
+      }
+      thr->push_object(obj);
       return true;
 }
 
@@ -8613,6 +8652,40 @@ bool of_QUEUE_APPEND_WORD(vthread_t thr, vvp_code_t cp)
       } else {
 	    assert(0);
       }
+      return true;
+}
+
+template <typename ELEM, class QTYPE>
+static void append_elements(QTYPE*queue, vvp_darray*src)
+{
+      size_t count = src->get_size();
+      for (size_t idx = 0 ; idx < count ; idx += 1) {
+	    ELEM value;
+	    src->get_word(idx, value);
+	    queue->push_back(value, 0);
+      }
+}
+
+/* %queue/append_obj
+   Pop a queue or dynamic array (or null) from the object stack and append
+   its elements to the queue that is then on the top of the object stack. */
+bool of_QUEUE_APPEND_OBJ(vthread_t thr, vvp_code_t)
+{
+      vvp_object_t src;
+      thr->pop_object(src);
+      vvp_darray*src_array = src.peek<vvp_darray>();
+      if (!src_array)
+	    return true;
+
+      vvp_object_t& qobj = thr->peek_object();
+      if (vvp_queue_vec4*q = qobj.peek<vvp_queue_vec4>())
+	    append_elements<vvp_vector4_t>(q, src_array);
+      else if (vvp_queue_real*qr = qobj.peek<vvp_queue_real>())
+	    append_elements<double>(qr, src_array);
+      else if (vvp_queue_string*qs = qobj.peek<vvp_queue_string>())
+	    append_elements<string>(qs, src_array);
+      else
+	    assert(0);
       return true;
 }
 

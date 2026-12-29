@@ -1,0 +1,2 @@
+ivltests/sv_queue_concat_array_type_fail.v:6: sorry: an unpacked array concatenation with class, nested array, queue or event elements is not supported yet.
+Elaboration failed
