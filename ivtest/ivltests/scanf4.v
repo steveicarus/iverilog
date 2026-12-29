@@ -851,12 +851,12 @@ module top;
       $display("FAILED(s) second argument value, expected ho, got %s", b);
       pass = 1'b0;
     end
-    // Check an empty %s match.
+    // Check an empty %s match. The input ends before a match, so this is EOF.
     a = "skip";
     str = " ";
     code = $sscanf(str, "%s", a);
-    if (code !== 0) begin
-      $display("FAILED(ep) to parse zero arguments found %d", code);
+    if (code !== -1) begin
+      $display("FAILED(ep) to return EOF, found %d", code);
       pass = 1'b0;
     end
     if (a !== "skip") begin
