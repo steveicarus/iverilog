@@ -160,9 +160,16 @@ class netclass_t : public ivl_type_s {
       NetEvent*find_static_event(perm_string name) const;
 
 	// Test if this scope is a method within the class. This is
-	// used to check scope for handling data protection keywords
-	// "local" and "protected".
+	// used to check scope for handling the "local" property qualifier.
       bool test_scope_is_method(const NetScope*scope) const;
+
+	// Test if this scope is a method within the class or a class derived
+	// from it. This is used for the "protected" property qualifier.
+      bool test_scope_is_subclass(const NetScope*scope) const;
+
+	// Return the qualifier that prevents this scope from accessing the
+	// property, or null if the access is allowed.
+      const char*property_access_error(const NetScope*scope, size_t idx) const;
 
       void elaborate_sig(Design*des, PClass*p_class);
       void elaborate(Design*des, PClass*p_class);

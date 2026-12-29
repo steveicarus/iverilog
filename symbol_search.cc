@@ -352,9 +352,9 @@ static bool symbol_search_child_scope(
 
 /*
  * Static properties are found as ordinary signals. Report an error if the
- * search found a local property of the class that is not accessible in the
- * scope. Width testing and elaboration look up the same reference, so use the
- * key to report the error only once.
+ * search found a local or protected property of the class that is not
+ * accessible in the scope. Width testing and elaboration look up the same
+ * reference, so use the key to report the error only once.
  */
 static void check_static_property_access(const LineInfo *li, const void *key,
 					 Design *des,
@@ -372,11 +372,10 @@ static void check_static_property_access(const LineInfo *li, const void *key,
 
       static std::set<const void*> reported;
       property_qualifier_t qual = class_type->get_prop_qual(pidx);
-      if (qual.test_static() && qual.test_local() &&
-	  !class_type->get_prop_owner(pidx)->test_scope_is_method(scope) &&
-	  reported.insert(key).second) {
-	    cerr << li->get_fileline() << ": error: Local property "
-		 << class_type->get_prop_name(pidx)
+      const char*access = class_type->property_access_error(scope, pidx);
+      if (qual.test_static() && access && reported.insert(key).second) {
+	    cerr << li->get_fileline() << ": error: "
+		 << access << " property " << class_type->get_prop_name(pidx)
 		 << " is not accessible in this context."
 		 << " (scope=" << scope_path(scope) << ")" << endl;
 	    des->errors += 1;
