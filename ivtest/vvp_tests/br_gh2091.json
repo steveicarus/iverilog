@@ -3,8 +3,7 @@
     "source"        : "br_gh2091.v",
     "iverilog-args" : [ "-g2012" ],
     "vlog95" : {
-	"__comment"     : "Classes are not supported by vlog95",
-	"type"          : "CE",
-	"gold"          : ""
+	    "__comment"     : "Classes are not supported by vlog95",
+	    "type"          : "CE"
     }
 }
