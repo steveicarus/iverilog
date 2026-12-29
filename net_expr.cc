@@ -248,6 +248,25 @@ ivl_variable_type_t NetEBShift::expr_type() const
       return IVL_VT_BOOL;
 }
 
+NetEBAssign::NetEBAssign(NetExpr*l, NetExpr*r, unsigned wid, bool signed_flag)
+: NetEBinary('=', l, r, wid, signed_flag)
+{
+}
+
+NetEBAssign::~NetEBAssign()
+{
+}
+
+ivl_variable_type_t NetEBAssign::expr_type() const
+{
+      return left_->expr_type();
+}
+
+const netenum_t* NetEBAssign::enumeration() const
+{
+      return left_->enumeration();
+}
+
 NetEConcat::NetEConcat(unsigned cnt, unsigned r, ivl_variable_type_t vt)
 : parms_(cnt), repeat_(r), expr_type_(vt)
 {

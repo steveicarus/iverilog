@@ -89,6 +89,15 @@ NetNet* NetExpr::synthesize(Design*des, NetScope*, NetExpr*)
       return 0;
 }
 
+NetNet* NetEBAssign::synthesize(Design*des, NetScope*, NetExpr*)
+{
+      cerr << get_fileline() << ": error: An assignment operator in an "
+	      "expression is only allowed in a procedural statement, and "
+	      "can not be synthesized." << endl;
+      des->errors += 1;
+      return 0;
+}
+
 /*
  * Make an LPM_ADD_SUB device from addition operators.
  */

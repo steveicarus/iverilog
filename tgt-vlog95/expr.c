@@ -548,6 +548,15 @@ static void emit_expr_binary(ivl_scope_t scope, ivl_expr_t expr, unsigned wid,
 		  vlog_errors += 1;
 	    }
 	    break;
+	case '=':
+	    emit_expr(scope, oper1, ivl_expr_width(oper1), 0, 0, 0);
+	    fprintf(vlog_out, " = ");
+	    emit_expr(scope, oper2, ivl_expr_width(oper2), 0, 0, 0);
+	    fprintf(stderr, "%s:%u: vlog95 sorry: An assignment in an "
+	                    "expression is not currently translated.\n",
+	                    ivl_expr_file(expr), ivl_expr_lineno(expr));
+	    vlog_errors += 1;
+	    break;
 	  /* Convert the Verilog-A min() or max() functions. */
 	case 'm':
 	case 'M':

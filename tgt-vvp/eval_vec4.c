@@ -371,6 +371,38 @@ static void draw_binary_vec4_lrs(ivl_expr_t expr)
       clr_word(use_index_reg);
 }
 
+/*
+ * An assignment used as an expression. The left operand is the
+ * variable or class property, and the right operand is the value to
+ * store, already converted to the l-value width. Leave a copy of the
+ * stored value on the stack as the value of the expression.
+ */
+static void draw_binary_vec4_assign(ivl_expr_t expr)
+{
+      ivl_expr_t le = ivl_expr_oper1(expr);
+      ivl_expr_t re = ivl_expr_oper2(expr);
+      unsigned wid = ivl_expr_width(le);
+
+      assert(ivl_expr_width(re) == wid);
+      draw_eval_vec4(re);
+      fprintf(vvp_out, "    %%dup/vec4;\n");
+
+      if (ivl_expr_type(le) == IVL_EX_PROPERTY) {
+	    draw_property_object_base(le);
+	    fprintf(vvp_out, "    %%store/prop/v %u, %u;\n",
+		    ivl_expr_property_idx(le), wid);
+	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
+	    return;
+      }
+
+      assert(ivl_expr_type(le) == IVL_EX_SIGNAL);
+      ivl_signal_t sig = ivl_expr_signal(le);
+      if (signal_is_return_value(sig))
+	    fprintf(vvp_out, "    %%ret/vec4 0, 0, %u;\n", wid);
+      else
+	    fprintf(vvp_out, "    %%store/vec4 v%p_0, 0, %u;\n", sig, wid);
+}
+
 static void draw_binary_vec4(ivl_expr_t expr)
 {
       switch (ivl_expr_opcode(expr)) {
@@ -422,6 +454,10 @@ static void draw_binary_vec4(ivl_expr_t expr)
 
 	  case 'Q': /* <-> (logical equivalence) */
 	    draw_binary_vec4_lequiv(expr);
+	    break;
+
+	  case '=': /* assignment in an expression */
+	    draw_binary_vec4_assign(expr);
 	    break;
 
 	  default:

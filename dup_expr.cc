@@ -130,6 +130,14 @@ NetEBShift* NetEBShift::dup_expr() const
       return tmp;
 }
 
+NetEBAssign* NetEBAssign::dup_expr() const
+{
+      NetEBAssign*tmp = new NetEBAssign(left_->dup_expr(), right_->dup_expr(),
+                                        expr_width(), has_sign());
+      tmp->set_line(*this);
+      return tmp;
+}
+
 NetEConcat* NetEConcat::dup_expr() const
 {
       NetEConcat*dup = new NetEConcat(parms_.size(), repeat_, expr_type_);

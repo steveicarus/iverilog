@@ -192,6 +192,15 @@ NetExpr* NetEBinary::eval_arguments_(const NetExpr*, const NetExpr*) const
       return 0;
 }
 
+/*
+ * An assignment in an expression has a side effect, so it is never
+ * replaced with a constant.
+ */
+NetExpr* NetEBAssign::eval_arguments_(const NetExpr*, const NetExpr*) const
+{
+      return 0;
+}
+
 NetECReal* NetEBAdd::eval_tree_real_(const NetExpr*l, const NetExpr*r) const
 {
       double lval;

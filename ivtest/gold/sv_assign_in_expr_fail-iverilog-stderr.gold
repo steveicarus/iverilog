@@ -1,0 +1,7 @@
+ivltests/sv_assign_in_expr_fail.v:10: error: An assignment operator in an expression is only allowed in a procedural statement, and can not be synthesized.
+ivltests/sv_assign_in_expr_fail.v:13: error: 'w' is not a valid l-value for a procedural assignment.
+ivltests/sv_assign_in_expr_fail.v:5:      : 'w' is declared here as a wire.
+ivltests/sv_assign_in_expr_fail.v:14: sorry: Assignment in an expression to an array element, a bit or part select, or a concatenation is not currently supported.
+ivltests/sv_assign_in_expr_fail.v:15: sorry: Assignment in an expression to an array element, a bit or part select, or a concatenation is not currently supported.
+ivltests/sv_assign_in_expr_fail.v:16: sorry: Assignment in an expression to an array element, a bit or part select, or a concatenation is not currently supported.
+5 error(s) during elaboration.

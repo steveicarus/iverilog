@@ -51,8 +51,36 @@ void clr_word(int res)
       word_alloc_mask &= ~ (1U << res);
 }
 
+static void draw_binary_real_assign(ivl_expr_t expr)
+{
+      ivl_expr_t le = ivl_expr_oper1(expr);
+
+      draw_eval_real(ivl_expr_oper2(expr));
+      fprintf(vvp_out, "    %%dup/real;\n");
+
+      if (ivl_expr_type(le) == IVL_EX_PROPERTY) {
+	    draw_property_object_base(le);
+	    fprintf(vvp_out, "    %%store/prop/r %u;\n",
+		    ivl_expr_property_idx(le));
+	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
+	    return;
+      }
+
+      assert(ivl_expr_type(le) == IVL_EX_SIGNAL);
+      ivl_signal_t sig = ivl_expr_signal(le);
+      if (signal_is_return_value(sig))
+	    fprintf(vvp_out, "    %%ret/real 0;\n");
+      else
+	    fprintf(vvp_out, "    %%store/real v%p_0;\n", sig);
+}
+
 static void draw_binary_real(ivl_expr_t expr)
 {
+      if (ivl_expr_opcode(expr) == '=') {
+	    draw_binary_real_assign(expr);
+	    return;
+      }
+
       switch (ivl_expr_opcode(expr)) {
 	  case 'E':
 	  case 'N':

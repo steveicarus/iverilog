@@ -5708,6 +5708,28 @@ expr_primary
   | '(' expr_mintypmax ')'
       { $$ = $2; }
 
+  /* SystemVerilog allows a parenthesized blocking assignment to be
+     used as an expression (IEEE 1800-2017 11.3.6). */
+
+  | '(' lpvalue '=' expression ')'
+      { pform_requires_sv(@3, "Assignment operator in expression");
+	PEAssignExpr*tmp = new PEAssignExpr($2, $4);
+	FILE_NAME(tmp, @3);
+	$$ = tmp;
+      }
+  | '(' lpvalue compressed_operator expression ')'
+      { pform_requires_sv(@3, "Assignment operator in expression");
+	PEBinary*bin;
+	if ($3 == 'l' || $3 == 'r' || $3 == 'R')
+	      bin = new PEBShift($3, $2, $4);
+	else
+	      bin = new PEBinary($3, $2, $4);
+	FILE_NAME(bin, @3);
+	PEAssignExpr*tmp = new PEAssignExpr($2, $3, bin);
+	FILE_NAME(tmp, @3);
+	$$ = tmp;
+      }
+
   /* Various kinds of concatenation expressions. */
 
   | '{' expression_list_proper '}'

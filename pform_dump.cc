@@ -577,6 +577,12 @@ void PEUnary::dump(ostream&out) const
       out << "(" << *expr_ << ")";
 }
 
+void PEAssignExpr::dump(ostream&out) const
+{
+	// For an operator assignment rval_ is (lval op rval).
+      out << "(" << *lval_ << " = " << *rval_ << ")";
+}
+
 void PEBinary::dump(ostream&out) const
 {
 	/* Handle some special cases, where the operators are written

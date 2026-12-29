@@ -4629,6 +4629,7 @@ class NetAnalogTop  : public LineInfo, public Attrib {
  *   X  -- Bitwise exclusive NOR (~^)
  *   m  -- min(a,b)
  *   M  -- max(a,b)
+ *   =  -- assignment used as an expression (see NetEBAssign)
  */
 class NetEBinary  : public NetExpr {
 
@@ -4885,6 +4886,32 @@ class NetEBShift : public NetEBinary {
 
     private:
       virtual NetEConst* eval_arguments_(const NetExpr*l, const NetExpr*r) const override;
+};
+
+/*
+ * This expression node supports a blocking assignment used as an
+ * expression. The opcode is '='. The left operand is the l-value (a
+ * whole variable or class property, elaborated as a NetESignal or a
+ * NetEProperty), and the right operand is the value to store, already
+ * converted to the type and width of the l-value. The value of the
+ * expression is the stored value.
+ */
+class NetEBAssign : public NetEBinary {
+
+    public:
+      NetEBAssign(NetExpr*l, NetExpr*r, unsigned wid, bool signed_flag);
+      ~NetEBAssign() override;
+
+      virtual ivl_variable_type_t expr_type() const override;
+      virtual const netenum_t* enumeration() const override;
+
+      virtual NetEBAssign* dup_expr() const override;
+      virtual NetExpr* evaluate_function(const LineInfo&loc,
+					 std::map<perm_string,LocalVar>&ctx) const override;
+      virtual NetNet* synthesize(Design*, NetScope*scope, NetExpr*root) override;
+
+    private:
+      virtual NetExpr* eval_arguments_(const NetExpr*l, const NetExpr*r) const override;
 };
 
 

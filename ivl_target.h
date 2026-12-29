@@ -911,6 +911,11 @@ extern unsigned ivl_event_lineno(ivl_event_t net);
  * from that all the properties of the array can be determined.
  *
  * - IVL_EX_BINARY
+ * The '=' opcode is an assignment used as an expression. Operand 1 is
+ * the l-value, an IVL_EX_SIGNAL (a whole variable) or an
+ * IVL_EX_PROPERTY, and operand 2 is the value to store, which has the
+ * type and width of the l-value. The value of the expression is the
+ * stored value.
  *
  * - IVL_EX_PROPERTY
  * This expression represents the property select from a class

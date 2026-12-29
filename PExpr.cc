@@ -234,6 +234,31 @@ PEBShift::~PEBShift()
 {
 }
 
+PEAssignExpr::PEAssignExpr(PExpr*lval, PExpr*rval)
+: op_(0), lval_(lval), rval_(rval)
+{
+}
+
+PEAssignExpr::PEAssignExpr(PExpr*lval, char op, PExpr*rval)
+: op_(op), lval_(lval), rval_(rval)
+{
+}
+
+PEAssignExpr::~PEAssignExpr()
+{
+}
+
+void PEAssignExpr::declare_implicit_nets(LexicalScope*scope, NetNet::Type type)
+{
+      if (rval_) rval_->declare_implicit_nets(scope, type);
+}
+
+bool PEAssignExpr::has_aa_term(Design*des, NetScope*scope) const
+{
+      ivl_assert(*this, lval_ && rval_);
+      return lval_->has_aa_term(des, scope) || rval_->has_aa_term(des, scope);
+}
+
 PECallFunction::PECallFunction(const pform_name_t &n, const vector<named_pexpr_t> &parms)
 : path_(n), parms_(parms), is_overridden_(false)
 {

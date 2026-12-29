@@ -1145,6 +1145,38 @@ class PEBShift  : public PEBLeftWidth {
 };
 
 /*
+ * This class supports a parenthesized blocking assignment used as an
+ * expression, (lval = rval) or (lval op= rval). The value of the
+ * expression is the value stored into the l-value. For an operator
+ * assignment the rval_ is the binary expression (lval op rval).
+ */
+class PEAssignExpr : public PExpr {
+
+    public:
+      explicit PEAssignExpr(PExpr*lval, PExpr*rval);
+      explicit PEAssignExpr(PExpr*lval, char op, PExpr*rval);
+      ~PEAssignExpr() override;
+
+      virtual void dump(std::ostream&out) const override;
+
+      virtual void declare_implicit_nets(LexicalScope*scope, NetNet::Type type) override;
+
+      virtual bool has_aa_term(Design*des, NetScope*scope) const override;
+
+      virtual unsigned test_width(Design*des, NetScope*scope,
+				  width_mode_t&mode) override;
+
+      virtual NetExpr*elaborate_expr(Design*des, NetScope*,
+				     unsigned expr_wid,
+                                     unsigned flags) const override;
+
+    private:
+      char op_;
+      PExpr*lval_;
+      PExpr*rval_;
+};
+
+/*
  * This class supports the ternary (?:) operator. The operator takes
  * three expressions, the test, the true result and the false result.
  */

@@ -12977,6 +12977,107 @@ unsigned PEUnary::test_width(Design*des, NetScope*scope, width_mode_t&mode)
 }
 
 
+/*
+ * The value of an assignment used as an expression has the type, width
+ * and signedness of the l-value (IEEE 1800-2017 11.3.6).
+ */
+unsigned PEAssignExpr::test_width(Design*des, NetScope*scope, width_mode_t&)
+{
+      width_mode_t lmode = SIZED;
+      lval_->test_width(des, scope, lmode);
+
+      expr_type_   = lval_->expr_type();
+      expr_width_  = lval_->expr_width();
+      min_width_   = expr_width_;
+      signed_flag_ = lval_->has_sign();
+
+      return expr_width_;
+}
+
+NetExpr* PEAssignExpr::elaborate_expr(Design*des, NetScope*scope,
+				      unsigned expr_wid, unsigned flags) const
+{
+      if (flags & NEED_CONST) {
+	    cerr << get_fileline() << ": error: An assignment operator "
+		    "can not be used in a constant expression." << endl;
+	    des->errors += 1;
+	    return 0;
+      }
+
+      NetAssign_*lv = lval_->elaborate_lval(des, scope, false, false);
+      if (lv == 0) return 0;
+
+      ivl_variable_type_t lv_type = lv->expr_type();
+      ivl_type_t lv_net_type = lv->net_type();
+      unsigned lv_width = lv->lwidth();
+      bool lv_signed = lv->get_signed();
+      bool whole = lv->more == 0 && lv->word() == 0 && lv->get_base() == 0;
+      delete lv;
+
+      if (!whole) {
+	    cerr << get_fileline() << ": sorry: Assignment in an expression "
+		    "to an array element, a bit or part select, or a "
+		    "concatenation is not currently supported." << endl;
+	    des->errors += 1;
+	    return 0;
+      }
+
+      if (lv_type != IVL_VT_LOGIC && lv_type != IVL_VT_BOOL &&
+	  lv_type != IVL_VT_REAL) {
+	    cerr << get_fileline() << ": sorry: Assignment in an expression "
+		    "to a variable of type " << lv_type
+		 << " is not currently supported." << endl;
+	    des->errors += 1;
+	    return 0;
+      }
+
+      NetExpr*lexp = lval_->elaborate_expr(des, scope, lv_width, NO_FLAGS);
+      if (lexp == 0) return 0;
+
+      bool simple = false;
+      if (const NetESignal*esig = dynamic_cast<NetESignal*>(lexp)) {
+	    simple = esig->word_index() == 0 &&
+		     esig->sig()->unpacked_dimensions() == 0;
+      } else if (const NetEProperty*eprop = dynamic_cast<NetEProperty*>(lexp)) {
+	    simple = eprop->get_index() == 0;
+      }
+      if (!simple) {
+	    cerr << get_fileline() << ": sorry: Assignment in an expression "
+		    "to " << *lval_ << " is not currently supported." << endl;
+	    des->errors += 1;
+	    delete lexp;
+	    return 0;
+      }
+
+      NetExpr*rv = elaborate_rval_expr(des, scope, lv_net_type, lv_type,
+				       lv_width, rval_);
+      if (rv == 0) {
+	    delete lexp;
+	    return 0;
+      }
+
+	// Convert the value to the type of the l-value. The stored value
+	// is also the value of the expression.
+      if (lv_type == IVL_VT_REAL) {
+	    rv = cast_to_real(rv);
+      } else {
+	    if (rv->expr_type() == IVL_VT_REAL)
+		  rv = cast_to_int4(rv, lv_width);
+	    rv = cast_to_width(rv, lv_width, lv_signed, *this);
+	    if (lv_type == IVL_VT_BOOL)
+		  rv = cast_to_int2(rv, lv_width);
+      }
+
+      unsigned res_width = lv_type == IVL_VT_REAL ? lexp->expr_width() : lv_width;
+      NetExpr*res = new NetEBAssign(lexp, rv, res_width, signed_flag_);
+      res->set_line(*this);
+
+      if (lv_type != IVL_VT_REAL && expr_wid != lv_width)
+	    res = cast_to_width(res, expr_wid, signed_flag_, *this);
+
+      return res;
+}
+
 NetExpr* PEUnary::elaborate_expr(Design*des, NetScope*scope,
 				 unsigned expr_wid, unsigned flags) const
 {

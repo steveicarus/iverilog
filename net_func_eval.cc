@@ -956,6 +956,40 @@ NetExpr* NetEBinary::evaluate_function(const LineInfo&loc,
       return res;
 }
 
+NetExpr* NetEBAssign::evaluate_function(const LineInfo&loc,
+				map<perm_string,LocalVar>&context_map) const
+{
+      const NetESignal*lsig = dynamic_cast<const NetESignal*>(left_);
+      if (lsig == 0) {
+	    cerr << get_fileline() << ": sorry: An assignment to a class "
+		    "property in an expression can not be evaluated at "
+		    "compile time." << endl;
+	    return 0;
+      }
+
+      map<perm_string,LocalVar>::iterator ptr = context_map.find(lsig->name());
+      if (ptr == context_map.end()) {
+	    cerr << get_fileline() << ": error: Cannot assign to "
+		 << lsig->name() << " in this context." << endl;
+	    return 0;
+      }
+
+      NetExpr*val = right_->evaluate_function(loc, context_map);
+      if (val == 0) return 0;
+      val = fix_assign_value(lsig->sig(), val);
+
+      LocalVar*var = & ptr->second;
+      while (var->nwords == -1) {
+	    ivl_assert(*this, var->ref);
+	    var = var->ref;
+      }
+      ivl_assert(*this, var->nwords == 0);
+
+      delete var->value;
+      var->value = val->dup_expr();
+      return val;
+}
+
 NetExpr* NetEConcat::evaluate_function(const LineInfo&loc,
 				map<perm_string,LocalVar>&context_map) const
 {
