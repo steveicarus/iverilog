@@ -582,6 +582,9 @@ void __vpiArrayVthrAPV::vpi_get_value(p_vpi_value vp)
       } else {
 	    vvp_vector4_t tmp = array->get_word(index);
 	    tmp = tmp.subvalue(part_bit, part_wid);
+	      // The bits of a 2-state word that are out of bounds are 0.
+	    if (array->vals)
+		  tmp = vector2_to_vector4(vvp_vector2_t(tmp), part_wid);
 	    vpip_vec4_get_value(tmp, part_wid, false, vp);
       }
 }

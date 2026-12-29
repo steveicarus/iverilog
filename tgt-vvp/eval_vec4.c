@@ -681,6 +681,11 @@ static void draw_select_vec4(ivl_expr_t expr)
 	    draw_eval_vec4(base);
 	    fprintf(vvp_out, "    %%part/%c %u;\n", sign_suff, wid);
       }
+
+	/* The select returns X for the bits that are out of bounds, but a
+	   select from a 2-state vector returns 0. */
+      if (ivl_expr_value(expr) == IVL_VT_BOOL)
+	    fprintf(vvp_out, "    %%cast2;\n");
 }
 
 static void draw_select_pad_vec4(ivl_expr_t expr)

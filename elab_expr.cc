@@ -4430,15 +4430,21 @@ static bool calculate_struct_member_part(const LineInfo*li,
 }
 
 /*
- * Reading an array word with an invalid or undefined index returns the
- * default value of the word type: 0 if it is 2-state, otherwise X.
+ * Reading an array word or selecting from a vector with an invalid or
+ * undefined index returns the default value of the type: 0 if it is
+ * 2-state, otherwise X.
  */
-static NetEConst* make_default_word(const NetNet*net, unsigned long wid)
+static NetEConst* make_default_word(ivl_variable_type_t type, unsigned long wid)
 {
-      if (net->data_type() == IVL_VT_BOOL)
+      if (type == IVL_VT_BOOL)
 	    return make_const_0(wid);
 
       return make_const_x(wid);
+}
+
+static NetEConst* make_default_word(const NetNet*net, unsigned long wid)
+{
+      return make_default_word(net->data_type(), wid);
 }
 
 static const char* default_word_name(const NetNet*net)
@@ -4866,7 +4872,8 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 					  base, wid))
 		  return nullptr;
 	    if (!base) {
-		  NetEConst*tmp = make_const_x(min_width_);
+		  NetEConst*tmp = make_default_word(tmp_type->base_type(),
+						    min_width_);
 		  tmp->set_line(*this);
 		  return tmp;
 	    }
@@ -9539,7 +9546,8 @@ NetExpr* PEIdent::elaborate_expr_(Design*des, NetScope*scope,
 						path_.back().index, base, wid))
 			return nullptr;
 		  if (!base) {
-			NetEConst*tmp = make_const_x(min_width_);
+			NetEConst*tmp = make_default_word(utype->element_type()->base_type(),
+							  min_width_);
 			tmp->set_line(*this);
 			return tmp;
 		  }
@@ -11392,10 +11400,11 @@ NetExpr* PEIdent::elaborate_expr_net_part_(Design*des, NetScope*scope,
 		  if (net->word_index()) cerr << "[]";
 		  cerr << "'." << endl;
 		  cerr << get_fileline() << ":        : "
-		          "Replacing select with a constant 'bx." << endl;
+		          "Replacing select with a constant "
+		       << default_word_name(net->sig()) << "." << endl;
 	    }
 
-	    NetEConst*tmp = new NetEConst(verinum(verinum::Vx, expr_wid, true));
+	    NetEConst*tmp = make_default_word(net->sig(), expr_wid);
 	    tmp->set_line(*this);
 	    return tmp;
       }
@@ -11455,7 +11464,8 @@ NetExpr* PEIdent::elaborate_expr_net_part_(Design*des, NetScope*scope,
 		  cerr << "[" << net->msi() << ":" << net->lsi() << "]."
 		       << endl;
 		  cerr << get_fileline() << ":        : "
-		       << "Replacing the out of bound bits with 'bx." << endl;
+		       << "Replacing the out of bound bits with "
+		       << default_word_name(net->sig()) << "." << endl;
 	    }
 	    if ((sb_msb < 0) || (sb_lsb < 0)) {
 		  cerr << get_fileline() << ": warning: "
@@ -11468,7 +11478,8 @@ NetExpr* PEIdent::elaborate_expr_net_part_(Design*des, NetScope*scope,
 		  cerr << "[" << net->msi() << ":" << net->lsi() << "]."
 		       << endl;
 		  cerr << get_fileline() << ":        : "
-		          "Replacing the out of bound bits with 'bx." << endl;
+		          "Replacing the out of bound bits with "
+		       << default_word_name(net->sig()) << "." << endl;
 	    }
       }
 
@@ -11483,10 +11494,10 @@ NetExpr* PEIdent::elaborate_expr_net_part_(Design*des, NetScope*scope,
       }
 
 	// If the part select covers NONE of the vector, then return a
-	// constant X.
+	// constant with the default value.
 
       if ((sb_lsb >= (signed) net->vector_width()) || (sb_msb < 0)) {
-	    NetEConst*tmp = make_const_x(wid);
+	    NetEConst*tmp = make_default_word(net->sig(), wid);
 	    tmp->set_line(*this);
 	    return tmp;
       }
@@ -11559,8 +11570,8 @@ NetExpr* PEIdent::elaborate_expr_net_idx_up_do_(Design*des, NetScope*scope,
 		    // This ensures correct results for the vlog95 target, and
 		    // for the vvp target on LLP64 platforms (Microsoft Windows).
 		  if (!base_c->has_sign() && (int32_t)msv < 0) {
-			  // Return 'bx for a wrapped around base.
-			ex = new NetEConst(verinum(verinum::Vx, wid, true));
+			  // Return the default value for a wrapped around base.
+			ex = make_default_word(net->sig(), wid);
 			ex->set_line(*this);
 			delete base;
 			if (warn_ob_select) {
@@ -11646,8 +11657,8 @@ NetExpr* PEIdent::elaborate_expr_net_idx_up_do_(Design*des, NetScope*scope,
 			}
 		  }
 	    } else {
-		    // Return 'bx for an undefined base.
-		  ex = new NetEConst(verinum(verinum::Vx, wid, true));
+		    // Return the default value for an undefined base.
+		  ex = make_default_word(net->sig(), wid);
 		  ex->set_line(*this);
 		  delete base;
 		  if (warn_ob_select) {
@@ -11784,12 +11795,12 @@ NetExpr* PEIdent::elaborate_expr_net_bit_(Design*des, NetScope*scope,
 			if (net->word_index()) cerr << "[]";
 			cerr  << "'." << endl;
 			cerr << get_fileline() << ":        : "
-			     << "Replacing select with a constant 1'bx."
-			     << endl;
+			     << "Replacing select with a constant 1"
+			     << default_word_name(net->sig()) << "." << endl;
 		  }
 
 		    // FIXME: Should I be using slice_width() here?
-		  NetEConst*tmp = make_const_x(1);
+		  NetEConst*tmp = make_default_word(net->sig(), 1);
 		  tmp->set_line(*this);
 		  delete mux;
 		  return tmp;
@@ -11875,11 +11886,11 @@ NetExpr* PEIdent::elaborate_expr_net_bit_(Design*des, NetScope*scope,
 			if (net->word_index()) cerr << "[]";
 			cerr  << net->sig()->packed_dims() << "." << endl;
 			cerr << get_fileline() << ":        : "
-			     << "Replacing select with a constant 1'bx."
-			     << endl;
+			     << "Replacing select with a constant 1"
+			     << default_word_name(net->sig()) << "." << endl;
 		  }
 
-		  NetEConst*tmp = make_const_x(1);
+		  NetEConst*tmp = make_default_word(net->sig(), 1);
 		  tmp->set_line(*this);
 
 		  delete mux;

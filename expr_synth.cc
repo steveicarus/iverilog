@@ -1141,6 +1141,19 @@ NetNet* NetECast::synthesize(Design*des, NetScope*scope, NetExpr*root)
 }
 
 /*
+ * Make the bits of a select that are out of bounds, or that have an
+ * undefined index: 0 if the select is 2-state, otherwise X.
+ */
+static NetNet* make_default_bits(Design*des, NetScope*scope, const NetExpr*sel,
+				 unsigned wid)
+{
+      NetNet*tmp = sel->expr_type() == IVL_VT_BOOL ? make_const_0(des, scope, wid)
+						   : make_const_x(des, scope, wid);
+      tmp->set_line(*sel);
+      return tmp;
+}
+
+/*
  * Turn a part/bit select expression into gates.
  * We know some things about the expression that elaboration enforces
  * for us:
@@ -1168,17 +1181,14 @@ NetNet* NetESelect::synthesize(Design *des, NetScope*scope, NetExpr*root)
 	    verinum base_tmp = base_const->value();
 	    unsigned select_width = expr_width();
 
-	      // Return 'bx for a constant undefined selections.
-	    if (!base_tmp.is_defined()) {
-		  NetNet*result = make_const_x(des, scope, select_width);
-		  result->set_line(*this);
-		  return result;
-	    }
+	      // Return the default value for a constant undefined selections.
+	    if (!base_tmp.is_defined())
+		  return make_default_bits(des, scope, this, select_width);
 
 	    long base_val = base_tmp.as_long();
 	    unsigned below_width = 0;
 
-	      // Any below X bits?
+	      // Any below bits?
 	    NetNet*below = 0;
 	    if (base_val < 0) {
 		  below_width = abs(base_val);
@@ -1190,8 +1200,7 @@ NetNet* NetESelect::synthesize(Design *des, NetScope*scope, NetExpr*root)
 			select_width -= below_width;
 		  }
 
-		  below = make_const_x(des, scope, below_width);
-		  below->set_line(*this);
+		  below = make_default_bits(des, scope, this, below_width);
 		    // All the selected bits are below the signal.
 		  if (select_width == 0) return below;
 	    }
@@ -1207,8 +1216,7 @@ NetNet* NetESelect::synthesize(Design *des, NetScope*scope, NetExpr*root)
 		  ivl_assert(*this, expr_width() > (select_width+below_width));
 		  unsigned above_width = expr_width() - select_width - below_width;
 
-		  above = make_const_x(des, scope, above_width);
-		  above->set_line(*this);
+		  above = make_default_bits(des, scope, this, above_width);
 		    // All the selected bits are above the signal.
 		  if (select_width == 0) return above;
 	    }
@@ -1269,14 +1277,18 @@ NetNet* NetESelect::synthesize(Design *des, NetScope*scope, NetExpr*root)
 	    sel->set_line(*this);
 	    des->add_node(sel);
 
-	    const netvector_t*tmp_vec = new netvector_t(sub->data_type(),
+	      // The part select returns X for the bits that are out of
+	      // bounds, so a 2-state select needs a cast to get 0 instead.
+	    bool two_state = expr_type() == IVL_VT_BOOL;
+	    const netvector_t*tmp_vec = new netvector_t(two_state ? IVL_VT_LOGIC
+							: sub->data_type(),
 	                                                expr_width()-1, 0);
 	    NetNet*tmp = new NetNet(scope, scope->local_symbol(),
 				    NetNet::IMPLICIT, tmp_vec);
 	    tmp->local_flag(true);
 	    tmp->set_line(*this);
-	    sub = tmp;
-	    connect(sub->pin(0), sel->pin(0));
+	    connect(tmp->pin(0), sel->pin(0));
+	    sub = two_state ? cast_to_int2(des, scope, tmp, expr_width()) : tmp;
       }
 
 

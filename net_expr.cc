@@ -468,6 +468,13 @@ ivl_variable_type_t NetESelect::expr_type() const
       if (type == IVL_VT_STRING && expr_width()==8)
 	    return IVL_VT_BOOL;
 
+	// Special case: The type of a constant is BOOL if all of its bits
+	// are defined, even if it is the value of a 4-state parameter. The
+	// select may still be out of bounds and return X, so it is LOGIC.
+      if (base_ && type == IVL_VT_BOOL
+	  && dynamic_cast<const NetEConst*>(expr_.get()))
+	    return IVL_VT_LOGIC;
+
       return type;
 }
 
