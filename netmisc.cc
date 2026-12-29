@@ -1156,6 +1156,48 @@ NetExpr* elab_assoc_key(Design*des, NetScope*scope,
       return tmp;
 }
 
+NetExpr* elab_darray_index(Design*des, NetScope*scope, const LineInfo*loc,
+			   NetNet*net, const index_component_t&index)
+{
+      if (index.sel == index_component_t::SEL_BIT_LAST) {
+	    if (!net->queue_type()) {
+		  cerr << loc->get_fileline() << ": error: "
+		       << "The $ index is only allowed for queues." << endl;
+		  des->errors += 1;
+		  return nullptr;
+	    }
+	    NetELast*last = new NetELast(net);
+	    last->set_line(*loc);
+	    return last;
+      }
+
+      if (index.sel != index_component_t::SEL_BIT) {
+	    cerr << loc->get_fileline() << ": error: A slice of "
+		 << net->name() << " can not be used as an element." << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
+
+      ivl_assert(*loc, index.msb);
+      if (const netassoc_t*assoc = dynamic_cast<const netassoc_t*>(net->darray_type()))
+	    return elab_assoc_key(des, scope, assoc, index.msb);
+
+      dollar_queue_scope queue_scope(net);
+      NetExpr*mux = elab_and_eval(des, scope, index.msb, -1);
+      if (!mux)
+	    return nullptr;
+
+      if (!type_is_vectorable(mux->expr_type()) ||
+	  is_whole_unpacked_array_expr(mux)) {
+	    cerr << loc->get_fileline() << ": error: Invalid index " << *mux
+		 << " for an element of " << net->name() << "." << endl;
+	    des->errors += 1;
+	    delete mux;
+	    return nullptr;
+      }
+      return mux;
+}
+
 NetExpr* elab_and_eval(Design*des, NetScope*scope, PExpr*pe,
 		       ivl_type_t lv_net_type, bool need_const)
 {

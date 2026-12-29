@@ -665,6 +665,10 @@ class PEIdent : public PExpr {
 					     pform_name_t member_path, bool is_force) const;
       bool elaborate_lval_darray_bit_(Design*, NetScope*,
 				      NetAssign_*, bool is_force) const;
+      NetAssign_*elaborate_lval_darray_member_(Design*, NetScope*, NetAssign_*,
+					       const pform_name_t&base_path,
+					       const pform_name_t&member_path,
+					       bool is_force) const;
 
     private:
       NetExpr* elaborate_expr_(Design *des, NetScope *scope,
@@ -754,6 +758,9 @@ class PEIdent : public PExpr {
 					   NetESignal*net,
 					   NetScope*found,
 					   bool need_const) const;
+
+      NetExpr*elaborate_expr_darray_member_(Design*des, NetScope*scope,
+					    const symbol_search_results&sr) const;
 
       NetExpr *elaborate_expr_class_field_(Design*des, NetScope*scope,
 					   const symbol_search_results &sr,

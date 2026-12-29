@@ -742,6 +742,14 @@ This instruction de-allocates the storage for a previously allocated
 instance of as automatically allocated scope.
 
 
+* %insert/vec4 <off>, <wid>
+
+Pop a vector from the vec4 stack, then pop a part, which is truncated to <wid>
+bits. Write the part into the vector, and push the result. The <off> is the index register that contains the
+offset of the part, or 0 for offset 0. Bits of the part that are outside of the
+vector are ignored. If flag bit 4 is 1, then the vector is not changed. See
+%ix/vec4.
+
 * %inv
 
 Perform a bitwise invert of the vector on top of the vec4 stack. The result

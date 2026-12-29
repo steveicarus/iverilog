@@ -154,6 +154,7 @@ extern bool of_FREE(vthread_t thr, vvp_code_t code);
 extern bool of_IF_CHECK(vthread_t thr, vvp_code_t code);
 extern bool of_IF_REPORT(vthread_t thr, vvp_code_t code);
 extern bool of_GETC(vthread_t thr, vvp_code_t code);
+extern bool of_INSERT_VEC4(vthread_t thr, vvp_code_t code);
 extern bool of_INV(vthread_t thr, vvp_code_t code);
 extern bool of_IX_ADD(vthread_t thr, vvp_code_t code);
 extern bool of_IX_GETV(vthread_t thr, vvp_code_t code);

@@ -4581,6 +4581,64 @@ static NetExpr* check_for_struct_members(const LineInfo*li,
 }
 
 /*
+ * Test if the path is a member of an element of a queue, or of a dynamic or
+ * associative array, of packed structs. A name without an index is a method
+ * of the array.
+ */
+static bool is_darray_struct_member(const symbol_search_results&sr)
+{
+      return sr.net->darray_type() && !sr.path_tail.empty()
+	    && !sr.path_head.back().index.empty()
+	    && packed_struct_element(sr.net->darray_type()->element_type());
+}
+
+/*
+ * Select a member of a packed struct that is an element of a queue, or of a
+ * dynamic or associative array, such as q[i].x.
+ */
+NetExpr* PEIdent::elaborate_expr_darray_member_(Design*des, NetScope*scope,
+						const symbol_search_results&sr) const
+{
+      const netdarray_t*darray = sr.net->darray_type();
+
+	// The first index selects the element. The others, if any, are for
+	// the packed dimensions of the element.
+      pform_name_t path = sr.path_tail;
+      path.push_front(sr.path_head.back());
+      const index_component_t word_index = path.front().index.front();
+      path.front().index.pop_front();
+
+      packed_part_t part;
+      if (!calculate_packed_member_(des, scope, darray->element_type(),
+				    path, part))
+	    return nullptr;
+
+      if (!part.base) {
+	    NetEConst*tmp = make_const_x(part.wid);
+	    tmp->set_line(*this);
+	    return tmp;
+      }
+
+      NetExpr*word = elab_darray_index(des, scope, this, sr.net, word_index);
+      if (!word) {
+	    delete part.base;
+	    return nullptr;
+      }
+
+      NetESignal*sig = new NetESignal(sr.net);
+      sig->set_line(*this);
+      NetESelect*element = new NetESelect(sig, word, darray->element_width(),
+					  darray->element_type());
+      element->set_line(*this);
+
+      NetESelect*sel = part.whole
+	    ? new NetESelect(element, part.base, part.wid, part.type)
+	    : new NetESelect(element, part.base, part.wid);
+      sel->set_line(*this);
+      return sel;
+}
+
+/*
  * A virtual interface handle that is reached through a chain of class
  * properties, such as cfg.vif or e.drv.cfg.vif. Each property but the
  * last selects the object of the next one. Return nil if the path is
@@ -9139,7 +9197,9 @@ NetExpr* PEIdent::elaborate_expr(Design*des, NetScope*scope,
       dollar_queue_scope queue_scope(net);
 
       if (!sr.path_tail.empty()) {
-	    if (net->struct_type()) {
+	    if (is_darray_struct_member(sr)) {
+		  return elaborate_expr_darray_member_(des, scope, sr);
+	    } else if (net->struct_type() && !net->darray_type()) {
 		  return check_for_struct_members(this, des, scope, net,
 						  sr.path_head.back().index,
 						  sr.path_tail);
@@ -9522,10 +9582,14 @@ NetExpr* PEIdent::elaborate_expr_(Design*des, NetScope*scope,
 		  return sel;
 	    }
 
+	    if (is_darray_struct_member(sr))
+		  return elaborate_expr_darray_member_(des, scope, sr);
+
 	      // If this is a struct, and there are members in the
 	      // member_path, then generate an expression that
 	      // reflects the member selection.
-	    if (sr.net->struct_type() && !sr.path_tail.empty()) {
+	    if (sr.net->struct_type() && !sr.net->darray_type() &&
+		!sr.path_tail.empty()) {
 		  if (debug_elaborate) {
 			cerr << get_fileline() << ": PEIdent::elaborate_expr: "
 			        "Ident " << sr.path_head

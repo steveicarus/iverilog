@@ -4486,6 +4486,33 @@ bool of_GETC(vthread_t thr, vvp_code_t cp)
 }
 
 /*
+ * %insert/vec4 <off>, <wid>
+ *
+ * Pop a vector, then pop a part that is <wid> bits wide, and push the vector
+ * with the part written into it. The <off> is the index register with the
+ * offset of the part, or 0 for offset 0.
+ */
+bool of_INSERT_VEC4(vthread_t thr, vvp_code_t cp)
+{
+      unsigned off_index = cp->bit_idx[0];
+      int64_t off = off_index ? thr->words[off_index].w_int : 0;
+
+      vvp_vector4_t vec = thr->pop_vec4();
+      vvp_vector4_t&val = thr->peek_vec4();
+      assert(val.size() >= cp->bit_idx[1]);
+      if (val.size() > cp->bit_idx[1])
+	    val.resize(cp->bit_idx[1]);
+
+	// If there is a problem loading the index register, flags-4
+	// will be set to 1, and we know here to skip the actual write.
+      if (thr->flags[4] != BIT4_1 && resize_rval_vec(val, off, vec.size()))
+	    vec.set_vec(off, val);
+
+      val = vec;
+      return true;
+}
+
+/*
  * %inv
  *
  * Logically, this pops a value, inverts is (Verilog style, with Z and

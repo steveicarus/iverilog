@@ -52,6 +52,24 @@ static void store_prop_darray_elem(ivl_lval_t lval, ivl_type_t prop_type,
 				   const char*suffix, unsigned wid,
 				   int idx_reg, unsigned x_flag);
 
+static unsigned dynamic_array_word_width(ivl_signal_t sig)
+{
+      return ivl_type_packed_width(ivl_type_element(ivl_signal_net_type(sig)));
+}
+
+/*
+ * Push the element of a queue or dynamic array. The index of the element is in
+ * index register 3.
+ */
+static void load_vec4_from_dynamic_array(ivl_signal_t sig)
+{
+      ivl_type_t element = ivl_type_element(ivl_signal_net_type(sig));
+      fprintf(vvp_out, "    %%load/dar/vec4 v%p_0;\n", sig);
+	/* An element that does not exist is loaded as X. */
+      if (ivl_type_base(element) == IVL_VT_BOOL)
+	    fprintf(vvp_out, "    %%cast2;\n");
+}
+
 /*
  * Store the top vector to a dynamic array or queue element. The element
  * index and its undefined flag are already in word 3 and flag 4.
@@ -151,14 +169,16 @@ static void get_vec_from_lval_slice(ivl_lval_t lval, struct vec_slice_info*slice
       if (ivl_signal_data_type(sig) == IVL_VT_DARRAY ||
 	  ivl_signal_data_type(sig) == IVL_VT_QUEUE) {
 	    assert(word_ex);
-	    assert(!ivl_lval_part_off(lval));
 	    slice->word_idx_reg = allocate_word();
 	    slice->x_flag = allocate_flag();
 	    draw_eval_darray_word(sig, word_ex, slice->word_idx_reg,
 				  DARRAY_WORD_WRITE);
 	    fprintf(vvp_out, "    %%flag_mov %u, 4;\n", slice->x_flag);
 	    fprintf(vvp_out, "    %%ix/mov 3, %d;\n", slice->word_idx_reg);
-	    fprintf(vvp_out, "    %%load/dar/vec4 v%p_0;\n", sig);
+	    load_vec4_from_dynamic_array(sig);
+	    if (ivl_lval_part_off(lval))
+		  get_part_from_lval_slice(lval, slice, wid,
+					   dynamic_array_word_width(sig));
 	    return;
       }
 
@@ -311,6 +331,13 @@ static void put_vec_to_lval_slice(ivl_lval_t lval, const struct vec_slice_info*s
 	    if (word_idx != 3) {
 		  fprintf(vvp_out, "    %%ix/mov 3, %d;\n", word_idx);
 	    }
+	    if (ivl_lval_part_off(lval)) {
+		    /* Write the part into a copy of the element. */
+		  load_vec4_from_dynamic_array(sig);
+		  fprintf(vvp_out, "    %%insert/vec4 %d, %u;\n",
+			  part_idx, wid);
+		  wid = dynamic_array_word_width(sig);
+	    }
 	    store_vec4_to_dynamic_array(sig, wid);
       } else if (ivl_signal_data_type(sig) == IVL_VT_STRING) {
 	    if (signal_is_return_value(sig)) {
@@ -445,10 +472,13 @@ static void store_vec4_to_lval(ivl_lval_t lval, struct vec_slice_info*slice)
 		  if (word_ex) {
 			bool is_dynamic = ivl_signal_data_type(sig) == IVL_VT_DARRAY ||
 			      ivl_signal_data_type(sig) == IVL_VT_QUEUE;
-			assert(!is_dynamic || part_ex == NULL);
-			slice->word_idx_reg = is_dynamic ? 3 : allocate_word();
+			  /* The offset of a part can use register 3. */
+			slice->word_idx_reg = is_dynamic && !part_ex
+			      ? 3 : allocate_word();
 			if (is_dynamic)
-			      draw_eval_darray_word(sig, word_ex, 3, DARRAY_WORD_WRITE);
+			      draw_eval_darray_word(sig, word_ex,
+						    slice->word_idx_reg,
+						    DARRAY_WORD_WRITE);
 			else
 			      draw_eval_expr_into_integer(word_ex, slice->word_idx_reg);
 		  }

@@ -487,6 +487,14 @@ extern NetExpr* elab_assoc_key(Design*des, NetScope*scope,
 			       const netassoc_t*assoc, PExpr*key);
 
 /*
+ * Elaborate the index of one element of a queue, or of a dynamic or
+ * associative array. Return nil if there are errors.
+ */
+extern NetExpr* elab_darray_index(Design*des, NetScope*scope,
+				  const LineInfo*loc, NetNet*net,
+				  const index_component_t&index);
+
+/*
  * The array manipulation methods (IEEE1800-2017 7.12) by kind: locator
  * (7.12.1), ordering (7.12.2) and reduction (7.12.3). The ordering
  * methods do not apply to associative arrays.

@@ -232,6 +232,7 @@ static const struct opcode_table_s opcode_table[] = {
       { "%getc",   of_GETC,   1,  {OA_BIT1,     OA_NONE,     OA_NONE} },
       { "%if/check", of_IF_CHECK, 3, {OA_NUMBER, OA_BIT1, OA_BIT2} },
       { "%if/report", of_IF_REPORT, 3, {OA_NUMBER, OA_BIT1, OA_BIT2} },
+      { "%insert/vec4",of_INSERT_VEC4,2,{OA_BIT1, OA_BIT2, OA_NONE} },
       { "%inv",    of_INV,    0,  {OA_NONE,     OA_NONE,     OA_NONE} },
       { "%ix/add", of_IX_ADD, 3,  {OA_NUMBER,   OA_BIT1,     OA_BIT2} },
       { "%ix/getv",of_IX_GETV,2,  {OA_BIT1,     OA_VEC4_PTR, OA_NONE} },
