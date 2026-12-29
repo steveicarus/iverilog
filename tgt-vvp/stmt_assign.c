@@ -1220,7 +1220,13 @@ static int show_stmt_assign_object(ivl_statement_t net)
       assert(ivl_stmt_opcode(net) == 0);
 
       if (prop_idx >= 0) {
+	      // See comment in show_stmt_assign_vector(). The object that owns
+	      // the property belongs to the destination scope.
+	    if (ivl_stmt_across_contexts(net))
+		  fprintf(vvp_out, "    %%swctx/rd;\n");
 	    ivl_type_t sig_type = draw_lval_expr(lval);
+	    if (ivl_stmt_across_contexts(net))
+		  fprintf(vvp_out, "    %%swctx/rd;\n");
 	    int errors = draw_eval_object(rval);
 	    ivl_variable_type_t lval_type = ivl_lval_data_type(lval);
 	    int copied = 0;
@@ -1241,7 +1247,11 @@ static int show_stmt_assign_object(ivl_statement_t net)
 	    int index = 0;
 	    if (ivl_lval_idx(lval)) {
 		  index = allocate_word();
+		  if (ivl_stmt_across_contexts(net))
+			fprintf(vvp_out, "    %%swctx/rd;\n");
 		  draw_eval_expr_into_integer(ivl_lval_idx(lval), index);
+		  if (ivl_stmt_across_contexts(net))
+			fprintf(vvp_out, "    %%swctx/rd;\n");
 	    }
 	    fprintf(vvp_out, "    %%store/prop/obj %d, %d;\n", prop_idx, index);
 	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
@@ -1254,12 +1264,21 @@ static int show_stmt_assign_object(ivl_statement_t net)
       }
 
       int errors = draw_eval_object(rval);
+
+	// See comment in show_stmt_assign_vector(). Only an index reads
+	// variables of the destination scope.
+      int switch_ctx = ivl_stmt_across_contexts(net) && ivl_lval_idx(lval);
+      if (switch_ctx)
+	    fprintf(vvp_out, "    %%swctx/rd;\n");
+
       if (ivl_lval_idx(lval) && ivl_signal_dimensions(sig) == 0 &&
 	  ivl_type_assoc_kind(ivl_signal_net_type(sig)) != IVL_ASSOC_NONE) {
 	      /* A word of an associative array of objects. */
 	    draw_eval_darray_word(sig, ivl_lval_idx(lval), 3,
 				  DARRAY_WORD_WRITE);
 	    fprintf(vvp_out, "    %%store/dar/obj v%p_0;\n", sig);
+	    if (switch_ctx)
+		  fprintf(vvp_out, "    %%swctx/rd;\n");
 	    return errors;
       }
       ivl_variable_type_t sig_type = ivl_signal_data_type(sig);
@@ -1276,6 +1295,10 @@ static int show_stmt_assign_object(ivl_statement_t net)
       } else {
 	    fprintf(vvp_out, "    %%store/obj v%p_0;\n", sig);
       }
+
+      if (switch_ctx)
+	    fprintf(vvp_out, "    %%swctx/rd;\n");
+
       return errors;
 }
 
