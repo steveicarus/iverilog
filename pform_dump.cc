@@ -436,6 +436,11 @@ void PEConcat::dump(ostream&out) const
       if (repeat_) out << "}";
 }
 
+void PEConcatSelect::dump(ostream&out) const
+{
+      out << *concat_ << sel_;
+}
+
 void PEStreamingConcat::dump(ostream&out) const
 {
       out << "{" << (reverse_ ? "<<" : ">>");

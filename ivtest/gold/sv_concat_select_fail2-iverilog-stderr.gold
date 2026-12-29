@@ -1,0 +1,1 @@
+ivltests/sv_concat_select_fail2.v:8: error: Invalid select of a concatenation.

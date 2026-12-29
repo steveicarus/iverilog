@@ -367,6 +367,33 @@ bool PEConcat::has_aa_term(Design*des, NetScope*scope) const
       return flag;
 }
 
+PEConcatSelect::PEConcatSelect(PEConcat*concat, const index_component_t&sel)
+: concat_(concat), sel_(sel)
+{
+}
+
+PEConcatSelect::~PEConcatSelect()
+{
+      delete concat_;
+      delete sel_.msb;
+      delete sel_.lsb;
+}
+
+void PEConcatSelect::declare_implicit_nets(LexicalScope*scope, NetNet::Type type)
+{
+      concat_->declare_implicit_nets(scope, type);
+}
+
+bool PEConcatSelect::has_aa_term(Design*des, NetScope*scope) const
+{
+      bool flag = concat_->has_aa_term(des, scope);
+      if (sel_.msb)
+	    flag = sel_.msb->has_aa_term(des, scope) || flag;
+      if (sel_.lsb)
+	    flag = sel_.lsb->has_aa_term(des, scope) || flag;
+      return flag;
+}
+
 PEStreamingConcat::PEStreamingConcat(bool reverse, PExpr*slice,
 				     const list<PExpr*>&p)
 : reverse_(reverse), slice_(slice), parms_(p.begin(), p.end())

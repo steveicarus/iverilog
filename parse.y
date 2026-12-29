@@ -370,6 +370,37 @@ static void index_component_error(const index_component_t &component,
       error_count += 1;
 }
 
+static PExpr *make_concat_select(const struct vlltype &loc, PEConcat *concat,
+				 index_component_t *component)
+{
+      std::unique_ptr<index_component_t> sel(component);
+      index_component_requires_sv(*sel, "Selecting from a concatenation");
+
+      bool valid = false;
+      switch (sel->sel) {
+	  case index_component_t::SEL_BIT:
+	    valid = !dynamic_cast<PEAssocDimension*>(sel->msb);
+	    break;
+	  case index_component_t::SEL_PART:
+	  case index_component_t::SEL_IDX_UP:
+	  case index_component_t::SEL_IDX_DO:
+	    valid = true;
+	    break;
+	  default:
+	    break;
+      }
+      if (!valid) {
+	    index_component_error(*sel, "Invalid select of a concatenation.");
+	    delete sel->msb;
+	    delete sel->lsb;
+	    return concat;
+      }
+
+      PEConcatSelect *tmp = new PEConcatSelect(concat, *sel);
+      FILE_NAME(tmp, loc);
+      return tmp;
+}
+
 static void validate_hierarchy_index_components(
 				std::list<index_component_t> &components)
 {
@@ -5732,6 +5763,21 @@ expr_primary
 	yyerror(@5, "error: Syntax error between internal '}' "
 		"and closing '}' of repeat concatenation.");
 	yyerrok;
+      }
+
+  /* A select of a concatenation or replication (IEEE1800-2017: A.8.4). */
+
+  | '{' expression_list_proper '}' index_component
+      { PEConcat*tmp = new PEConcat(*$2);
+	FILE_NAME(tmp, @1);
+	delete $2;
+	$$ = make_concat_select(@1, tmp, $4);
+      }
+  | '{' expression '{' expression_list_proper '}' '}' index_component
+      { PEConcat*tmp = new PEConcat(*$4, $2);
+	FILE_NAME(tmp, @1);
+	delete $4;
+	$$ = make_concat_select(@1, tmp, $7);
       }
 
   | '{' '}'

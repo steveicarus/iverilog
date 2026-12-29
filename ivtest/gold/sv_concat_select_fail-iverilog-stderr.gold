@@ -1,0 +1,8 @@
+ivltests/sv_concat_select_fail.v:11: error: Part-select [2:5] of a concatenation is reversed; a concatenation is indexed [7:0].
+ivltests/sv_concat_select_fail.v:12: error: A reference to a net or variable (`i') is not allowed in a constant expression.
+ivltests/sv_concat_select_fail.v:12: error: The bounds of a part-select of a concatenation must be constant: i
+ivltests/sv_concat_select_fail.v:13: error: A reference to a net or variable (`i') is not allowed in a constant expression.
+ivltests/sv_concat_select_fail.v:13: error: The width of an indexed part-select of a concatenation must be constant: i
+ivltests/sv_concat_select_fail.v:14: error: The width of an indexed part-select of a concatenation must be positive (0).
+ivltests/sv_concat_select_fail.v:15: sorry: Selecting from a string concatenation is not supported.
+7 error(s) during elaboration.

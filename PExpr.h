@@ -352,6 +352,43 @@ class PEConcat : public PExpr {
 };
 
 /*
+ * A bit-select, part-select or indexed part-select of a concatenation or
+ * replication, e.g. {a, b}[5:2] (IEEE1800-2017: A.8.4). The concatenation
+ * is self-determined and is indexed as [W-1:0]. The result is unsigned.
+ */
+class PEConcatSelect : public PExpr {
+
+    public:
+      PEConcatSelect(PEConcat*concat, const index_component_t&sel);
+      ~PEConcatSelect() override;
+
+      virtual void dump(std::ostream&) const override;
+
+      virtual void declare_implicit_nets(LexicalScope*scope, NetNet::Type type) override;
+
+      virtual bool has_aa_term(Design*des, NetScope*scope) const override;
+
+      virtual unsigned test_width(Design*des, NetScope*scope,
+				  width_mode_t&mode) override;
+
+      virtual NetExpr*elaborate_expr(Design*des, NetScope*scope,
+				     unsigned expr_wid,
+                                     unsigned flags) const override;
+
+    private:
+      bool calculate_select_(Design*des, NetScope*scope);
+
+      PEConcat*concat_;
+      index_component_t sel_;
+
+	// The results of calculate_select_() for tested_scope_.
+      NetScope*tested_scope_ = nullptr;
+      bool select_ok_ = false;
+      long part_lsb_ = 0;
+      unsigned long select_wid_ = 1;
+};
+
+/*
  * A SystemVerilog streaming concatenation, `{>>{a, b}}` or
  * `{<<slice{a, b}}` (IEEE1800-2017: 11.4.14). The operands are packed
  * left to right into a stream of bits. The << operator then cuts the

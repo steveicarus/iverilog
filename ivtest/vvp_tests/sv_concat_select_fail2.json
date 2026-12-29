@@ -1,0 +1,6 @@
+{
+    "type"          : "CE",
+    "source"        : "sv_concat_select_fail2.v",
+    "iverilog-args" : [ "-g2012" ],
+    "gold"          : "sv_concat_select_fail2"
+}

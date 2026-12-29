@@ -7709,6 +7709,169 @@ NetExpr* PEConcat::elaborate_expr(Design*des, NetScope*scope,
 }
 
 /*
+ * Evaluate the constant parts of a select of a concatenation: the bounds
+ * of a part-select or the width of an indexed part-select.
+ */
+bool PEConcatSelect::calculate_select_(Design*des, NetScope*scope)
+{
+      part_lsb_ = 0;
+      select_wid_ = 1;
+
+      auto eval_const = [&](PExpr*expr, long&value) -> bool {
+	    NetExpr*tmp = elab_and_eval(des, scope, expr, -1, true);
+	    bool rc = tmp && eval_as_long(value, tmp);
+	    delete tmp;
+	    if (!rc) {
+		  cerr << get_fileline() << ": error: The "
+		       << (sel_.sel == index_component_t::SEL_PART ?
+			   "bounds of a part-select" :
+			   "width of an indexed part-select")
+		       << " of a concatenation must be constant: "
+		       << *expr << endl;
+		  des->errors += 1;
+	    }
+	    return rc;
+      };
+
+      switch (sel_.sel) {
+	  case index_component_t::SEL_BIT:
+	    return true;
+
+	  case index_component_t::SEL_PART: {
+		long msb, lsb;
+		if (!eval_const(sel_.msb, msb) || !eval_const(sel_.lsb, lsb))
+		      return false;
+		if (msb < lsb) {
+		      cerr << get_fileline() << ": error: Part-select ["
+			   << msb << ":" << lsb << "] of a concatenation "
+			   << "is reversed; a concatenation is indexed ["
+			   << (long)concat_->expr_width() - 1 << ":0]." << endl;
+		      des->errors += 1;
+		      return false;
+		}
+		part_lsb_ = lsb;
+		select_wid_ = msb - lsb + 1;
+		return true;
+	  }
+
+	  case index_component_t::SEL_IDX_UP:
+	  case index_component_t::SEL_IDX_DO: {
+		long wid;
+		if (!eval_const(sel_.lsb, wid))
+		      return false;
+		if (wid <= 0) {
+		      cerr << get_fileline() << ": error: The width of an "
+			   << "indexed part-select of a concatenation must be "
+			   << "positive (" << wid << ")." << endl;
+		      des->errors += 1;
+		      return false;
+		}
+		select_wid_ = wid;
+		return true;
+	  }
+
+	  default:
+	    ivl_assert(*this, 0);
+	    return false;
+      }
+}
+
+unsigned PEConcatSelect::test_width(Design*des, NetScope*scope, width_mode_t&)
+{
+      width_mode_t concat_mode = SIZED;
+      concat_->test_width(des, scope, concat_mode);
+
+      if (scope != tested_scope_) {
+	    select_ok_ = calculate_select_(des, scope);
+	    tested_scope_ = scope;
+      }
+
+      expr_type_   = IVL_VT_LOGIC;
+      expr_width_  = select_wid_;
+      min_width_   = expr_width_;
+      signed_flag_ = false;
+
+      return expr_width_;
+}
+
+NetExpr* PEConcatSelect::elaborate_expr(Design*des, NetScope*scope,
+					unsigned expr_wid, unsigned flags) const
+{
+      flags &= ~SYS_TASK_ARG; // don't propagate the SYS_TASK_ARG flag
+
+      if (!select_ok_)
+	    return nullptr;
+
+      if (concat_->expr_type() == IVL_VT_STRING) {
+	    cerr << get_fileline() << ": sorry: Selecting from a string "
+		 << "concatenation is not supported." << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
+
+      unsigned concat_wid = concat_->expr_width();
+      NetExpr*concat = concat_->elaborate_expr(des, scope, concat_wid, flags);
+      if (!concat)
+	    return nullptr;
+
+	// Get the index of the lowest selected bit of the [W-1:0] concatenation.
+      NetExpr*base;
+      if (sel_.sel == index_component_t::SEL_PART) {
+	    base = make_const_val_s(part_lsb_);
+	    base->set_line(*this);
+      } else {
+	    bool need_const = NEED_CONST & flags;
+	    base = elab_and_eval(des, scope, sel_.msb, -1, need_const);
+	    if (!base) {
+		  delete concat;
+		  return nullptr;
+	    }
+	    if (base->expr_type() == IVL_VT_REAL) {
+		  cerr << get_fileline() << ": error: A select index of a "
+		       << "concatenation can not be real: " << *sel_.msb
+		       << endl;
+		  des->errors += 1;
+		  delete base;
+		  delete concat;
+		  return nullptr;
+	    }
+	    bool is_up = sel_.sel != index_component_t::SEL_IDX_DO;
+	    base = normalize_variable_base(base, concat_wid - 1, 0,
+					   select_wid_, is_up);
+	    eval_expr(base);
+      }
+
+      if (const NetEConst*base_c = dynamic_cast<const NetEConst*>(base)) {
+	    bool defined = base_c->value().is_defined();
+	    long lsb = defined ? base_c->value().as_long() : 0;
+	    long msb = lsb + (long)select_wid_ - 1;
+	    if (!defined || lsb < 0 || msb >= (long)concat_wid) {
+		  if (defined)
+			cerr << get_fileline() << ": warning: Select [" << msb
+			     << ":" << lsb << "] of a concatenation is out of "
+			     << "bounds [" << (long)concat_wid - 1 << ":0]."
+			     << endl;
+		  else
+			cerr << get_fileline() << ": warning: Undefined index "
+			     << "in a select of a concatenation." << endl;
+	    }
+	    if (!defined) {
+		  delete base;
+		  delete concat;
+		  NetEConst*res = make_const_x(select_wid_);
+		  res->set_line(*this);
+		  return pad_to_width(res, expr_wid, false, *this);
+	    }
+      }
+
+      NetESelect*sel = new NetESelect(concat, base, select_wid_);
+      sel->set_line(*this);
+      NetExpr*res = sel;
+      eval_expr(res);
+      return pad_to_width(res, expr_wid, false, *this);
+}
+
+/*
  * A streaming concatenation is as wide as its operands together and is
  * unsigned.
  */
