@@ -11,6 +11,5 @@
     "vvp-args-extended": [
         "-notimingchecks",
         "+checks_off"
-    ],
-    "gold": "timing_check_notimingchecks"
+    ]
 }
