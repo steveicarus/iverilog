@@ -1027,6 +1027,7 @@ struct_enum_partsel		vvp_tests/struct_enum_partsel.json
 struct_field_left_right		vvp_tests/struct_field_left_right.json
 struct_member_name_scopes	vvp_tests/struct_member_name_scopes.json
 struct_nested1			vvp_tests/struct_nested1.json
+struct_packed_1bit_select	vvp_tests/struct_packed_1bit_select.json
 struct_packed_value_list	vvp_tests/struct_packed_value_list.json
 struct_packed_write_read	vvp_tests/struct_packed_write_read.json
 struct_packed_write_read2	vvp_tests/struct_packed_write_read2.json
