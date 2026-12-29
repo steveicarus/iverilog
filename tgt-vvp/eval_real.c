@@ -411,15 +411,37 @@ static void draw_signal_real(ivl_expr_t expr)
       }
 }
 
+/*
+ * Load the variable of an increment or decrement. For a word of an array,
+ * return the index register to use for the store, so that the index is
+ * evaluated only once. Otherwise, return 0.
+ */
+static int draw_real_operand(ivl_expr_t e)
+{
+      if (ivl_expr_type(e) == IVL_EX_SIGNAL &&
+	  ivl_signal_dimensions(ivl_expr_signal(e)) > 0) {
+	    int word_ix = allocate_word();
+	    draw_eval_expr_into_integer(ivl_expr_oper1(e), word_ix);
+	    fprintf(vvp_out, "    %%load/ar v%p, %d;\n", ivl_expr_signal(e), word_ix);
+	    return word_ix;
+      }
+
+      draw_eval_real(e);
+      return 0;
+}
+
 static void increment(ivl_expr_t e, bool pre)
 {
       ivl_signal_t sig = ivl_expr_signal(e);
-      draw_eval_real(e);
+      int word_ix = draw_real_operand(e);
       if (!pre) fprintf(vvp_out, "    %%dup/real;\n");
       fprintf(vvp_out, "    %%pushi/real 1, 0x1000;\n");
       fprintf(vvp_out, "    %%add/wr;\n");
       if ( pre) fprintf(vvp_out, "    %%dup/real;\n");
-      if (signal_is_return_value(sig)) {
+      if (word_ix) {
+	    fprintf(vvp_out, "    %%store/reala v%p, %d;\n", sig, word_ix);
+	    clr_word(word_ix);
+      } else if (signal_is_return_value(sig)) {
 	    fprintf(vvp_out, "    %%ret/real 0;\n");
       } else {
 	    fprintf(vvp_out, "    %%store/real v%p_0;\n", sig);
@@ -429,12 +451,15 @@ static void increment(ivl_expr_t e, bool pre)
 static void decrement(ivl_expr_t e, bool pre)
 {
       ivl_signal_t sig = ivl_expr_signal(e);
-      draw_eval_real(e);
+      int word_ix = draw_real_operand(e);
       if (!pre) fprintf(vvp_out, "    %%dup/real;\n");
       fprintf(vvp_out, "    %%pushi/real 1, 0x1000;\n");
       fprintf(vvp_out, "    %%sub/wr;\n");
       if ( pre) fprintf(vvp_out, "    %%dup/real;\n");
-      if (signal_is_return_value(sig)) {
+      if (word_ix) {
+	    fprintf(vvp_out, "    %%store/reala v%p, %d;\n", sig, word_ix);
+	    clr_word(word_ix);
+      } else if (signal_is_return_value(sig)) {
 	    fprintf(vvp_out, "    %%ret/real 0;\n");
       } else {
 	    fprintf(vvp_out, "    %%store/real v%p_0;\n", sig);

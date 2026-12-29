@@ -962,7 +962,15 @@ static void draw_unary_inc_dec(ivl_expr_t sub, bool incr, bool pre)
 	    break;
       }
 
-      draw_eval_vec4(sub);
+	/* For a word of an array, evaluate the index only once. */
+      int word_ix = 0;
+      if (ivl_expr_type(sub) == IVL_EX_SIGNAL && ivl_signal_dimensions(sig) > 0) {
+	    word_ix = allocate_word();
+	    draw_eval_expr_into_integer(ivl_expr_oper1(sub), word_ix);
+	    fprintf(vvp_out, "    %%load/vec4a v%p, %d;\n", sig, word_ix);
+      } else {
+	    draw_eval_vec4(sub);
+      }
 
       const char*cmd = incr? "%add" : "%sub";
 
@@ -985,6 +993,9 @@ static void draw_unary_inc_dec(ivl_expr_t sub, bool incr, bool pre)
 	    fprintf(vvp_out, "    %%store/prop/v %u, %u;\n",
 		    ivl_expr_property_idx(sub), wid);
 	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
+      } else if (word_ix) {
+	    fprintf(vvp_out, "    %%store/vec4a v%p, %d, 0;\n", sig, word_ix);
+	    clr_word(word_ix);
       } else if (signal_is_return_value(sig)) {
 	    fprintf(vvp_out, "    %%ret/vec4 0, 0, %u;\n", wid);
       } else {
