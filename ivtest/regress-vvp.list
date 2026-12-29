@@ -1628,6 +1628,7 @@ sv_streaming_concat_split_fail	vvp_tests/sv_streaming_concat_split_fail.json
 sv_string_atox			vvp_tests/sv_string_atox.json
 sv_string_atox_err		vvp_tests/sv_string_atox_err.json
 sv_string_char_assign_op	vvp_tests/sv_string_char_assign_op.json
+sv_string_compare_literal	vvp_tests/sv_string_compare_literal.json
 sv_string_getc			vvp_tests/sv_string_getc.json
 sv_string_getc_err		vvp_tests/sv_string_getc_err.json
 sv_string_i_compare		vvp_tests/sv_string_i_compare.json

@@ -404,9 +404,10 @@ NetEConst* NetEBComp::eval_less_(const NetExpr*le, const NetExpr*re) const
 
 NetEConst* NetEBComp::must_be_leeq_(const NetExpr*le, const verinum&rv, bool eq_flag) const
 {
-	// The following optimization is not valid if le can contain 'x'
-	// or 'z' values.
-      if (le->expr_type() == IVL_VT_LOGIC) return 0;
+	// The following optimization is only valid if le is a 2-state
+	// vector. A 4-state vector can contain 'x' or 'z' values, and the
+	// width of a string expression says nothing about its value.
+      if (le->expr_type() != IVL_VT_BOOL) return 0;
 
       ivl_assert(*le, le->expr_width() > 0);
       verinum lv (verinum::V1, le->expr_width());
