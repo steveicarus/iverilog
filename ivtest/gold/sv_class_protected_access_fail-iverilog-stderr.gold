@@ -1,0 +1,12 @@
+ivltests/sv_class_protected_access_fail.v:18: error: Protected property x is not accessible in this context. (scope=test.Other.peek)
+ivltests/sv_class_protected_access_fail.v:28: error: Protected property x is not accessible in this context. (scope=test)
+ivltests/sv_class_protected_access_fail.v:29: error: Protected property x is not accessible (l-value) in this context. (scope=test)
+ivltests/sv_class_protected_access_fail.v:30: error: Protected property s is not accessible in this context. (scope=test)
+ivltests/sv_class_protected_access_fail.v:31: error: Protected property q is not accessible in this context. (scope=test)
+ivltests/sv_class_protected_access_fail.v:32: error: Protected property e is not accessible in this context. (scope=test)
+ivltests/sv_class_protected_access_fail.v:33: error: Protected property sx is not accessible in this context. (scope=test)
+ivltests/sv_class_protected_access_fail.v:34: error: Protected property sx is not accessible in this context. (scope=test)
+ivltests/sv_class_protected_access_fail.v:35: error: Protected property ss is not accessible in this context. (scope=test)
+ivltests/sv_class_protected_access_fail.v:36: error: Protected property sq is not accessible in this context. (scope=test)
+ivltests/sv_class_protected_access_fail.v:37: error: Protected property a is not accessible in this context. (scope=test)
+11 error(s) during elaboration.

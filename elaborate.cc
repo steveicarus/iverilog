@@ -5048,6 +5048,16 @@ NetProc* PCallTask::elaborate_method_(Design*des, NetScope*scope,
 		  perm_string prop_name = sr.path_tail.front().name;
 		  int pidx = cls->property_idx_from_name(prop_name);
 		  if (pidx >= 0) {
+			if (const char*access = cls->property_access_error(scope, pidx)) {
+			      cerr << get_fileline() << ": error: "
+				   << access << " property " << cls->get_prop_name(pidx)
+				   << " is not accessible in this context."
+				   << " (scope=" << scope_path(scope) << ")" << endl;
+			      des->errors += 1;
+			      NetBlock*nop = new NetBlock(NetBlock::SEQU, 0);
+			      nop->set_line(*this);
+			      return nop;
+			}
 			ivl_type_t ptype = cls->get_prop_type(pidx);
 			if (ptype &&
 			    (dynamic_cast<const netqueue_t*>(ptype) ||
@@ -6327,10 +6337,9 @@ static bool test_class_event(Design*des, const NetScope*scope,
 	    return true;
 
       property_qualifier_t qual = class_type->get_prop_qual(pidx);
-      if (qual.test_local() &&
-	  !class_type->get_prop_owner(pidx)->test_scope_is_method(scope)) {
+      if (const char*access = class_type->property_access_error(scope, pidx)) {
 	    cerr << loc.get_fileline() << ": error: "
-		 << "Local property " << name.name
+		 << access << " property " << name.name
 		 << " is not accessible in this context."
 		 << " (scope=" << scope_path(scope) << ")" << endl;
 	    des->errors += 1;

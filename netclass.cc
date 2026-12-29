@@ -272,6 +272,32 @@ bool netclass_t::test_scope_is_method(const NetScope*scope) const
 	    return true;
 }
 
+bool netclass_t::test_scope_is_subclass(const NetScope*scope) const
+{
+      const NetScope*class_scope = scope ? scope->get_class_scope() : nullptr;
+      const netclass_t*class_type = class_scope ? class_scope->class_def()
+						: nullptr;
+      while (class_type) {
+	    if (class_type == this)
+		  return true;
+	    class_type = class_type->get_super();
+      }
+
+      return false;
+}
+
+const char*netclass_t::property_access_error(const NetScope*scope, size_t idx) const
+{
+      property_qualifier_t qual = get_prop_qual(idx);
+      const netclass_t*owner = get_prop_owner(idx);
+      if (qual.test_local() && !owner->test_scope_is_method(scope))
+	    return "Local";
+      if (qual.test_protected() && !owner->test_scope_is_subclass(scope))
+	    return "Protected";
+
+      return nullptr;
+}
+
 const NetExpr* netclass_t::get_parameter(Design *des, perm_string name,
 					 ivl_type_t &par_type) const
 {
