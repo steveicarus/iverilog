@@ -1,0 +1,3 @@
+ivltests/sv_darray_bit_write_fail.v:8: sorry: assigning to a bit select of an element of d is not supported.
+ivltests/sv_darray_bit_write_fail.v:9: sorry: assigning to a bit select of an element of q is not supported.
+2 error(s) during elaboration.
