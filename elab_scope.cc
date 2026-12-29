@@ -663,6 +663,9 @@ static void elaborate_scope_class_bind_super(Design *des,
       derived_class->set_super(base_class);
 }
 
+static void elaborate_scope_classes_bind_super(Design*des, NetScope*scope,
+					       const vector<PClass*>&classes);
+
 static void elaborate_scope_classes(Design*des, NetScope*scope,
 				    const vector<PClass*>&classes)
 {
@@ -678,6 +681,18 @@ static void elaborate_scope_classes(Design*des, NetScope*scope,
 	    elaborate_scope_class(des, scope, classes[idx]);
       }
 
+	// The packages are elaborated after the compilation unit
+	// scopes, so the base classes of compilation unit classes are
+	// bound later by PPackage::elaborate_scope_class_supers().
+      if (scope->is_unit())
+	    return;
+
+      elaborate_scope_classes_bind_super(des, scope, classes);
+}
+
+static void elaborate_scope_classes_bind_super(Design*des, NetScope*scope,
+					       const vector<PClass*>&classes)
+{
       for (auto p_class : classes) {
 	    netclass_t*derived_class = scope->find_class(des, p_class->pscope_name());
 	    ivl_assert(*p_class, derived_class);
@@ -1096,6 +1111,12 @@ bool PPackage::elaborate_scope(Design*des, NetScope*scope)
       elaborate_scope_tasks(des, scope, tasks);
       elaborate_scope_events_(des, scope, events);
       return true;
+}
+
+void PPackage::elaborate_scope_class_supers(Design*des, NetScope*scope) const
+{
+      ivl_assert(*this, scope->is_unit());
+      elaborate_scope_classes_bind_super(des, scope, classes_lexical);
 }
 
 bool Module::elaborate_scope(Design*des, NetScope*scope,

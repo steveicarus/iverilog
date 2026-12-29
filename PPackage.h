@@ -39,6 +39,10 @@ class PPackage : public PScopeExtra, public LineInfo {
       ~PPackage() override;
 
       bool elaborate_scope(Design*des, NetScope*scope);
+	// Bind the base classes of the classes in a compilation unit
+	// scope. This is done after the packages have been elaborated
+	// so that a compilation unit class can extend a package class.
+      void elaborate_scope_class_supers(Design*des, NetScope*scope) const;
       bool elaborate_sig(Design*des, NetScope*scope) const;
       bool elaborate(Design*des, NetScope*scope) const;
 

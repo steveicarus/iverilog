@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_class_extends_pkg_unit.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+        "__comment" : "Class scopes are not currently translated",
+        "type"      : "CE"
+    }
+}

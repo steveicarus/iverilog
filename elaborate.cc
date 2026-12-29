@@ -10124,6 +10124,24 @@ class elaborate_package_t : public elaborator_work_item_t {
       PPackage*package_;
 };
 
+class elaborate_unit_class_supers_t : public elaborator_work_item_t {
+    public:
+      elaborate_unit_class_supers_t(Design*d, NetScope*scope, PPackage*u)
+      : elaborator_work_item_t(d), scope_(scope), unit_(u)
+      { }
+
+      ~elaborate_unit_class_supers_t() override { }
+
+      virtual void elaborate_runrun() override
+      {
+	    unit_->elaborate_scope_class_supers(des, scope_);
+      }
+
+    private:
+      NetScope*scope_;
+      PPackage*unit_;
+};
+
 class elaborate_root_scope_t : public elaborator_work_item_t {
     public:
       elaborate_root_scope_t(Design*des__, NetScope*scope, Module*rmod)
@@ -10714,6 +10732,18 @@ Design* elaborate(list<perm_string>roots)
 	    pack_elems[i].pack = pack;
 	    pack_elems[i].scope = scope;
 	    i += 1;
+      }
+
+	// Now that the package classes exist, bind the base classes of
+	// the compilation unit classes. This must happen before the root
+	// scopes, which may use or extend the compilation unit classes.
+      for (PPackage*unit : pform_units) {
+	    auto cur = unit_scopes.find(unit);
+	    if (cur == unit_scopes.end())
+		  continue;
+	    elaborator_work_item_t*es
+		  = new elaborate_unit_class_supers_t(des, cur->second, unit);
+	    des->elaboration_work_list.push_back(es);
       }
 
 	// Scan the root modules by name, and elaborate their scopes.
