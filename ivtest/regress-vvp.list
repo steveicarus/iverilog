@@ -1855,6 +1855,7 @@ task_return_fail2		vvp_tests/task_return_fail2.json
 ternary_blend_z                vvp_tests/ternary_blend_z.json
 test_va_math			vvp_tests/test_va_math.json
 test_vams_math			vvp_tests/test_vams_math.json
+time_high_ticks			vvp_tests/time_high_ticks.json
 timeformat_neg_width		vvp_tests/timeformat_neg_width.json
 timing_check_delayed_signals	vvp_tests/timing_check_delayed_signals.json
 timing_check_notimingchecks	vvp_tests/timing_check_notimingchecks.json

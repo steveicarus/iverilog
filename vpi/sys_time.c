@@ -29,7 +29,7 @@ static PLI_INT32 sys_time_calltf(ICARUS_VPI_CONST PLI_BYTE8*name)
       vpiHandle call_handle;
       vpiHandle mod;
       int units, prec;
-      long scale;
+      PLI_UINT64 scale;
 
       call_handle = vpi_handle(vpiSysTfCall, 0);
       assert(call_handle);
@@ -54,19 +54,17 @@ static PLI_INT32 sys_time_calltf(ICARUS_VPI_CONST PLI_BYTE8*name)
 	    units -= 1;
       }
 
-      assert(8*sizeof(long long) >= 64);
-      { long frac;
-        long long tmp_now = ((long long)now.high) << 32;
-        tmp_now += (long long)now.low;
-	frac = tmp_now % (long long)scale;
-	tmp_now /= (long long)scale;
+      if (scale > 1) {
+	    PLI_UINT64 ticks = timerec_to_time64(&now);
+	    PLI_UINT64 frac = ticks % scale;
+	    ticks /= scale;
 
-	  /* Round to the nearest integer, which may be up. */
-	if ((scale > 1) && (frac >= scale/2))
-	      tmp_now += 1;
+	      /* Round to the nearest time unit. */
+	    if (frac >= scale/2)
+		  ticks += 1;
 
-	now.low = tmp_now & 0xffffffff;
-	now.high = tmp_now >> 32LL;
+	    now.low = ticks & 0xffffffff;
+	    now.high = ticks >> 32;
       }
 
       val.format = vpiTimeVal;
