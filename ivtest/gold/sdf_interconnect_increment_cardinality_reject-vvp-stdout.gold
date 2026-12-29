@@ -1,0 +1,2 @@
+SDF ERROR: ivltests/sdf_interconnect_increment_cardinality_reject.sdf:4: INCREMENT INTERCONNECT with 4 delay value(s) is not supported; delays unchanged.
+PASSED
