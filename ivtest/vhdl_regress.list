@@ -11,6 +11,7 @@ autof         normal  vhdl_tests
 generics      normal  vhdl_tests
 
 partpv        CO      vhdl_tests
+partpv_synth  CO,-S   vhdl_tests
 
 case1         normal  ivltests
 case2         normal  ivltests
