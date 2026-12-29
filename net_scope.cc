@@ -995,6 +995,55 @@ NetScope::find_interface_port_alias_array(perm_string formal_name) const
       return &cur->second;
 }
 
+void NetScope::add_interface_port(perm_string formal_name,
+				  const PGModule*gate, const Module*mod,
+				  unsigned port_idx)
+{
+      interface_ports_[formal_name] = {
+	    gate, mod, port_idx, interface_port_t::UNBOUND
+      };
+}
+
+bool NetScope::is_interface_port(perm_string name) const
+{
+      return interface_ports_.find(name) != interface_ports_.end();
+}
+
+bool NetScope::bind_interface_port(Design*des, perm_string name,
+				   bool can_wait)
+{
+      auto cur = interface_ports_.find(name);
+      if (cur == interface_ports_.end())
+	    return false;
+
+      interface_port_t&port = cur->second;
+      if (port.state != interface_port_t::UNBOUND)
+	    return port.state == interface_port_t::BOUND;
+
+      if (can_wait &&
+	  port.gate->interface_port_is_pending(port.module, port.port_idx, this))
+	    return false;
+
+	// The dimensions of the port are evaluated while it is bound. This
+	// state stops the recursion if they depend on the port itself.
+      port.state = interface_port_t::BINDING;
+      bool flag = port.gate->bind_interface_port(des, port.module,
+						 port.port_idx, this);
+      port.state = flag ? interface_port_t::BOUND : interface_port_t::FAILED;
+      return flag;
+}
+
+bool NetScope::has_pending_interface_port() const
+{
+      for (const auto&cur : interface_ports_) {
+	    const interface_port_t&port = cur.second;
+	    if (port.state == interface_port_t::UNBOUND &&
+		port.gate->interface_port_is_pending(port.module, port.port_idx, this))
+		  return true;
+      }
+      return false;
+}
+
 /* Helper function to see if the given scope is defined in a class and if
  * so return the class scope. */
 const NetScope* NetScope::get_class_scope() const

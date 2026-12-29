@@ -223,6 +223,16 @@ class PGModule  : public PGate {
 	// permallocated string.
       perm_string get_type() const;
 
+	// Bind an interface port of an instance of this module to the
+	// connected interface instance. The instance_scope is the scope
+	// of the module instance.
+      bool bind_interface_port(Design*des, const Module*mod, unsigned idx,
+			       NetScope*instance_scope) const;
+	// Return true if the interface port is connected to an instance
+	// that is declared, but that is not elaborated yet.
+      bool interface_port_is_pending(const Module*mod, unsigned idx,
+				     const NetScope*instance_scope) const;
+
     private:
       Module*bound_type_;
       perm_string type_;
@@ -240,10 +250,10 @@ class PGModule  : public PGate {
       void elaborate_scope_mod_(Design*des, Module*mod, NetScope*sc) const;
       void elaborate_scope_mod_instances_(Design*des, Module*mod, NetScope*sc) const;
       bool elaborate_sig_mod_(Design*des, NetScope*scope, const Module*mod) const;
+      const PExpr* find_port_actual_(const Module*mod, unsigned idx,
+				     const named_pexpr_t*&wildcard) const;
       bool bind_interface_ports_(Design*des, const Module*mod,
-				 NetScope*parent_scope, NetScope*instance_scope,
-				 const std::vector<PExpr*>&pins,
-				 const std::vector<bool>&pins_fromwc) const;
+				 NetScope*instance_scope) const;
       bool match_module_ports_(Design*des, const Module*mod,
 			       NetScope*scope,
 			       std::vector<PExpr*>&pins,

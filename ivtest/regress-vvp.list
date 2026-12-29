@@ -196,6 +196,9 @@ br_gh1812			vvp_tests/br_gh1812.json
 br_gh1820			vvp_tests/br_gh1820.json
 br_gh1820_semantics		vvp_tests/br_gh1820_semantics.json
 br_gh1820_deferred		vvp_tests/br_gh1820_deferred.json
+br_gh1821_fail			vvp_tests/br_gh1821_fail.json
+br_gh1821a			vvp_tests/br_gh1821a.json
+br_gh1821b			vvp_tests/br_gh1821b.json
 br_gh1824			vvp_tests/br_gh1824.json
 br_gh1827_fail			vvp_tests/br_gh1827_fail.json
 br_gh1827a			vvp_tests/br_gh1827a.json
@@ -234,6 +237,7 @@ br_gh1901			vvp_tests/br_gh1901.json
 br_gh1901b			vvp_tests/br_gh1901b.json
 br_gh1922			vvp_tests/br_gh1922.json
 br_gh1922b			vvp_tests/br_gh1922b.json
+br_gh1929			vvp_tests/br_gh1929.json
 br_gh1957			vvp_tests/br_gh1957.json
 br_gh1969			vvp_tests/br_gh1969.json
 br_gh1969b			vvp_tests/br_gh1969b.json
