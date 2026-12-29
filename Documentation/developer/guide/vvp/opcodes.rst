@@ -490,8 +490,7 @@ vec4 stack.
 
 Pop a queue or dynamic array from the object stack and push a new
 dynamic array of the given <type> (as for %new/darray) with a copy of
-its elements. A null source gives a null result. Elements that are
-class handles are not supported.
+its elements. A null source gives a null result.
 
 * %deassign <var-label>, <base>, <width>
 

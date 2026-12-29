@@ -1668,6 +1668,15 @@ int draw_eval_object(ivl_expr_t ex)
 	    return eval_array_pattern_object(ex);
 
 	  case IVL_EX_SFUNC:
+	    if (strcmp(ivl_expr_name(ex), "$ivl_queue_to_darray") == 0) {
+		  char type_code[32];
+		  darray_type_code(ivl_type_element(ivl_expr_net_type(ex)),
+		                   type_code, sizeof type_code);
+		  int errors = draw_eval_object(ivl_expr_parm(ex, 0));
+		  if (errors) return errors;
+		  fprintf(vvp_out, "    %%darray/copy \"%s\";\n", type_code);
+		  return 0;
+	    }
 	    /* Queue locator `with` may report IVL_VT_DARRAY in ivl; handle by name. */
 	    if (ivl_expr_parms(ex) == 4 &&
 		strncmp(ivl_expr_name(ex), "$ivl_queue_method$",

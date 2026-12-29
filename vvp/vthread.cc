@@ -5570,7 +5570,7 @@ static void copy_darray_words(vvp_darray*dst, vvp_darray*src, size_t size)
 
 /* Pop a queue or dynamic array from the object stack and push a new dynamic
    array of the given %new/darray type with a copy of its elements. A null
-   source gives a null result. Class handle elements are not supported. */
+   source gives a null result. */
 bool of_DARRAY_COPY(vthread_t thr, vvp_code_t cp)
 {
       vvp_object_t src;
@@ -5588,6 +5588,8 @@ bool of_DARRAY_COPY(vthread_t thr, vvp_code_t cp)
 	    copy_darray_words<double>(dst, src_array, size);
       } else if (obj.peek<vvp_darray_string>()) {
 	    copy_darray_words<string>(dst, src_array, size);
+      } else if (obj.peek<vvp_darray_object>()) {
+	    copy_darray_words<vvp_object_t>(dst, src_array, size);
       } else {
 	    copy_darray_words<vvp_vector4_t>(dst, src_array, size);
       }

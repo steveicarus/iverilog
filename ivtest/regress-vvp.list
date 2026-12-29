@@ -1548,6 +1548,7 @@ sv_queue_reverse		vvp_tests/sv_queue_reverse.json
 sv_queue_slice			vvp_tests/sv_queue_slice.json
 sv_queue_slice_fail		vvp_tests/sv_queue_slice_fail.json
 sv_queue_slice_lval_fail	vvp_tests/sv_queue_slice_lval_fail.json
+sv_queue_to_darray		vvp_tests/sv_queue_to_darray.json
 sv_queue_sort			vvp_tests/sv_queue_sort.json
 sv_queue_sum			vvp_tests/sv_queue_sum.json
 sv_queue_sum_with		vvp_tests/sv_queue_sum_with.json

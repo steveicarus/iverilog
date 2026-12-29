@@ -596,6 +596,19 @@ NetExpr* elaborate_rval_expr(Design *des, NetScope *scope, ivl_type_t lv_net_typ
 				 expr, need_const, force_unsigned);
 }
 
+static NetExpr* convert_queue_to_darray(NetExpr*expr, ivl_type_t target)
+{
+      if (!expr || !target || target->base_type() != IVL_VT_DARRAY ||
+          dynamic_cast<const netassoc_t*>(target) ||
+          !dynamic_cast<const netqueue_t*>(expr->net_type()))
+	    return expr;
+
+      NetESFunc*copy = new NetESFunc("$ivl_queue_to_darray", target, 1);
+      copy->parm(0, expr);
+      copy->set_line(*expr);
+      return copy;
+}
+
 NetExpr* elaborate_rval_expr(Design*des, NetScope*scope, ivl_type_t lv_net_type,
 			     ivl_variable_type_t lv_type, unsigned lv_width,
 			     PExpr*expr, bool need_const, bool force_unsigned)
@@ -673,7 +686,7 @@ NetExpr* elaborate_rval_expr(Design*des, NetScope*scope, ivl_type_t lv_net_type,
 	    }
       }
 
-      return rval;
+      return convert_queue_to_darray(rval, lv_net_type);
 }
 
 /*
@@ -12062,7 +12075,8 @@ NetExpr* PENewArray::elaborate_expr(Design*des, NetScope*scope,
       NetExpr*init_val = 0;
 
       if (init_) {
-	    init_val = init_->elaborate_expr(des, scope, ntype, flags);
+	    init_val = convert_queue_to_darray(
+		  init_->elaborate_expr(des, scope, ntype, flags), ntype);
       }
 
       NetENew*tmp = new NetENew(ntype, size, init_val);
