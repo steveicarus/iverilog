@@ -1516,8 +1516,16 @@ int main(int argc, char **argv)
 
 	/* Finally, process all the remaining words on the command
 	   line as file names. */
-      for (int idx = optind ;  idx < argc ;  idx += 1)
+      for (int idx = optind ;  idx < argc ;  idx += 1) {
+	      /* Some getopt implementations stop at the first input file. */
+	    if (idx > optind && strcmp(argv[idx], "-g2012") == 0
+		&& strcmp(argv[optind - 1], "--") != 0
+		&& access(argv[idx], F_OK) != 0 && errno == ENOENT) {
+		  fprintf(stderr, "%s: hint: put -g2012 before the first source file.\n",
+			  argv[0]);
+	    }
 	    process_file_name(argv[idx], 0);
+      }
 
 	/* If the use of a default include directory is not
 	   specifically disabled, then write that directory as the
