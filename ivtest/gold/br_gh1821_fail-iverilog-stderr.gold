@@ -1,0 +1,11 @@
+ivltests/br_gh1821_fail.v:37: error: Argument with no known data type 's.extra' passed to $bits().
+ivltests/br_gh1821_fail.v:38: error: A hierarchical reference (`s.EXTRA') is not allowed in a constant expression.
+ivltests/br_gh1821_fail.v:51: error: Interface port `s' of module wrong is not connected.
+ivltests/br_gh1821_fail.v:29: error: Argument with no known data type 's.data' passed to $bits().
+ivltests/br_gh1821_fail.v:22: error: A hierarchical reference (`s.data') is not allowed in a constant expression.
+ivltests/br_gh1821_fail.v:23: error: A hierarchical reference (`s.missing') is not allowed in a constant expression.
+ivltests/br_gh1821_fail.v:50: error: Interface port `s' expects interface type `bus_if' but actual `other' has type `other_if'.
+ivltests/br_gh1821_fail.v:29: error: Argument with no known data type 's.data' passed to $bits().
+ivltests/br_gh1821_fail.v:54: error: A hierarchical reference (`bus.W') is not allowed in a constant expression.
+ivltests/br_gh1821_fail.v:55: error: A hierarchical reference (`i_sink.s.W') is not allowed in a constant expression.
+10 error(s) during elaboration.

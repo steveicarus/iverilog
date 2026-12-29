@@ -90,6 +90,13 @@ struct symbol_search_results {
 	    return interface_alias_target != 0;
       }
 
+	// True if the path starts with an interface port. The path of a
+	// port in some other module starts with the name of its instance.
+      inline bool is_interface_port_member() const {
+	    return through_interface_alias() &&
+		  path_head.front().name == interface_alias_name;
+      }
+
 	// Scope where symbol was located. This is set in all cases,
 	// assuming the search succeeded.
       NetScope*scope;

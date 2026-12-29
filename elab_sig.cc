@@ -576,7 +576,7 @@ bool PGModule::elaborate_sig_mod_(Design*des, NetScope*scope,
 	    }
 	    ivl_assert(*this, my_scope->parent() == scope);
 
-	    if (!bind_interface_ports_(des, rmod, scope, my_scope, pins, pins_fromwc))
+	    if (!bind_interface_ports_(des, rmod, my_scope))
 		  flag = false;
 
 	    if (! rmod->elaborate_sig(des, my_scope))

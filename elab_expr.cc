@@ -9433,9 +9433,12 @@ NetExpr* PEIdent::elaborate_expr_(Design*des, NetScope*scope,
       symbol_search_results sr;
       lookup_ident(this, des, scope, sr);
 
-	// A member select of a parameter, such as P.c, is a constant.
-      bool param_member = sr.par_val && sr.path_head.size() == 1;
-      if (path_.size() > 1 && !param_member) {
+	// A member select of a parameter, such as P.c, is a constant. A
+	// parameter of an interface that is connected to a port, such as
+	// port.P, is also a constant.
+      bool is_param = sr.par_val &&
+	    (sr.path_head.size() == 1 || sr.is_interface_port_member());
+      if (path_.size() > 1 && !is_param) {
             if (NEED_CONST & flags) {
                   cerr << get_fileline() << ": error: A hierarchical reference"
                           " (`" << path_ << "') is not allowed in a constant"

@@ -1593,6 +1593,7 @@ static bool resolve_interface_actual_scope(const PExpr*actual,
 }
 
 static bool resolve_interface_actual_array(const PExpr*actual,
+					   Design*des,
 					   NetScope*parent_scope,
 					   interface_actual_array_t&res)
 {
@@ -1623,6 +1624,7 @@ static bool resolve_interface_actual_array(const PExpr*actual,
 		  return true;
 	    }
 
+	    scope->bind_interface_port(des, name, true);
 	    const map<long,NetScope::interface_port_alias_t>*alias_arr =
 		  scope->find_interface_port_alias_array(name);
 	    if (alias_arr) {
@@ -1634,11 +1636,221 @@ static bool resolve_interface_actual_array(const PExpr*actual,
       return false;
 }
 
+/*
+ * Find the expression that this instance connects to a port of the module.
+ * This is the same rule that match_module_ports_ uses. If the port is
+ * connected by the .* wildcard, then return null and set the wildcard.
+ */
+const PExpr* PGModule::find_port_actual_(const Module*rmod, unsigned idx,
+					 const named_pexpr_t*&wildcard) const
+{
+      wildcard = nullptr;
+
+      if (!pins_)
+	    return idx < pin_count() ? pin(idx) : nullptr;
+
+      const named_pexpr_t*found_wildcard = nullptr;
+      for (unsigned pdx = 0 ;  pdx < npins_ ;  pdx += 1) {
+	    if (pins_[pdx].name == rmod->get_port_name(idx))
+		  return pins_[pdx].parm;
+	    if (pins_[pdx].name[0] == '*')
+		  found_wildcard = &pins_[pdx];
+      }
+
+      wildcard = found_wildcard;
+      return nullptr;
+}
+
+bool PGModule::interface_port_is_pending(const Module*rmod, unsigned idx,
+					 const NetScope*instance_scope) const
+{
+      perm_string name;
+      const named_pexpr_t*wildcard;
+      const PExpr*actual = find_port_actual_(rmod, idx, wildcard);
+      if (wildcard)
+	    name = rmod->get_port_name(idx);
+      else if (auto ident = dynamic_cast<const PEIdent*>(actual))
+	    name = peek_head_name(ident->path());
+      else
+	    return false;
+
+	// Look for the instance the same way that symbol_search does. The
+	// gate names of a scope are known before the instances are elaborated.
+      for (const NetScope*scope = instance_scope->parent() ; scope
+		 ; scope = scope->parent()) {
+	    if (scope->child_byname(name) || scope->is_interface_port(name))
+		  return false;
+	    if (scope->gate_name_is_visible(name, UINT_MAX))
+		  return true;
+	    if (scope->type() == NetScope::MODULE && !scope->nested_module())
+		  return false;
+      }
+
+      return false;
+}
+
+bool PGModule::bind_interface_port(Design*des, const Module*rmod, unsigned idx,
+				   NetScope*instance_scope) const
+{
+      const Module::port_t*port = rmod->get_port_info(idx);
+      ivl_assert(*this, port && port->is_interface_port());
+      NetScope*parent_scope = instance_scope->parent();
+
+      const named_pexpr_t*wildcard;
+      const PExpr*actual_expr = find_port_actual_(rmod, idx, wildcard);
+
+      unique_ptr<PEIdent> wildcard_expr;
+      if (wildcard) {
+	    pform_name_t path;
+	    path.push_back(name_component_t(port->name));
+	    symbol_search_results sr;
+	    symbol_search(wildcard, des, parent_scope, path,
+			  wildcard->lexical_pos(), &sr);
+	    if (sr.net || (sr.is_scope() && sr.scope->is_interface())) {
+		  wildcard_expr.reset(new PEIdent(port->name,
+						  wildcard->lexical_pos(),
+						  true));
+		  wildcard_expr->set_line(*wildcard);
+		  actual_expr = wildcard_expr.get();
+	    }
+      }
+
+      if (!actual_expr) {
+	    cerr << get_fileline() << ": error: Interface port `"
+		 << port->name << "' of module " << rmod->mod_name()
+		 << " is not connected." << endl;
+	    des->errors += 1;
+	    return false;
+      }
+
+      long formal_left = 0;
+      long formal_right = 0;
+      unsigned formal_count = 1;
+      if (!interface_formal_range(port, des, instance_scope, actual_expr,
+				  formal_left, formal_right, formal_count)) {
+	    return false;
+      }
+      bool formal_is_array = port->interface_unpacked_dimensions != nullptr;
+
+      interface_formal_port_t formal;
+      resolve_interface_formal_port(actual_expr, des, port, formal, false);
+      if (!formal.module)
+	    return true;
+
+      if (formal_is_array) {
+	    interface_actual_array_t actual_array;
+	    if (!resolve_interface_actual_array(actual_expr, des, parent_scope, actual_array)) {
+		  cerr << actual_expr->get_fileline() << ": error: Interface "
+		       << "array port `" << port->name << "' must be "
+			  "connected to an interface instance array." << endl;
+		  des->errors += 1;
+		  return false;
+	    }
+
+	    if (actual_array.elements.size() != formal_count) {
+		  cerr << actual_expr->get_fileline() << ": error: Interface "
+		       << "array port `" << port->name << "' expects "
+		       << formal_count << " element(s) but actual `"
+		       << actual_array.display_name << "' has "
+		       << actual_array.elements.size() << " element(s)." << endl;
+		  des->errors += 1;
+		  return false;
+	    }
+
+	    unsigned pos = 0;
+	    bool array_ok = true;
+	    for (auto cur = actual_array.elements.begin()
+		   ; cur != actual_array.elements.end() ; ++cur, ++pos) {
+		  NetScope*actual_scope = cur->second.actual_scope;
+		  if (!actual_scope || !actual_scope->is_interface()) {
+			cerr << actual_expr->get_fileline() << ": error: Actual "
+			     << "element for interface array port `"
+			     << port->name << "' is not an interface instance." << endl;
+			des->errors += 1;
+			array_ok = false;
+			continue;
+		  }
+
+		  if (actual_scope->module_name() != formal.module->mod_name()) {
+			cerr << actual_expr->get_fileline() << ": error: Interface "
+			     << "array port `" << port->name
+			     << "' expects interface type `" << port->interface_type
+			     << "' but actual `" << actual_array.display_name
+			     << "' has element type `" << actual_scope->module_name()
+			     << "'." << endl;
+			des->errors += 1;
+			array_ok = false;
+			continue;
+		  }
+
+		  if (cur->second.modport && formal.modport &&
+		      cur->second.modport->name() != formal.modport->name()) {
+			cerr << actual_expr->get_fileline() << ": error: Interface "
+			     << "array port `" << port->name
+			     << "' cannot forward actual `" << actual_array.display_name
+			     << "' restricted by modport `" << cur->second.modport->name()
+			     << "' to formal modport `" << formal.modport->name()
+			     << "'." << endl;
+			des->errors += 1;
+			array_ok = false;
+			continue;
+		  }
+
+		  const PModport*modport = formal.modport?
+			formal.modport : cur->second.modport;
+		  long formal_index = interface_array_index(pos, formal_left, formal_right);
+		  instance_scope->add_interface_port_alias_element(
+			port->name, formal_index, actual_scope, modport);
+	    }
+
+	    return array_ok;
+      }
+
+      interface_actual_scope_t actual;
+      if (!resolve_interface_actual_scope(actual_expr, parent_scope, des, actual)) {
+	    cerr << actual_expr->get_fileline() << ": error: Interface port `"
+		 << port->name << "' must be connected to a simple "
+		    "interface instance name." << endl;
+	    des->errors += 1;
+	    return false;
+      }
+
+      if (!actual.scope || !actual.scope->is_interface()) {
+	    cerr << actual_expr->get_fileline() << ": error: Actual for "
+		    "interface port `" << port->name
+		 << "' is not an interface instance." << endl;
+	    des->errors += 1;
+	    return false;
+      }
+
+      if (actual.scope->module_name() != formal.module->mod_name()) {
+	    cerr << actual_expr->get_fileline() << ": error: Interface port `"
+		 << port->name << "' expects interface type `"
+		 << port->interface_type << "' but actual `" << actual.display_name
+		 << "' has type `" << actual.scope->module_name() << "'." << endl;
+	    des->errors += 1;
+	    return false;
+      }
+
+      if (actual.modport && formal.modport &&
+	  actual.modport->name() != formal.modport->name()) {
+	    cerr << actual_expr->get_fileline() << ": error: Interface port `"
+		 << port->name << "' cannot forward actual `" << actual.display_name
+		 << "' restricted by modport `" << actual.modport->name()
+		 << "' to formal modport `" << formal.modport->name()
+		 << "'." << endl;
+	    des->errors += 1;
+	    return false;
+      }
+
+      const PModport*modport = formal.modport? formal.modport : actual.modport;
+      instance_scope->add_interface_port_alias(port->name, actual.scope,
+					      modport);
+      return true;
+}
+
 bool PGModule::bind_interface_ports_(Design*des, const Module*rmod,
-				     NetScope*parent_scope,
-				     NetScope*instance_scope,
-				     const vector<PExpr*>&pins,
-				     const vector<bool>&) const
+				     NetScope*instance_scope) const
 {
       bool flag = true;
 
@@ -1647,146 +1859,8 @@ bool PGModule::bind_interface_ports_(Design*des, const Module*rmod,
 	    if (!port || !port->is_interface_port())
 		  continue;
 
-	    if (!pins[idx]) {
-		  cerr << get_fileline() << ": error: Interface port `"
-		       << port->name << "' of module " << rmod->mod_name()
-		       << " is not connected." << endl;
-		  des->errors += 1;
+	    if (!instance_scope->bind_interface_port(des, port->name, false))
 		  flag = false;
-		  continue;
-	    }
-
-	    long formal_left = 0;
-	    long formal_right = 0;
-	    unsigned formal_count = 1;
-	    if (!interface_formal_range(port, des, instance_scope, pins[idx],
-					formal_left, formal_right, formal_count)) {
-		  flag = false;
-		  continue;
-	    }
-	    bool formal_is_array = port->interface_unpacked_dimensions != nullptr;
-
-	    interface_formal_port_t formal;
-	    resolve_interface_formal_port(pins[idx], des, port, formal, false);
-	    if (!formal.module)
-		  continue;
-
-	    if (formal_is_array) {
-		  interface_actual_array_t actual_array;
-		  if (!resolve_interface_actual_array(pins[idx], parent_scope, actual_array)) {
-			cerr << pins[idx]->get_fileline() << ": error: Interface "
-			     << "array port `" << port->name << "' must be "
-				"connected to an interface instance array." << endl;
-			des->errors += 1;
-			flag = false;
-			continue;
-		  }
-
-		  if (actual_array.elements.size() != formal_count) {
-			cerr << pins[idx]->get_fileline() << ": error: Interface "
-			     << "array port `" << port->name << "' expects "
-			     << formal_count << " element(s) but actual `"
-			     << actual_array.display_name << "' has "
-			     << actual_array.elements.size() << " element(s)." << endl;
-			des->errors += 1;
-			flag = false;
-			continue;
-		  }
-
-		  unsigned pos = 0;
-		  bool array_ok = true;
-		  for (auto cur = actual_array.elements.begin()
-			 ; cur != actual_array.elements.end() ; ++cur, ++pos) {
-			NetScope*actual_scope = cur->second.actual_scope;
-			if (!actual_scope || !actual_scope->is_interface()) {
-			      cerr << pins[idx]->get_fileline() << ": error: Actual "
-				   << "element for interface array port `"
-				   << port->name << "' is not an interface instance." << endl;
-			      des->errors += 1;
-			      array_ok = false;
-			      continue;
-			}
-
-			if (actual_scope->module_name() != formal.module->mod_name()) {
-			      cerr << pins[idx]->get_fileline() << ": error: Interface "
-				   << "array port `" << port->name
-				   << "' expects interface type `" << port->interface_type
-				   << "' but actual `" << actual_array.display_name
-				   << "' has element type `" << actual_scope->module_name()
-				   << "'." << endl;
-			      des->errors += 1;
-			      array_ok = false;
-			      continue;
-			}
-
-			if (cur->second.modport && formal.modport &&
-			    cur->second.modport->name() != formal.modport->name()) {
-			      cerr << pins[idx]->get_fileline() << ": error: Interface "
-				   << "array port `" << port->name
-				   << "' cannot forward actual `" << actual_array.display_name
-				   << "' restricted by modport `" << cur->second.modport->name()
-				   << "' to formal modport `" << formal.modport->name()
-				   << "'." << endl;
-			      des->errors += 1;
-			      array_ok = false;
-			      continue;
-			}
-
-			const PModport*modport = formal.modport?
-			      formal.modport : cur->second.modport;
-			long formal_index = interface_array_index(pos, formal_left, formal_right);
-			instance_scope->add_interface_port_alias_element(
-			      port->name, formal_index, actual_scope, modport);
-		  }
-
-		  flag = flag && array_ok;
-		  continue;
-	    }
-
-	    interface_actual_scope_t actual;
-	    if (!resolve_interface_actual_scope(pins[idx], parent_scope, des, actual)) {
-		  cerr << pins[idx]->get_fileline() << ": error: Interface port `"
-		       << port->name << "' must be connected to a simple "
-		          "interface instance name." << endl;
-		  des->errors += 1;
-		  flag = false;
-		  continue;
-	    }
-
-	    if (!actual.scope || !actual.scope->is_interface()) {
-		  cerr << pins[idx]->get_fileline() << ": error: Actual for "
-		          "interface port `" << port->name
-		       << "' is not an interface instance." << endl;
-		  des->errors += 1;
-		  flag = false;
-		  continue;
-	    }
-
-	    if (actual.scope->module_name() != formal.module->mod_name()) {
-		  cerr << pins[idx]->get_fileline() << ": error: Interface port `"
-		       << port->name << "' expects interface type `"
-		       << port->interface_type << "' but actual `" << actual.display_name
-		       << "' has type `" << actual.scope->module_name() << "'." << endl;
-		  des->errors += 1;
-		  flag = false;
-		  continue;
-	    }
-
-	    if (actual.modport && formal.modport &&
-		actual.modport->name() != formal.modport->name()) {
-		  cerr << pins[idx]->get_fileline() << ": error: Interface port `"
-		       << port->name << "' cannot forward actual `" << actual.display_name
-		       << "' restricted by modport `" << actual.modport->name()
-		       << "' to formal modport `" << formal.modport->name()
-		       << "'." << endl;
-		  des->errors += 1;
-		  flag = false;
-		  continue;
-	    }
-
-	    const PModport*modport = formal.modport? formal.modport : actual.modport;
-	    instance_scope->add_interface_port_alias(port->name, actual.scope,
-						    modport);
       }
 
       return flag;

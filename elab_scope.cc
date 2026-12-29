@@ -1917,6 +1917,12 @@ void PGModule::elaborate_scope_mod_instances_(Design*des, Module*mod, NetScope*s
 	    for (unsigned adx = 0 ;  adx < attrib_list_n ;  adx += 1)
 	      my_scope->attribute(attrib_list[adx].key, attrib_list[adx].val);
 
+	    for (unsigned pdx = 0 ;  pdx < mod->port_count() ;  pdx += 1) {
+		  const Module::port_t*port = mod->get_port_info(pdx);
+		  if (port && port->is_interface_port())
+			my_scope->add_interface_port(port->name, this, mod, pdx);
+	    }
+
 	    instances[idx] = my_scope;
 
 	    set_scope_timescale(des, my_scope, mod);

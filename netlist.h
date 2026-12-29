@@ -77,10 +77,12 @@ class NetTaskDef;
 class NetEvTrig;
 class NetEvNBTrig;
 class NetEvWait;
+class Module;
 class PClass;
 class PExpr;
 class PFunction;
 class PGate;
+class PGModule;
 class PModport;
 class PPackage;
 class PTaskFunc;
@@ -1407,6 +1409,22 @@ class NetScope : public Definitions, public Attrib {
 								      long index) const;
       const std::map<long,interface_port_alias_t>* find_interface_port_alias_array(perm_string formal_name) const;
 
+	/* The interface ports of a module instance. The constant
+	   expressions of the module can use a port before the signals
+	   are elaborated, so the aliases are made on demand, when the
+	   port is looked up for the first time. */
+      void add_interface_port(perm_string formal_name, const PGModule*gate,
+			      const Module*mod, unsigned port_idx);
+      bool is_interface_port(perm_string name) const;
+	/* Make the alias if the name is an interface port. This returns
+	   false if the port cannot be bound. If can_wait is true and the
+	   connected instance is not elaborated yet, then this is not an
+	   error, and a later call tries again. */
+      bool bind_interface_port(Design*des, perm_string name, bool can_wait);
+	/* True if a port is connected to an instance that is declared,
+	   but not elaborated yet. */
+      bool has_pending_interface_port() const;
+
 	/* A helper function to find the enclosing class scope. */
       const NetScope* get_class_scope() const;
 
@@ -1754,6 +1772,16 @@ class NetScope : public Definitions, public Attrib {
       std::map<hname_t,NetScope*> children_;
       std::map<perm_string,interface_port_alias_t> interface_port_aliases_;
       std::map<perm_string,std::map<long,interface_port_alias_t> > interface_port_alias_arrays_;
+
+      struct interface_port_t {
+	    enum state_t { UNBOUND, BINDING, BOUND, FAILED };
+
+	    const PGModule*gate;
+	    const Module*module;
+	    unsigned port_idx;
+	    state_t state;
+      };
+      std::map<perm_string,interface_port_t> interface_ports_;
 
       unsigned lcounter_;
       bool has_hierarchical_name_ = false;

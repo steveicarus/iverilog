@@ -290,6 +290,10 @@ static bool symbol_search_child_scope(
 	    }
       }
 
+      // The interface port may not be bound yet. For example, the parameters
+      // are evaluated before the signals are elaborated.
+      scope->bind_interface_port(des, path_tail.name, true);
+
       if (path_tail.index.empty()) {
 	    if (const NetScope::interface_port_alias_t *alias =
 		scope->find_interface_port_alias(path_tail.name)) {
@@ -543,6 +547,11 @@ static bool symbol_search_(const LineInfo *li, Design *des, NetScope *scope,
 	    if (symbol_search_child_scope(
 		      li, des, scope, start_scope, path, path_tail, res))
 		  return true;
+
+	    // An interface port hides the names in the enclosing scopes, even
+	    // if it is not possible to bind it.
+	    if (scope->is_interface_port(path_tail.name))
+		  return false;
 
 	    // The methods inherited from the base classes are also members of
 	    // the class, so they hide the names in the enclosing scopes.

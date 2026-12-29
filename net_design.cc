@@ -1064,6 +1064,13 @@ void NetScope::evaluate_parameter_(Design*des, param_ref_t cur)
 
 void NetScope::evaluate_parameters(Design*des)
 {
+	// The parameters of a module, and the parameters that it passes to
+	// its instances, can use an interface port. If the port is connected
+	// to an element of an instance array, or to an instance in a generate
+	// block, that is made by a later pass, then wait for that pass.
+      if (!des->elaboration_work_list.empty() && has_pending_interface_port())
+	    return;
+
       for (map<hname_t,NetScope*>::const_iterator cur = children_.begin()
 		 ; cur != children_.end() ; ++ cur )
 	    cur->second->evaluate_parameters(des);
