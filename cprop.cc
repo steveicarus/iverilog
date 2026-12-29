@@ -40,7 +40,6 @@ using namespace std;
 struct cprop_functor  : public functor_t {
 
       unsigned count;
-      bool preserve_part_strengths;
 
       virtual void signal(Design*des, NetNet*obj) override;
       virtual void lpm_add_sub(Design*des, NetAddSub*obj) override;
@@ -271,7 +270,7 @@ void cprop_functor::lpm_part_select(Design*des, NetPartSelect*obj)
 
       bool output_2_state = false;
       bool output_variable = false;
-      bool preserve_strength = preserve_part_strengths;
+      bool preserve_strength = !disable_concatz_generation;
 
       for (Link*cur = nex->first_nlink() ; cur ; cur = cur->next_nlink()) {
 
@@ -519,8 +518,6 @@ void cprop(Design*des)
 	// Continually propagate constants until a scan finds nothing
 	// to do.
       cprop_functor prop;
-      prop.preserve_part_strengths = !disable_concatz_generation &&
-	    string(des->get_flag("PRESERVE_PART_STRENGTHS")) == "true";
       do {
 	    prop.count = 0;
 	    des->functor(&prop);
