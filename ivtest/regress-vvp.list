@@ -779,6 +779,7 @@ repeat_one_continue_nested	vvp_tests/repeat_one_continue_nested.json
 repeat_signed_one_bit		vvp_tests/repeat_signed_one_bit.json
 scaled_real			vvp_tests/scaled_real.json
 scan-invalid			vvp_tests/scan-invalid.json
+scanf_eof		vvp_tests/scanf_eof.json
 scope_fullname_long		vvp_tests/scope_fullname_long.json
 sdf_cond_case_equality		vvp_tests/sdf_cond_case_equality.json
 sdf_cond_edges			vvp_tests/sdf_cond_edges.json
