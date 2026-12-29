@@ -997,6 +997,8 @@ strength_interconnect		vvp_tests/strength_interconnect.json
 strength_net_change		vvp_tests/strength_net_change.json
 strength_net_release		vvp_tests/strength_net_release.json
 strength_notif			vvp_tests/strength_notif.json
+strength_part_gaps		vvp_tests/strength_part_gaps.json
+strength_part_release		vvp_tests/strength_part_release.json
 strength_resistive_mos		vvp_tests/strength_resistive_mos.json
 string_cast_delay_assign	vvp_tests/string_cast_delay_assign.json
 string_const_vec_val		vvp_tests/string_const_vec_val.json
