@@ -160,6 +160,35 @@ static struct vvp_nexus_data*new_nexus_data(void)
       return data;
 }
 
+/* A direct switch input carries the strength of its selected bits.
+ * An assignment to a named wire instead supplies its own drive. */
+static int switch_data(ivl_nexus_t nex)
+{
+      int data = 0;
+      unsigned count = ivl_nexus_ptrs(nex);
+      for (unsigned idx = 0; idx < count; idx += 1) {
+            ivl_nexus_ptr_t ptr = ivl_nexus_ptr(nex, idx);
+            ivl_signal_t sig = ivl_nexus_ptr_sig(ptr);
+            if (sig && !ivl_signal_local(sig)) return 0;
+
+            ivl_net_logic_t gate = ivl_nexus_ptr_log(ptr);
+            if (!gate || ivl_nexus_ptr_pin(ptr) != 1) continue;
+            switch (ivl_logic_type(gate)) {
+                case IVL_LO_NMOS:
+                case IVL_LO_PMOS:
+                case IVL_LO_CMOS:
+                case IVL_LO_RNMOS:
+                case IVL_LO_RPMOS:
+                case IVL_LO_RCMOS:
+                  data = 1;
+                  break;
+                default:
+                  break;
+            }
+      }
+      return data;
+}
+
 static int nexus_drive_is_strength_aware(ivl_nexus_ptr_t nptr)
 {
       ivl_net_logic_t logic;
@@ -199,6 +228,8 @@ static int nexus_drive_is_strength_aware(ivl_nexus_ptr_t nptr)
 	    switch (ivl_lpm_type(lpm)) {
 		case IVL_LPM_CONCATZ:
 		  return 1;
+                case IVL_LPM_PART_VP:
+                  return !ivl_lpm_data(lpm, 1) && switch_data(ivl_lpm_q(lpm));
 		default:
 		  break;
 	    }
