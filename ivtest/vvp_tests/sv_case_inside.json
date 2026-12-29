@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_case_inside.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+        "__comment"     : "The case inside statement is not supported in Verilog 95",
+        "type"          : "CE"
+    }
+}

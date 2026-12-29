@@ -998,7 +998,8 @@ void PCase::dump(ostream&out, unsigned ind) const
 	    out << "casez";
 	    break;
       }
-      out << " (" << *expr_ << ") /* " << get_fileline() << " */" << endl;
+      out << " (" << *expr_ << ")" << (inside_ ? " inside" : "")
+	  << " /* " << get_fileline() << " */" << endl;
       dump_attributes_map(out, attributes, ind+2);
 
       for (unsigned idx = 0 ;  idx < items_->size() ;  idx += 1) {

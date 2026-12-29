@@ -709,6 +709,14 @@ See also %join.
 This instruction de-allocates the storage for a previously allocated
 instance of as automatically allocated scope.
 
+* %inside "<kind>"
+
+Pop the integral operands described by *kind* and push the result of a
+SystemVerilog set-membership test. The first character is ``s`` or ``u``
+to select signed or unsigned comparisons. Each following ``v`` consumes
+one set value; ``r`` consumes a low and high range bound.
+Continuous assignments instead lower the test to comparators and gates.
+
 
 * %inv
 

@@ -197,6 +197,83 @@ PEBComp::~PEBComp()
 {
 }
 
+PEInsideRange::PEInsideRange(PExpr*low, PExpr*high)
+: low_(low), high_(high)
+{
+}
+
+PEInsideRange::~PEInsideRange()
+{
+      delete low_;
+      delete high_;
+}
+
+void PEInsideRange::dump(ostream&out) const
+{
+      out << '[' << *low_ << ':' << *high_ << ']';
+}
+
+void PEInsideRange::declare_implicit_nets(LexicalScope*scope,
+					  NetNet::Type type)
+{
+      low_->declare_implicit_nets(scope, type);
+      high_->declare_implicit_nets(scope, type);
+}
+
+bool PEInsideRange::has_aa_term(Design*des, NetScope*scope) const
+{
+      return low_->has_aa_term(des, scope) ||
+             high_->has_aa_term(des, scope);
+}
+
+PEInside::PEInside(PExpr*value, std::list<PExpr*>*items, bool borrowed)
+: value_(value), items_(), borrowed_(borrowed), operand_width_(0),
+  signed_operands_(false), operand_type_(IVL_VT_NO_TYPE)
+{
+      if (items) {
+	    items_.splice(items_.end(), *items);
+	    delete items;
+      }
+}
+
+PEInside::~PEInside()
+{
+      if (borrowed_)
+	    return;
+      delete value_;
+      for (PExpr*item : items_)
+	    delete item;
+}
+
+void PEInside::dump(ostream&out) const
+{
+      out << *value_ << " inside {";
+      bool first = true;
+      for (PExpr*item : items_) {
+	    if (!first) out << ", ";
+	    out << *item;
+	    first = false;
+      }
+      out << '}';
+}
+
+void PEInside::declare_implicit_nets(LexicalScope*scope, NetNet::Type type)
+{
+      value_->declare_implicit_nets(scope, type);
+      for (PExpr*item : items_)
+	    item->declare_implicit_nets(scope, type);
+}
+
+bool PEInside::has_aa_term(Design*des, NetScope*scope) const
+{
+      if (value_->has_aa_term(des, scope))
+	    return true;
+      for (PExpr*item : items_)
+	    if (item->has_aa_term(des, scope))
+		  return true;
+      return false;
+}
+
 PEBLogic::PEBLogic(char op, PExpr*l, PExpr*r)
 : PEBinary(op, l, r)
 {

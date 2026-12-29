@@ -2613,6 +2613,58 @@ bool of_CMPWE(vthread_t thr, vvp_code_t)
       return true;
 }
 
+static vvp_bit4_t inside_and(vvp_bit4_t left, vvp_bit4_t right)
+{
+      if (left == BIT4_0 || right == BIT4_0) return BIT4_0;
+      if (left == BIT4_1 && right == BIT4_1) return BIT4_1;
+      return BIT4_X;
+}
+
+static vvp_bit4_t inside_or(vvp_bit4_t left, vvp_bit4_t right)
+{
+      if (left == BIT4_1 || right == BIT4_1) return BIT4_1;
+      if (left == BIT4_0 && right == BIT4_0) return BIT4_0;
+      return BIT4_X;
+}
+
+bool of_INSIDE(vthread_t thr, vvp_code_t cp)
+{
+      const char*kind = cp->text;
+      size_t nparms = 1;
+      for (const char*item = kind + 1; *item; item += 1)
+	    nparms += *item == 'r' ? 2 : 1;
+
+      vector<vvp_vector4_t> parms(nparms);
+      for (size_t idx = nparms; idx > 0; idx -= 1)
+	    parms[idx - 1] = thr->pop_vec4();
+
+      const vvp_vector4_t&value = parms[0];
+      vvp_bit4_t result = BIT4_0;
+      size_t parm = 1;
+      bool signed_operands = kind[0] == 's';
+      for (const char*item = kind + 1; *item; item += 1) {
+	    vvp_bit4_t matched;
+	    if (*item == 'v') {
+		  do_CMPWE(thr, value, parms[parm++]);
+		  matched = thr->flags[4];
+	    } else {
+		  const vvp_vector4_t&low = parms[parm++];
+		  const vvp_vector4_t&high = parms[parm++];
+		  vvp_bit4_t above_low = signed_operands
+			? compare_gtge_signed(value, low, BIT4_1)
+			: compare_gtge(value, low, BIT4_1);
+		  vvp_bit4_t below_high = signed_operands
+			? compare_gtge_signed(high, value, BIT4_1)
+			: compare_gtge(high, value, BIT4_1);
+		  matched = inside_and(above_low, below_high);
+	    }
+	    result = inside_or(result, matched);
+      }
+
+      thr->push_vec4(vvp_vector4_t(1, result));
+      return true;
+}
+
 bool of_CMPWNE(vthread_t thr, vvp_code_t)
 {
 	// We are going to pop these and push nothing in their

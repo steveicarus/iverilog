@@ -336,10 +336,16 @@ class PCase  : public Statement {
       virtual void elaborate_sig(Design*des, NetScope*scope) const override;
       virtual void dump(std::ostream&out, unsigned ind) const override;
 
+	// Mark this as a "case (expr) inside" statement (IEEE1800 12.5.4).
+      void set_inside() { inside_ = true; }
+
     private:
+      NetProc* elaborate_inside_(Design*des, NetScope*scope) const;
+
       ivl_case_quality_t quality_;
       NetCase::TYPE type_;
       PExpr*expr_;
+      bool inside_ = false;
 
       std::vector<Item*>*items_;
 

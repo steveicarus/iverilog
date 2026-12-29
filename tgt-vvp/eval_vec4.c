@@ -760,6 +760,15 @@ static void draw_sfunc_vec4(ivl_expr_t expr)
 {
       unsigned parm_count = ivl_expr_parms(expr);
 
+      if (strncmp(ivl_expr_name(expr), "$ivl_inside_",
+		  sizeof("$ivl_inside_") - 1) == 0) {
+	    const char*kind = ivl_expr_name(expr) + sizeof("$ivl_inside_") - 1;
+	    for (unsigned idx = 0; idx < parm_count; idx += 1)
+		  draw_eval_vec4(ivl_expr_parm(expr, idx));
+	    fprintf(vvp_out, "    %%inside \"%s\";\n", kind);
+	    return;
+      }
+
       if (draw_fixed_array_method_sfunc(expr) == 0) return;
 
 	/* Special case: If there are no arguments to print, then the

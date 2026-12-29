@@ -21,6 +21,7 @@
 # include  "netmisc.h"
 # include  "compiler.h"
 # include  <typeinfo>
+# include  <cstring>
 # include  "ivl_assert.h"
 
 using namespace std;
@@ -1173,6 +1174,22 @@ NetExpr* NetEUnary::evaluate_function(const LineInfo&loc,
 NetExpr* NetESFunc::evaluate_function(const LineInfo&loc,
 				map<perm_string,LocalVar>&context_map) const
 {
+      if (strncmp(name(), "$ivl_inside_", strlen("$ivl_inside_")) == 0) {
+	    NetESFunc*inside = dup_expr();
+	    for (unsigned idx = 0; idx < parms_.size(); idx += 1) {
+		  NetExpr*value =
+			parms_[idx]->evaluate_function(loc, context_map);
+		  if (!value) {
+			delete inside;
+			return 0;
+		  }
+		  inside->parm(idx, value);
+	    }
+	    NetExpr*result = inside->eval_tree();
+	    delete inside;
+	    return result;
+      }
+
       ID id = built_in_id_();
       ivl_assert(*this, id != NOT_BUILT_IN);
 

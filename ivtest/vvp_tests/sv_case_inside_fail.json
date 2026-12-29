@@ -1,0 +1,5 @@
+{
+    "type"          : "CE",
+    "source"        : "sv_case_inside_fail.v",
+    "iverilog-args" : [ "-g2012" ]
+}

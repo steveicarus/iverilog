@@ -158,6 +158,7 @@ extern bool of_IX_GETV_S(vthread_t thr, vvp_code_t code);
 extern bool of_IX_LOAD(vthread_t thr, vvp_code_t code);
 extern bool of_IX_MOV(vthread_t thr, vvp_code_t code);
 extern bool of_IX_MUL(vthread_t thr, vvp_code_t code);
+extern bool of_INSIDE(vthread_t thr, vvp_code_t code);
 extern bool of_IX_SUB(vthread_t thr, vvp_code_t code);
 extern bool of_IX_VEC4(vthread_t thr, vvp_code_t code);
 extern bool of_IX_VEC4_S(vthread_t thr, vvp_code_t code);

@@ -1085,6 +1085,42 @@ class PEBComp  : public PEBinary {
       unsigned r_width_;
 };
 
+class PEInsideRange : public PExpr {
+    public:
+      PEInsideRange(PExpr*low, PExpr*high);
+      ~PEInsideRange() override;
+      void dump(std::ostream&out) const override;
+      void declare_implicit_nets(LexicalScope*scope, NetNet::Type type) override;
+      bool has_aa_term(Design*des, NetScope*scope) const override;
+      PExpr*low() const { return low_; }
+      PExpr*high() const { return high_; }
+    private:
+      PExpr*low_;
+      PExpr*high_;
+};
+
+class PEInside : public PExpr {
+    public:
+	// A borrowed PEInside does not own its operands. It is used to
+	// test the items of a "case inside" statement.
+      PEInside(PExpr*value, std::list<PExpr*>*items, bool borrowed =false);
+      ~PEInside() override;
+      void dump(std::ostream&out) const override;
+      void declare_implicit_nets(LexicalScope*scope, NetNet::Type type) override;
+      bool has_aa_term(Design*des, NetScope*scope) const override;
+      unsigned test_width(Design*des, NetScope*scope,
+                          width_mode_t&mode) override;
+      NetExpr*elaborate_expr(Design*des, NetScope*scope,
+                             unsigned expr_wid, unsigned flags) const override;
+    private:
+      PExpr*value_;
+      std::list<PExpr*>items_;
+      bool borrowed_;
+      unsigned operand_width_;
+      bool signed_operands_;
+      ivl_variable_type_t operand_type_;
+};
+
 /*
  * This derived class is for handling logical expressions: && and ||.
 */

@@ -3828,9 +3828,143 @@ static NetExpr*elab_and_eval_case(Design*des, NetScope*scope, PExpr*pe,
 /*
  * Elaborate a case statement.
  */
+/*
+ * A case selector without function calls or increment/decrement
+ * operators may be re-evaluated for each item without observable
+ * effect. Anything else is copied into a temporary first so that it
+ * is evaluated only once.
+ */
+static bool case_inside_selector_is_pure(const PExpr*expr)
+{
+      if (expr == 0)
+	    return true;
+      if (dynamic_cast<const PENumber*>(expr))
+	    return true;
+      if (const PEIdent*id = dynamic_cast<const PEIdent*>(expr)) {
+	    for (const name_component_t&comp : id->path().name) {
+		  for (const index_component_t&idx : comp.index) {
+			if (!case_inside_selector_is_pure(idx.msb) ||
+			    !case_inside_selector_is_pure(idx.lsb))
+			      return false;
+		  }
+	    }
+	    return true;
+      }
+      if (const PEUnary*un = dynamic_cast<const PEUnary*>(expr)) {
+	    switch (un->get_op()) {
+		case 'I': case 'i': case 'D': case 'd':
+		  return false;
+		default:
+		  return case_inside_selector_is_pure(un->get_expr());
+	    }
+      }
+      if (const PEBinary*bin = dynamic_cast<const PEBinary*>(expr)) {
+	    return case_inside_selector_is_pure(bin->peek_left()) &&
+		   case_inside_selector_is_pure(bin->peek_right());
+      }
+      if (const PEInsideRange*range = dynamic_cast<const PEInsideRange*>(expr)) {
+	    return case_inside_selector_is_pure(range->low()) &&
+		   case_inside_selector_is_pure(range->high());
+      }
+      return false;
+}
+
+/*
+ * IEEE1800-2017 12.5.4: "case (expr) inside" matches each item with
+ * the inside operator, so lower it to "case (1'b1)" whose guards are
+ * "expr inside {item}". The quality checks of unique and priority
+ * still apply because they act on the guard matches.
+ */
+NetProc* PCase::elaborate_inside_(Design*des, NetScope*scope) const
+{
+      PExpr*selector = expr_;
+      PEIdent*tmp_ident = 0;
+      NetProc*save_selector = 0;
+
+	// An item with side effects could change a selector that is
+	// re-evaluated, so it also requires the temporary.
+      bool need_tmp = !case_inside_selector_is_pure(expr_);
+      for (const Item*cur : *items_) {
+	    for (const PExpr*item : cur->expr) {
+		  if (!case_inside_selector_is_pure(item))
+			need_tmp = true;
+	    }
+      }
+
+      if (need_tmp) {
+	    PExpr::width_mode_t mode = PExpr::SIZED;
+	    unsigned width = expr_->test_width(des, scope, mode);
+	    ivl_variable_type_t type = expr_->expr_type();
+	    if (!type_is_vectorable(type) || width == 0) {
+		  cerr << get_fileline() << ": error: The inside operator "
+			  "requires integral operands." << endl;
+		  des->errors += 1;
+		  return 0;
+	    }
+	    NetExpr*rval = elab_and_eval(des, scope, expr_, width);
+	    if (rval == 0)
+		  return 0;
+
+	    netvector_t*vec = new netvector_t(type, width-1, 0,
+					      expr_->has_sign());
+	    NetNet*sig = new NetNet(scope, scope->local_symbol(),
+				    NetNet::REG, vec);
+	    sig->set_line(*this);
+	    sig->local_flag(true);
+
+	    NetAssign*asn = new NetAssign(new NetAssign_(sig), rval);
+	    asn->set_line(*this);
+	    save_selector = asn;
+
+	    tmp_ident = new PEIdent(sig->name(), UINT_MAX);
+	    tmp_ident->set_line(*this);
+	    selector = tmp_ident;
+      }
+
+      NetCase*res = new NetCase(quality_, NetCase::EQ,
+				new NetEConst(verinum(verinum::V1, 1)),
+				items_->size());
+      res->set_line(*this);
+
+      unsigned inum = 0;
+      for (const Item*cur : *items_) {
+	    NetExpr*guard = 0;
+	    if (!cur->expr.empty()) {
+		  PEInside test(selector, new std::list<PExpr*>(cur->expr),
+				true);
+		  test.set_line(*cur->expr.front());
+		  guard = elab_and_eval(des, scope, &test, 1);
+		    // Keep a failed item from becoming a default item.
+		  if (guard == 0)
+			guard = new NetEConst(verinum(verinum::V0, 1));
+	    }
+
+	    NetProc*st = 0;
+	    if (cur->stat)
+		  st = cur->stat->elaborate(des, scope);
+
+	    res->set_case(inum, guard, st);
+	    inum += 1;
+      }
+
+      delete tmp_ident;
+
+      if (save_selector == 0)
+	    return res;
+
+      NetBlock*block = new NetBlock(NetBlock::SEQU, 0);
+      block->set_line(*this);
+      block->append(save_selector);
+      block->append(res);
+      return block;
+}
+
 NetProc* PCase::elaborate(Design*des, NetScope*scope) const
 {
       ivl_assert(*this, scope);
+
+      if (inside_)
+	    return elaborate_inside_(des, scope);
 
 	/* The type of the case expression and case item expressions is
 	   determined according to the following rules:

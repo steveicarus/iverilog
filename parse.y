@@ -1453,8 +1453,8 @@ Module::port_t *module_declare_interface_port(const YYLTYPE&loc, char *type,
 %type <named_pexprs> argument_list
 %type <named_pexprs> argument_list_parens argument_list_parens_opt
 
-%type <citem>  case_item
-%type <citems> case_items
+%type <citem>  case_item case_inside_item
+%type <citems> case_items case_inside_items
 %type <case_type> case_keyword
 
 %type <gate>  gate_instance gate_instance_connections gate_instance_ports
@@ -1490,6 +1490,8 @@ Module::port_t *module_declare_interface_port(const YYLTYPE&loc, char *type,
 %type <exprs> expression_list_with_nuls expression_list_proper
 %type <pattern_items> assignment_pattern_items
 %type <exprs> cont_assign cont_assign_list
+%type <exprs> open_range_list
+%type <expr> value_range
 
 %type <decl_assignment> net_decl_assign variable_decl_assignment
 %type <decl_assignments> net_decl_assigns list_of_variable_decl_assignments
@@ -1590,14 +1592,14 @@ Module::port_t *module_declare_interface_port(const YYLTYPE&loc, char *type,
 %nonassoc K_PLUS_EQ K_MINUS_EQ K_MUL_EQ K_DIV_EQ K_MOD_EQ K_AND_EQ K_OR_EQ
 %nonassoc K_XOR_EQ K_LS_EQ K_RS_EQ K_RSS_EQ K_NB_TRIGGER
 %right K_TRIGGER K_LEQUIV
-%right '?' ':' K_inside
+%right '?' ':'
 %left K_LOR
 %left K_LAND
 %left '|'
 %left '^' K_NXOR K_NOR
 %left '&' K_NAND
 %left K_EQ K_NE K_CEQ K_CNE K_WEQ K_WNE
-%left K_GE K_LE '<' '>'
+%left K_GE K_LE '<' '>' K_inside
 %left K_LS K_RS K_RSS
 %left '+' '-'
 %left '*' '/' '%'
@@ -2705,8 +2707,9 @@ inc_or_dec_expression /* IEEE1800-2005: A.4.3 */
 
 inside_expression /* IEEE1800-2005 A.8.3 */
   : expression K_inside '{' open_range_list '}'
-      { yyerror(@2, "sorry: \"inside\" expressions not supported yet.");
-	$$ = 0;
+      { PEInside*tmp = new PEInside($1, $4);
+	FILE_NAME(tmp, @2);
+	$$ = tmp;
       }
   ;
 
@@ -3198,7 +3201,13 @@ number
 
 open_range_list /* IEEE1800-2005 A.2.11 */
   : open_range_list ',' value_range
+      { $1->push_back($3);
+	$$ = $1;
+      }
   | value_range
+      { $$ = new std::list<PExpr*>;
+	$$->push_back($1);
+      }
   ;
 
 package_declaration /* IEEE1800-2005 A.1.2 */
@@ -4009,9 +4018,12 @@ timeunits_declaration_opt
 
 value_range /* IEEE1800-2005: A.8.3 */
   : expression
-      { }
+      { $$ = $1; }
   | '[' expression ':' expression ']'
-      { }
+      { PEInsideRange*tmp = new PEInsideRange($2, $4);
+	FILE_NAME(tmp, @1);
+	$$ = tmp;
+      }
   ;
 
 index_component
@@ -4502,6 +4514,44 @@ case_items
       }
   | case_item
       { $$ = new std::vector<PCase::Item*>(1, $1);
+      }
+  ;
+
+  /* IEEE1800-2017 A.6.7: case_inside_item. Each item holds one
+     open_range_list; the whole list forms a single set for inside. */
+case_inside_item
+  : open_range_list ':' statement_or_null
+      { PCase::Item*tmp = new PCase::Item;
+	tmp->expr.splice(tmp->expr.end(), *$1);
+	tmp->stat = $3;
+	delete $1;
+	$$ = tmp;
+      }
+  | K_default ':' statement_or_null
+      { PCase::Item*tmp = new PCase::Item;
+	tmp->stat = $3;
+	$$ = tmp;
+      }
+  | K_default  statement_or_null
+      { PCase::Item*tmp = new PCase::Item;
+	tmp->stat = $2;
+	$$ = tmp;
+      }
+  | error ':' statement_or_null
+      { yyerror(@2, "error: Incomprehensible case expression.");
+	yyerrok;
+	$$ = 0;
+      }
+  ;
+
+case_inside_items
+  : case_inside_items case_inside_item
+      { if ($2) $1->push_back($2);
+	$$ = $1;
+      }
+  | case_inside_item
+      { $$ = new std::vector<PCase::Item*>;
+	if ($1) $$->push_back($1);
       }
   ;
 
@@ -8523,6 +8573,16 @@ non_block_statement_item
 
   | unique_priority case_keyword '(' expression ')' case_items K_endcase
       { auto tmp = new PCase($1, $2, $4, $6);
+	FILE_NAME(tmp, @2);
+	$$ = tmp;
+      }
+  | unique_priority case_keyword '(' expression ')' K_inside case_inside_items K_endcase
+      { if ($2 != NetCase::EQ) {
+	      yyerror(@2, "error: Only the case keyword may be used with "
+		      "inside; casex and casez are not allowed.");
+	}
+	auto tmp = new PCase($1, NetCase::EQ, $4, $7);
+	tmp->set_inside();
 	FILE_NAME(tmp, @2);
 	$$ = tmp;
       }

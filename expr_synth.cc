@@ -1553,6 +1553,50 @@ static NetEvWait* make_func_trigger(Design*des, NetScope*scope, const NetExpr*ro
 
 NetNet* NetESFunc::synthesize(Design*des, NetScope*scope, NetExpr*root)
 {
+      static const char inside_prefix[] = "$ivl_inside_";
+      if (strncmp(name_, inside_prefix, sizeof inside_prefix - 1) == 0) {
+	    const char*kind = name() + sizeof inside_prefix - 1;
+	    NetNet*value = parms_[0]->synthesize(des, scope, root);
+	    if (!value)
+		  return 0;
+
+	    // Fan out the synthesized value rather than synthesizing a call
+	    // or other tested expression separately for each comparison.
+	    auto compare = [&](char op, const NetExpr*rhs) {
+		  NetESignal*lhs = new NetESignal(value);
+		  lhs->cast_signed(*kind == 's');
+		  NetEBComp cmp(op, lhs, rhs->dup_expr());
+		  cmp.set_line(*this);
+		  return cmp.synthesize(des, scope, root);
+	    };
+	    auto combine = [&](char op, NetNet*lhs, NetNet*rhs) {
+		  NetEBLogic logic(op, new NetESignal(lhs), new NetESignal(rhs));
+		  logic.set_line(*this);
+		  return logic.synthesize(des, scope, root);
+	    };
+
+	    NetNet*result = 0;
+	    unsigned idx = 1;
+	    for (const char*item = kind + 1; *item; item += 1) {
+		  NetNet*match;
+		  if (*item == 'r') {
+			NetNet*low = compare('G', parms_[idx++]);
+			NetNet*high = compare('L', parms_[idx++]);
+			if (!low || !high)
+			      return 0;
+			match = combine('a', low, high);
+		  } else {
+			match = compare('w', parms_[idx++]);
+		  }
+		  if (!match)
+			return 0;
+		  result = result ? combine('o', result, match) : match;
+		  if (!result)
+			return 0;
+	    }
+	    return result;
+      }
+
       if (strcmp(name_, "$ivl_vif$load") == 0) {
 	    cerr << get_fileline() << ": error: A member of a virtual"
 		 << " interface cannot be used in a continuous assignment"

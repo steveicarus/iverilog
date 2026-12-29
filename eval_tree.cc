@@ -2535,8 +2535,88 @@ NetESFunc::ID NetESFunc::built_in_id_() const
       return idx->second;
 }
 
+static verinum::V inside_wildcard_equal(const verinum&value,
+					const verinum&pattern)
+{
+      verinum::V result = verinum::V1;
+      for (unsigned idx = 0; idx < value.len(); idx += 1) {
+	    verinum::V lhs = value.get(idx);
+	    verinum::V rhs = pattern.get(idx);
+	    if (rhs == verinum::Vx || rhs == verinum::Vz)
+		  continue;
+	    if (lhs == verinum::Vx || lhs == verinum::Vz)
+		  result = verinum::Vx;
+	    else if (lhs != rhs)
+		  return verinum::V0;
+      }
+      return result;
+}
+
+static verinum::V inside_and(verinum::V left, verinum::V right)
+{
+      if (left == verinum::V0 || right == verinum::V0)
+	    return verinum::V0;
+      if (left == verinum::V1 && right == verinum::V1)
+	    return verinum::V1;
+      return verinum::Vx;
+}
+
+static verinum::V inside_or(verinum::V left, verinum::V right)
+{
+      if (left == verinum::V1 || right == verinum::V1)
+	    return verinum::V1;
+      if (left == verinum::V0 && right == verinum::V0)
+	    return verinum::V0;
+      return verinum::Vx;
+}
+
+static NetExpr* eval_inside(const NetESFunc*expr)
+{
+      const char*prefix = "$ivl_inside_";
+      const char*kind = expr->name() + strlen(prefix);
+      const NetEConst*value_expr =
+	    dynamic_cast<const NetEConst*>(expr->parm(0));
+      if (!value_expr)
+	    return 0;
+      const verinum&value = value_expr->value();
+
+      verinum::V result = verinum::V0;
+      unsigned parm = 1;
+      for (const char*item = kind + 1; *item; item += 1) {
+	    verinum::V matched;
+	    if (*item == 'v') {
+		  const NetEConst*member =
+			dynamic_cast<const NetEConst*>(expr->parm(parm++));
+		  if (!member)
+			return 0;
+		  matched = inside_wildcard_equal(value, member->value());
+	    } else {
+		  const NetEConst*low =
+			dynamic_cast<const NetEConst*>(expr->parm(parm++));
+		  const NetEConst*high =
+			dynamic_cast<const NetEConst*>(expr->parm(parm++));
+		  if (!low || !high)
+			return 0;
+		  verinum::V above_low = low->value() <= value;
+		  verinum::V below_high = value <= high->value();
+		  matched = inside_and(above_low, below_high);
+	    }
+	    result = inside_or(result, matched);
+      }
+
+      NetEConst*constant = new NetEConst(verinum(result, 1));
+      eval_debug(expr, constant, false);
+      return constant;
+}
+
 NetExpr* NetESFunc::eval_tree()
 {
+      if (strncmp(name(), "$ivl_inside_", strlen("$ivl_inside_")) == 0) {
+	    for (unsigned idx = 0; idx < parms_.size(); idx += 1)
+		  eval_expr(parms_[idx]);
+	    return eval_inside(this);
+      }
+
 	/* We don't support evaluating overridden functions. */
       if (is_overridden_)
 	    return 0;

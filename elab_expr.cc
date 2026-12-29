@@ -2089,6 +2089,134 @@ static bool is_whole_unpacked_array(const NetExpr*expr)
       return dynamic_cast<const netdarray_t*>(expr->net_type()) != 0;
 }
 
+unsigned PEInside::test_width(Design*des, NetScope*scope, width_mode_t&)
+{
+      expr_type_ = IVL_VT_BOOL;
+      expr_width_ = min_width_ = 1;
+      signed_flag_ = false;
+      signed_operands_ = true;
+      operand_type_ = IVL_VT_BOOL;
+
+      width_mode_t mode = SIZED;
+      operand_width_ = value_->test_width(des, scope, mode);
+      if (!type_is_vectorable(value_->expr_type())) {
+	    cerr << get_fileline() << ": error: The inside operator "
+		    "requires integral operands." << endl;
+	    des->errors += 1;
+	    return expr_width_;
+      }
+      signed_operands_ = value_->has_sign();
+      if (value_->expr_type() == IVL_VT_LOGIC) {
+	    operand_type_ = IVL_VT_LOGIC;
+	    expr_type_ = IVL_VT_LOGIC;
+      }
+
+      for (PExpr*item : items_) {
+	    width_mode_t item_mode = SIZED;
+	    if (PEInsideRange*range = dynamic_cast<PEInsideRange*>(item)) {
+		  unsigned low_width = range->low()->test_width(des, scope, item_mode);
+		  if (!type_is_vectorable(range->low()->expr_type())) {
+			cerr << range->get_fileline() << ": error: The inside "
+				"operator requires integral operands." << endl;
+			des->errors += 1;
+			continue;
+		  }
+		  item_mode = SIZED;
+		  unsigned high_width = range->high()->test_width(des, scope, item_mode);
+		  if (!type_is_vectorable(range->high()->expr_type())) {
+			cerr << range->get_fileline() << ": error: The inside "
+				"operator requires integral operands." << endl;
+			des->errors += 1;
+			continue;
+		  }
+		  operand_width_ = max(operand_width_, max(low_width, high_width));
+		  if (range->low()->expr_type() == IVL_VT_LOGIC ||
+		      range->high()->expr_type() == IVL_VT_LOGIC) {
+			operand_type_ = IVL_VT_LOGIC;
+			expr_type_ = IVL_VT_LOGIC;
+		  }
+	    } else {
+		  unsigned width = item->test_width(des, scope, item_mode);
+		  if (!type_is_vectorable(item->expr_type())) {
+			cerr << item->get_fileline() << ": error: The inside "
+				"operator requires integral operands." << endl;
+			des->errors += 1;
+			continue;
+		  }
+		  operand_width_ = max(operand_width_, width);
+		  if (item->expr_type() == IVL_VT_LOGIC) {
+			operand_type_ = IVL_VT_LOGIC;
+			expr_type_ = IVL_VT_LOGIC;
+		  }
+	    }
+      }
+
+      return expr_width_;
+}
+
+NetExpr* PEInside::elaborate_expr(Design*des, NetScope*scope,
+				  unsigned expr_wid, unsigned flags) const
+{
+      bool need_const = NEED_CONST & flags;
+      std::string name = signed_operands_
+	                   ? "$ivl_inside_s" : "$ivl_inside_u";
+      unsigned nparms = 1;
+      for (PExpr*item : items_) {
+	    if (dynamic_cast<PEInsideRange*>(item)) {
+		  name += 'r';
+		  nparms += 2;
+	    } else {
+		  name += 'v';
+		  nparms += 1;
+	    }
+      }
+
+      NetESFunc*result = new NetESFunc(name.c_str(), operand_type_, 1,
+				       nparms);
+      result->set_line(*this);
+      unsigned parm = 0;
+      auto elaborate_operand = [&](PExpr*operand) -> NetExpr* {
+	    NetExpr*expr = elab_and_eval(des, scope, operand,
+					 operand_width_, need_const);
+	    if (!expr)
+		  return 0;
+	    expr->cast_signed(signed_operands_);
+	    expr = pad_to_width(expr, operand_width_, signed_operands_, *this);
+	    return expr;
+      };
+
+      NetExpr*value = elaborate_operand(value_);
+      if (!value) {
+	    delete result;
+	    return 0;
+      }
+      result->parm(parm++, value);
+
+      for (PExpr*item : items_) {
+	    if (PEInsideRange*range = dynamic_cast<PEInsideRange*>(item)) {
+		  NetExpr*low = elaborate_operand(range->low());
+		  NetExpr*high = elaborate_operand(range->high());
+		  if (!low || !high) {
+			delete low;
+			delete high;
+			delete result;
+			return 0;
+		  }
+		  result->parm(parm++, low);
+		  result->parm(parm++, high);
+	    } else {
+		  NetExpr*member = elaborate_operand(item);
+		  if (!member) {
+			delete result;
+			return 0;
+		  }
+		  result->parm(parm++, member);
+	    }
+      }
+
+      return pad_to_width(result, expr_wid, signed_flag_, *this);
+}
+
 NetExpr* PEBComp::elaborate_expr(Design*des, NetScope*scope,
 				 unsigned expr_wid, unsigned flags) const
 {
