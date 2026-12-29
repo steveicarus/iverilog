@@ -1,0 +1,11 @@
+WARNING: ivltests/display_real_bad_format.v:20: incompatible value for $display<%s>.
+a<%s>
+WARNING: ivltests/display_real_bad_format.v:21: incompatible value for $display<%u>.
+a<%u>
+WARNING: ivltests/display_real_bad_format.v:22: incompatible value for $display<%z>.
+a<%z>
+WARNING: ivltests/display_real_bad_format.v:23: incompatible value for $display<%v>.
+a<%v>
+5274 abc 101010111100
+1777777777777777777776 fffffffffffffffe 1111111111111111111111111111111111111111111111111111111111111110
+PASSED

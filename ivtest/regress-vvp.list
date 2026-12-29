@@ -349,6 +349,7 @@ dimension_size_overflow1		vvp_tests/dimension_size_overflow1.json
 dimension_size_overflow2		vvp_tests/dimension_size_overflow2.json
 dimension_size_overflow3		vvp_tests/dimension_size_overflow3.json
 disable_fork_descendants		vvp_tests/disable_fork_descendants.json
+display_real_bad_format		vvp_tests/display_real_bad_format.json
 drive_strength4			vvp_tests/drive_strength4.json
 dumpfile			vvp_tests/dumpfile.json
 early_sig_elab1			vvp_tests/early_sig_elab1.json

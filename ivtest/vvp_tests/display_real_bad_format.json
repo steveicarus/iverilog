@@ -1,0 +1,5 @@
+{
+    "type"          : "normal",
+    "source"        : "display_real_bad_format.v",
+    "gold"          : "display_real_bad_format"
+}

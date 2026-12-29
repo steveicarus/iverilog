@@ -1056,6 +1056,7 @@ void vvp_signal_value::get_signal_value(struct t_vpi_value*vp)
 	    fprintf(stderr, "vpi_callback: value "
 		    "format %d not supported (fun_signal)\n",
 		    (int)vp->format);
+	    vp->format = vpiSuppressVal;
       }
 }
 
@@ -1087,6 +1088,11 @@ static void real_signal_value(struct t_vpi_value*vp, double rval)
 		  snprintf(rbuf, RBUF_SIZE, "%s", "nan");
 	    else
 		  snprintf(rbuf, RBUF_SIZE, "%0.0f", std::round(rval));
+	    vp->value.str = rbuf;
+	    break;
+
+	  case vpiOctStrVal:
+	    snprintf(rbuf, RBUF_SIZE, "%" PRIo64, vlg_round_to_u64(rval));
 	    vp->value.str = rbuf;
 	    break;
 
@@ -1126,6 +1132,7 @@ static void real_signal_value(struct t_vpi_value*vp, double rval)
 	    fprintf(stderr, "vpi_callback: value "
 		    "format %d not supported (fun_signal_real)\n",
 		    (int)vp->format);
+	    vp->format = vpiSuppressVal;
       }
 }
 
