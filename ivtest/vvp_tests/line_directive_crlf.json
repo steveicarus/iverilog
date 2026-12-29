@@ -1,0 +1,5 @@
+{
+    "type" : "normal",
+    "source" : "line_directive_crlf.v",
+    "iverilog-args" : [ "-g2009" ]
+}

@@ -3,3 +3,6 @@ ivltests/pr1819452.txt text eol=lf
 
 # MSY2 expected results require LF line endings.
 regression_report-msys2.txt text eol=lf
+
+# This test checks handling of DOS line endings, so it must keep them.
+ivltests/line_directive_crlf.v text eol=crlf

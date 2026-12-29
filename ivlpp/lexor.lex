@@ -224,14 +224,16 @@ keywords (line|include|define|undef|ifdef|ifndef|else|elsif|endif)
 %%
 
  /* Recognize and handle the `line directive. Also pass it through to
-  * the output so the main compiler is aware of the change.
+  * the output so the main compiler is aware of the change. The directive
+  * ends before any carriage return so that a DOS line ending is handled
+  * as the end of line.
   */
-^[ \t]*"`line".* { handle_line_directive(); ECHO; }
+^[ \t]*"`line"[^\r\n]* { handle_line_directive(); ECHO; }
 
  /* Recognize and handle the `pragma directive and pass it through to
   * the main compiler.
   */
-^[ \t]*"`pragma".* { handle_pragma_directive(); ECHO; }
+^[ \t]*"`pragma"[^\r\n]* { handle_pragma_directive(); ECHO; }
 
  /* Detect single line comments, passing them directly to the output.
   */

@@ -437,6 +437,7 @@ interconnect_partial_output	vvp_tests/interconnect_partial_output.json
 interconnect_partial_release	vvp_tests/interconnect_partial_release.json
 interconnect_partial_strength	vvp_tests/interconnect_partial_strength.json
 line_directive			vvp_tests/line_directive.json
+line_directive_crlf		vvp_tests/line_directive_crlf.json
 line_directive_long		vvp_tests/line_directive_long.json
 localparam_type			vvp_tests/localparam_type.json
 loop_condition_real		vvp_tests/loop_condition_real.json
