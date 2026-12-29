@@ -210,6 +210,21 @@ static void draw_sfunc_string(ivl_expr_t expr)
 
 void draw_eval_string(ivl_expr_t expr)
 {
+	/* A cast to string can have a vector operand. These expressions
+	   have only a string form below, so evaluate them as a vector. */
+      if (ivl_expr_value(expr) == IVL_VT_BOOL ||
+	  ivl_expr_value(expr) == IVL_VT_LOGIC) {
+	    switch (ivl_expr_type(expr)) {
+		case IVL_EX_PROPERTY:
+		case IVL_EX_SELECT:
+		case IVL_EX_SFUNC:
+		case IVL_EX_UFUNC:
+		  fallback_eval(expr);
+		  return;
+		default:
+		  break;
+	    }
+      }
 
       switch (ivl_expr_type(expr)) {
 	  case IVL_EX_STRING:
