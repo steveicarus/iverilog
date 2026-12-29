@@ -1396,6 +1396,10 @@ bool PGModule::match_module_ports_(Design*des, const Module*rmod,
 			seen_wildcard = true;
 			const auto &wildcard = pins_[idx];
 			for (unsigned j = 0 ; j < nexp ; j += 1) {
+				// A port that is a select or a concatenation
+				// has no name, so there is nothing to match.
+			      if (rmod->ports[j] && rmod->ports[j]->name.nil())
+				    continue;
 			      if (rmod->ports[j] && !pins[j] && !pins_is_explicitly_not_connected[j]) {
 				    pins_fromwc[j] = true;
 				    pform_name_t path_;
