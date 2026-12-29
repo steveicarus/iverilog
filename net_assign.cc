@@ -328,13 +328,13 @@ const NetExpr* NetAssignBase::get_delay() const
       return delay_;
 }
 
-NetAssign::NetAssign(NetAssign_*lv, NetExpr*rv)
-: NetAssignBase(lv, rv), op_(0)
+NetAssign::NetAssign(NetAssign_*lv, NetExpr*rv, bool is_across_contexts)
+: NetAssignBase(lv, rv), across_contexts_(is_across_contexts), op_(0)
 {
 }
 
 NetAssign::NetAssign(NetAssign_*lv, char op, NetExpr*rv)
-: NetAssignBase(lv, rv), op_(op)
+: NetAssignBase(lv, rv), across_contexts_(false), op_(op)
 {
 }
 

@@ -3156,6 +3156,18 @@ extern "C" unsigned ivl_stmt_lineno(ivl_statement_t net)
       return net->lineno;
 }
 
+extern "C" bool ivl_stmt_across_contexts(ivl_statement_t net)
+{
+      assert(net);
+      switch (net->type_) {
+	  case IVL_ST_ASSIGN:
+	    return net->u_.assign_.across_contexts;
+	  default:
+	    assert(0);
+      }
+      return 0;
+}
+
 extern "C" ivl_scope_t ivl_stmt_block_scope(ivl_statement_t net)
 {
       assert(net);

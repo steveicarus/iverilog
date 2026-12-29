@@ -9335,6 +9335,20 @@ bool of_SUBSTR_VEC4(vthread_t thr, vvp_code_t cp)
       return true;
 }
 
+/*
+ * %swctx/rd
+ */
+bool of_SWCTX_RD(vthread_t thr, vvp_code_t)
+{
+      if (thr->rd_context == thr->wt_context) {
+	    assert(!thr->owned_contexts.empty());
+	    thr->rd_context = thr->owned_contexts.back().second;
+      } else {
+	    thr->rd_context = thr->wt_context;
+      }
+      return true;
+}
+
 bool of_FILE_LINE(vthread_t thr, vvp_code_t cp)
 {
       vpiHandle handle = cp->handle;

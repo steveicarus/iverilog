@@ -3429,11 +3429,13 @@ class NetAssignBase : public NetProc {
 class NetAssign : public NetAssignBase {
 
     public:
-      explicit NetAssign(NetAssign_*lv, NetExpr*rv);
+      explicit NetAssign(NetAssign_*lv, NetExpr*rv, bool is_across_contexts = false);
       explicit NetAssign(NetAssign_*lv, char op, NetExpr*rv);
       ~NetAssign() override;
 
       bool is_asynchronous() override;
+
+      inline bool across_contexts(void) const { return across_contexts_; }
 
       inline char assign_operator(void) const { return op_; }
 
@@ -3450,6 +3452,7 @@ class NetAssign : public NetAssignBase {
       bool eval_func_lval_(const LineInfo&loc, std::map<perm_string,LocalVar>&ctx,
 			   const NetAssign_*lval, NetExpr*rval_result) const;
 
+      bool across_contexts_;
       char op_;
 };
 

@@ -2435,6 +2435,11 @@ extern unsigned ivl_stmt_lineno(ivl_statement_t net);
  *
  * FUNCTION SUMMARY:
  *
+ * ivl_stmt_across_contexts
+ *    This is a hint to the code generator that the RHS of an assignment
+ *    operates in one automatic scope context and the LHS operates in
+ *    another (different) automatic scope context.
+ *
  * ivl_stmt_block_scope
  *    If the block is named, then there is a scope associated with
  *    this. The code generator may need to know this in order to
@@ -2568,6 +2573,8 @@ extern unsigned ivl_stmt_lineno(ivl_statement_t net);
  * triggers. The statement waits even if the sub-statement is nul.
  */
 
+  /* IVL_ST_ASSIGN */
+extern bool ivl_stmt_across_contexts(ivl_statement_t net);
   /* IVL_ST_BLOCK, IVL_ST_FORK, IVL_ST_FORK_JOIN_ANY, IVL_ST_FORK_JOIN_NONE */
 extern unsigned ivl_stmt_block_count(ivl_statement_t net);
   /* IVL_ST_BLOCK, IVL_ST_FORK, IVL_ST_FORK_JOIN_ANY, IVL_ST_FORK_JOIN_NONE */
@@ -2838,4 +2845,3 @@ _END_DECL
 #undef ENUM_UNSIGNED_INT
 
 #endif /* IVL_ivl_target_H */
-

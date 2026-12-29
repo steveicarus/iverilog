@@ -5751,7 +5751,7 @@ NetProc* PCallTask::elaborate_build_call_(Design*des, NetScope*scope,
 	    rv = pad_to_width(rv, lval_info.width, *this);
 
 	      /* Generate the assignment statement. */
-	    NetAssign*ass = new NetAssign(lv, rv);
+	    NetAssign*ass = new NetAssign(lv, rv, scope->is_auto() && task->is_auto());
 	    ass->set_line(*this);
 
 	    block->append(ass);

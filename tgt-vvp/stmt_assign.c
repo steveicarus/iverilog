@@ -785,6 +785,14 @@ static int show_stmt_assign_vector(ivl_statement_t net)
 	    resize_vec4_wid(rval, ivl_stmt_lwidth(net));
       }
 
+	// This catches the case of copying an automatic task output into
+	// another automatic scope. Temporarily switch the thread rd_context
+	// to the destination scope in case the LHS includes a variable index.
+	// NOTE: This could be further optimised by observing whether the LHS
+	// requires any variables to be read, and skipping if not.
+      if (ivl_stmt_across_contexts(net))
+	    fprintf(vvp_out, "    %%swctx/rd;\n");
+
       for (unsigned lidx = 0 ; lidx < ivl_stmt_lvals(net) ; lidx += 1) {
 	    ivl_lval_t lval = ivl_stmt_lval(net, lidx);
 	    if (lidx+1 < ivl_stmt_lvals(net)) {
@@ -797,6 +805,9 @@ static int show_stmt_assign_vector(ivl_statement_t net)
 	    store_vec4_to_lval(lval, slices ? slices+lidx : NULL);
       }
       free(slices);
+
+      if (ivl_stmt_across_contexts(net))
+	    fprintf(vvp_out, "    %%swctx/rd;\n");
 
       return 0;
 }
@@ -1135,7 +1146,15 @@ static int show_stmt_assign_real(ivl_statement_t net)
 	    put_real_to_lval(lval, &slice);
       } else {
 	    draw_eval_real(rval);
+
+	      // See comment in show_stmt_assign_vector().
+	    if (ivl_stmt_across_contexts(net))
+		  fprintf(vvp_out, "	%%swctx/rd;\n");
+
 	    store_real_string_to_lval(lval, true);
+
+	    if (ivl_stmt_across_contexts(net))
+		  fprintf(vvp_out, "	%%swctx/rd;\n");
       }
 
       return 0;
@@ -1156,7 +1175,15 @@ static int show_stmt_assign_string(ivl_statement_t net)
       }
 
       draw_eval_string(rval);
+
+	// See comment in show_stmt_assign_vector().
+      if (ivl_stmt_across_contexts(net))
+	    fprintf(vvp_out, "    %%swctx/rd;\n");
+
       store_real_string_to_lval(lval, false);
+
+      if (ivl_stmt_across_contexts(net))
+	    fprintf(vvp_out, "    %%swctx/rd;\n");
 
       return 0;
 }

@@ -242,6 +242,7 @@ bool dll_target::proc_assign(const NetAssign*net)
       FILE_NAME(stmt_cur_, net);
 
       stmt_cur_->u_.assign_.delay = 0;
+      stmt_cur_->u_.assign_.across_contexts = net->across_contexts();
 
 	/* Make the lval fields. */
       flag &= make_assign_lvals_(net);

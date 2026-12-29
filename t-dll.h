@@ -938,6 +938,7 @@ struct ivl_statement_s {
 		  unsigned lvals_;
 		  bool lval_signed;
 		  struct ivl_lval_s*lval_;
+		  bool across_contexts; // hint for tgt-vvp
 		  char oper; // Operator if this is a compressed assignment.
 		  ivl_expr_t rval_;
 		  ivl_expr_t delay;
