@@ -1186,7 +1186,9 @@ vpiHandle vpip_make_int2(const char*name, int msb, int lsb, bool signed_flag,
 	    }
       }
 
-      return fill_in_var4(obj, name, msb, lsb, signed_flag, vec);
+      fill_in_var4(obj, name, msb, lsb, signed_flag, vec);
+      obj->two_state = 1;
+      return obj;
 }
 
 /*
@@ -1435,6 +1437,24 @@ static void PV_get_value(vpiHandle ref, p_vpi_value vp)
 
       vvp_signal_value*sig = dynamic_cast<vvp_signal_value*>(rfp->net->fil);
       assert(sig);
+
+	/* The routines below return X for the bits that are out of bounds,
+	   but for a 2-state variable these bits are 0. */
+      const __vpiSignal*parent = dynamic_cast<__vpiSignal*>(rfp->parent);
+      if (parent && parent->two_state && vp->format != vpiStrengthVal) {
+	    long base = PV_get_base(rfp);
+	    long ssize = sig->value_size();
+	    unsigned wid = vp->format == vpiScalarVal ? 1 : rfp->width;
+	    if (base < 0 || base+(long)wid > ssize) {
+		  vvp_vector4_t bits (wid, BIT4_0);
+		  for (long idx = 0 ; idx < (long)wid ; idx += 1) {
+			if (base+idx >= 0 && base+idx < ssize)
+			      bits.set_bit(idx, sig->value(base+idx));
+		  }
+		  vpip_vec4_get_value(bits, wid, false, vp);
+		  return;
+	    }
+      }
 
       switch (vp->format) {
 

@@ -282,6 +282,9 @@ static vhdl_expr *lpm_to_expr(vhdl_scope *scope, ivl_lpm_t lpm)
       return shift_lpm_to_expr(scope, lpm, VHDL_BINOP_SR);
    case IVL_LPM_REPEAT:
       return repeat_lpm_to_expr(scope, lpm);
+   case IVL_LPM_CAST_INT2:
+      // 2-state and 4-state vectors have the same VHDL type
+      return readable_ref(scope, ivl_lpm_data(lpm, 0));
    default:
       error("Unsupported LPM type: %d", ivl_lpm_type(lpm));
       return NULL;
