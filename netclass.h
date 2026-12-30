@@ -171,6 +171,11 @@ class netclass_t : public ivl_type_s {
 	// property, or null if the access is allowed.
       const char*property_access_error(const NetScope*scope, size_t idx) const;
 
+	// Return the qualifier that prevents this scope from accessing the
+	// class method, or null if the access is allowed.
+      const char*method_access_error(const NetScope*scope,
+				     const NetScope*method) const;
+
       void elaborate_sig(Design*des, PClass*p_class);
       void elaborate(Design*des, PClass*p_class);
 

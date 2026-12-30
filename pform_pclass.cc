@@ -164,6 +164,8 @@ void pform_class_events(const struct vlltype&loc,
  */
 static bool method_virtual_flag = false;
 static bool method_static_flag = false;
+static bool method_local_flag = false;
+static bool method_protected_flag = false;
 
 void pform_set_method_virtual(bool flag)
 {
@@ -173,6 +175,12 @@ void pform_set_method_virtual(bool flag)
 void pform_set_method_static(bool flag)
 {
       method_static_flag = flag;
+}
+
+void pform_set_method_access(bool local_flag, bool protected_flag)
+{
+      method_local_flag = local_flag;
+      method_protected_flag = protected_flag;
 }
 
 void pform_check_constructor_qualifiers(const struct vlltype&loc)
@@ -196,6 +204,10 @@ void pform_set_this_class(const struct vlltype&loc, PTaskFunc*net)
       method_virtual_flag = false;
       net->set_static_method(method_static_flag);
       method_static_flag = false;
+      net->set_local_method(method_local_flag);
+      method_local_flag = false;
+      net->set_protected_method(method_protected_flag);
+      method_protected_flag = false;
 
       list<pform_port_t>*this_name = new list<pform_port_t>;
       this_name->push_back(pform_port_t({ perm_string::literal(THIS_TOKEN), 0 }, 0, 0));
@@ -231,6 +243,10 @@ void pform_class_extern_method(const struct vlltype&loc, const char*name,
       info.is_virtual = is_virtual;
       info.is_static = method_static_flag;
       method_static_flag = false;
+      info.is_local = method_local_flag;
+      method_local_flag = false;
+      info.is_protected = method_protected_flag;
+      method_protected_flag = false;
       info.defined = false;
       info.ports = ports;
       info.ret_type = ret_type;
@@ -340,6 +356,8 @@ bool pform_start_extern_method(const struct vlltype&loc, const char*class_name,
       pform_cur_class = p_class;
       method_virtual_flag = proto->second.is_virtual;
       method_static_flag = proto->second.is_static;
+      method_local_flag = proto->second.is_local;
+      method_protected_flag = proto->second.is_protected;
       return true;
 }
 

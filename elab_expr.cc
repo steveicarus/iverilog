@@ -5721,6 +5721,12 @@ NetExpr* PECallFunction::elaborate_class_method_net_this_(Design*des, NetScope*s
 	    return 0;
       }
 
+      if (!check_class_method_access(des, *this, scope, method)) {
+	    NetEConst*bad = make_const_x(1);
+	    bad->set_line(*this);
+	    return bad;
+      }
+
       if (method->type() != NetScope::FUNC) {
 	    cerr << get_fileline() << ": error: Method " << method_name
 		 << " of class " << class_type->get_name()
@@ -12150,6 +12156,15 @@ NetExpr* PENewClass::elaborate_expr_constructor_(Design*des, NetScope*scope,
 	    des->errors += 1;
       }
       ivl_assert(*this, def);
+
+      const NetScope*ctor_class = new_scope->get_class_scope();
+      const netclass_t*ctor_owner = ctor_class ? ctor_class->class_def()
+					       : nullptr;
+      const NetScope*access_scope = scope;
+      if (ctor_owner && ctor_owner != ctype)
+	    access_scope = ctype->class_scope();
+      if (!check_class_method_access(des, *this, access_scope, new_scope))
+	    return obj;
 
 	// Are there too many arguments passed to the function. If so,
 	// generate an error message. The case of too few arguments

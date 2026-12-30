@@ -3065,14 +3065,19 @@ loop_variables /* IEEE1800-2005: A.6.8 */
   ;
 
 method_qualifier /* IEEE1800-2005: A.1.8 */
-  : K_virtual { $$ = true; pform_set_method_static(false); }
-  | class_item_qualifier { $$ = false; pform_set_method_static($1.test_static()); }
+  : K_virtual { $$ = true; pform_set_method_static(false);
+                pform_set_method_access(false, false); }
+  | class_item_qualifier { $$ = false;
+                           pform_set_method_static($1.test_static());
+                           pform_set_method_access($1.test_local(),
+                                                   $1.test_protected()); }
   ;
 
 method_qualifier_opt
   : method_qualifier { $$ = $1; pform_set_method_virtual($1); }
   |                  { $$ = false; pform_set_method_virtual(false);
-		       pform_set_method_static(false); }
+		       pform_set_method_static(false);
+		       pform_set_method_access(false, false); }
   ;
 
 modport_declaration /* IEEE1800-2012: A.2.9 */

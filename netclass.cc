@@ -298,6 +298,17 @@ const char*netclass_t::property_access_error(const NetScope*scope, size_t idx) c
       return nullptr;
 }
 
+const char*netclass_t::method_access_error(const NetScope*scope,
+					   const NetScope*method) const
+{
+      if (method->is_local_method() && !test_scope_is_method(scope))
+	    return "Local";
+      if (method->is_protected_method() && !test_scope_is_subclass(scope))
+	    return "Protected";
+
+      return nullptr;
+}
+
 const NetExpr* netclass_t::get_parameter(Design *des, perm_string name,
 					 ivl_type_t &par_type) const
 {
