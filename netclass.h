@@ -171,6 +171,10 @@ class netclass_t : public ivl_type_s {
 	// property, or null if the access is allowed.
       const char*property_access_error(const NetScope*scope, size_t idx) const;
 
+	// Elaborate the properties. The functions of a scope can be
+	// elaborated early, and use the properties of the classes, so this
+	// is done first for all the classes. A second call does nothing.
+      void elaborate_sig_properties(Design*des, PClass*p_class);
       void elaborate_sig(Design*des, PClass*p_class);
       void elaborate(Design*des, PClass*p_class);
 
@@ -204,6 +208,7 @@ class netclass_t : public ivl_type_s {
 	    mutable bool initialized_flag;
       };
       std::vector<prop_t> property_table_;
+      bool properties_elaborated_ = false;
 
 	// This holds task/function definitions for methods.
       NetScope*class_scope_;
