@@ -18,6 +18,7 @@
  */
 
 # include  "Module.h"
+# include  "PClass.h"
 # include  "PExpr.h"
 # include  "PScope.h"
 # include  "pform_types.h"
@@ -500,6 +501,36 @@ ivl_type_t uarray_type_t::elaborate_type_raw(Design*des, NetScope*scope) const
       return elaborate_array_type(des, scope, *this, btype, *dims.get());
 }
 
+bool netclass_t::has_type_params() const
+{
+      if (!pclass_)
+	    return false;
+
+      for (perm_string name : pclass_->param_names) {
+	    auto cur = pclass_->parameters.find(name);
+	    if (cur != pclass_->parameters.end() && cur->second->type_flag)
+		  return true;
+      }
+      return false;
+}
+
+void netclass_t::set_used(const NetScope*scope) const
+{
+      if (template_ || is_used())
+	    return;
+
+      const NetScope*user_scope = scope ? scope->get_class_scope() : nullptr;
+      const netclass_t*user = user_scope ? user_scope->class_def() : nullptr;
+      if (user && !user->is_used()) {
+	    user->uses_.push_back(this);
+	    return;
+      }
+
+      used_ = true;
+      for (const netclass_t*cur : uses_)
+	    cur->set_used(nullptr);
+}
+
 ivl_type_t type_identifier_t::elaborate_type_raw(Design *des,
 						 NetScope *scope) const
 {
@@ -529,8 +560,10 @@ ivl_type_t type_identifier_t::elaborate_type_raw(Design *des,
 		  des->errors += 1;
 		  return type;
 	    }
-	    return class_type->specialize(des, scope, *this,
-					  params_by_order, params_by_name);
+	    class_type = class_type->specialize(des, scope, *this,
+						params_by_order, params_by_name);
+	    class_type->set_used(scope);
+	    return class_type;
       }
       if (type) {
 	    auto class_type = dynamic_cast<const netclass_t*>(type);
@@ -540,6 +573,8 @@ ivl_type_t type_identifier_t::elaborate_type_raw(Design *des,
 		       << "value, so it needs a parameter value assignment."
 		       << endl;
 		  des->errors += 1;
+	    } else if (class_type) {
+		  class_type->set_used(scope);
 	    }
 	    return type;
       }
@@ -597,6 +632,9 @@ ivl_type_t type_parameter_t::elaborate_type_raw(Design *des, NetScope*scope) con
       // Recover
       if (!type)
 	    return netvector_t::integer_type();
+
+      if (const netclass_t*class_type = dynamic_cast<const netclass_t*>(type))
+	    class_type->set_used(scope);
 
       return type;
 }
