@@ -4928,8 +4928,15 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 		  prop = new NetEProperty(sr.net, pidx, canon_index);
 	    prop->set_line(*this);
 
-	    NetESelect*sel = part.whole
-		  ? new NetESelect(prop, part.base, part.wid, part.type)
+	      // A part of a 2-state member is 2-state as well.
+	    ivl_type_t sel_type = 0;
+	    if (part.whole)
+		  sel_type = part.type;
+	    else if (part.type->base_type() == IVL_VT_BOOL)
+		  sel_type = new netvector_t(IVL_VT_BOOL, part.wid-1, 0);
+
+	    NetESelect*sel = sel_type
+		  ? new NetESelect(prop, part.base, part.wid, sel_type)
 		  : new NetESelect(prop, part.base, part.wid);
 	    sel->set_line(*this);
 	    return sel;
@@ -11187,6 +11194,12 @@ NetExpr* PEIdent::elaborate_expr_param_member_(Design*des, NetScope*scope,
       if (elem_c) {
 	    verinum val = param_part_select_bits(elem_c->value(), use_width,
 						 off);
+	      // Reading a 2-state member converts the bits.
+	    if (member_type->base_type() == IVL_VT_BOOL) {
+		  for (unsigned idx = 0 ; idx < val.len() ; idx += 1)
+			if (val.get(idx) != verinum::V1)
+			      val.set(idx, verinum::V0);
+	    }
 	    const netenum_t*enum_type = dynamic_cast<const netenum_t*>(member_type);
 	    NetEConst*tmp;
 	    if (enum_type

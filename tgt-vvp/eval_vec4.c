@@ -681,6 +681,12 @@ static void draw_select_vec4(ivl_expr_t expr)
 	    draw_eval_vec4(base);
 	    fprintf(vvp_out, "    %%part/%c %u;\n", sign_suff, wid);
       }
+
+	/* A 2-state member of a 4-state packed structure is converted
+	   when it is read. */
+      if (ivl_expr_value(expr) == IVL_VT_BOOL &&
+	  ivl_expr_value(subexpr) == IVL_VT_LOGIC)
+	    fprintf(vvp_out, "    %%cast2;\n");
 }
 
 static void draw_select_pad_vec4(ivl_expr_t expr)
