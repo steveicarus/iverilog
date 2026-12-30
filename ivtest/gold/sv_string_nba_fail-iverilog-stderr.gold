@@ -1,0 +1,3 @@
+ivltests/sv_string_nba_fail.v:7: sorry: Non-blocking assignment to an array of strings is not supported.
+ivltests/sv_string_nba_fail.v:8: sorry: Non-blocking assignment to a character of a string is not supported.
+2 error(s) during elaboration.
