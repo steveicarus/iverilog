@@ -54,9 +54,12 @@ class vvp_vpi_callback {
     protected:
 	// Derived classes call this method to indicate that it is
 	// time to call the callback.
-      void run_vpi_callbacks();
+      void run_vpi_callbacks()
+      { if (array_words_ || vpi_callbacks_) run_vpi_callbacks_(); }
 
     private:
+      void run_vpi_callbacks_();
+
       struct __vpiCallback*vpi_callbacks_;
       struct __vpi_array_word*array_words_;
 };

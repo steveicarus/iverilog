@@ -747,7 +747,7 @@ void vvp_vector4_t::copy_inverted_from_(const vvp_vector4_t&that)
 }
 
 /* Make sure to set size_ before calling this routine. */
-void vvp_vector4_t::allocate_words_(unsigned long inita, unsigned long initb)
+void vvp_vector4_t::allocate_big_words_(unsigned long inita, unsigned long initb)
 {
       if (size_ > BITS_PER_WORD) {
 	    unsigned cnt = words_for_bits_(size_);
@@ -1716,7 +1716,7 @@ void vvp_vector4_t::mul(const vvp_vector4_t&that)
 
 }
 
-bool vvp_vector4_t::eeq(const vvp_vector4_t&that) const
+bool vvp_vector4_t::eeq_big_(const vvp_vector4_t&that) const
 {
       if (size_ != that.size_)
 	    return false;

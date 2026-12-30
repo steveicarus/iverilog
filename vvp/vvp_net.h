@@ -302,7 +302,13 @@ class vvp_vector4_t {
       void mul(const vvp_vector4_t&that);
 
 	// Test that the vectors are exactly equal
-      bool eeq(const vvp_vector4_t&that) const;
+      bool eeq(const vvp_vector4_t&that) const
+      {
+	    if (size_ >= BITS_PER_WORD) return eeq_big_(that);
+	    if (size_ != that.size_) return false;
+	    return (((abits_val_ ^ that.abits_val_) | (bbits_val_ ^ that.bbits_val_))
+		    & ((1UL << size_) - 1)) == 0;
+      }
 
 	// Test that the vectors are equal, with xz comparing as equal.
       bool eq_xz(const vvp_vector4_t&that) const;
@@ -367,7 +373,17 @@ class vvp_vector4_t {
       void copy_from_big_(const vvp_vector4_t&that);
       void copy_inverted_from_(const vvp_vector4_t&that);
 
-      void allocate_words_(unsigned long inita, unsigned long initb);
+      void allocate_words_(unsigned long inita, unsigned long initb)
+      {
+	    if (size_ > BITS_PER_WORD) {
+		  allocate_big_words_(inita, initb);
+	    } else {
+		  abits_val_ = inita;
+		  bbits_val_ = initb;
+	    }
+      }
+      void allocate_big_words_(unsigned long inita, unsigned long initb);
+      bool eeq_big_(const vvp_vector4_t&that) const;
 
 	// Values in the vvp_vector4_t are stored split across two
 	// arrays. For each bit in the vector, there is an abit and a
@@ -1361,6 +1377,8 @@ class vvp_net_fil_t  : public vvp_vpi_callback {
 	// Test bits of the filter force mask;
       bool test_force_mask(unsigned bit) const;
       bool test_force_mask_is_zero() const;
+	// True if no bit of this net was ever forced.
+      bool never_forced() const { return force_mask_.size() == 0; }
 
 	// This template method is used by derived classes to process
 	// the val through the force mask. The force value is the

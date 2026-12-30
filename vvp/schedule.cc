@@ -88,6 +88,8 @@ struct event_time_s {
 	    next = NULL;
       }
       vvp_time64_t delay;
+	// Next to the delay, as finding a time follows just these two.
+      struct event_time_s*next;
 
       struct event_s*start;
       struct event_s*active;
@@ -97,8 +99,6 @@ struct event_time_s {
       struct event_s*observed;
       struct event_s*rosync;
       struct event_s*del_thr;
-
-      struct event_time_s*next;
 
       static void* operator new (size_t);
       static void operator delete(void*obj, size_t s);

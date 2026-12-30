@@ -787,8 +787,7 @@ void vvp_fun_modpath::add_modpath_src(vvp_fun_modpath_src*that, bool ifnone,
       }
 }
 
-static vvp_time64_t delay_from_edge(vvp_bit4_t a, vvp_bit4_t b,
-                                           vvp_time64_t const array[12])
+static delay_edge_t delay_edge_index(vvp_bit4_t a, vvp_bit4_t b)
 {
       typedef delay_edge_t bit4_table4[4];
       static const bit4_table4 edge_table[4] = {
@@ -798,7 +797,13 @@ static vvp_time64_t delay_from_edge(vvp_bit4_t a, vvp_bit4_t b,
 	    { DELAY_EDGE_x0, DELAY_EDGE_x1, DELAY_EDGE_xz, DELAY_EDGE_x0 }
       };
 
-      return array[ edge_table[a][b] ];
+      return edge_table[a][b];
+}
+
+static vvp_time64_t delay_from_edge(vvp_bit4_t a, vvp_bit4_t b,
+                                    vvp_time64_t const array[12])
+{
+      return array[ delay_edge_index(a, b) ];
 }
 
 void vvp_fun_modpath::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
@@ -870,12 +875,28 @@ void vvp_fun_modpath::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
 	    return;
       }
 
+	/* A scalar needs only the delay for its own edge, so do not
+	   work out the minimum of all 12. */
+      if (scalar_) {
+	    const delay_edge_t edge = delay_edge_index(cur_vec4_.value(0), bit.value(0));
+	    const vvp_time64_t now = schedule_simtime();
+	    vvp_time64_t use_delay = ~vvp_time64_t(0);
+	    vvp_time64_t limit = ~vvp_time64_t(0);
+	    for (const auto*src : candidate_list) {
+		  const vvp_time64_t delay = src->delay_[edge];
+		  const vvp_time64_t at = src->wake_time_ + delay;
+		  limit = std::min(limit, delay);
+		  use_delay = std::min(use_delay, at <= now ? 0 : at - now);
+	    }
+	    scalar_request_(bit.value(0), use_delay, limit);
+	    return;
+      }
+
 	/* Now given that we have a list of candidate delays, find for
 	   each if the 12 numbers the minimum from all the
 	   candidates. This minimum set becomes the chosen delay to
 	   use. */
       vvp_time64_t out_at[12];
-      vvp_time64_t full_delay[12];
       vvp_time64_t now = schedule_simtime();
 
       typedef list<vvp_fun_modpath_src*>::const_iterator iter_t;
@@ -884,7 +905,6 @@ void vvp_fun_modpath::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
       const vvp_fun_modpath_src*src = *cur;
 
       for (unsigned idx = 0 ;  idx < 12 ;  idx += 1) {
-	    full_delay[idx] = src->delay_[idx];
 	    out_at[idx] = src->wake_time_ + src->delay_[idx];
 	    if (out_at[idx] <= now)
 		  out_at[idx] = 0;
@@ -895,8 +915,6 @@ void vvp_fun_modpath::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
       for (++ cur ; cur != candidate_list.end() ; ++ cur ) {
 	    src = *cur;
 	    for (unsigned idx = 0 ;  idx < 12 ;  idx += 1) {
-		  if (src->delay_[idx] < full_delay[idx])
-			full_delay[idx] = src->delay_[idx];
 		  vvp_time64_t tmp = src->wake_time_ + src->delay_[idx];
 		  if (tmp <= now)
 			tmp = 0;
@@ -911,13 +929,6 @@ void vvp_fun_modpath::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
       vvp_time64_t use_delay = delay_from_edge(cur_vec4_.value(0),
 					       bit.value(0),
 					       out_at);
-
-      if (scalar_) {
-	    vvp_time64_t limit = delay_from_edge(cur_vec4_.value(0),
-					        bit.value(0), full_delay);
-	    scalar_request_(bit.value(0), use_delay, limit);
-	    return;
-      }
 
 	/* FIXME: This bases the edge delay on only the least
 	   bit. This is WRONG! I need to find all the possible delays,

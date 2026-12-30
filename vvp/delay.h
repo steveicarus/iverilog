@@ -221,8 +221,6 @@ class vvp_fun_modpath_src  : public vvp_net_fun_t {
       void put_delay12(const vvp_time64_t in[12]);
 
     private:
-	// FIXME: Needs to be a 12-value array
-      vvp_time64_t delay_[12];
 	// Used by vvp_fun_modpath to keep a list of modpath_src objects.
       vvp_fun_modpath_src*next_;
       const __vpiModPathTerm*input_;
@@ -230,6 +228,9 @@ class vvp_fun_modpath_src  : public vvp_net_fun_t {
       vvp_time64_t wake_time_;
       bool condition_flag_;
       bool waiting_for_edge_;
+	// Keep the state that changes with every input event together,
+	// ahead of the delays.
+      vvp_time64_t delay_[12];
 
     private:
       vvp_fun_modpath_src(const vvp_fun_modpath_src&);
