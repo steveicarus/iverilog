@@ -560,6 +560,16 @@ extern bool evaluate_ranges(Design*des, NetScope*scope, const LineInfo*li,
 			    netranges_t&llist,
 			    const std::list<pform_range_t>&rlist);
 /*
+ * Make the expression for the object, string or enumeration that a method is
+ * called for. If net is an array variable, then this is the word that the
+ * index list selects. Return nil, after an error message, if the number of
+ * indices is wrong or an index is not valid.
+ */
+extern NetExpr* elab_method_object(Design*des, NetScope*scope,
+				   const LineInfo*loc, NetNet*net,
+				   const std::list<index_component_t>&index);
+
+/*
  * This procedure evaluates an expression and if the evaluation is
  * successful the original expression is replaced with the new one.
  */

@@ -1514,6 +1514,53 @@ bool evaluate_ranges(Design*des, NetScope*scope, const LineInfo*li,
       return dimensions_ok;
 }
 
+NetExpr* elab_method_object(Design*des, NetScope*scope, const LineInfo*loc,
+			    NetNet*net, const list<index_component_t>&index)
+{
+      unsigned dims = net->unpacked_dimensions();
+      NetESignal*res;
+      if (dims == 0) {
+	    res = new NetESignal(net);
+	    res->set_line(*loc);
+	    return res;
+      }
+
+      if (index.size() != dims) {
+	    cerr << loc->get_fileline() << ": error: Array " << net->name()
+		 << " needs " << dims << " indices to call a method,"
+		 << " but got " << index.size() << "." << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
+
+      list<NetExpr*> indices;
+      list<long> indices_const;
+      indices_flags flags;
+      indices_to_expressions(des, scope, loc, index, dims, false, flags,
+			     indices, indices_const);
+      if (flags.invalid)
+	    return nullptr;
+
+      NetExpr*word = nullptr;
+      if (flags.variable)
+	    word = normalize_variable_unpacked(net, indices);
+      else if (!flags.undefined)
+	    word = normalize_variable_unpacked(net, indices_const);
+
+      if (!word) {
+	      // Use the index after the last word. A read of that gives the
+	      // default value: null, an empty string, or 0 or X.
+	    cerr << loc->get_fileline() << ": warning: Undefined or out of"
+		 << " bounds index of array " << net->name() << "." << endl;
+	    word = make_const_val(net->unpacked_count());
+      }
+      word->set_line(*loc);
+
+      res = new NetESignal(net, word);
+      res->set_line(*loc);
+      return res;
+}
+
 void eval_expr(NetExpr*&expr, int context_width)
 {
       assert(expr);

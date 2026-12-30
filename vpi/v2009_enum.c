@@ -80,6 +80,7 @@ static PLI_INT32 ivl_enum_method_next_prev_compiletf(ICARUS_VPI_CONST PLI_BYTE8*
 	case vpiIntegerVar:
 	case vpiIntVar:
 	case vpiLongIntVar:
+	case vpiMemoryWord:
 	case vpiReg:
 	case vpiShortIntVar:
 	    break;
@@ -455,6 +456,7 @@ static PLI_INT32 ivl_enum_method_name_compiletf(ICARUS_VPI_CONST PLI_BYTE8*name)
 	case vpiIntegerVar:
 	case vpiIntVar:
 	case vpiLongIntVar:
+	case vpiMemoryWord:
 	case vpiReg:
 	case vpiShortIntVar:
 	    break;
