@@ -1453,6 +1453,19 @@ NetExpr* PEAssignPattern::elaborate_expr_uarray_(Design *des, NetScope *scope,
       return res;
 }
 
+/*
+ * A value of an assignment pattern is assigned to one element of a packed array
+ * or struct (IEEE1800-2017 10.9), so truncate a value that is too wide. It would
+ * be in the bits of the other elements.
+ */
+static NetExpr* crop_pattern_value(NetExpr*expr, unsigned width)
+{
+      if (expr->expr_width() <= width)
+	    return expr;
+
+      return cast_to_width(expr, width, expr->has_sign(), *expr);
+}
+
 NetExpr* PEAssignPattern::elaborate_expr_packed_(Design *des, NetScope *scope,
 						 ivl_variable_type_t base_type,
 						 unsigned int width,
@@ -1507,7 +1520,7 @@ NetExpr* PEAssignPattern::elaborate_expr_packed_(Design *des, NetScope *scope,
 					     base_type, width,
 					     parms[idx], need_const);
 	    if (expr)
-		  neconcat->set(idx, expr);
+		  neconcat->set(idx, crop_pattern_value(expr, width));
       }
 
       return neconcat;
@@ -1540,7 +1553,8 @@ NetExpr* PEAssignPattern::elaborate_expr_struct_(Design *des, NetScope *scope,
 					    members[idx].net_type,
 					    parms[idx], need_const);
 	    if (expr)
-		  neconcat->set(idx, expr);
+		  neconcat->set(idx, crop_pattern_value(expr,
+					  members[idx].net_type->packed_width()));
       }
 
       return neconcat;

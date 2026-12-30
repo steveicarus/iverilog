@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_ap_struct5.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+        "__comment" : "Truncated expressions are emitted without truncation",
+        "type"      : "NI"
+    }
+}
