@@ -4126,6 +4126,11 @@ NetProc* PChainConstructor::elaborate(Design*des, NetScope*scope) const
 	// If super.new(...) is a user defined constructor, then call
 	// it. This is a bit more complicated because there may be arguments.
       if (NetScope*new_scope = class_super->get_constructor()) {
+	    if (!check_class_method_access(des, *this, scope, new_scope)) {
+		  NetBlock*tmp = new NetBlock(NetBlock::SEQU, 0);
+		  tmp->set_line(*this);
+		  return tmp;
+	    }
 
 	    int missing_parms = 0;
 	    const NetFuncDef*def = new_scope->func_def();
@@ -5554,6 +5559,12 @@ NetProc* PCallTask::elaborate_build_call_(Design*des, NetScope*scope,
 					  NetScope*task, NetExpr*use_this,
 					  bool nonvirtual) const
 {
+      if (!check_class_method_access(des, *this, scope, task)) {
+	    NetBlock*block = new NetBlock(NetBlock::SEQU, 0);
+	    block->set_line(*this);
+	    return block;
+      }
+
       const NetBaseDef*def = 0;
       if (task->type() == NetScope::TASK) {
 	    def = task->task_def();

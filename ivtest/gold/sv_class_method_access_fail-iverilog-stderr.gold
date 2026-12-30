@@ -1,0 +1,13 @@
+ivltests/sv_class_method_access_fail.v:44: error: Local method secret is not accessible in this context. (scope=test.Derived.bad_local)
+ivltests/sv_class_method_access_fail.v:48: error: Local method secret is not accessible in this context. (scope=test.Derived.bad_super)
+ivltests/sv_class_method_access_fail.v:38: error: Local method secret is not accessible in this context. (scope=test.Other.peek)
+ivltests/sv_class_method_access_fail.v:74: error: Local method secret is not accessible in this context. (scope=test)
+ivltests/sv_class_method_access_fail.v:75: error: Protected method hidden is not accessible in this context. (scope=test)
+ivltests/sv_class_method_access_fail.v:76: error: Local method secret_task is not accessible in this context. (scope=test)
+ivltests/sv_class_method_access_fail.v:77: error: Protected method hidden_task is not accessible in this context. (scope=test)
+ivltests/sv_class_method_access_fail.v:78: error: Local method hidden_void is not accessible in this context. (scope=test)
+ivltests/sv_class_method_access_fail.v:79: error: Local method ext_secret is not accessible in this context. (scope=test)
+ivltests/sv_class_method_access_fail.v:80: error: Protected method hidden is not accessible in this context. (scope=test)
+ivltests/sv_class_method_access_fail.v:81: error: Local method secret is not accessible in this context. (scope=test)
+ivltests/sv_class_method_access_fail.v:85: error: Protected method new is not accessible in this context. (scope=test)
+12 error(s) during elaboration.

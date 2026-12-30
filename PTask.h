@@ -59,6 +59,12 @@ class PTaskFunc : public PScope, public PNamedItem {
       inline bool is_static_method() const { return static_method_; }
       inline void set_static_method(bool flag) { static_method_ = flag; }
 
+      inline bool is_local_method() const { return local_method_; }
+      inline void set_local_method(bool flag) { local_method_ = flag; }
+
+      inline bool is_protected_method() const { return protected_method_; }
+      inline void set_protected_method(bool flag) { protected_method_ = flag; }
+
       virtual void elaborate_sig(Design*des, NetScope*scope) const =0;
       virtual void elaborate(Design*des, NetScope*scope) const =0;
 
@@ -79,6 +85,8 @@ class PTaskFunc : public PScope, public PNamedItem {
       class_type_t*this_type_;
       bool virtual_;
       bool static_method_;
+      bool local_method_;
+      bool protected_method_;
       std::vector<pform_tf_port_t>*ports_;
 };
 

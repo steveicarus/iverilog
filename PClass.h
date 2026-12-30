@@ -70,6 +70,8 @@ class PClass : public PScopeExtra, public PNamedItem {
 	    bool is_task;
 	    bool is_virtual;
 	    bool is_static;
+	    bool is_local;
+	    bool is_protected;
 	    bool defined;
 	    std::vector<pform_tf_port_t>*ports;
 	    data_type_t*ret_type;

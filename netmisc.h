@@ -618,6 +618,14 @@ extern NetExpr* class_scope_method_this(const LineInfo&li, Design*des,
 					const pform_scoped_name_t&path);
 
 /*
+ * Check whether the scope is allowed to call the class method. Report
+ * an error and return false if the method access qualifier forbids it.
+ */
+extern bool check_class_method_access(Design*des, const LineInfo&loc,
+				      const NetScope*scope,
+				      const NetScope*method);
+
+/*
  * Return true if the data type is a type that is normally available
  * in vector for. IVL_VT_BOOL and IVL_VT_LOGIC are vectorable,
  * IVL_VT_REAL is not.

@@ -2319,6 +2319,29 @@ bool is_own_class_method(const NetScope*scope, const NetScope*method)
 				method_class->class_def());
 }
 
+bool check_class_method_access(Design*des, const LineInfo&loc,
+			       const NetScope*scope, const NetScope*method)
+{
+      if (method == nullptr)
+	    return true;
+
+      const NetScope*method_class = method->get_class_scope();
+      const netclass_t*owner = method_class ? method_class->class_def()
+					    : nullptr;
+      if (owner == nullptr)
+	    return true;
+
+      const char*access = owner->method_access_error(scope, method);
+      if (access == nullptr)
+	    return true;
+
+      cerr << loc.get_fileline() << ": error: " << access << " method "
+	   << method->basename() << " is not accessible in this context."
+	   << " (scope=" << scope_path(scope) << ")" << endl;
+      des->errors += 1;
+      return false;
+}
+
 bool check_class_cast_args(Design*des, const LineInfo*li,
 			   const NetExpr*dest, const NetExpr*src)
 {

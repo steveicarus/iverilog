@@ -1524,6 +1524,12 @@ class NetScope : public Definitions, public Attrib {
       void is_static_method(bool is_static__) { is_static_method_ = is_static__; };
       bool is_static_method() const { return is_static_method_; };
 
+      void is_local_method(bool is_local__) { is_local_method_ = is_local__; };
+      bool is_local_method() const { return is_local_method_; };
+
+      void is_protected_method(bool is_protected__) { is_protected_method_ = is_protected__; };
+      bool is_protected_method() const { return is_protected_method_; };
+
 	/* Is the module a cell (is in a `celldefine) */
       void is_cell(bool is_cell__) { is_cell_ = is_cell__; };
       bool is_cell() const { return is_cell_; };
@@ -1785,7 +1791,7 @@ class NetScope : public Definitions, public Attrib {
 
       unsigned lcounter_;
       bool has_hierarchical_name_ = false;
-      bool need_const_func_, is_const_func_, is_auto_, is_virtual_, is_static_method_, is_cell_, calls_stask_;
+      bool need_const_func_, is_const_func_, is_auto_, is_virtual_, is_static_method_, is_local_method_, is_protected_method_, is_cell_, calls_stask_;
 
       /* Final procedures sets this to notify statements that
 	 they are part of a final procedure. */
