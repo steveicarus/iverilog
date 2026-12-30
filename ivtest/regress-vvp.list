@@ -1055,6 +1055,7 @@ sv_array_cassign10		vvp_tests/sv_array_cassign10.json
 sv_array_cassign_single		vvp_tests/sv_array_cassign_single.json
 sv_array_cassign_single_fail1	vvp_tests/sv_array_cassign_single_fail1.json
 sv_array_compare_fail		vvp_tests/sv_array_compare_fail.json
+sv_array_copy			vvp_tests/sv_array_copy.json
 sv_array_fixed_reduce		vvp_tests/sv_array_fixed_reduce.json
 sv_array_query_class_select		vvp_tests/sv_array_query_class_select.json
 sv_array_query_element		vvp_tests/sv_array_query_element.json

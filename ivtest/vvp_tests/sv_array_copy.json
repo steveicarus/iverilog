@@ -1,0 +1,8 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_array_copy.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+	"iverilog-args" : [ "-pallowsigned=1" ]
+    }
+}
