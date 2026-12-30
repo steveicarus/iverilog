@@ -1,0 +1,3 @@
+ivltests/sv_class_array_prop_fail.v:13: sorry: Calling a method of a property of an array element as a task is not supported.
+ivltests/sv_class_array_prop_fail.v:14: sorry: The $ index is not supported for a queue property of an array element.
+2 error(s) during elaboration.

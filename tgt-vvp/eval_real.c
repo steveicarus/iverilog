@@ -168,20 +168,19 @@ static void draw_number_real(ivl_expr_t expr)
 
 static void draw_property_real(ivl_expr_t expr)
 {
-      ivl_signal_t sig = ivl_expr_signal(expr);
       unsigned pidx = ivl_expr_property_idx(expr);
 	/* Queue/dynamic-array property with index: index is oper1. */
       ivl_expr_t index_ex = ivl_expr_oper1(expr);
 
       if (index_ex) {
 	    draw_eval_expr_into_integer(index_ex, 3);
-	    fprintf(vvp_out, "    %%load/obj v%p_0;\n", sig);
+	    draw_property_object_base(expr);
 	    fprintf(vvp_out, "    %%load/prop/dar/r %u;\n", pidx);
 	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
 	    return;
       }
 
-      fprintf(vvp_out, "    %%load/obj v%p_0;\n", sig);
+      draw_property_object_base(expr);
       fprintf(vvp_out, "    %%prop/r %u;\n", pidx);
       fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
 }
