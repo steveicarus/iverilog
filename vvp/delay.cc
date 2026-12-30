@@ -738,7 +738,7 @@ void vvp_fun_modpath::scalar_request_(vvp_bit4_t value, vvp_time64_t delay,
                             : scalar_->pending.back()->target;
       if (value != base) {
 	    auto*event = new modpath_scalar_event(this, value, due);
-	    schedule_generic(event, delay, false, true, true);
+	    schedule_generic(event, delay, false, true, true, net_->out_.ptr());
       }
 
       // The input changes even if no corresponding output event survives.
@@ -1540,7 +1540,7 @@ bool vvp_fun_intermodpath::receive_scalar(vvp_scalar_t drive,
             if (drive.value() != projected.value()) {
                   auto*event = new intermodpath_scalar_event(this, drive, due);
                   if (!word || !word->join(event))
-                        schedule_generic(event, delay, false, true, true);
+                        schedule_generic(event, delay, false, true, true, net_->out_.ptr());
                   return false;
             }
       }

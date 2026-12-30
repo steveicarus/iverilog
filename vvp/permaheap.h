@@ -26,6 +26,14 @@
 # include  <cstddef>
 #endif
 
+/*
+ * Get memory that is never freed, aligned to its (power of 2) size, and
+ * ask for huge pages if the system lets a process choose. A large design
+ * is hundreds of megabytes of small objects that are visited in no
+ * particular order, so address translation misses are costly.
+ */
+extern void* permaheap_chunk(size_t size);
+
 class permaheap {
 
     public:
@@ -37,7 +45,7 @@ class permaheap {
       size_t heap_total() const { return heap_total_; }
 
     private:
-      enum { INITIAL_CHUNK_SIZE = 512*1024, CHUNK_SIZE=256*1024 };
+      enum { INITIAL_CHUNK_SIZE = 512*1024, CHUNK_SIZE = 2*1024*1024 };
 
       union {
 	    void*align;

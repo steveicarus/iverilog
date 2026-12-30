@@ -621,7 +621,15 @@ void compile_functor(char*label, char*type, unsigned width,
 	    strength_aware = true;
 
       } else if (strcmp(type, "BUFT") == 0) {
+#ifndef CHECK_WITH_VALGRIND
+	      // The device has no state and gets its net with each value,
+	      // so all of them can share one object, which stays in the
+	      // cache. There is one on every port with -ginterconnect.
+	    static vvp_fun_buft*shared_buft = new vvp_fun_buft();
+	    obj = shared_buft;
+#else
 	    obj = new vvp_fun_buft();
+#endif
 
       } else if (strcmp(type, "BUFZ") == 0) {
 	    obj = new vvp_fun_bufz();

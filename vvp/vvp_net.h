@@ -1142,6 +1142,15 @@ template <class T> std::ostream& operator << (std::ostream&out, vvp_sub_pointer_
  * methods of the vvp_net_t class are similar, but they follow the
  * output, possibly filtered, from the vvp_net_t.
  */
+static inline void vvp_prefetch(const void*ptr)
+{
+#if defined(__GNUC__)
+      __builtin_prefetch(ptr);
+#else
+      (void)ptr;
+#endif
+}
+
 class vvp_net_t {
     public:
       vvp_net_t();
@@ -1551,6 +1560,9 @@ inline void vvp_send_vec4(vvp_net_ptr_t ptr, const vvp_vector4_t&val, vvp_contex
 {
       while (class vvp_net_t*cur = ptr.ptr()) {
 	    vvp_net_ptr_t next_val = cur->port[ptr.port()];
+	      // The receivers are scattered in memory. Start loading the
+	      // next one while this one handles the value.
+	    vvp_prefetch(next_val.ptr());
 
 	    if (cur->fun)
 		  cur->fun->recv_vec4(ptr, val, context);
@@ -1639,6 +1651,7 @@ inline void vvp_net_t::send_vec4(const vvp_vector4_t&val, vvp_context_t context)
 	    return;
       }
 
+      vvp_prefetch(out_.ptr());
       vvp_vector4_t rep;
       switch (fil->filter_vec4(val, rep, 0, val.size())) {
 	  case vvp_net_fil_t::STOP:

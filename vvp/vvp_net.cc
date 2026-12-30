@@ -52,9 +52,12 @@ permaheap vvp_net_fun_t::heap_;
 permaheap vvp_net_fil_t::heap_;
 
 // Allocate around 1Megabyte/chunk.
-static const size_t VVP_NET_CHUNK = 1024*1024/sizeof(vvp_net_t);
-static vvp_net_t*vvp_net_alloc_table = NULL;
+// Each net takes a cache line of its own, so that visiting a net loads one
+// line and not two.
+static const size_t VVP_NET_STRIDE = 64;
+static const size_t VVP_NET_CHUNK = 2*1024*1024/VVP_NET_STRIDE;
 #ifdef CHECK_WITH_VALGRIND
+static vvp_net_t*vvp_net_alloc_table = NULL;
 static vvp_net_t **vvp_net_pool = NULL;
 static unsigned vvp_net_pool_count = 0;
 #endif
@@ -67,6 +70,20 @@ size_t size_vvp_nets = 0;
 void* vvp_net_t::operator new (size_t size)
 {
       assert(size == sizeof(vvp_net_t));
+#ifndef CHECK_WITH_VALGRIND
+      static_assert(sizeof(vvp_net_t) <= VVP_NET_STRIDE, "vvp_net_t is too large");
+      static char*net_chunk = 0;
+      if (vvp_net_alloc_remaining == 0) {
+	    net_chunk = static_cast<char*>(permaheap_chunk(VVP_NET_CHUNK*VVP_NET_STRIDE));
+	    vvp_net_alloc_remaining = VVP_NET_CHUNK;
+	    size_vvp_nets += VVP_NET_CHUNK*VVP_NET_STRIDE;
+      }
+      void*net = net_chunk;
+      net_chunk += VVP_NET_STRIDE;
+      vvp_net_alloc_remaining -= 1;
+      count_vvp_nets += 1;
+      return net;
+#else
       if (vvp_net_alloc_remaining == 0) {
 	    vvp_net_alloc_table = ::new vvp_net_t[VVP_NET_CHUNK];
 	    vvp_net_alloc_remaining = VVP_NET_CHUNK;
@@ -91,6 +108,7 @@ void* vvp_net_t::operator new (size_t size)
       vvp_net_alloc_remaining -= 1;
       count_vvp_nets += 1;
       return return_this;
+#endif
 }
 
 #ifdef CHECK_WITH_VALGRIND
