@@ -2092,6 +2092,47 @@ static void lexor_done(void)
 }
 
 /*
+ * Quote a file name so that the shell hands it to vhdlpp unchanged.
+ * Double quotes are not enough: the shell still expands $, ` and \
+ * inside them, and a name that contains a double quote closes the
+ * quoting early. Wrap the name in single quotes instead, writing an
+ * embedded single quote as '\''. Windows file names cannot hold either
+ * quote character, and cmd.exe does not substitute inside double
+ * quotes, so keep the double quoted form there.
+ */
+static char*shell_quote(const char*str)
+{
+      size_t len = strlen(str);
+      char*rtn;
+      char*cp;
+#if defined(__MINGW32__)
+      rtn = malloc(len + 3);
+      cp = rtn;
+      *cp++ = '"';
+      memcpy(cp, str, len);
+      cp += len;
+      *cp++ = '"';
+#else
+      const char*sp;
+      rtn = malloc(4*len + 3);
+      cp = rtn;
+      *cp++ = '\'';
+      for (sp = str ; *sp ; sp += 1) {
+	    if (*sp == '\'') {
+		  memcpy(cp, "'\\''", 4);
+		  cp += 4;
+	    } else {
+		  *cp++ = *sp;
+	    }
+      }
+      *cp++ = '\'';
+#endif
+      *cp = 0;
+
+      return rtn;
+}
+
+/*
  * Use this function to open a source file that is to be
  * processed. Do NOT use this function for opening include files,
  * instead only use this file for opening base source files.
@@ -2122,23 +2163,28 @@ static void open_input_file(struct include_stack_t*isp)
 	    return;
       }
 
+      char*qpath = shell_quote(isp->path);
+      char*qwork = shell_quote(vhdlpp_work);
+
       size_t cmdlen = strlen(vhdlpp_path);
-      cmdlen += strlen(isp->path);
-      cmdlen += 8+strlen(vhdlpp_work);
+      cmdlen += strlen(qpath);
+      cmdlen += 5+strlen(qwork);
 
       size_t liblen = 1;
       char*libs = strdup("");
       for (idx = 0 ; idx < vhdlpp_libdir_cnt ; idx += 1) {
-	    size_t next_len = 6 + strlen(vhdlpp_libdir[idx]);
+	    char*qdir = shell_quote(vhdlpp_libdir[idx]);
+	    size_t next_len = 4 + strlen(qdir);
 	    libs = realloc(libs, liblen+next_len);
-	    snprintf(libs+liblen-1, next_len, " -L\"%s\"", vhdlpp_libdir[idx]);
+	    snprintf(libs+liblen-1, next_len, " -L%s", qdir);
 	    liblen = strlen(libs) + 1;
+	    free(qdir);
       }
 
       cmdlen += liblen;
 
       char*cmd = malloc(cmdlen);
-      snprintf(cmd, cmdlen, "%s -w\"%s\"%s %s", vhdlpp_path, vhdlpp_work, libs, isp->path);
+      snprintf(cmd, cmdlen, "%s -w%s%s %s", vhdlpp_path, qwork, libs, qpath);
 
       if (verbose_flag) fprintf(stderr, "Invoke vhdlpp: %s\n", cmd);
 
@@ -2147,6 +2193,8 @@ static void open_input_file(struct include_stack_t*isp)
 
       free(libs);
       free(cmd);
+      free(qpath);
+      free(qwork);
       return;
 }
 
