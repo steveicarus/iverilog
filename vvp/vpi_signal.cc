@@ -1428,6 +1428,29 @@ static char* PV_get_str(int code, vpiHandle ref)
       return 0;
 }
 
+/*
+ * This is a view of a signal value with the x and z bits converted to 0.
+ */
+class two_state_value : public vvp_signal_value {
+    public:
+      explicit two_state_value(const vvp_signal_value*sig) : sig_(sig) { }
+      ~two_state_value() override { }
+      unsigned value_size() const override { return sig_->value_size(); }
+      vvp_bit4_t value(unsigned idx) const override
+      { return sig_->value(idx) == BIT4_1 ? BIT4_1 : BIT4_0; }
+      vvp_scalar_t scalar_value(unsigned idx) const override
+      { return vvp_scalar_t(value(idx), 6, 6); }
+      void vec4_value(vvp_vector4_t&val) const override
+      {
+	    sig_->vec4_value(val);
+	    for (unsigned idx = 0 ; idx < val.size() ; idx += 1)
+		  val.set_bit(idx, val.value(idx) == BIT4_1 ? BIT4_1 : BIT4_0);
+      }
+
+    private:
+      const vvp_signal_value*sig_;
+};
+
 static void PV_get_value(vpiHandle ref, p_vpi_value vp)
 {
       struct __vpiPV*rfp = dynamic_cast<__vpiPV*>(ref);
@@ -1435,6 +1458,10 @@ static void PV_get_value(vpiHandle ref, p_vpi_value vp)
 
       vvp_signal_value*sig = dynamic_cast<vvp_signal_value*>(rfp->net->fil);
       assert(sig);
+
+      two_state_value two_state_sig (sig);
+      if (rfp->two_state)
+	    sig = &two_state_sig;
 
       switch (vp->format) {
 
@@ -1610,6 +1637,7 @@ static vpiHandle PV_get_handle(int code, vpiHandle ref)
 }
 
 inline __vpiPV::__vpiPV()
+: two_state(false)
 { }
 
 int __vpiPV::get_type_code(void) const
@@ -1667,6 +1695,17 @@ vpiHandle vpip_make_PV(char*var, vpiHandle handle, int width)
       functor_ref_lookup(&obj->net, var);
 
       return obj;
+}
+
+vpiHandle vpip_make_two_state(vpiHandle ref)
+{
+      if (struct __vpiPV*obj = dynamic_cast<__vpiPV*>(ref)) {
+	    obj->two_state = true;
+      } else {
+	    bool rc = vpip_set_APV_two_state(ref);
+	    assert(rc);
+      }
+      return ref;
 }
 
 #ifdef CHECK_WITH_VALGRIND

@@ -299,6 +299,7 @@ width_real ([0-9]+[.][0-9]*|[0-9]*[.][0-9]+)([eE][+-]?[0-9]+)?|[0-9]+[eE][+-]?[0
 "&CP" { return K_CP; }
 "&PQ" { return K_PQ; }
 "&PV" { return K_PV; }
+"&BOOL" { return K_BOOL_ACCESS; }
 
 "%"[.$_/a-zA-Z0-9]+ {
       yylval.text = strdup(yytext);

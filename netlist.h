@@ -5019,6 +5019,9 @@ class NetESelect  : public NetExpr {
       virtual void dump(std::ostream&) const override;
 
     private:
+      NetNet*synthesize_select_(Design*des, NetScope*scope, NetExpr*root);
+
+    private:
       NetExpr::Ptr expr_;
       NetExpr::Ptr base_;
       ivl_select_type_t sel_type_;

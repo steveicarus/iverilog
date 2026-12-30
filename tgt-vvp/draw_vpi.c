@@ -342,7 +342,17 @@ static int get_vpi_taskfunc_signal_arg(struct args_info *result,
 		    /* Fallback case: Punt and let caller handle it. */
 		  return 0;
 	    }
-	    result->text = strdup(buffer);
+
+	      /* A 2-state member of a 4-state packed structure is
+		 converted when it is read. */
+	    if (ivl_expr_value(expr) == IVL_VT_BOOL &&
+		ivl_expr_value(vexpr) == IVL_VT_LOGIC) {
+		  char bool_buf[sizeof buffer + 8];
+		  snprintf(bool_buf, sizeof bool_buf, "&BOOL<%s>", buffer);
+		  result->text = strdup(bool_buf);
+	    } else {
+		  result->text = strdup(buffer);
+	    }
 	    return 1;
 	  }
 

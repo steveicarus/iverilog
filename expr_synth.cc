@@ -1150,6 +1150,19 @@ NetNet* NetECast::synthesize(Design*des, NetScope*scope, NetExpr*root)
  */
 NetNet* NetESelect::synthesize(Design *des, NetScope*scope, NetExpr*root)
 {
+      NetNet*res = synthesize_select_(des, scope, root);
+
+	// A 2-state member of a 4-state packed structure. Reading the
+	// member converts the value to 2-state.
+      if (res && base_ && expr_type() == IVL_VT_BOOL &&
+	  res->data_type() == IVL_VT_LOGIC)
+	    res = cast_to_int2(des, scope, res, res->vector_width());
+
+      return res;
+}
+
+NetNet* NetESelect::synthesize_select_(Design *des, NetScope*scope, NetExpr*root)
+{
       if (expr_->expr_type() == IVL_VT_DARRAY ||
 	  expr_->expr_type() == IVL_VT_QUEUE) {
 	    cerr << get_fileline() << ": sorry: Dynamic array and queue "

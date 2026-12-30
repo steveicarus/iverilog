@@ -539,6 +539,8 @@ struct __vpiPV : public __vpiHandle {
       vpiHandle sbase;
       int tbase;
       unsigned width;
+	// Convert the bits to 2-state when the value is read.
+      bool two_state;
 };
 extern vpiHandle vpip_make_PV(char*name, int base, int width);
 extern vpiHandle vpip_make_PV(char*name, char*symbol, int width);
@@ -1309,6 +1311,13 @@ vpiHandle vpip_make_vthr_A(char*label, unsigned index);
 vpiHandle vpip_make_vthr_A(char*label, char*symbol);
 vpiHandle vpip_make_vthr_A(char*label, vpiHandle handle);
 vpiHandle vpip_make_vthr_APV(char*label, unsigned index, unsigned bit, unsigned wid);
+
+/*
+ * Make a part select of a signal or array word read as a 2-state value.
+ * This is for a 2-state member of a 4-state packed structure.
+ */
+vpiHandle vpip_make_two_state(vpiHandle ref);
+extern bool vpip_set_APV_two_state(vpiHandle ref);
 
 /*
  * This function is called before any compilation to load VPI

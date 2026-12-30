@@ -107,6 +107,8 @@ struct __vpiArrayVthrAPV : public __vpiHandle {
       unsigned word_sel;
       unsigned part_bit;
       unsigned part_wid;
+	// Convert the bits to 2-state when the value is read.
+      bool two_state = false;
 };
 
 bool is_net_array(vpiHandle obj)
@@ -582,6 +584,10 @@ void __vpiArrayVthrAPV::vpi_get_value(p_vpi_value vp)
       } else {
 	    vvp_vector4_t tmp = array->get_word(index);
 	    tmp = tmp.subvalue(part_bit, part_wid);
+	    if (two_state) {
+		  for (unsigned idx = 0 ; idx < tmp.size() ; idx += 1)
+			tmp.set_bit(idx, tmp.value(idx) == BIT4_1 ? BIT4_1 : BIT4_0);
+	    }
 	    vpip_vec4_get_value(tmp, part_wid, false, vp);
       }
 }
@@ -1756,6 +1762,14 @@ vpiHandle vpip_make_vthr_APV(char*label, unsigned index, unsigned bit, unsigned 
       obj->part_wid = wid;
 
       return obj;
+}
+
+bool vpip_set_APV_two_state(vpiHandle ref)
+{
+      struct __vpiArrayVthrAPV*obj = dynamic_cast<__vpiArrayVthrAPV*>(ref);
+      if (obj == 0) return false;
+      obj->two_state = true;
+      return true;
 }
 
 void compile_array_cleanup(void)

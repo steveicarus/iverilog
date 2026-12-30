@@ -1065,6 +1065,15 @@ or &A<>/&PV<> select. The third form retrieves the <base> from thread
 space using <twid> bits starting at <tbase>. The base value may be
 signed or unsigned.
 
+* The &BOOL<> argument
+
+The &BOOL<> argument wraps an &PV<> or &APV<> argument::
+
+   &BOOL '<' &PV<...> '>'
+
+It is the same reference, but the x and z bits read as 0. This is used for
+a 2-state member of a 4-state packed structure.
+
 * The &CP<> argument
 
 The &CP<> argument is a reference to a class property that the system

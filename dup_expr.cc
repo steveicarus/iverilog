@@ -243,6 +243,9 @@ NetESelect* NetESelect::dup_expr() const
 			              base_? base_->dup_expr() : 0,
 			              expr_width(), sel_type_);
       ivl_assert(*this, tmp);
+      if (net_type())
+	    tmp->set_net_type(net_type());
+      tmp->expr_width(expr_width());
       tmp->cast_signed(has_sign());
       tmp->set_line(*this);
       return tmp;
