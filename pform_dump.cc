@@ -709,8 +709,9 @@ void PWire::dump(ostream&out, unsigned ind) const
       out << " " << name_;
 
 	// If the wire has unpacked indices, dump them.
-      for (list<pform_range_t>::const_iterator cur = unpacked_.begin()
-		 ; cur != unpacked_.end() ; ++cur) {
+      const list<pform_range_t>&indices = net_set_ ? unpacked_ : port_unpacked_;
+      for (list<pform_range_t>::const_iterator cur = indices.begin()
+		 ; cur != indices.end() ; ++cur) {
 	    out << "[";
 	    if (cur->first) out << *cur->first;
 	    if (cur->second) out << ":" << *cur->second;

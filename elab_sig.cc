@@ -1111,6 +1111,73 @@ ivl_type_t PWire::elaborate_type(Design*des, NetScope*scope,
       return vec;
 }
 
+/*
+ * Extract the element type and the static unpacked dimensions of a type. These
+ * are separate properties of the NetNet.
+ */
+static ivl_type_t split_unpacked_dimensions(ivl_type_t type, netranges_t&dimensions)
+{
+      while (const netuarray_t *atype = dynamic_cast<const netuarray_t*>(type)) {
+	    dimensions.insert(dimensions.begin(),
+			      atype->static_dimensions().begin(),
+			      atype->static_dimensions().end());
+	    type = atype->element_type();
+      }
+
+      return type;
+}
+
+ivl_type_t PWire::elaborate_unpacked_type(Design*des, NetScope*scope,
+					  ivl_type_t type,
+					  netranges_t&unpacked_dimensions) const
+{
+	// If there is no net or variable declaration, then the indices of the
+	// port declaration are the indices of the signal.
+      const list<pform_range_t>&indices = net_set_ ? unpacked_ : port_unpacked_;
+      const unsigned errors = des->errors;
+
+	// If the indices are empty this will just return the base type.
+      ivl_type_t sig_type = elaborate_array_type(des, scope, *this, type, indices);
+      sig_type = split_unpacked_dimensions(sig_type, unpacked_dimensions);
+
+	// If both declarations have indices, they need to match. Skip this if
+	// the indices could not be evaluated.
+      if (!net_set_ || port_unpacked_.empty() || des->errors != errors)
+	    return sig_type;
+
+      netranges_t port_dimensions;
+      ivl_type_t port_type = elaborate_array_type(des, scope, *this, type,
+						  port_unpacked_);
+      port_type = split_unpacked_dimensions(port_type, port_dimensions);
+      if (des->errors != errors)
+	    return sig_type;
+
+      if (test_ranges_eeq(port_dimensions, unpacked_dimensions) &&
+	  port_type->base_type() == sig_type->base_type() &&
+	  port_type->type_equivalent(sig_type))
+	    return sig_type;
+
+      const LineInfo*port_line = port_unpacked_.front().first;
+      if (!port_line || port_line->get_lineno() == 0)
+	    port_line = this;
+
+      cerr << port_line->get_fileline() << ": error: Array port ``" << name_
+	   << "''";
+      if (!port_dimensions.empty())
+	    cerr << " " << port_dimensions;
+      cerr << " has a net declaration";
+      if (!unpacked_dimensions.empty())
+	    cerr << " " << unpacked_dimensions;
+      cerr << " at " << get_fileline();
+      if (unpacked_.empty())
+	    cerr << " that is not an array." << endl;
+      else
+	    cerr << " that does not match." << endl;
+      des->errors += 1;
+
+      return sig_type;
+}
+
 ivl_type_t PWire::elaborate_port_type(Design*des, NetScope*scope,
 				      netranges_t&unpacked_dimensions)
 {
@@ -1120,14 +1187,7 @@ ivl_type_t PWire::elaborate_port_type(Design*des, NetScope*scope,
 	    return 0;
 
       ivl_type_t type = elaborate_type(des, scope, packed_dimensions);
-      type = elaborate_array_type(des, scope, *this, type, unpacked_);
-      while (const netuarray_t *atype = dynamic_cast<const netuarray_t*>(type)) {
-	    unpacked_dimensions.insert(unpacked_dimensions.begin(),
-				       atype->static_dimensions().begin(),
-				       atype->static_dimensions().end());
-	    type = atype->element_type();
-      }
-      return type;
+      return elaborate_unpacked_type(des, scope, type, unpacked_dimensions);
 }
 
 /*
@@ -1322,19 +1382,8 @@ NetNet* PWire::elaborate_sig(Design*des, NetScope*scope)
       }
 
       ivl_type_t type = elaborate_type(des, scope, packed_dimensions);
-	// Create the type for the unpacked dimensions. If the
-	// unpacked_dimensions are empty this will just return the base type.
-      type = elaborate_array_type(des, scope, *this, type, unpacked_);
-
       netranges_t unpacked_dimensions;
-	// If this is an unpacked array extract the base type and unpacked
-	// dimensions as these are separate properties of the NetNet.
-      while (const netuarray_t *atype = dynamic_cast<const netuarray_t*>(type)) {
-	    unpacked_dimensions.insert(unpacked_dimensions.begin(),
-				       atype->static_dimensions().begin(),
-				       atype->static_dimensions().end());
-	    type = atype->element_type();
-      }
+      type = elaborate_unpacked_type(des, scope, type, unpacked_dimensions);
 
       if (debug_elaborate) {
 	    cerr << get_fileline() << ": debug: Create signal " << wtype;

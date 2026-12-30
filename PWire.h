@@ -77,7 +77,7 @@ class PWire : public PNamedItem {
 
       void set_range(const std::list<pform_range_t>&ranges, PWSRType type);
 
-      void set_unpacked_idx(const std::list<pform_range_t>&ranges);
+      void set_unpacked_idx(const std::list<pform_range_t>&ranges, PWSRType type);
 
       void set_data_type(data_type_t*type);
 
@@ -129,8 +129,12 @@ class PWire : public PNamedItem {
       unsigned error_cnt_;
 
 	// If this wire is actually a memory, these indices will give
-	// me the size and address ranges of the memory.
+	// me the size and address ranges of the memory. A non-ANSI
+	// port can have a port declaration and a net or variable
+	// declaration. In this case port_unpacked_ has the indices of
+	// the port declaration.
       std::list<pform_range_t>unpacked_;
+      std::list<pform_range_t>port_unpacked_;
 
 	// This is the complex type of the wire. the data_type_ may
 	// modify how this is interpreted.
@@ -144,6 +148,12 @@ class PWire : public PNamedItem {
 
       ivl_type_t elaborate_type(Design*des, NetScope*scope,
 			        const netranges_t &packed_dimensions) const;
+
+	// Create the type for the unpacked dimensions, and return the
+	// type of the elements and the dimensions.
+      ivl_type_t elaborate_unpacked_type(Design*des, NetScope*scope,
+					 ivl_type_t type,
+					 netranges_t&unpacked_dimensions) const;
       ivl_type_t elaborate_darray_type(Design*des, NetScope*scope,
 				       const char *darray_type,
 				       const netranges_t &packed_dimensions)
