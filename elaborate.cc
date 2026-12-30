@@ -6601,6 +6601,8 @@ NetProc* PEventStatement::elaborate_st(Design*des, NetScope*scope,
       return block;
 }
 
+static void elaborate_pending_classes(Design*des);
+
 NetProc* PEventStatement::elaborate_events_(Design*des, NetScope*scope,
 					    NetProc*enet) const
 {
@@ -6782,6 +6784,8 @@ NetProc* PEventStatement::elaborate_events_(Design*des, NetScope*scope,
 	      // If this is an always_comb/latch then we need an implicit T0
 	      // trigger of the event expression.
 	    if (always_sens_) wa->set_t0_trigger();
+	      // The inputs of the called methods are needed here.
+	    if (always_sens_) elaborate_pending_classes(des);
 	    NexusSet*nset = enet->nex_input(rem_out, always_sens_);
 	    if (nset == 0) {
 		  cerr << get_fileline() << ": error: Unable to elaborate:"
@@ -9578,6 +9582,28 @@ static void elaborate_class(Design*des, netclass_t*use_class, PClass*p_class)
       }
 }
 
+/*
+ * Elaborate the class specializations that are used. This may make more
+ * of them, or be the first use of one that was already skipped.
+ */
+static void elaborate_pending_classes(Design*des)
+{
+      bool progress;
+      do {
+	    progress = false;
+	    std::list<netclass_t*> pending;
+	    pending.swap(des->class_specializations_elab);
+	    for (netclass_t*use_class : pending) {
+		  if (use_class->is_used()) {
+			elaborate_class(des, use_class, use_class->pclass());
+			progress = true;
+		  } else {
+			des->class_specializations_elab.push_back(use_class);
+		  }
+	    }
+      } while (progress);
+}
+
 static void elaborate_classes(Design*des, NetScope*scope,
 			      const map<perm_string,PClass*>&classes)
 {
@@ -9586,6 +9612,10 @@ static void elaborate_classes(Design*des, NetScope*scope,
 	    netclass_t*use_class = scope->find_class(des, cur->second->pscope_name());
 	    if (use_class->is_template())
 		  continue;
+	    if (! use_class->is_used()) {
+		  use_class->defer_elaborate(des);
+		  continue;
+	    }
 	    elaborate_class(des, use_class, cur->second);
       }
 }
@@ -9808,24 +9838,50 @@ static void check_extern_types(Design*des, NetScope*class_scope,
       }
 }
 
+void netclass_t::defer_elaborate(Design*des)
+{
+      if (! pclass_->type->initialize_static.empty()) {
+	    static_init_ = new NetProcTop(class_scope_, IVL_PR_INITIAL,
+					  new NetBlock(NetBlock::SEQU, 0));
+	    static_init_->set_line(*pclass_);
+	    des->add_process(static_init_);
+      }
+      des->class_specializations_elab.push_back(this);
+}
+
+void netclass_t::discard_unused(Design*des)
+{
+      if (static_init_) {
+	    des->delete_process(static_init_);
+	    static_init_ = nullptr;
+      }
+      set_template();
+      class_scope_->detach();
+}
+
 void netclass_t::elaborate(Design*des, PClass*p_class)
 {
       if (! p_class->type->initialize_static.empty()) {
 	    const std::vector<Statement*>&stmt_list = p_class->type->initialize_static;
-	    NetBlock*stmt = new NetBlock(NetBlock::SEQU, 0);
+	    NetBlock*stmt = static_init_
+		  ? dynamic_cast<NetBlock*>(static_init_->statement())
+		  : new NetBlock(NetBlock::SEQU, 0);
 	    for (size_t idx = 0 ; idx < stmt_list.size() ; idx += 1) {
 		  NetProc*tmp = stmt_list[idx]->elaborate(des, class_scope_);
 		  if (tmp == 0) continue;
 		  stmt->append(tmp);
 	    }
-	    NetProcTop*top = new NetProcTop(class_scope_, IVL_PR_INITIAL, stmt);
-	    top->set_line(*p_class);
+	    NetProcTop*top = static_init_;
+	    if (top == nullptr) {
+		  top = new NetProcTop(class_scope_, IVL_PR_INITIAL, stmt);
+		  top->set_line(*p_class);
+	    }
 	      // A specialization of a parameterized class is elaborated
 	      // after the rest of the design. Still initialize its static
 	      // properties before the other processes run.
 	    if (generic_)
 		  des->add_process_first(top);
-	    else
+	    else if (top != static_init_)
 		  des->add_process(top);
       }
 
@@ -10919,12 +10975,13 @@ Design* elaborate(list<perm_string>roots)
 	    rc &= rmod->elaborate(des, scope);
       }
 
-	// Elaborating a class specialization may make more of them.
-      while (! des->class_specializations_elab.empty()) {
-	    netclass_t*use_class = des->class_specializations_elab.front();
-	    des->class_specializations_elab.pop_front();
-	    elaborate_class(des, use_class, use_class->pclass());
-      }
+      elaborate_pending_classes(des);
+
+	// The methods of an unused specialization have no statements, so
+	// keep it out of the scope tree, like a class without defaults.
+      for (netclass_t*use_class : des->class_specializations_elab)
+	    use_class->discard_unused(des);
+      des->class_specializations_elab.clear();
 
       if (rc == false) {
 	    delete des;

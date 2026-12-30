@@ -33,6 +33,7 @@ class Design;
 class NetEvent;
 class NetExpr;
 class NetNet;
+class NetProcTop;
 class NetScope;
 class PClass;
 class PExpr;
@@ -80,6 +81,14 @@ class netclass_t : public ivl_type_s {
 	// specializations are made from, and is not elaborated.
       void set_template() { template_ = true; }
       bool is_template() const { return template_; }
+
+	// The methods of a class with type parameters may not be valid for
+	// the default types, so such a class is only elaborated if it is
+	// used. Note a use as a type in the given scope. A use in a class
+	// that is itself not used only counts once that class is used.
+      bool has_type_params() const;
+      void set_used(const NetScope*scope) const;
+      bool is_used() const { return used_ || !has_type_params(); }
 
 	// Return the specialization C#(...) of this class for the
 	// given parameter value assignment, elaborating it if it does
@@ -174,6 +183,12 @@ class netclass_t : public ivl_type_s {
       void elaborate_sig(Design*des, PClass*p_class);
       void elaborate(Design*des, PClass*p_class);
 
+	// Elaborate this unused class later, if it turns out to be used.
+	// This keeps the place of its static initializers in the order of
+	// the processes. Discard the class if it is still not used.
+      void defer_elaborate(Design*des);
+      void discard_unused(Design*des);
+
       void emit_scope(struct target_t*tgt) const;
       bool emit_defs(struct target_t*tgt) const;
 
@@ -216,6 +231,10 @@ class netclass_t : public ivl_type_s {
       PClass*pclass_ = nullptr;
       const netclass_t*generic_ = nullptr;
       bool template_ = false;
+      mutable bool used_ = false;
+      NetProcTop*static_init_ = nullptr;
+	// The classes that are used by this class while it is not used.
+      mutable std::vector<const netclass_t*> uses_;
 	// The specializations of this class, other than the default.
       mutable std::vector<netclass_t*> specializations_;
 	// Set while the signals of the methods of the specializations of
