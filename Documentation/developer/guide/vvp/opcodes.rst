@@ -585,8 +585,8 @@ or `break`.
 
 * %disable/fork
 
-This instruction terminates all the detached children for the current
-thread. There should not be any non-detached children.
+This instruction terminates all the detached children for the process of
+the current thread. There should not be any non-detached children.
 
 
 * %div <bit-l>, <bit-r>, <wid>
@@ -736,6 +736,10 @@ report state. Used for parallel fork branches, including unnamed forks
 within task and sequential named-block scopes. Ordinary %fork calls retain
 shared process report state for task and sequential-block execution.
 
+The new thread is also a new process. A thread that is created by %fork is
+a part of the process of the current thread. The threads of a process share
+the detached children, see %join/detach.
+
 * %free <scope-label>
 
 This instruction de-allocates the storage for a previously allocated
@@ -852,7 +856,9 @@ This is also a partner to %fork. This instruction causes the thread
 to detach <n> threads from the current thread. The <n> should be ALL
 the children, and none of those children may be automatic. This
 instruction is used to implement join_none and join_any from the
-Verilog source.
+Verilog source. The detached threads are children of the process of the
+current thread, so they are not changed when a task or block of the
+process (see %fork/parallel) ends.
 
 * %load/obj <var-label>
 
@@ -1585,8 +1591,8 @@ in its list and the list is cleared.
 * %wait/fork
 
 This instruction puts the current thread to sleep until all the detached
-children have finished executing. The last detached child is responsible
-for restarting the parent when it finishes.
+children of its process have finished executing. The last detached child
+is responsible for restarting the thread when it finishes.
 
 * %wait/obj <pid>
 

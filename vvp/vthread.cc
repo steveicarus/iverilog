@@ -73,6 +73,13 @@ using namespace std;
  * it uses the %disable/fork or %wait/fork opcodes. The i_am_detached
  * flag and detached_children set are used for this relationship.
  *
+ * A task or function call and a named block also run in a thread of their
+ * own, but they are not a new process (IEEE1800-2017 9.5). The i_am_subthread
+ * flag marks these threads. The detached children belong to the process, so
+ * they are always in the detached_children set of the first thread of the
+ * process. That way every thread of the process can use them, and they stay
+ * children of the process after the task or block that created them ends.
+ *
  * It is a programming error for a thread that created threads to not
  * %join (or %join/detach) as many as it created before it %ends. The
  * children set will get messed up otherwise.
@@ -265,6 +272,7 @@ struct vthread_s {
       unsigned i_am_detached     :1;
       unsigned i_am_waiting      :1;
       unsigned i_am_in_function  :1; // True if running function code
+      unsigned i_am_subthread    :1; // Part of the process of my parent
       unsigned i_have_ended      :1;
       unsigned i_was_disabled    :1;
       unsigned waiting_for_event :1;
@@ -916,6 +924,7 @@ vthread_t vthread_new(vvp_code_t pc, __vpiScope*scope)
       thr->i_am_detached = 0;
       thr->i_am_waiting  = 0;
       thr->i_am_in_function = 0;
+      thr->i_am_subthread = 0;
       thr->is_scheduled  = 0;
       thr->i_have_ended  = 0;
       thr->i_was_disabled = 0;
@@ -972,6 +981,46 @@ void vthreads_delete(class __vpiScope*scope)
       scope->threads.clear();
 }
 #endif
+
+/*
+ * Return the first thread of the process that the thread is a part of.
+ */
+static vthread_t process_thread(vthread_t thr)
+{
+      while (thr->i_am_subthread && thr->parent)
+	    thr = thr->parent;
+      return thr;
+}
+
+/*
+ * Fully detach a detached thread that has ended or that was disabled. If
+ * the process that created it is waiting for its detached children to
+ * finish, then the last one needs to wake up the process.
+ */
+static void leave_process(vthread_t thr)
+{
+      vthread_t cur = thr->parent;
+      assert(cur);
+      assert(thr->i_am_detached);
+      size_t res = cur->detached_children.erase(thr);
+      assert(res == 1);
+      thr->i_am_detached = 0;
+      thr->parent = 0;
+
+      if (! cur->detached_children.empty())
+	    return;
+
+	/* The wait may be in a task or a block that the process called. */
+      while (! cur->i_am_waiting) {
+	    if (cur->children.empty())
+		  return;
+	    cur = *(cur->children.begin());
+	    if (! cur->i_am_subthread)
+		  return;
+      }
+      cur->i_am_waiting = 0;
+      schedule_vthread(cur, 0, true);
+}
 
 /*
  * Reaping pulls the thread out of the stack of threads. If I have a
@@ -1764,6 +1813,7 @@ static bool do_callf_void(vthread_t thr, vthread_t child)
 
         // Mark the function thread as a direct child of the current thread.
       child->parent = thr;
+      child->i_am_subthread = 1;
       thr->children.insert(child);
         // This should be the only child
       assert(thr->children.size()==1);
@@ -3462,6 +3512,7 @@ static bool do_disable(vthread_t thr, vthread_t match)
       thr->pc = codespace_null();
       thr->i_was_disabled = 1;
       thr->i_have_ended = 1;
+      thr->i_am_waiting = 0;
 
       leave_event_object(thr);
 
@@ -3482,6 +3533,10 @@ static bool do_disable(vthread_t thr, vthread_t match)
 
       while (!thr->owned_contexts.empty())
 	    vthread_release_context(thr);
+
+	/* Nobody is going to %join a detached thread. */
+      if (thr->i_am_detached)
+	    leave_process(thr);
 
       vthread_t parent = thr->parent;
       if (parent && parent->i_am_joining) {
@@ -3571,16 +3626,16 @@ static void disable_detached_descendants(vthread_t thr, vthread_t match)
 	    assert(child);
 	    assert(child->parent == thr);
 	    disable_detached_descendants(child, match);
-	      /* Disabling the children can never match the parent thread. */
+	      /* This also reaps the child. Disabling the children can never
+		 match the parent thread. */
 	    bool res = do_disable(child, match);
 	    assert(! res);
-	    vthread_reap(child);
       }
 }
 
 /*
  * Implement the %disable/fork (SystemVerilog) instruction by disabling
- * all the detached descendants of the given thread.
+ * all the detached descendants of the process of the given thread.
  */
 bool of_DISABLE_FORK(vthread_t thr, vvp_code_t)
 {
@@ -3592,7 +3647,7 @@ bool of_DISABLE_FORK(vthread_t thr, vvp_code_t)
       assert(thr->children.empty());
 
 	/* Disable any detached children and their descendants. */
-      disable_detached_descendants(thr, thr);
+      disable_detached_descendants(process_thread(thr), thr);
 
       return true;
 }
@@ -4029,23 +4084,9 @@ bool of_END(vthread_t thr, vvp_code_t)
       }
 
 	/* If this thread is not fully detached then remove it from the
-	 * parents detached_children set and reap it. */
-      if (thr->i_am_detached) {
-	    vthread_t tmp = thr->parent;
-	    assert(tmp);
-	    size_t res = tmp->detached_children.erase(thr);
-	    assert(res == 1);
-	      /* If the parent is waiting for the detached children to
-	       * finish then the last detached child needs to tell the
-	       * parent to wake up when it is finished. */
-	    if (tmp->i_am_waiting && tmp->detached_children.empty()) {
-		  tmp->i_am_waiting = 0;
-		  schedule_vthread(tmp, 0, true);
-	    }
-	      /* Fully detach this thread so it will be reaped below. */
-	    thr->i_am_detached = 0;
-	    thr->parent = 0;
-      }
+	 * parents detached_children set, so it will be reaped below. */
+      if (thr->i_am_detached)
+	    leave_process(thr);
 
 	/* If I have no parent, then no one can %join me and there is
 	 * no reason to stick around. This can happen, for example if
@@ -4351,10 +4392,16 @@ bool of_FORCE_WR(vthread_t thr, vvp_code_t cp)
  * in front of any existing child. This causes the new child to be
  * added to the list of children, and for me to be the parent of the
  * new child.
+ *
+ * The %fork instruction is used for task calls and named blocks, so the
+ * new thread is a part of the process of its parent. The %fork/parallel
+ * instruction does the same for the branches of a fork, but these are new
+ * processes.
  */
 static bool do_fork(vthread_t thr, vvp_code_t cp, bool parallel)
 {
       vthread_t child = vthread_new(cp->cptr2, cp->scope);
+      child->i_am_subthread = !parallel;
       if (parallel)
 	    child->if_report_generation.reset();
 
@@ -4870,7 +4917,8 @@ bool of_JOIN_DETACH(vthread_t thr, vvp_code_t cp)
 		  size_t res = child->parent->children.erase(child);
 		  assert(res == 1);
 		  child->i_am_detached = 1;
-		  thr->detached_children.insert(child);
+		  child->parent = process_thread(thr);
+		  child->parent->detached_children.insert(child);
 	    }
       }
 
@@ -10140,7 +10188,8 @@ bool of_WAIT_OBJ(vthread_t thr, vvp_code_t cp)
 
 /*
  * Implement the %wait/fork (SystemVerilog) instruction by suspending
- * the current thread until all the detached children have finished.
+ * the current thread until all the detached children of the process have
+ * finished.
  */
 bool of_WAIT_FORK(vthread_t thr, vvp_code_t)
 {
@@ -10155,7 +10204,7 @@ bool of_WAIT_FORK(vthread_t thr, vvp_code_t)
 
 	/* If there are no detached children then there is nothing to
 	 * wait for. */
-      if (thr->detached_children.empty()) return true;
+      if (process_thread(thr)->detached_children.empty()) return true;
 
 	/* Flag that this process is waiting for the detached children
 	 * to finish and suspend it. */
@@ -10245,6 +10294,7 @@ static bool do_exec_ufunc(vthread_t thr, vvp_code_t cp, vthread_t child)
       child->delay_delete = 1;
 
       child->parent = thr;
+      child->i_am_subthread = 1;
       thr->children.insert(child);
 	// This should be the only child
       assert(thr->children.size()==1);
