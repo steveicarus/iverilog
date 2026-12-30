@@ -1985,6 +1985,13 @@ static int show_stmt_wait(ivl_statement_t net, ivl_scope_t sscope)
 		                   cascade_counter, ev);
 		  fprintf(vvp_out, "    %%wait Ewait_%u;\n", cascade_counter);
 		  cascade_counter += 1;
+	    } else if (ivl_stmt_needs_property_trigger(net)) {
+		    /* E_prop is the event that vvp triggers when any
+		       class property is written. */
+		  fprintf(vvp_out, "Ewait_%u .event/or E_%p, E_prop;\n",
+		                   cascade_counter, ev);
+		  fprintf(vvp_out, "    %%wait Ewait_%u;\n", cascade_counter);
+		  cascade_counter += 1;
 	    } else {
 		  fprintf(vvp_out, "    %%wait E_%p;\n", ev);
 	    }

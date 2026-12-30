@@ -7203,6 +7203,17 @@ NetProc* PEventStatement::elaborate_wait(Design*des, NetScope*scope,
       wait->set_line(*this);
 
       NexusSet*wait_set = expr->nex_input();
+	/* There is no nexus for a class property. Wait for a change of
+	   any property, and of the variables that select the object. */
+      if (wait_set && wait_set->class_prop_inputs()) {
+	    wait->set_property_trigger();
+	    NexusSet*tmp = new NexusSet;
+	    tmp->add(*wait_set);
+	    tmp->add(*wait_set->class_prop_inputs());
+	    delete wait_set;
+	    wait_set = tmp;
+      }
+
       if (wait_set == 0) {
 	    cerr << get_fileline() << ": internal error: No NexusSet"
 		 << " from wait expression." << endl;
@@ -7210,7 +7221,7 @@ NetProc* PEventStatement::elaborate_wait(Design*des, NetScope*scope,
 	    return 0;
       }
 
-      if (wait_set->size() == 0) {
+      if (wait_set->size() == 0 && !wait->has_property_trigger()) {
 	    cerr << get_fileline() << ": internal error: Empty NexusSet"
 		 << " from wait expression." << endl;
 	    des->errors += 1;
@@ -7220,14 +7231,15 @@ NetProc* PEventStatement::elaborate_wait(Design*des, NetScope*scope,
       if (ref_port_in_nexus_set(wait_set))
 	    sorry_ref_port_event(des, *this);
 
-      NetEvProbe*wait_pr = new NetEvProbe(scope, scope->local_symbol(),
-					  wait_event, NetEvProbe::ANYEDGE,
-					  wait_set->size());
-      for (unsigned idx = 0; idx < wait_set->size() ;  idx += 1)
-	    connect(wait_set->at(idx).lnk, wait_pr->pin(idx));
-
+      if (wait_set->size() > 0) {
+	    NetEvProbe*wait_pr = new NetEvProbe(scope, scope->local_symbol(),
+						wait_event, NetEvProbe::ANYEDGE,
+						wait_set->size());
+	    for (unsigned idx = 0; idx < wait_set->size() ;  idx += 1)
+		  connect(wait_set->at(idx).lnk, wait_pr->pin(idx));
+	    des->add_node(wait_pr);
+      }
       delete wait_set;
-      des->add_node(wait_pr);
 
       NetWhile*loop = new NetWhile(expr, wait);
       loop->set_line(*this);

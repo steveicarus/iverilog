@@ -3010,6 +3010,7 @@ bool of_REVERSE_PROP_OBJ(vthread_t thr, vvp_code_t cp)
 
       vvp_cobject*cobj = peek_cobject(thr);
       if (cobj == 0) return false;
+      vvp_property_changed();
 
       vvp_object_t arr_obj;
       cobj->get_object(pid, arr_obj, 0);
@@ -3199,6 +3200,7 @@ bool of_SORT_PROP_OBJ(vthread_t thr, vvp_code_t cp)
 
       vvp_cobject*cobj = peek_cobject(thr);
       if (cobj == 0) return false;
+      vvp_property_changed();
 
       vvp_object_t arr_obj;
       cobj->get_object(pid, arr_obj, 0);
@@ -3246,6 +3248,7 @@ bool of_RSORT_PROP_OBJ(vthread_t thr, vvp_code_t cp)
 
       vvp_cobject*cobj = peek_cobject(thr);
       if (cobj == 0) return false;
+      vvp_property_changed();
 
       vvp_object_t arr_obj;
       cobj->get_object(pid, arr_obj, 0);
@@ -3293,6 +3296,7 @@ bool of_SORT_PROP_OBJ_S(vthread_t thr, vvp_code_t cp)
 
       vvp_cobject*cobj = peek_cobject(thr);
       if (cobj == 0) return false;
+      vvp_property_changed();
 
       vvp_object_t arr_obj;
       cobj->get_object(pid, arr_obj, 0);
@@ -3340,6 +3344,7 @@ bool of_RSORT_PROP_OBJ_S(vthread_t thr, vvp_code_t cp)
 
       vvp_cobject*cobj = peek_cobject(thr);
       if (cobj == 0) return false;
+      vvp_property_changed();
 
       vvp_object_t arr_obj;
       cobj->get_object(pid, arr_obj, 0);
@@ -3387,6 +3392,7 @@ bool of_SHUFFLE_PROP_OBJ(vthread_t thr, vvp_code_t cp)
 
       vvp_cobject*cobj = peek_cobject(thr);
       if (cobj == 0) return false;
+      vvp_property_changed();
 
       vvp_object_t arr_obj;
       cobj->get_object(pid, arr_obj, 0);
@@ -7051,6 +7057,7 @@ static bool store_prop_dar(vthread_t thr, vvp_code_t cp)
 
       vvp_cobject*cobj = peek_cobject(thr);
       if (cobj == 0) return false;
+      vvp_property_changed();
 
       vvp_object_t pobj;
       cobj->get_object(pid, pobj, 0);
@@ -7308,6 +7315,7 @@ static bool store_prop_qb(vthread_t thr, vvp_code_t cp, unsigned wid)
 
       vvp_cobject*cobj = peek_cobject(thr);
       if (cobj == 0) return false;
+      vvp_property_changed();
 
       QTYPE* queue = get_queue_prop<QTYPE>(cobj, pid, wid);
       assert(queue);
@@ -7325,6 +7333,7 @@ static bool store_prop_qf(vthread_t thr, vvp_code_t cp, unsigned wid)
 
       vvp_cobject*cobj = peek_cobject(thr);
       if (cobj == 0) return false;
+      vvp_property_changed();
 
       QTYPE* queue = get_queue_prop<QTYPE>(cobj, pid, wid);
       assert(queue);
@@ -7372,6 +7381,7 @@ static bool qinsert_prop(vthread_t thr, vvp_code_t cp, unsigned wid)
 
       vvp_cobject*cobj = peek_cobject(thr);
       if (cobj == 0) return false;
+      vvp_property_changed();
 
       QTYPE* queue = get_queue_prop<QTYPE>(cobj, pid, wid);
       assert(queue);
@@ -7419,6 +7429,7 @@ static bool q_pop_prop(vthread_t thr, vvp_code_t cp,
 
       vvp_cobject*cobj = peek_cobject(thr);
       if (cobj == 0) return false;
+      vvp_property_changed();
 
       QTYPE* queue = get_queue_prop<QTYPE>(cobj, pid, wid);
       assert(queue);
@@ -8804,6 +8815,7 @@ bool of_DELETE_PROP_ELEM(vthread_t thr, vvp_code_t cp)
 
       vvp_cobject*cobj = peek_cobject(thr);
       if (cobj == 0) return false;
+      vvp_property_changed();
 
       vvp_object_t qobj;
       cobj->get_object(pid, qobj, 0);
@@ -8962,6 +8974,7 @@ static bool store_prop_qdar(vthread_t thr, vvp_code_t cp, unsigned wid=0)
 
       vvp_cobject*cobj = peek_cobject(thr);
       if (cobj == 0) return false;
+      vvp_property_changed();
 
       QTYPE*queue = get_queue_prop<QTYPE>(cobj, pid, wid);
       store_qdar_word(thr, queue, thr->words[cp->bit_idx[0]].w_int, value);

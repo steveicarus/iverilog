@@ -603,6 +603,15 @@ void NexusSet::add(const NexusSet&that)
 {
       for (size_t idx = 0 ;  idx < that.items_.size() ;  idx += 1)
 	    add(that.items_[idx]->lnk.nexus(), that.items_[idx]->base, that.items_[idx]->wid);
+      if (that.class_prop_)
+	    add_class_prop(*that.class_prop_);
+}
+
+void NexusSet::add_class_prop(const NexusSet&inputs)
+{
+      if (!class_prop_)
+	    class_prop_.reset(new NexusSet);
+      class_prop_->add(inputs);
 }
 
 void NexusSet::rem_(const NexusSet::elem_t*that)

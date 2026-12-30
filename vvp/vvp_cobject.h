@@ -60,4 +60,22 @@ class vvp_cobject : public vvp_object {
       class_type::inst_t properties_;
 };
 
+/*
+ * There is no functor for a property of a class object, so threads cannot
+ * wait for a change of a specific property. Instead, this event is triggered
+ * each time any property is written, or the contents of a dynamic array or
+ * queue property are changed. The event is created when it is first used, so
+ * there is no cost if nothing waits for properties.
+ */
+class vvp_net_t;
+extern vvp_net_t*vvp_property_event_net;
+extern vvp_net_t*vvp_property_event(void);
+extern void vvp_trigger_property_event(void);
+
+inline void vvp_property_changed(void)
+{
+      if (vvp_property_event_net)
+	    vvp_trigger_property_event();
+}
+
 #endif /* IVL_vvp_cobject_H */

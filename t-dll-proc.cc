@@ -953,6 +953,7 @@ bool dll_target::proc_wait(const NetEvWait*net)
 	/* This is a wait fork statement. */
       if ((net->nevents() == 1) && (net->event(0) == 0)) {
 	    stmt_cur_->u_.wait_.needs_t0_trigger = 0;
+	    stmt_cur_->u_.wait_.needs_property_trigger = 0;
 	    stmt_cur_->u_.wait_.event = 0;
 	    stmt_cur_->type_ = IVL_ST_WAIT;
 	    stmt_cur_->u_.wait_.stmt_->type_ = IVL_ST_NOOP;
@@ -960,6 +961,7 @@ bool dll_target::proc_wait(const NetEvWait*net)
       }
 
       stmt_cur_->u_.wait_.needs_t0_trigger = net->has_t0_trigger();
+      stmt_cur_->u_.wait_.needs_property_trigger = net->has_property_trigger();
 
 	// This event processing code is also in the NB assign above.
       if (net->nevents() > 1) {
