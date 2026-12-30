@@ -1,0 +1,24 @@
+ivltests/packed_array_part_select_ob.v:32: warning: Part select [9:4] is selecting after the vector a[1:0][7:0].
+ivltests/packed_array_part_select_ob.v:32:        : Replacing the out of bound bits with 'bx.
+ivltests/packed_array_part_select_ob.v:33: warning: Part select [-1:4] is selecting after the vector b[0:1][1:4].
+ivltests/packed_array_part_select_ob.v:33:        : Replacing the out of bound bits with 'bx.
+ivltests/packed_array_part_select_ob.v:34: warning: Part select [5:0] is selecting after the vector c[2:1][0:1][3:0].
+ivltests/packed_array_part_select_ob.v:34:        : Replacing the out of bound bits with 'bx.
+ivltests/packed_array_part_select_ob.v:35: warning: Part select [9:4] is selecting after the array word m[][1:0][7:0].
+ivltests/packed_array_part_select_ob.v:35:        : Replacing the out of bound bits with 'bx.
+ivltests/packed_array_part_select_ob.v:36: warning: Part select [9:4] is selecting after the vector v[7:0].
+ivltests/packed_array_part_select_ob.v:36:        : Replacing the out of bound bits with 'bx.
+ivltests/packed_array_part_select_ob.v:39: warning: Part select [3:-2] is selecting before the vector a[1:0][7:0].
+ivltests/packed_array_part_select_ob.v:39:        : Replacing the out of bound bits with 'bx.
+ivltests/packed_array_part_select_ob.v:40: warning: Part select [1:6] is selecting before the vector b[0:1][1:4].
+ivltests/packed_array_part_select_ob.v:40:        : Replacing the out of bound bits with 'bx.
+ivltests/packed_array_part_select_ob.v:41: warning: Part select [3:-2] is selecting before the vector c[2:1][0:1][3:0].
+ivltests/packed_array_part_select_ob.v:41:        : Replacing the out of bound bits with 'bx.
+ivltests/packed_array_part_select_ob.v:42: warning: Part select [3:-2] is selecting before the array word m[][1:0][7:0].
+ivltests/packed_array_part_select_ob.v:42:        : Replacing the out of bound bits with 'bx.
+ivltests/packed_array_part_select_ob.v:43: warning: Part select [3:-2] is selecting before the vector v[7:0].
+ivltests/packed_array_part_select_ob.v:43:        : Replacing the out of bound bits with 'bx.
+ivltests/packed_array_part_select_ob.v:46: warning: Part select [5:0] is selecting after the vector a[1:0][7:0].
+ivltests/packed_array_part_select_ob.v:46:        : Replacing the out of bound bits with 'bx.
+ivltests/packed_array_part_select_ob.v:47: warning: Part select [5:0] is selecting before the array word m[][1:0][7:0].
+ivltests/packed_array_part_select_ob.v:47:        : Replacing the out of bound bits with 'bx.

@@ -5521,9 +5521,6 @@ class NetESignal  : public NetExpr {
 	// Point back to the signal that this expression node references.
       const NetNet* sig() const;
       NetNet* sig();
-	// Declared vector dimensions for the signal.
-      long msi() const;
-      long lsi() const;
 
       virtual ivl_variable_type_t expr_type() const override;
 

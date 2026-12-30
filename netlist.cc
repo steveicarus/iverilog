@@ -2503,25 +2503,6 @@ NetNet* NetESignal::sig()
       return net_.get();
 }
 
-/*
- * The lsi() and msi() methods should be removed from the NetESignal
- * class, to be replaced with packed dimensions aware methods of
- * getting at dimensions.
- */
-long NetESignal::lsi() const
-{
-      const netranges_t&packed = net_->packed_dims();
-      ivl_assert(*this, packed.size() == 1);
-      return packed.back().get_lsb();
-}
-
-long NetESignal::msi() const
-{
-      const netranges_t&packed = net_->packed_dims();
-      ivl_assert(*this, packed.size() == 1);
-      return packed.back().get_msb();
-}
-
 ivl_variable_type_t NetESignal::expr_type() const
 {
       if (net_->darray_type())
