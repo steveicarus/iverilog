@@ -1,0 +1,3 @@
+ivltests/sv_const_func_string_fail.v:4: sorry: $ivl_string_method$toupper is not yet supported in a constant function.
+ivltests/sv_const_func_string_fail.v:5: error: Unable to evaluate string parameter P value: test.up("abc")
+1 error(s) during elaboration.

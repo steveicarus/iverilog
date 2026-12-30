@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_const_func_string.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+	"__comment"     : "Strings are not supported",
+	"type"          : "CE"
+    }
+}

@@ -1,0 +1,6 @@
+{
+    "type"          : "CE",
+    "source"        : "sv_const_func_string_fail.v",
+    "gold"          : "sv_const_func_string_fail",
+    "iverilog-args" : [ "-g2012" ]
+}
