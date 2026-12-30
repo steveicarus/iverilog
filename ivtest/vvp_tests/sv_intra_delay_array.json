@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_intra_delay_array.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+	"__comment"     : "Whole array assignments are not supported",
+	"type"          : "NI"
+    }
+}
