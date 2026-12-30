@@ -13022,6 +13022,16 @@ NetExpr* PEUnary::elaborate_expr(Design*des, NetScope*scope,
 	    sub_width = expr_->expr_width();
 	    break;
 
+            // The ++ and -- operators write to the operand, so it keeps its
+            // own width. The result is extended to the width of the context.
+	  case 'i':
+	  case 'I':
+	  case 'D':
+	  case 'd':
+	    sub_width = expr_->expr_width();
+	    expr_->cast_signed(signed_flag_);
+	    break;
+
             // Other operators have context determined operands, so propagate
             // the expression type (signed/unsigned) down to the operands.
 	  default:
@@ -13050,18 +13060,7 @@ NetExpr* PEUnary::elaborate_expr(Design*des, NetScope*scope,
 	  case 'D':
 	  case 'd':
 		t = ip->expr_type();
-		if (expr_wid != expr_->expr_width()) {
-			/*
-			 * TODO: Need to modify draw_unary_expr() to support
-			 * increment/decrement operations on slice of vector.
-			 */
-			cerr << get_fileline() << ": sorry: "
-				<< human_readable_op(op_, true)
-				<< " operation is not yet supported on "
-				<< "vector slice." << endl;
-			des->errors += 1;
-			return 0;
-		} else if (t == IVL_VT_LOGIC || t == IVL_VT_BOOL ||
+		if (t == IVL_VT_LOGIC || t == IVL_VT_BOOL ||
 				t == IVL_VT_REAL) {
 
 			if (dynamic_cast<NetEConst *> (ip) ||
@@ -13084,8 +13083,11 @@ NetExpr* PEUnary::elaborate_expr(Design*des, NetScope*scope,
 			 * evaluation and for LOGIC/BOOLEAN draw_unary_expr()
 			 * is called for evaluation.
 			 */
-			tmp = new NetEUnary(op_, ip, expr_wid, signed_flag_);
+			tmp = new NetEUnary(op_, ip, sub_width, signed_flag_);
 			tmp->set_line(*this);
+			if (t != IVL_VT_REAL)
+				tmp = pad_to_width(tmp, expr_wid,
+						   signed_flag_, *this);
 		} else {
 			cerr << get_fileline() << ": error: "
 				<< "inappropriate use of "

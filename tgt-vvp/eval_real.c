@@ -441,6 +441,53 @@ static void decrement(ivl_expr_t e, bool pre)
       }
 }
 
+/*
+ * This handles ++ and -- if the operand is a class property, or an element
+ * of a dynamic array or queue.
+ */
+static void draw_member_inc_dec_real(ivl_expr_t sub, bool incr, bool pre)
+{
+      bool is_prop = ivl_expr_type(sub) == IVL_EX_PROPERTY &&
+		     ivl_expr_oper1(sub) == 0;
+      bool is_dynamic = ivl_expr_type(sub) == IVL_EX_SELECT &&
+			ivl_expr_type(ivl_expr_oper1(sub)) == IVL_EX_SIGNAL;
+      ivl_signal_t sig = 0;
+
+      if (is_prop) {
+	    draw_eval_real(sub);
+
+      } else if (is_dynamic) {
+	      /* An index may have side effects, so evaluate it only once.
+		 The load does not change the index, so the store can use it
+		 again. */
+	    sig = ivl_expr_signal(ivl_expr_oper1(sub));
+	    draw_eval_darray_word(sig, ivl_expr_oper2(sub), 3,
+				  DARRAY_WORD_WRITE);
+	    fprintf(vvp_out, "    %%load/dar/r v%p_0;\n", sig);
+
+      } else {
+	    fprintf(stderr, "%s:%u: sorry: ++ and -- are not yet supported "
+		    "on this kind of operand.\n",
+		    ivl_expr_file(sub), ivl_expr_lineno(sub));
+	    vvp_errors += 1;
+	    return;
+      }
+
+      if (!pre) fprintf(vvp_out, "    %%dup/real;\n");
+      fprintf(vvp_out, "    %%pushi/real 1, 0x1000;\n");
+      fprintf(vvp_out, "    %s/wr;\n", incr ? "%add" : "%sub");
+      if (pre) fprintf(vvp_out, "    %%dup/real;\n");
+
+      if (is_prop) {
+	    draw_property_object_base(sub);
+	    fprintf(vvp_out, "    %%store/prop/r %u;\n",
+		    ivl_expr_property_idx(sub));
+	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
+      } else {
+	    store_to_dynamic_array(sig, "r");
+      }
+}
+
 static void draw_unary_real(ivl_expr_t expr)
 {
       ivl_expr_t sube;
@@ -486,6 +533,23 @@ static void draw_unary_real(ivl_expr_t expr)
             fprintf(stderr, "vvp.tgt error: real -> integer cast in real "
                             "context.\n");
 	    assert(0);
+      }
+
+      if (ivl_expr_type(sube) != IVL_EX_SIGNAL) {
+	    switch (ivl_expr_opcode(expr)) {
+		case 'I':
+		  draw_member_inc_dec_real(sube, true, true);
+		  return;
+		case 'i':
+		  draw_member_inc_dec_real(sube, true, false);
+		  return;
+		case 'D':
+		  draw_member_inc_dec_real(sube, false, true);
+		  return;
+		case 'd':
+		  draw_member_inc_dec_real(sube, false, false);
+		  return;
+	    }
       }
 
       switch (ivl_expr_opcode(expr)) {
