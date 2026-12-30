@@ -384,7 +384,7 @@ void NetEvProbe::find_similar_probes(list<NetEvProbe*>&plist)
 }
 
 NetEvWait::NetEvWait(NetProc*pr)
-: statement_(pr), has_t0_trigger_(false)
+: statement_(pr), has_t0_trigger_(false), has_property_trigger_(false)
 {
 }
 

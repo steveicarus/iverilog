@@ -128,9 +128,31 @@ NexusSet* NetENull::nex_input(bool, bool, bool) const
       return new NexusSet;
 }
 
-NexusSet* NetEProperty::nex_input(bool, bool, bool) const
+NexusSet* NetEProperty::nex_input(bool rem_out, bool always_sens, bool nested_func) const
 {
-      return new NexusSet;
+      NexusSet inputs;
+      if (net_.get()) {
+	    for (unsigned idx = 0 ; idx < net_->pin_count() ; idx += 1)
+		  inputs.add(net_->pin(idx).nexus(), 0, net_->vector_width());
+      }
+      if (base_) {
+	    NexusSet*tmp = base_->nex_input(rem_out, always_sens, nested_func);
+	    inputs.add(*tmp);
+	    if (tmp->class_prop_inputs())
+		  inputs.add(*tmp->class_prop_inputs());
+	    delete tmp;
+      }
+      if (index_) {
+	    NexusSet*tmp = index_->nex_input(rem_out, always_sens, nested_func);
+	    inputs.add(*tmp);
+	    if (tmp->class_prop_inputs())
+		  inputs.add(*tmp->class_prop_inputs());
+	    delete tmp;
+      }
+
+      NexusSet*result = new NexusSet;
+      result->add_class_prop(inputs);
+      return result;
 }
 
 NexusSet* NetEScope::nex_input(bool, bool, bool) const

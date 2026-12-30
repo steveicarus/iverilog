@@ -3425,6 +3425,15 @@ extern "C" unsigned ivl_stmt_needs_t0_trigger(ivl_statement_t net)
       }
 }
 
+extern "C" unsigned ivl_stmt_needs_property_trigger(ivl_statement_t net)
+{
+      assert(net);
+      if (net->type_ == IVL_ST_WAIT)
+	    return net->u_.wait_.needs_property_trigger;
+      else
+	    return 0;
+}
+
 extern "C" unsigned ivl_stmt_nevent(ivl_statement_t net)
 {
       assert(net);

@@ -516,6 +516,13 @@ class NexusSet {
 
       size_t size() const;
 
+	// The set of a class property holds nothing, because there is no
+	// nexus for a property. The inputs that select the object are kept
+	// on the side for statements that can watch properties. This is nil
+	// if there are no class properties.
+      void add_class_prop(const NexusSet&inputs);
+      const NexusSet*class_prop_inputs() const { return class_prop_.get(); }
+
 	// Add the nexus/part to the set, if it is not already present.
       void add(Nexus*that, unsigned base, unsigned wid);
       void add(const NexusSet&that);
@@ -539,6 +546,7 @@ class NexusSet {
     private:
 	// NexSet items are canonical part selects of vectors.
       std::vector<struct elem_t*> items_;
+      std::unique_ptr<NexusSet> class_prop_;
       bool track_static_parts_;
       void subtract_(const elem_t&part);
 
@@ -4027,11 +4035,14 @@ class NetEvWait  : public NetProc {
       void add_event(NetEvent*tgt);
       void replace_event(NetEvent*orig, NetEvent*repl);
       inline void set_t0_trigger() { has_t0_trigger_ = true; };
+	// Also wake up if any class property changes.
+      inline void set_property_trigger() { has_property_trigger_ = true; };
 
       inline unsigned nevents() const { return events_.size(); }
       inline const NetEvent*event(unsigned idx) const { return events_[idx]; }
       inline NetEvent*event(unsigned idx) { return events_[idx]; }
       inline bool has_t0_trigger() const { return has_t0_trigger_; };
+      inline bool has_property_trigger() const { return has_property_trigger_; };
 
       NetProc*statement();
       const NetProc*statement() const;
@@ -4076,6 +4087,7 @@ class NetEvWait  : public NetProc {
 	// Events that I might wait for.
       std::vector<NetEvent*>events_;
       bool has_t0_trigger_;
+      bool has_property_trigger_;
 };
 
 std::ostream& operator << (std::ostream&out, const NetEvWait&obj);

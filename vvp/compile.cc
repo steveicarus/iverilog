@@ -33,6 +33,7 @@
 # include  "resolv.h"
 # include  "udp.h"
 # include  "class_type.h"
+# include  "vvp_cobject.h"
 # include  "symbols.h"
 # include  "codes.h"
 # include  "schedule.h"
@@ -627,6 +628,11 @@ vvp_net_t* vvp_net_lookup(const char*label)
 	    vvp_net_ptr_t ptr (tmp, 0);
 	    schedule_t0_trigger(ptr);
      }
+
+	// This is a special label for the event that is triggered when any
+	// property of a class object is written.
+     if (tmp == 0 && strcmp(label, "E_prop") == 0)
+	    tmp = vvp_property_event();
 
       return tmp;
 }

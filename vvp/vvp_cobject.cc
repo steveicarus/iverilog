@@ -19,10 +19,30 @@
 
 # include  "vvp_cobject.h"
 # include  "class_type.h"
+# include  "event.h"
+# include  "vpi_priv.h"
 # include  <iostream>
 # include  <cassert>
 
 using namespace std;
+
+vvp_net_t*vvp_property_event_net = 0;
+
+vvp_net_t* vvp_property_event(void)
+{
+      if (vvp_property_event_net == 0) {
+	    vvp_net_t*net = new vvp_net_t;
+	    net->fun = new vvp_named_event_sa(vpip_make_named_event("", net));
+	    vvp_property_event_net = net;
+      }
+      return vvp_property_event_net;
+}
+
+void vvp_trigger_property_event(void)
+{
+      vvp_net_ptr_t ptr (vvp_property_event_net, 0);
+      vvp_send_vec4(ptr, vvp_vector4_t(1, BIT4_X), 0);
+}
 
 vvp_cobject::vvp_cobject(const class_type*defn)
 : defn_(defn), properties_(defn->instance_new())
@@ -38,6 +58,7 @@ vvp_cobject::~vvp_cobject()
 void vvp_cobject::set_vec4(size_t pid, const vvp_vector4_t&val)
 {
       defn_->set_vec4(properties_, pid, val);
+      vvp_property_changed();
 }
 
 void vvp_cobject::get_vec4(size_t pid, vvp_vector4_t&val)
@@ -48,6 +69,7 @@ void vvp_cobject::get_vec4(size_t pid, vvp_vector4_t&val)
 void vvp_cobject::set_real(size_t pid, double val)
 {
       defn_->set_real(properties_, pid, val);
+      vvp_property_changed();
 }
 
 double vvp_cobject::get_real(size_t pid)
@@ -58,6 +80,7 @@ double vvp_cobject::get_real(size_t pid)
 void vvp_cobject::set_string(size_t pid, const string&val)
 {
       defn_->set_string(properties_, pid, val);
+      vvp_property_changed();
 }
 
 string vvp_cobject::get_string(size_t pid)
@@ -68,6 +91,7 @@ string vvp_cobject::get_string(size_t pid)
 void vvp_cobject::set_object(size_t pid, const vvp_object_t&val, size_t idx)
 {
       defn_->set_object(properties_, pid, val, idx);
+      vvp_property_changed();
 }
 
 void vvp_cobject::get_object(size_t pid, vvp_object_t&val, size_t idx)
@@ -85,4 +109,5 @@ void vvp_cobject::shallow_copy(const vvp_object*obj)
       for (size_t idx = 0 ; idx < defn_->property_count() ; idx += 1)
 	    defn_->copy_property(properties_, idx, that->properties_);
 
+      vvp_property_changed();
 }
