@@ -1658,6 +1658,8 @@ class NetScope : public Definitions, public Attrib {
 	    bool local_flag;
 	    // Can it be overridden?
 	    bool overridable = false;
+	    // Does val_expr come from a defparam statement?
+	    bool defparam_flag = false;
 	    // Is it a type parameter
 	    bool type_flag = false;
 	    // Type restriction for a type parameter
