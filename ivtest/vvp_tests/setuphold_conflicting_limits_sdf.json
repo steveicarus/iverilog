@@ -1,0 +1,10 @@
+{
+    "type": "normal",
+    "source": "setuphold_conflicting_limits_sdf.v",
+    "iverilog-args": ["-g2012", "-gspecify", "-s", "t"],
+    "vvp-args-extended": ["-sdf-warn"],
+    "gold": "setuphold_conflicting_limits_sdf",
+    "vlog95": {
+        "gold": "setuphold_conflicting_limits_sdf-vlog95"
+    }
+}

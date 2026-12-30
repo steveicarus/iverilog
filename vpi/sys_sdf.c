@@ -1038,6 +1038,244 @@ static bool sdf_same_limit(struct sdf_signed_limit a, struct sdf_signed_limit b)
       return a.negative == b.negative && a.magnitude == b.magnitude;
 }
 
+/*
+ * Not every combination of negative limits can be applied. To know what the
+ * checks really do in the end, keep the limits that the file asks for, and
+ * compare them with those in use when the whole file is done.
+ */
+struct sdf_limit_request {
+      vpiHandle check;
+      bool defined[2];
+      struct sdf_signed_limit limit[2];
+      int lineno;
+};
+static struct sdf_limit_request*limit_requests;
+static size_t limit_request_count, limit_request_capacity;
+static size_t*limit_request_table; /* 1 + index of the request, or 0 */
+static size_t limit_request_mask;
+
+static size_t limit_request_slot(vpiHandle check)
+{
+      size_t slot = ((size_t)check >> 4) * 2654435761u & limit_request_mask;
+      while (limit_request_table[slot] &&
+             limit_requests[limit_request_table[slot]-1].check != check)
+            slot = (slot + 1) & limit_request_mask;
+      return slot;
+}
+
+/* The first limit of a check is SETUP or RECOVERY, the second is HOLD or
+ * REMOVAL, whether or not the check has both. The value is in module units. */
+static void sdf_note_request(vpiHandle check, vpiHandle scope, unsigned which,
+                             const struct sdf_delay_s*value, int lineno)
+{
+      if (!value->defined) return;
+      struct sdf_signed_limit limit = {0};
+      limit.real = value->value;
+      if (!sdf_real_magnitude(value->value, scope, &limit.magnitude)) return;
+      limit.negative = limit.magnitude && value->value < 0;
+
+      if (limit_request_count == limit_request_capacity) {
+            limit_request_capacity = limit_request_capacity ? 2*limit_request_capacity : 64;
+            limit_requests = realloc(limit_requests,
+                                     limit_request_capacity * sizeof *limit_requests);
+            free(limit_request_table);
+            limit_request_mask = 4*limit_request_capacity - 1;
+            limit_request_table = calloc(limit_request_mask + 1, sizeof *limit_request_table);
+            for (size_t idx = 0; idx < limit_request_count; idx += 1)
+                  limit_request_table[limit_request_slot(limit_requests[idx].check)] = idx + 1;
+      }
+      size_t slot = limit_request_slot(check);
+      if (!limit_request_table[slot]) {
+            struct sdf_limit_request empty = {0};
+            empty.check = check;
+            limit_requests[limit_request_count++] = empty;
+            limit_request_table[slot] = limit_request_count;
+      }
+      struct sdf_limit_request*req = &limit_requests[limit_request_table[slot]-1];
+      req->defined[which] = true;
+      req->limit[which] = limit;
+      req->lineno = lineno;
+}
+
+static bool sdf_is_pair(int type)
+{
+      return type == vpiSetupHold || type == vpiRecrem;
+}
+
+/* Get the limits in use, in the places that sdf_note_request uses. */
+static bool sdf_limits_in_use(vpiHandle check, struct sdf_signed_limit limits[2])
+{
+      int type = vpi_get(vpiTchkType, check);
+      if (sdf_is_pair(type))
+            return sdf_get_limit_pair(check, vpi_handle(vpiScope, check), true, limits);
+      s_vpi_time value = {0};
+      s_vpi_delay delays = {0};
+      value.type = vpiSimTime;
+      delays.da = &value;
+      delays.no_of_delays = 1;
+      delays.time_type = vpiSimTime;
+      vpi_get_delays(check, &delays);
+      limits[type == vpiHold || type == vpiRemoval].magnitude = sdf_ticks(&value);
+      return true;
+}
+
+static int sdf_compare_limits(struct sdf_signed_limit a, struct sdf_signed_limit b)
+{
+      if (a.negative != b.negative) return a.negative ? -1 : 1;
+      if (a.magnitude == b.magnitude) return 0;
+      return (a.magnitude < b.magnitude) != a.negative ? -1 : 1;
+}
+
+/* A limit below the requested one can miss a violation. One above it can
+ * report a violation where there is none. */
+static void sdf_judge_request(const struct sdf_limit_request*req,
+                              const struct sdf_signed_limit in_use[2],
+                              bool*weaker, bool*stricter)
+{
+      *weaker = *stricter = false;
+      for (unsigned idx = 0; idx < 2; idx += 1) {
+            if (!req->defined[idx]) continue;
+            int cmp = sdf_compare_limits(in_use[idx], req->limit[idx]);
+            if (cmp < 0) *weaker = true;
+            if (cmp > 0) *stricter = true;
+      }
+      if (!*weaker) return;
+      /* A window that is empty as requested has nothing to miss. */
+      if (sdf_is_pair(vpi_get(vpiTchkType, req->check)) &&
+          req->defined[0] && req->defined[1]) {
+            struct sdf_signed_limit end = req->limit[1];
+            end.negative = !end.negative && end.magnitude;
+            if (sdf_compare_limits(req->limit[0], end) <= 0) *weaker = false;
+      }
+}
+
+static void sdf_put_ticks(vpiHandle check, PLI_UINT64 first, PLI_UINT64 second)
+{
+      s_vpi_time values[2] = {{0}};
+      s_vpi_delay delays = {0};
+      values[0].type = values[1].type = vpiSimTime;
+      values[0].high = first >> 32;
+      values[0].low = first & 0xffffffff;
+      values[1].high = second >> 32;
+      values[1].low = second & 0xffffffff;
+      delays.da = values;
+      delays.no_of_delays = 2;
+      delays.time_type = vpiSimTime;
+      vpi_put_delays(check, &delays);
+}
+
+/*
+ * All the $setuphold checks of one data signal share its delayed copy. The
+ * negative HOLD of one can need a delay that leaves no room for the limits
+ * of another, which then keeps limits that are too weak and misses
+ * violations. In that case use zero for the negative HOLD. That check may
+ * then report a violation too many, but none is missed.
+ */
+static void sdf_resolve_setuphold(const struct sdf_limit_request*req)
+{
+      vpiHandle scope = vpi_handle(vpiScope, req->check);
+      vpiHandle data = vpi_handle(vpiExpr, vpi_handle(vpiTchkDataTerm, req->check));
+      vpiHandle checks = vpi_iterate(vpiTchk, scope);
+      vpiHandle other;
+      bool changed = false;
+      while (checks && (other = vpi_scan(checks))) {
+            struct sdf_signed_limit limits[2] = {{0}};
+            if (other == req->check || vpi_get(vpiTchkType, other) != vpiSetupHold ||
+                vpi_handle(vpiExpr, vpi_handle(vpiTchkDataTerm, other)) != data ||
+                !sdf_get_limit_pair(other, scope, true, limits) || !limits[1].negative)
+                  continue;
+            sdf_put_ticks(other, limits[0].magnitude, 0);
+            if (!sdf_get_limit_pair(other, scope, true, limits) || limits[1].negative)
+                  continue;
+            changed = true;
+            vpi_printf("SDF WARNING: %s:%d: negative HOLD on combined SETUPHOLD in %s "
+                       "conflicts with the limits of another check on the same data; "
+                       "using zero.\n", sdf_fname, req->lineno, vpi_get_str(vpiFullName, scope));
+      }
+      if (!changed) return;
+
+      struct sdf_signed_limit use[2] = {{0}};
+      if (!sdf_get_limit_pair(req->check, scope, true, use)) return;
+      for (unsigned idx = 0; idx < 2; idx += 1) {
+            if (req->defined[idx]) use[idx] = req->limit[idx];
+            if (use[idx].negative) use[idx].magnitude = 0;
+      }
+      sdf_put_ticks(req->check, use[0].magnitude, use[1].magnitude);
+}
+
+static void sdf_report_limits(const struct sdf_limit_request*req,
+                              const struct sdf_signed_limit in_use[2], const char*effect)
+{
+      static const struct { int type; const char*name; const char*limit[2]; } names[] = {
+            { vpiSetupHold, "$setuphold", { "setup", "hold" } },
+            { vpiRecrem, "$recrem", { "recovery", "removal" } },
+            { vpiSetup, "$setup", { "setup", 0 } },
+            { vpiHold, "$hold", { 0, "hold" } },
+            { vpiRecovery, "$recovery", { "recovery", 0 } },
+            { vpiRemoval, "$removal", { 0, "removal" } },
+      };
+      const int type = vpi_get(vpiTchkType, req->check);
+      unsigned kind = 0;
+      while (kind < sizeof names / sizeof *names && names[kind].type != type) kind += 1;
+      if (kind == sizeof names / sizeof *names) return;
+
+      vpi_printf("SDF WARNING: %s in %s %s:", names[kind].name,
+                 vpi_get_str(vpiFullName, vpi_handle(vpiScope, req->check)), effect);
+      vpiHandle data = vpi_handle(vpiTchkDataTerm, req->check);
+      if (data) vpi_printf(" %s%s,", edge_str(vpi_get(vpiEdge, data)),
+                           vpi_get_str(vpiName, vpi_handle(vpiExpr, data)));
+      const char*sep = "";
+      for (unsigned idx = 0; idx < 2; idx += 1) {
+            if (!req->defined[idx] || !names[kind].limit[idx] ||
+                sdf_same_limit(req->limit[idx], in_use[idx])) continue;
+            vpi_printf("%s %s is %s%llu and not %s%llu ticks", sep, names[kind].limit[idx],
+                       in_use[idx].negative ? "-" : "",
+                       (unsigned long long)in_use[idx].magnitude,
+                       req->limit[idx].negative ? "-" : "",
+                       (unsigned long long)req->limit[idx].magnitude);
+            sep = ",";
+      }
+      vpi_printf(".\n");
+}
+
+static void sdf_finish_limits(void)
+{
+      unsigned long weaker_count = 0, stricter_count = 0;
+      for (size_t idx = 0; idx < limit_request_count; idx += 1) {
+            const struct sdf_limit_request*req = &limit_requests[idx];
+            struct sdf_signed_limit in_use[2] = {{0}};
+            bool weaker, stricter;
+            if (vpi_get(vpiTchkType, req->check) != vpiSetupHold ||
+                !sdf_limits_in_use(req->check, in_use)) continue;
+            sdf_judge_request(req, in_use, &weaker, &stricter);
+            if (weaker) sdf_resolve_setuphold(req);
+      }
+      for (size_t idx = 0; idx < limit_request_count; idx += 1) {
+            const struct sdf_limit_request*req = &limit_requests[idx];
+            struct sdf_signed_limit in_use[2] = {{0}};
+            bool weaker, stricter;
+            if (!sdf_limits_in_use(req->check, in_use)) continue;
+            sdf_judge_request(req, in_use, &weaker, &stricter);
+            if (weaker) {
+                  weaker_count += 1;
+                  sdf_report_limits(req, in_use, "may miss violations");
+            } else if (stricter) {
+                  stricter_count += 1;
+                  if (sdf_flag_warning)
+                        sdf_report_limits(req, in_use, "may report violations that are none");
+            }
+      }
+      if (weaker_count || (stricter_count && sdf_flag_warning))
+            vpi_printf("SDF WARNING: %s: %lu timing checks may miss violations, and %lu "
+                       "may report violations that are none.\n",
+                       sdf_fname, weaker_count, stricter_count);
+      free(limit_requests);
+      free(limit_request_table);
+      limit_requests = NULL;
+      limit_request_table = NULL;
+      limit_request_count = limit_request_capacity = limit_request_mask = 0;
+}
+
 static bool sdf_prepare_pair(vpiHandle scope, const struct sdf_signed_limit old[2],
                              const struct sdf_delay_s input[2], struct sdf_signed_limit next[2])
 {
@@ -1251,6 +1489,12 @@ static void sdf_recovery_removal_values_cell(int check_type, struct sdf_tchk_por
                              sdf_fname, lineno, name);
                   continue;
             }
+            const struct sdf_delay_s asked_recovery = {recovery.defined, sdf_delay_value(recovery.value, scope)};
+            const struct sdf_delay_s asked_removal = {removal.defined, sdf_delay_value(removal.value, scope)};
+            if (target != vpiRemoval)
+                  sdf_note_request(check, scope, 0, &asked_recovery, lineno);
+            if (target != vpiRecovery)
+                  sdf_note_request(check, scope, 1, &asked_removal, lineno);
             s_vpi_time values[2];
             s_vpi_delay delays;
             memset(values, 0, sizeof values);
@@ -1461,6 +1705,26 @@ static bool sdf_put_setuphold_pair(vpiHandle check, vpiHandle scope,
                   return true;
             }
       }
+      // VVP could not shift the shared delayed data for a negative HOLD:
+      // the data had already been delivered or queued, or the shift does
+      // not fit another check on the same data. The check keeps its
+      // previous limits, so with SETUP annotated first this is the zero
+      // HOLD that IEEE 1800 uses for an unsatisfiable negative limit.
+      // Report it like the other unsupported negative limits.
+      if (next[1].negative && !next[0].negative) {
+            struct sdf_signed_limit kept[2] = {{0}};
+            if (sdf_get_limit_pair(check, scope, false, kept) &&
+                !kept[0].negative && !kept[1].negative) {
+                  vpi_printf("SDF WARNING: %s:%d: sorry: negative HOLD on combined "
+                             "SETUPHOLD in %s cannot shift its delayed data; keeping "
+                             "SETUP %llu and HOLD %llu ticks.\n",
+                             sdf_fname, lineno, vpi_get_str(vpiFullName, scope),
+                             (unsigned long long)kept[0].magnitude,
+                             (unsigned long long)kept[1].magnitude);
+                  update->unchanged = true;
+                  return true;
+            }
+      }
       vpi_printf("SDF ERROR: %s:%d: SETUPHOLD limit update did not take effect in %s.\n",
                  sdf_fname, lineno, vpi_get_str(vpiFullName, scope));
       return false;
@@ -1562,6 +1826,12 @@ static void sdf_setup_hold_values_cell(int check_type, struct sdf_tchk_port_s da
                              sdf_fname, lineno, name);
                   continue;
             }
+            const struct sdf_delay_s asked_setup = {setup.defined, sdf_delay_value(setup.value, scope)};
+            const struct sdf_delay_s asked_hold = {hold.defined, sdf_delay_value(hold.value, scope)};
+            if (target != vpiHold)
+                  sdf_note_request(check, scope, 0, &asked_setup, lineno);
+            if (target != vpiSetup)
+                  sdf_note_request(check, scope, 1, &asked_hold, lineno);
             struct sdf_tchk_update update = {0};
             update.zero_first = target != vpiHold && setup.defined &&
                                 setup.value < 0 && scaled_setup >= 0;
@@ -1692,6 +1962,7 @@ static PLI_INT32 sys_sdf_annotate_calltf(ICARUS_VPI_CONST PLI_BYTE8*name)
       sdf_callh = callh;
       sdf_process_file(sdf_fd, fname);
       sdf_callh = 0;
+      sdf_finish_limits();
       free(wildcard_cells);
       wildcard_cells = NULL;
       wildcard_capacity = 0;

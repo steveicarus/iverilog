@@ -1,0 +1,18 @@
+SDF ERROR: ivltests/setuphold_conflicting_limits_sdf.sdf:5: nonpositive SETUPHOLD window in t.u1; negative SETUP exceeds or equals HOLD; using zero.
+SDF WARNING: ivltests/setuphold_conflicting_limits_sdf.sdf:5: both SETUPHOLD limits in t.u1 are zero; these limits cannot trigger a violation.
+VPI ERROR: incompatible or late signed SETUPHOLD update
+SDF ERROR: ivltests/setuphold_conflicting_limits_sdf.sdf:7: SETUPHOLD limit update did not take effect in t.u1.
+SDF ERROR: ivltests/setuphold_conflicting_limits_sdf.sdf:10: nonpositive SETUPHOLD window in t.u2; negative SETUP exceeds or equals HOLD; using zero.
+SDF WARNING: ivltests/setuphold_conflicting_limits_sdf.sdf:10: both SETUPHOLD limits in t.u2 are zero; these limits cannot trigger a violation.
+VPI ERROR: incompatible or late signed SETUPHOLD update
+SDF WARNING: ivltests/setuphold_conflicting_limits_sdf.sdf:13: sorry: negative HOLD on combined SETUPHOLD in t.u2 cannot shift its delayed data; keeping SETUP 200 and HOLD 0 ticks.
+SDF WARNING: ivltests/setuphold_conflicting_limits_sdf.sdf:7: negative HOLD on combined SETUPHOLD in t.u1 conflicts with the limits of another check on the same data; using zero.
+SDF WARNING: $setuphold in t.u1 may report violations that are none: posedge D, hold is 0 and not -150 ticks.
+SDF WARNING: $setuphold in t.u1 may report violations that are none: negedge D, setup is 0 and not -5 ticks.
+SDF WARNING: $setuphold in t.u2 may report violations that are none: negedge D, setup is 0 and not -5 ticks.
+SDF WARNING: $setuphold in t.u2 may report violations that are none: posedge D, hold is 0 and not -150 ticks.
+SDF WARNING: ivltests/setuphold_conflicting_limits_sdf.sdf: 0 timing checks may miss violations, and 4 may report violations that are none.
+Timing violation: $setuphold hold at 11.01 (module units), interval=0.01 limit=0.02, ivltests/setuphold_conflicting_limits_sdf.v:14, scope=t.u2
+Timing violation: $setuphold hold at 11.01 (module units), interval=0.01 limit=0.02, ivltests/setuphold_conflicting_limits_sdf.v:14, scope=t.u1
+Timing violation: $setuphold setup at 31.01 (module units), interval=0.1 limit=0.2, ivltests/setuphold_conflicting_limits_sdf.v:13, scope=t.u2
+Timing violation: $setuphold setup at 31.01 (module units), interval=0.1 limit=0.2, ivltests/setuphold_conflicting_limits_sdf.v:13, scope=t.u1

@@ -1,0 +1,10 @@
+(DELAYFILE (SDFVERSION "3.0") (DESIGN "tb") (TIMESCALE 1ns)
+ (CELL (CELLTYPE "lat") (INSTANCE)
+  (TIMINGCHECK
+    (REMOVAL (posedge RESET_B) (negedge GATE) (0.200))
+    (RECOVERY (posedge RESET_B) (negedge GATE) (-0.150))
+    (SETUP (posedge D) (negedge GATE) (0.400))
+    (SETUP (negedge D) (negedge GATE) (0.100))
+    (HOLD (posedge D) (negedge GATE) (-0.350))
+    (HOLD (negedge D) (negedge GATE) (-0.050))
+  )))

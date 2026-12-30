@@ -1,0 +1,14 @@
+(DELAYFILE (SDFVERSION "3.0") (TIMESCALE 1ns)
+ (CELL (CELLTYPE "lat") (INSTANCE u1)
+  (TIMINGCHECK
+   (SETUP (posedge D) (negedge G) (0.200))
+   (SETUP (negedge D) (negedge G) (-0.005))
+   (HOLD (posedge D) (negedge G) (-0.150))
+   (HOLD (negedge D) (negedge G) (0.020))))
+ (CELL (CELLTYPE "lat") (INSTANCE u2)
+  (TIMINGCHECK
+   (SETUP (negedge D) (negedge G) (-0.005))
+   (HOLD (negedge D) (negedge G) (0.020))
+   (SETUP (posedge D) (negedge G) (0.200))
+   (HOLD (posedge D) (negedge G) (-0.150))))
+)
