@@ -1,0 +1,5 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_string_param_relational.v",
+    "iverilog-args" : [ "-g2012" ]
+}
