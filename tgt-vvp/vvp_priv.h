@@ -343,6 +343,20 @@ extern void draw_eval_darray_word(ivl_signal_t sig, ivl_expr_t word_ex,
 				  unsigned reg, enum darray_word_mode mode);
 
 /*
+ * Return true if the expression selects an element of a dynamic array,
+ * queue or associative array variable.
+ */
+extern bool is_dynamic_array_word(ivl_expr_t expr);
+
+/*
+ * Store the value on the top of the stack in an element of a dynamic
+ * array or queue. The index is in word 3 and flag 4. The suffix is the
+ * type of the stack.
+ */
+extern void store_vec4_to_dynamic_array(ivl_signal_t sig, unsigned wid);
+extern void store_to_dynamic_array(ivl_signal_t sig, const char*suffix);
+
+/*
  * The associative array methods: exists() and first(), last(), next(),
  * prev(). The int result is pushed to the vec4 stack.
  */

@@ -441,6 +441,23 @@ static void decrement(ivl_expr_t e, bool pre)
       }
 }
 
+/*
+ * Increment or decrement an element of a dynamic array, queue or
+ * associative array variable. The index is evaluated once.
+ */
+static void draw_dynamic_inc_dec(ivl_expr_t e, bool incr, bool pre)
+{
+      ivl_signal_t sig = ivl_expr_signal(ivl_expr_oper1(e));
+
+      draw_eval_darray_word(sig, ivl_expr_oper2(e), 3, DARRAY_WORD_WRITE);
+      fprintf(vvp_out, "    %%load/dar/r v%p_0;\n", sig);
+      if (!pre) fprintf(vvp_out, "    %%dup/real;\n");
+      fprintf(vvp_out, "    %%pushi/real 1, 0x1000;\n");
+      fprintf(vvp_out, "    %%%s/wr;\n", incr ? "add" : "sub");
+      if (pre) fprintf(vvp_out, "    %%dup/real;\n");
+      store_to_dynamic_array(sig, "r");
+}
+
 static void draw_unary_real(ivl_expr_t expr)
 {
       ivl_expr_t sube;
@@ -490,17 +507,29 @@ static void draw_unary_real(ivl_expr_t expr)
 
       switch (ivl_expr_opcode(expr)) {
 	  case 'I':
-	    increment(sube, true);
+	    if (is_dynamic_array_word(sube))
+		  draw_dynamic_inc_dec(sube, true, true);
+	    else
+		  increment(sube, true);
 	    return;
 	  case 'i':
-	    increment(sube, false);
+	    if (is_dynamic_array_word(sube))
+		  draw_dynamic_inc_dec(sube, true, false);
+	    else
+		  increment(sube, false);
 	    return;
 
 	  case 'D':
-	    decrement(sube, true);
+	    if (is_dynamic_array_word(sube))
+		  draw_dynamic_inc_dec(sube, false, true);
+	    else
+		  decrement(sube, true);
 	    return;
 	  case 'd':
-	    decrement(sube, false);
+	    if (is_dynamic_array_word(sube))
+		  draw_dynamic_inc_dec(sube, false, false);
+	    else
+		  decrement(sube, false);
 	    return;
 	}
 
