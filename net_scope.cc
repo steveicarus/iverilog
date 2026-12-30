@@ -463,8 +463,18 @@ void NetScope::replace_parameter(Design *des, perm_string key, PExpr*val,
 	    return;
       }
 
+	// If more than one defparam sets the parameter, the last one in the
+	// source text wins. The defparams are not processed in source order,
+	// because the scopes are visited from the bottom up. The order is not
+	// defined for defparams that are in different source files.
+      if (defparam && ref.defparam_flag
+	  && ref.val_expr->get_file() == val->get_file()
+	  && ref.val_expr->get_lineno() > val->get_lineno())
+	    return;
+
       ref.val_expr = val;
       ref.val_scope = scope;
+      ref.defparam_flag = defparam;
 }
 
 bool NetScope::make_parameter_unannotatable(perm_string key)
