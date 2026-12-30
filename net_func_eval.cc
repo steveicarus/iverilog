@@ -21,6 +21,8 @@
 # include  "netmisc.h"
 # include  "compiler.h"
 # include  <typeinfo>
+# include  <cstring>
+# include  <memory>
 # include  "ivl_assert.h"
 
 using namespace std;
@@ -35,10 +37,58 @@ static const NetScope*disable = 0;
 static bool loop_break;
 static bool loop_continue;
 
+/*
+ * Return the characters of a constant as a string constant. The NUL characters
+ * that come from an empty string or from padding are not part of the string.
+ * If a minimum length is given, then shorter strings are padded with NUL
+ * characters on the left, so that the values can be compared as vectors.
+ */
+static NetECString* make_string_const(const NetEConst*ce, size_t min_len = 0)
+{
+      verinum bits = ce->value();
+      bits.has_sign(false);
+      bits = pad_to_width(bits, (bits.len()+7) / 8 * 8);
+      string chars = bits.as_string(true);
+
+      NetECString*res = new NetECString(chars);
+      size_t len = chars.empty() ? 0 : res->value().len() / 8;
+      if (len < min_len) {
+	    delete res;
+	    res = new NetECString(string(min_len-len, '\0') + chars);
+      }
+      res->set_line(*ce);
+      return res;
+}
+
+/*
+ * Make string constants with the same length of two values that are compared
+ * as strings.
+ */
+static void match_string_consts(NetExpr*&left, NetExpr*&right)
+{
+      const NetEConst*lc = dynamic_cast<const NetEConst*>(left);
+      const NetEConst*rc = dynamic_cast<const NetEConst*>(right);
+      if (lc == 0 || rc == 0) return;
+
+      size_t min_len = max(lc->value().len(), rc->value().len()) / 8 + 1;
+      NetExpr*ltmp = make_string_const(lc, min_len);
+      NetExpr*rtmp = make_string_const(rc, min_len);
+      delete left;
+      delete right;
+      left = ltmp;
+      right = rtmp;
+}
+
 static NetExpr* fix_assign_value(const NetNet*lhs, NetExpr*rhs)
 {
       NetEConst*ce = dynamic_cast<NetEConst*>(rhs);
       if (ce == 0) return rhs;
+
+      if (lhs->data_type() == IVL_VT_STRING) {
+	    rhs = make_string_const(ce);
+	    delete ce;
+	    return rhs;
+      }
 
       unsigned lhs_width = lhs->vector_width();
       unsigned rhs_width = rhs->expr_width();
@@ -309,12 +359,33 @@ bool NetAssign::eval_func_lval_(const LineInfo&loc,
 		  return true;
 	    }
 
-	    if (old_lval == 0)
+	    bool is_string = lval->sig()->data_type() == IVL_VT_STRING;
+	    if (old_lval == 0 && is_string)
+		  old_lval = new NetECString("");
+	    else if (old_lval == 0)
 		  old_lval = make_const_x(lval->sig()->vector_width());
 
 	    const NetEConst*lval_const = dynamic_cast<NetEConst*>(old_lval);
 	    ivl_assert(loc, lval_const);
 	    verinum lval_v = lval_const->value();
+
+	      // This selects a character of a string. Index 0 is the leftmost
+	      // character. A character out of range is not written, and a NUL
+	      // character is not written either.
+	    if (is_string) {
+		  const auto*char_const = dynamic_cast<const NetEConst*>(rval_result);
+		  ivl_assert(loc, char_const);
+		  long nchar = lval_v.len() / 8;
+		  if (base < 0 || base >= nchar || lval_v.is_zero()
+		      || cast_to_width(char_const->value(), 8).is_zero()) {
+			if (var->nwords > 0) var->array[word] = old_lval;
+			else var->value = old_lval;
+			delete base_result;
+			delete rval_result;
+			return true;
+		  }
+		  base = (nchar - 1 - base) * 8;
+	    }
 	    verinum lpart(verinum::Vx, lval->lwidth());
 	    if (op_) {
 		  for (unsigned idx = 0 ; idx < lpart.len() ; idx += 1) {
@@ -338,6 +409,8 @@ bool NetAssign::eval_func_lval_(const LineInfo&loc,
 	    delete base_result;
 	    delete rval_result;
 	    rval_result = new NetEConst(lval_v);
+	    if (is_string)
+		  rval_result = fix_assign_value(lval->sig(), rval_result);
       } else {
 	    if (op_ == 0) {
 		  rval_result = fix_assign_value(lval->sig(), rval_result);
@@ -514,9 +587,7 @@ bool NetCase::evaluate_function_vect_(const LineInfo&loc,
 
       const NetEConst*case_const = dynamic_cast<NetEConst*> (case_expr);
       ivl_assert(loc, case_const);
-
-      verinum case_val = case_const->value();
-      delete case_expr;
+      unique_ptr<NetExpr> case_owner (case_expr);
 
       const NetProc*default_statement = 0;
 
@@ -536,6 +607,15 @@ bool NetCase::evaluate_function_vect_(const LineInfo&loc,
             ivl_assert(loc, item_const);
 
             verinum item_val = item_const->value();
+	    verinum case_val = case_const->value();
+	    if (expr_->expr_type() == IVL_VT_STRING ||
+		item->guard->expr_type() == IVL_VT_STRING) {
+		  NetExpr*case_tmp = case_const->dup_expr();
+		  match_string_consts(case_tmp, item_expr);
+		  case_val = dynamic_cast<NetEConst*>(case_tmp)->value();
+		  item_val = dynamic_cast<NetEConst*>(item_expr)->value();
+		  delete case_tmp;
+	    }
             delete item_expr;
 
             ivl_assert(loc, item_val.len() == case_val.len());
@@ -950,6 +1030,11 @@ NetExpr* NetEBinary::evaluate_function(const LineInfo&loc,
 	    return 0;
       }
 
+	// Strings can have different lengths, so they are not padded yet.
+      if (left_->expr_type() == IVL_VT_STRING ||
+	  right_->expr_type() == IVL_VT_STRING)
+	    match_string_consts(lval, rval);
+
       NetExpr*res = eval_arguments_(lval, rval);
       delete lval;
       delete rval;
@@ -1120,10 +1205,16 @@ NetExpr* NetESignal::evaluate_function(const LineInfo&loc,
 		case IVL_VT_LOGIC:
 		  res = make_const_x(expr_width());
 		  break;
+		case IVL_VT_STRING:
+		  return new NetECString("");
 		default:
 		  cerr << get_fileline() << ": sorry: I don't know how to initialize " << *this << endl;
 		  return 0;
 	    }
+      } else if (expr_type() == IVL_VT_STRING) {
+	    const NetEConst*value_const = dynamic_cast<const NetEConst*>(value);
+	    ivl_assert(loc, value_const);
+	    return make_string_const(value_const);
       } else {
 	    res = value->dup_expr();
       }
@@ -1174,7 +1265,8 @@ NetExpr* NetESFunc::evaluate_function(const LineInfo&loc,
 				map<perm_string,LocalVar>&context_map) const
 {
       ID id = built_in_id_();
-      ivl_assert(*this, id != NOT_BUILT_IN);
+      if (id == NOT_BUILT_IN)
+	    return evaluate_string_method_(loc, context_map);
 
       NetExpr*val0 = 0;
       NetExpr*val1 = 0;
@@ -1197,6 +1289,30 @@ NetExpr* NetESFunc::evaluate_function(const LineInfo&loc,
       }
       delete val0;
       delete val1;
+      return res;
+}
+
+/*
+ * The methods of a string are not in the table of the built in functions.
+ */
+NetExpr* NetESFunc::evaluate_string_method_(const LineInfo&loc,
+				map<perm_string,LocalVar>&context_map) const
+{
+      if (strcmp(name_, "$ivl_string_method$len") != 0) {
+	    cerr << get_fileline() << ": sorry: " << name_ << " is not yet "
+		 << "supported in a constant function." << endl;
+	    return 0;
+      }
+
+      unique_ptr<NetExpr> arg (parms_[0]->evaluate_function(loc, context_map));
+      const NetEConst*arg_const = dynamic_cast<const NetEConst*>(arg.get());
+      if (arg_const == 0) return 0;
+
+      unique_ptr<NetECString> str (make_string_const(arg_const));
+      long len = str->value().is_zero() ? 0 : str->value().len() / 8;
+      NetEConst*res = new NetEConst(verinum(static_cast<uint64_t>(len), expr_width()));
+      res->cast_signed(has_sign());
+      res->set_line(*this);
       return res;
 }
 

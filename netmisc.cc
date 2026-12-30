@@ -1531,6 +1531,9 @@ void eval_expr(NetExpr*&expr, int context_width)
       NetEConst *ce = dynamic_cast<NetEConst*>(expr);
       if (ce == 0) return;
 
+	// The length of a string does not depend on the context.
+      if (dynamic_cast<NetECString*>(expr)) return;
+
         // The expression is a constant, so resize it if needed.
       if (ce->expr_width() < (unsigned)context_width) {
             expr = pad_to_width(expr, context_width, *expr);

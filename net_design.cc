@@ -714,6 +714,23 @@ void NetScope::evaluate_parameter_logic_(Design*des, param_ref_t cur)
 	    }
 	    break;
 
+	  case IVL_VT_STRING:
+	    if (! dynamic_cast<const NetEConst*>(expr)) {
+		  cerr << expr->get_fileline()
+		       << ": error: Unable to evaluate string parameter "
+		       << (*cur).first << " value: " << *expr << endl;
+		  des->errors += 1;
+		  return;
+	    }
+
+	    // If the parameter has no type, then infer its type from the
+	    // r-value expression.
+	    if (param_type==0) {
+		  param_type = &netstring_t::type_string;
+		  cur->second.ivl_type = param_type;
+	    }
+	    break;
+
 	  default:
 	    cerr << expr->get_fileline()
 		 << ": internal error: "
@@ -924,6 +941,14 @@ void NetScope::evaluate_parameter_string_(Design*des, param_ref_t cur)
 	    delete tmp;
       } else {
 	    expr = elab_and_eval(des, val_scope, val_expr, param_type, true);
+	    if (expr && !dynamic_cast<const NetEConst*>(expr)) {
+		  cerr << expr->get_fileline() << ": error: "
+		       << "Unable to evaluate parameter " << cur->first
+		       << " value: " << *expr << endl;
+		  des->errors += 1;
+		  delete expr;
+		  return;
+	    }
       }
       if (! expr)
 	    return;
