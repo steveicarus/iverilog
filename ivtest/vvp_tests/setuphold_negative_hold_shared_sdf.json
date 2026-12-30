@@ -1,0 +1,9 @@
+{
+    "type": "normal",
+    "source": "setuphold_negative_hold_shared_sdf.v",
+    "iverilog-args": ["-g2012", "-gspecify", "-s", "tb"],
+    "gold": "setuphold_negative_hold_shared_sdf",
+    "vlog95": {
+        "gold": "setuphold_negative_hold_shared_sdf-vlog95"
+    }
+}
