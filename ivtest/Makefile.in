@@ -62,15 +62,25 @@ ifeq (@HAVE_LIBZ@,yes)
 fst_enum_reader@EXEEXT@: $(srcdir)/fst_enum_reader.c ../vpi/fstapi.o ../vpi/fastlz.o ../vpi/lz4.o
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -I$(srcdir)/../vpi $(LDFLAGS) -o $@ $^ @LIBS@
 
+ifeq (@HAVE_LIBPTHREAD@,yes)
+fst_async_api@EXEEXT@: $(srcdir)/fst_async_api.c $(srcdir)/../vpi/fst_async.c $(srcdir)/../vpi/fst_async.h ../vpi/fstapi.o ../vpi/fastlz.o ../vpi/lz4.o ../config.h
+	$(CC) $(CPPFLAGS) @file64_support@ $(CFLAGS) -UNDEBUG -I.. -I$(srcdir)/../vpi $(LDFLAGS) -o $@ $(srcdir)/fst_async_api.c ../vpi/fstapi.o ../vpi/fastlz.o ../vpi/lz4.o @LIBS@
+
+check-installed-fst: fst_async_api@EXEEXT@
+endif
+
 check-installed-fst: fst_enum_reader@EXEEXT@
 	python3 $(srcdir)/fst_enum.py --reader=@abs_builddir@/fst_enum_reader@EXEEXT@ --suffix=$(suffix)
+ifeq (@HAVE_LIBPTHREAD@,yes)
+	python3 $(srcdir)/fst_async.py --reader=@abs_builddir@/fst_enum_reader@EXEEXT@ --writer=@abs_builddir@/fst_async_api@EXEEXT@ --suffix=$(suffix)
+endif
 else
 check-installed-fst:
 	@echo "FST enum test skipped: configured without zlib/FST support"
 endif
 
 clean:
-	rm -f $(srcdir)/*.vpi fst_enum_reader@EXEEXT@
+	rm -f $(srcdir)/*.vpi fst_enum_reader@EXEEXT@ fst_async_api@EXEEXT@
 	rm -rf $(srcdir)/log $(srcdir)/vpi_log $(srcdir)/work
 
 distclean: clean
