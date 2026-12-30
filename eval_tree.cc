@@ -734,9 +734,47 @@ NetEConst* NetEBComp::eval_weqeq_(bool ne_flag, const NetExpr*le, const NetExpr*
       return result;
 }
 
+/*
+ * Return the characters of a constant string, without the NUL padding.
+ */
+static string string_chars(const verinum&val)
+{
+      string res;
+      for (unsigned idx = (val.len()+7) / 8 ; idx > 0 ; idx -= 1) {
+	    unsigned char ch = 0;
+	    for (unsigned bit = 0 ; bit < 8 ; bit += 1) {
+		  unsigned pos = (idx-1)*8 + bit;
+		  if (pos < val.len() && val[pos] == verinum::V1)
+			ch |= 1 << bit;
+	    }
+	    if (ch != 0) res += ch;
+      }
+      return res;
+}
+
 NetEConst* NetEBComp::eval_arguments_(const NetExpr*l, const NetExpr*r) const
 {
       NetEConst*res = 0;
+
+	// If an operand is a string, the relational operators compare the
+	// characters from the left, and not the values of the bit vectors.
+      const NetEConst*lc = dynamic_cast<const NetEConst*>(l);
+      const NetEConst*rc = dynamic_cast<const NetEConst*>(r);
+      if (lc && rc && (op_ == '<' || op_ == '>' || op_ == 'L' || op_ == 'G') &&
+	  (l->expr_type() == IVL_VT_STRING ||
+	   r->expr_type() == IVL_VT_STRING)) {
+	    int cmp = string_chars(lc->value()).compare(string_chars(rc->value()));
+	    bool flag = false;
+	    switch (op_) {
+		case '<': flag = cmp <  0; break;
+		case '>': flag = cmp >  0; break;
+		case 'L': flag = cmp <= 0; break;
+		case 'G': flag = cmp >= 0; break;
+	    }
+	    res = new NetEConst(verinum(flag ? verinum::V1 : verinum::V0, 1));
+	    eval_debug(this, res, false);
+	    return res;
+      }
 
       switch (op_) {
 	  case 'E': // Case equality (===)

@@ -2115,6 +2115,26 @@ static bool is_whole_unpacked_array(const NetExpr*expr)
       return dynamic_cast<const netdarray_t*>(expr->net_type()) != 0;
 }
 
+/*
+ * If the expression is a constant that is not a string, then replace it with
+ * a constant of the string type.
+ */
+static NetExpr* const_to_string(NetExpr*expr)
+{
+      const NetEConst*val = dynamic_cast<const NetEConst*>(expr);
+      if (val == 0 || val->expr_type() == IVL_VT_STRING)
+	    return expr;
+
+	// A string holds a whole number of characters.
+      verinum bits = val->value();
+      bits.has_sign(false);
+      bits = pad_to_width(bits, (bits.len()+7) / 8 * 8);
+      NetExpr*res = new NetECString(bits.as_string(true));
+      res->set_line(*expr);
+      delete expr;
+      return res;
+}
+
 NetExpr* PEBComp::elaborate_expr(Design*des, NetScope*scope,
 				 unsigned expr_wid, unsigned flags) const
 {
@@ -2181,14 +2201,26 @@ NetExpr* PEBComp::elaborate_expr(Design*des, NetScope*scope,
       eval_expr(rp, r_width_);
 
 	// test_width() does not equalize operand widths for string
-	// operands, but constant evaluation expects equal widths.
-      if (left_->expr_type() == IVL_VT_STRING ||
-	  right_->expr_type() == IVL_VT_STRING) {
+	// operands, but constant evaluation expects equal widths. The
+	// relational operators compare the characters, and need the
+	// operands to keep their string type.
+      if ((op_ == 'e' || op_ == 'n' || op_ == 'E' || op_ == 'N') &&
+	  (left_->expr_type() == IVL_VT_STRING ||
+	   right_->expr_type() == IVL_VT_STRING)) {
 	    if (dynamic_cast<NetEConst*>(lp) && dynamic_cast<NetEConst*>(rp)) {
 		  unsigned use_wid = max(lp->expr_width(), rp->expr_width());
 		  lp = pad_to_width(lp, use_wid, false, *this);
 		  rp = pad_to_width(rp, use_wid, false, *this);
 	    }
+      }
+
+	// The value of a string parameter is a plain constant, so give the
+	// constant operands of a string comparison their type back.
+      if ((op_ == '<' || op_ == '>' || op_ == 'L' || op_ == 'G') &&
+	  (left_->expr_type() == IVL_VT_STRING ||
+	   right_->expr_type() == IVL_VT_STRING)) {
+	    lp = const_to_string(lp);
+	    rp = const_to_string(rp);
       }
 
 	// Handle some operand-specific special cases...
