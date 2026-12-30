@@ -861,6 +861,18 @@ static unsigned is_utask_call_with_args(ivl_scope_t scope,
       ports = ivl_scope_ports(task_scope);
       if (ports == 0) return 0;
 
+	/* An array argument can not be translated. */
+      for (idx = 0; idx < ports; idx += 1) {
+	    ivl_signal_t port = ivl_scope_port(task_scope, idx);
+	    if (port == 0 || ivl_signal_dimensions(port) == 0) continue;
+	    fprintf(stderr, "%s:%u: vlog95 error: Array arguments (%s) are not "
+	                    "supported.\n",
+	                    ivl_stmt_file(stmt), lineno,
+	                    ivl_signal_basename(port));
+	    vlog_errors += 1;
+	    return 1;
+      }
+
 	/* Allocate space to save the port information and initialize it. */
       port_exprs = (port_expr_t) malloc(sizeof(struct port_expr_s)*ports);
       for (idx = 0; idx < ports; idx += 1) {
