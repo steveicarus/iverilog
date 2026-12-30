@@ -1,0 +1,6 @@
+{
+    "type"          : "normal",
+    "source"        : "packed_array_part_select_ob.v",
+    "iverilog-args" : [ "-g2005-sv", "-Wselect-range" ],
+    "gold"          : "packed_array_part_select_ob"
+}

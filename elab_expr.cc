@@ -11452,8 +11452,7 @@ NetExpr* PEIdent::elaborate_expr_net_part_(Design*des, NetScope*scope,
 		  else cerr << "vector ";
 		  cerr << net->name();
 		  if (net->word_index()) cerr << "[]";
-		  cerr << "[" << net->msi() << ":" << net->lsi() << "]."
-		       << endl;
+		  cerr << net->sig()->packed_dims() << "." << endl;
 		  cerr << get_fileline() << ":        : "
 		       << "Replacing the out of bound bits with 'bx." << endl;
 	    }
@@ -11465,8 +11464,7 @@ NetExpr* PEIdent::elaborate_expr_net_part_(Design*des, NetScope*scope,
 		  else cerr << "vector ";
 		  cerr << net->name();
 		  if (net->word_index()) cerr << "[]";
-		  cerr << "[" << net->msi() << ":" << net->lsi() << "]."
-		       << endl;
+		  cerr << net->sig()->packed_dims() << "." << endl;
 		  cerr << get_fileline() << ":        : "
 		          "Replacing the out of bound bits with 'bx." << endl;
 	    }
