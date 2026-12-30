@@ -5820,7 +5820,14 @@ NetProc* PCallTask::elaborate_build_call_(Design*des, NetScope*scope,
 
 	      /* Handle any implicit cast. */
 	    const auto lval_info = get_lval_info(lv);
-	    if (lval_info.type != rv->expr_type()) {
+	    const ivl_variable_type_t rval_type = port->data_type();
+	      /* Queues and dynamic arrays are assignment compatible. */
+	    const bool qdar_mix =
+		  (lval_info.type == IVL_VT_QUEUE || lval_info.type == IVL_VT_DARRAY) &&
+		  (rval_type == IVL_VT_QUEUE || rval_type == IVL_VT_DARRAY) &&
+		  lv->net_type() && rv->net_type() &&
+		  lv->net_type()->type_compatible(rv->net_type());
+	    if (lval_info.type != rval_type && !qdar_mix) {
 		  switch (lval_info.type) {
 		      case IVL_VT_REAL:
 			rv = cast_to_real(rv);
@@ -5840,7 +5847,7 @@ NetProc* PCallTask::elaborate_build_call_(Design*des, NetScope*scope,
 			     << lval_info.type << "'." << endl;
 			cerr << get_fileline() << ":      : "
 			        "The task expects to return type '"
-			     << rv->expr_type() << "'." << endl;
+			     << rval_type << "'." << endl;
 			des->errors += 1;
 			delete lv;
 			delete rv;

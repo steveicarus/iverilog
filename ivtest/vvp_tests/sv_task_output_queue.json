@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_task_output_queue.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+        "__comment" : "Queues are not supported",
+        "type"      : "CE"
+    }
+}
