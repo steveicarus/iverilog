@@ -580,7 +580,6 @@ static void draw_number_vec4(ivl_expr_t expr)
 
 static void draw_property_vec4(ivl_expr_t expr)
 {
-      ivl_signal_t sig = ivl_expr_signal(expr);
       unsigned pidx = ivl_expr_property_idx(expr);
 	/* Array property (queue, dynamic or fixed size) with index: index
 	 * is oper1 (see dll_target::expr_property). */
@@ -597,7 +596,7 @@ static void draw_property_vec4(ivl_expr_t expr)
 	    return;
       }
 
-      fprintf(vvp_out, "    %%load/obj v%p_0;\n", sig);
+      draw_property_object_base(expr);
       fprintf(vvp_out, "    %%prop/v %u;\n", pidx);
       fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
 }

@@ -5073,6 +5073,16 @@ NetProc* PCallTask::elaborate_method_(Design*des, NetScope*scope,
 			      nop->set_line(*this);
 			      return nop;
 			}
+			if (net->unpacked_dimensions() > 0 &&
+			    !cls->get_prop_qual(pidx).test_static()) {
+			      cerr << get_fileline() << ": sorry: Calling a method"
+				   << " of a property of an array element as a"
+				   << " task is not supported." << endl;
+			      des->errors += 1;
+			      NetBlock*nop = new NetBlock(NetBlock::SEQU, 0);
+			      nop->set_line(*this);
+			      return nop;
+			}
 			ivl_type_t ptype = cls->get_prop_type(pidx);
 			if (ptype &&
 			    (dynamic_cast<const netqueue_t*>(ptype) ||

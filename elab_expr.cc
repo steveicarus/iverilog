@@ -4675,6 +4675,41 @@ static bool is_packed_struct_or_array(ivl_type_t type)
       return packed_struct_element(type) != nullptr;
 }
 
+/*
+ * Make the expression for a property of an object. The object is the value of
+ * the expression if there is one, otherwise the value of the variable.
+ */
+static NetEProperty* make_object_property(NetNet*net, NetExpr::Ptr&object,
+					  size_t pidx, NetExpr*index)
+{
+      if (object)
+	    return new NetEProperty(object.release(), pidx, index);
+
+      return new NetEProperty(net, pidx, index);
+}
+
+/*
+ * If the net that the search found is an array of objects, get the object of
+ * the selected element. The path is the whole path that was searched for.
+ * Returns false if there is an error.
+ */
+static bool elab_array_object(Design*des, NetScope*scope, const LineInfo*loc,
+			      const pform_scoped_name_t&path,
+			      const symbol_search_results&sr,
+			      NetExpr::Ptr&object)
+{
+      if (sr.net->unpacked_dimensions() == 0)
+	    return true;
+
+      pform_scoped_name_t object_path = path;
+      object_path.name = sr.path_head;
+      PEIdent ident(object_path);
+      ident.set_line(*loc);
+      object.reset(ident.elaborate_expr(des, scope, sr.net->net_type(),
+					PExpr::NO_FLAGS));
+      return object != nullptr;
+}
+
 NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 					      const symbol_search_results &sr,
 					      unsigned expr_wid,
@@ -4765,6 +4800,12 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 					    expr_wid, flags);
       }
 
+	// The object is an element of an array of objects.
+      NetExpr::Ptr object;
+      if (!static_sig &&
+	  !elab_array_object(des, scope, this, path_, sr, object))
+	    return nullptr;
+
       NetExpr *canon_index = nullptr;
       ivl_type_t tmp_type = class_type->get_prop_type(pidx);
       if (const netuarray_t *tmp_ua = dynamic_cast<const netuarray_t*>(tmp_type)) {
@@ -4842,10 +4883,19 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 			      des->errors++;
 			      return nullptr;
 			}
+			if (object) {
+			      cerr << get_fileline() << ": sorry: "
+				   << "The $ index is not supported for a queue "
+				   << "property of an array element." << endl;
+			      des->errors++;
+			      return nullptr;
+			}
 			canon_index = make_property_last_index(this, sr.net, pidx);
 		  } else {
 			ivl_assert(*this, use_index.msb != 0);
-			dollar_queue_scope queue_scope(sr.net, pidx, is_queue);
+			dollar_queue_scope queue_scope(sr.net,
+					object ? dollar_queue_scope::NESTED : pidx,
+					is_queue);
 			canon_index = elab_and_eval(des, scope, use_index.msb, -1, false);
 			if (canon_index && is_whole_unpacked_array_expr(canon_index)) {
 			      cerr << get_fileline() << ": error: An array index "
@@ -4871,7 +4921,7 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 		  return tmp;
 	    }
 
-	    NetEProperty *prop = new NetEProperty(sr.net, pidx, nullptr);
+	    NetEProperty *prop = make_object_property(sr.net, object, pidx, nullptr);
 	    prop->set_line(*this);
 
 	    NetESelect *sel = new NetESelect(prop, base, wid);
@@ -4925,7 +4975,7 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 	    else if (static_sig)
 		  prop = new NetESignal(static_sig);
 	    else
-		  prop = new NetEProperty(sr.net, pidx, canon_index);
+		  prop = make_object_property(sr.net, object, pidx, canon_index);
 	    prop->set_line(*this);
 
 	    NetESelect*sel = part.whole
@@ -4935,7 +4985,7 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 	    return sel;
       }
 
-      NetEProperty *tmp = new NetEProperty(sr.net, pidx, canon_index);
+      NetEProperty *tmp = make_object_property(sr.net, object, pidx, canon_index);
       tmp->set_line(*this);
       return tmp;
 }
@@ -6138,7 +6188,12 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
 				    sig->set_line(*this);
 				    prop = sig;
 			      } else {
-				    NetEProperty*eprop = new NetEProperty(search_results.net, pidx, nullptr);
+				    NetExpr::Ptr object;
+				    if (!elab_array_object(des, scope, this, path_,
+							   search_results, object))
+					  return nullptr;
+				    NetEProperty*eprop = make_object_property(search_results.net,
+									      object, pidx, nullptr);
 				    eprop->set_line(*this);
 				    prop = eprop;
 			      }
@@ -6240,7 +6295,12 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
 					  index = make_property_index(des, scope, this,
 								      src, array);
 				    }
-				    NetEProperty*eprop = new NetEProperty(search_results.net, pidx, index);
+				    NetExpr::Ptr object;
+				    if (!elab_array_object(des, scope, this, path_,
+							   search_results, object))
+					  return nullptr;
+				    NetEProperty*eprop = make_object_property(search_results.net,
+									      object, pidx, index);
 				    eprop->set_line(*this);
 				    prop = eprop;
 			      }
@@ -6266,7 +6326,12 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
 				    sig->set_line(*this);
 				    prop = sig;
 			      } else {
-				    NetEProperty*eprop = new NetEProperty(search_results.net, pidx, nullptr);
+				    NetExpr::Ptr object;
+				    if (!elab_array_object(des, scope, this, path_,
+							   search_results, object))
+					  return nullptr;
+				    NetEProperty*eprop = make_object_property(search_results.net,
+									      object, pidx, nullptr);
 				    eprop->set_line(*this);
 				    prop = eprop;
 			      }
@@ -9401,7 +9466,11 @@ NetExpr* PEIdent::elaborate_expr(Design*des, NetScope*scope,
 	    canon_index = normalize_variable_unpacked(net, unpacked_indices_const);
       }
 
-      ivl_assert(*this, canon_index);
+	// Use the index after the last word. A read of that gives the default
+	// value, which is null for an object.
+      if (!canon_index)
+	    canon_index = make_const_val(net->unpacked_count());
+
       NetESignal*tmp = new NetESignal(net, canon_index);
       tmp->set_line(*this);
 
