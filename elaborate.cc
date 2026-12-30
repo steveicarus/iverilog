@@ -3429,9 +3429,28 @@ NetProc* PAssign::elaborate(Design*des, NetScope*scope) const
       if (delay || event_) {
 	    unsigned wid = rv->expr_width();
 
-	    const netvector_t*tmp2_vec = new netvector_t(rv->expr_type(),wid-1,0);
-	    NetNet*tmp = new NetNet(scope, scope->local_symbol(),
-				    NetNet::REG, tmp2_vec);
+	      // The temporary for a whole array, or for anything else that
+	      // is not a vector, has the type of the l-value.
+	    ivl_type_t tmp_type = lv_net_type;
+	    if (lv->word()) {
+		  const netarray_t*atype = dynamic_cast<const netarray_t*>(tmp_type);
+		  if (atype) tmp_type = atype->element_type();
+	    }
+
+	    NetNet*tmp;
+	    if (const netuarray_t*utype = dynamic_cast<const netuarray_t*>(tmp_type)) {
+		  tmp = new NetNet(scope, scope->local_symbol(), NetNet::REG,
+				   utype->static_dimensions(),
+				   utype->element_type());
+	    } else if (dynamic_cast<const netdarray_t*>(tmp_type) ||
+		       dynamic_cast<const netclass_t*>(tmp_type)) {
+		  tmp = new NetNet(scope, scope->local_symbol(),
+				   NetNet::REG, tmp_type);
+	    } else {
+		  const netvector_t*tmp2_vec = new netvector_t(rv->expr_type(),wid-1,0);
+		  tmp = new NetNet(scope, scope->local_symbol(),
+				   NetNet::REG, tmp2_vec);
+	    }
 	    tmp->local_flag(true);
 	    tmp->set_line(*this);
 
