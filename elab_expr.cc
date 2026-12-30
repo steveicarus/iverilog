@@ -6325,9 +6325,19 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
 
       NetExpr* sub_expr = 0;
       if (search_results.net) {
-	    NetESignal*tmp = new NetESignal(search_results.net);
-	    tmp->set_line(*this);
-	    sub_expr = tmp;
+	      // The methods of a whole fixed-size array are done already.
+	    if (search_results.net->unpacked_dimensions() > 0
+		&& search_results.path_head.back().index.empty())
+		  return 0;
+
+	    sub_expr = elab_method_object(des, scope, this, search_results.net,
+					  search_results.path_head.back().index);
+	    if (!sub_expr) {
+		    // A null result would also report a missing method.
+		  NetEConst*bad = make_const_x(1);
+		  bad->set_line(*this);
+		  return bad;
+	    }
       }
 
       // Queue variable with a select expression. The type of this expression
@@ -6458,18 +6468,18 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
       }
 
       // Class methods. Generate function call to the class method.
-      if (sub_expr->expr_type()==IVL_VT_CLASS) {
+      if (search_results.net && search_results.net->data_type()==IVL_VT_CLASS) {
 
 	    perm_string method_name = search_results.path_tail.back().name;
 
-	    NetNet*net = search_results.net;
 	    const netclass_t*class_type = dynamic_cast<const netclass_t*>(search_results.type);
 	    ivl_assert(*this, class_type);
 	    // A call through super is not virtual.
 	    bool nonvirtual = !search_results.path_head.empty()
 		  && search_results.path_head.back().name == "#";
-	    return elaborate_class_method_net_(des, scope, net, class_type,
-					       method_name, nullptr, nonvirtual);
+	    return elaborate_class_method_net_this_(des, scope, sub_expr,
+						    class_type, method_name,
+						    nullptr, nonvirtual);
       }
 
       // String methods.

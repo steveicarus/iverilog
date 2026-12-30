@@ -5450,8 +5450,14 @@ NetProc* PCallTask::elaborate_method_(Design*des, NetScope*scope,
 		  return elaborate_non_void_function_(des, scope, use_path);
 	    }
 
-	    NetESignal*use_this = new NetESignal(net);
-	    use_this->set_line(*this);
+	    NetExpr*use_this = elab_method_object(des, scope, this, net,
+						  sr.path_head.back().index);
+	    if (use_this == 0) {
+		    // A null result would also report a missing task.
+		  NetBlock*nop = new NetBlock(NetBlock::SEQU, 0);
+		  nop->set_line(*this);
+		  return nop;
+	    }
 
 	    // A call through super is not virtual.
 	    bool nonvirtual = use_path.back().name == "#";

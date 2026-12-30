@@ -362,6 +362,11 @@ int __vpiArrayWord::as_word_t::vpi_get(int code)
 	    return 0; // Not implemented for now!
 
 	  case vpiSize:
+	      // The size of a string is the number of characters.
+	    if (struct __vpiArray*base = dynamic_cast<__vpiArray*> (my_parent)) {
+		  if (vpi_array_is_string(base))
+			return base->get_word_str(obj->get_index()).size();
+	    }
 	    return my_parent->get_word_size();
 
 	  case vpiLeftRange:
@@ -419,6 +424,9 @@ int __vpiArrayVthrA::vpi_get(int code)
 	    return 0; // Not implemented for now!
 
 	  case vpiSize:
+	      // The size of a string is the number of characters.
+	    if (vpi_array_is_string(array))
+		  return array->get_word_str(get_address()).size();
 	    return array->get_word_size();
 
 	  case vpiLeftRange:
