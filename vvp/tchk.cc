@@ -143,7 +143,7 @@ void vvp_fun_tchk_width::violation(vvp_time64_t now, vvp_time64_t width)
 {
       assert(vpi_tchk && vpi_tchk->file_idx_ < file_names.size());
       __vpiScope* scope = vpi_tchk->scope_;
-      vpi_printf("Timing violation: $width at %g (module units), "
+      vpi_printf("Timing violation: $width at %.15g (module units), "
                  "width=%g limit=%g threshold=%g, %s:%u, scope=%s\n",
                  vpip_time_to_scaled_real(now, scope),
                  vpip_time_to_scaled_real(width, scope),
@@ -189,7 +189,7 @@ void vvp_fun_tchk_period::violation(vvp_time64_t now, vvp_time64_t period)
 {
       assert(vpi_tchk && vpi_tchk->file_idx_ < file_names.size());
       __vpiScope* scope = vpi_tchk->scope_;
-      vpi_printf("Timing violation: $period at %g (module units), "
+      vpi_printf("Timing violation: $period at %.15g (module units), "
                  "period=%g limit=%g, %s:%u, scope=%s\n",
                  vpip_time_to_scaled_real(now, scope),
                  vpip_time_to_scaled_real(period, scope),
@@ -314,7 +314,7 @@ void vvp_fun_tchk_two_event::violation(vvp_time64_t now, vvp_time64_t interval)
 {
       assert(vpi_tchk && vpi_tchk->file_idx_ < file_names.size());
       __vpiScope* scope = vpi_tchk->scope_;
-      vpi_printf("Timing violation: $%s at %g (module units), "
+      vpi_printf("Timing violation: $%s at %.15g (module units), "
                  "interval=%g limit=%g, %s:%u, scope=%s\n",
                  name(),
                  vpip_time_to_scaled_real(now, scope),
@@ -625,7 +625,7 @@ void vvp_fun_tchk_recrem::violation(vvp_time64_t now, bool recovery,
 {
       assert(vpi_tchk && vpi_tchk->file_idx_ < file_names.size());
       __vpiScope* scope = vpi_tchk->scope_;
-      vpi_printf("Timing violation: $recrem %s at %g (module units), "
+      vpi_printf("Timing violation: $recrem %s at %.15g (module units), "
                  "interval=%g limit=%g, %s:%u, scope=%s\n",
                  recovery ? "recovery" : "removal",
                  vpip_time_to_scaled_real(now, scope),
@@ -1010,7 +1010,7 @@ void vvp_fun_tchk_setuphold::violation(vvp_time64_t now, bool setup,
 {
       assert(vpi_tchk && vpi_tchk->file_idx_ < file_names.size());
       __vpiScope* scope = vpi_tchk->scope_;
-      vpi_printf("Timing violation: $setuphold %s at %g (module units), "
+      vpi_printf("Timing violation: $setuphold %s at %.15g (module units), "
                  "interval=%g limit=%g, %s:%u, scope=%s\n",
                  setup ? "setup" : "hold",
                  vpip_time_to_scaled_real(now, scope),

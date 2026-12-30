@@ -1,0 +1,2 @@
+Timing violation: $setuphold setup at 4000000.125 (module units), interval=0.01 limit=0.1, ivltests/tchk_late_time.v:6, scope=t.u
+Timing violation: $width at 4000000.275 (module units), width=0.15 limit=0.2 threshold=0, ivltests/tchk_late_time.v:7, scope=t.u
