@@ -922,6 +922,95 @@ static void draw_string_vec4(ivl_expr_t expr)
       free(fp);
 }
 
+/*
+ * This handles ++ and -- if the operand is an element of a dynamic array
+ * or queue, or a part select of a vector. An index may have side effects,
+ * so evaluate it only once, and use it to load and to store the value.
+ */
+static void draw_select_inc_dec(ivl_expr_t sub, bool incr, bool pre)
+{
+      ivl_expr_t e1 = ivl_expr_oper1(sub);
+      ivl_expr_t base = ivl_expr_oper2(sub);
+      const unsigned wid = ivl_expr_width(sub);
+      const char*cmd = incr? "%add" : "%sub";
+      bool is_dynamic = ivl_expr_value(e1) == IVL_VT_DARRAY ||
+			ivl_expr_value(e1) == IVL_VT_QUEUE;
+      bool is_vector = ivl_expr_value(e1) == IVL_VT_BOOL ||
+		       ivl_expr_value(e1) == IVL_VT_LOGIC;
+
+      if (ivl_expr_type(e1) != IVL_EX_SIGNAL || base == 0 ||
+	  !(is_dynamic || is_vector)) {
+	    fprintf(stderr, "%s:%u: sorry: ++ and -- are not yet supported "
+		    "on this kind of operand.\n",
+		    ivl_expr_file(sub), ivl_expr_lineno(sub));
+	    vvp_errors += 1;
+	    return;
+      }
+
+      ivl_signal_t sig = ivl_expr_signal(e1);
+      bool is_word = is_vector && ivl_signal_dimensions(sig) > 0;
+      int word_ix = 0;
+      int part_ix = 0;
+      int flag = 0;
+
+      if (is_dynamic) {
+	      /* The load does not change the index, so the store can use it
+		 again. */
+	    draw_eval_darray_word(sig, base, 3, DARRAY_WORD_WRITE);
+	    fprintf(vvp_out, "    %%load/dar/vec4 v%p_0;\n", sig);
+	    if (ivl_expr_value(sub) == IVL_VT_BOOL)
+		  fprintf(vvp_out, "    %%cast2;\n");
+
+      } else {
+	      /* The flag is set if any of the indices is undefined. */
+	    flag = allocate_flag();
+	    if (is_word) {
+		  word_ix = allocate_word();
+		  draw_eval_expr_into_integer(ivl_expr_oper1(e1), word_ix);
+		  fprintf(vvp_out, "    %%flag_mov %d, 4;\n", flag);
+		  fprintf(vvp_out, "    %%load/vec4a v%p, %d;\n", sig, word_ix);
+	    } else {
+		  draw_eval_vec4(e1);
+	    }
+
+	    part_ix = allocate_word();
+	    draw_eval_vec4(base);
+	    fprintf(vvp_out, "    %%dup/vec4;\n");
+	    fprintf(vvp_out, "    %%ix/vec4%s %d;\n",
+		    ivl_expr_signed(base) ? "/s" : "", part_ix);
+	    if (is_word)
+		  fprintf(vvp_out, "    %%flag_or 4, %d;\n", flag);
+	    fprintf(vvp_out, "    %%flag_mov %d, 4;\n", flag);
+	    fprintf(vvp_out, "    %%part/%c %u;\n",
+		    ivl_expr_signed(base) ? 's' : 'u', wid);
+      }
+
+	/* Leave the new value (prefix) or the old value (postfix) on the
+	   stack, below the value to be stored. */
+      if (!pre) fprintf(vvp_out, "    %%dup/vec4;\n");
+      fprintf(vvp_out, "    %si 1, 0, %u;\n", cmd, wid);
+      if (pre) fprintf(vvp_out, "    %%dup/vec4;\n");
+
+      if (is_dynamic) {
+	    store_vec4_to_dynamic_array(sig, wid);
+	    return;
+      }
+
+      fprintf(vvp_out, "    %%flag_mov 4, %d;\n", flag);
+      if (is_word)
+	    fprintf(vvp_out, "    %%store/vec4a v%p, %d, %d;\n", sig,
+		    word_ix, part_ix);
+      else if (signal_is_return_value(sig))
+	    fprintf(vvp_out, "    %%ret/vec4 0, %d, %u;\n", part_ix, wid);
+      else
+	    fprintf(vvp_out, "    %%store/vec4 v%p_0, %d, %u;\n", sig,
+		    part_ix, wid);
+
+      clr_flag(flag);
+      clr_word(part_ix);
+      if (word_ix) clr_word(word_ix);
+}
+
 static void draw_unary_inc_dec(ivl_expr_t sub, bool incr, bool pre)
 {
       ivl_signal_t sig = 0;
@@ -945,12 +1034,9 @@ static void draw_unary_inc_dec(ivl_expr_t sub, bool incr, bool pre)
 	    is_prop = true;
 	    break;
 
-	  case IVL_EX_SELECT: {
-		ivl_expr_t e1 = ivl_expr_oper1(sub);
-		sig = ivl_expr_signal(e1);
-		wid = ivl_expr_width(e1);
-		break;
-	  }
+	  case IVL_EX_SELECT:
+	    draw_select_inc_dec(sub, incr, pre);
+	    return;
 
 	  case IVL_EX_SIGNAL:
 	    sig = ivl_expr_signal(sub);

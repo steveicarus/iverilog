@@ -343,6 +343,14 @@ extern void draw_eval_darray_word(ivl_signal_t sig, ivl_expr_t word_ex,
 				  unsigned reg, enum darray_word_mode mode);
 
 /*
+ * Store the value on top of the stack to an element of a dynamic array
+ * or queue. The index of the element is in index register 3, and flag 4
+ * is set if the index is undefined.
+ */
+extern void store_vec4_to_dynamic_array(ivl_signal_t sig, unsigned wid);
+extern void store_to_dynamic_array(ivl_signal_t sig, const char*suffix);
+
+/*
  * The associative array methods: exists() and first(), last(), next(),
  * prev(). The int result is pushed to the vec4 stack.
  */

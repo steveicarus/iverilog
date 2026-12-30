@@ -432,6 +432,7 @@ implicit_cast18			vvp_tests/implicit_cast18.json
 implicit_cast19			vvp_tests/implicit_cast19.json
 implicit_cast20			vvp_tests/implicit_cast20.json
 implicit_cast21			vvp_tests/implicit_cast21.json
+inc_dec_expr_operand		vvp_tests/inc_dec_expr_operand.json
 initial_null			vvp_tests/initial_null.json
 initial_null_verilog_fail	vvp_tests/initial_null_verilog_fail.json
 inout_static_part		vvp_tests/inout_static_part.json

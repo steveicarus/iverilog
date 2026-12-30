@@ -1003,7 +1003,7 @@ NetExpr* NetESelect::evaluate_function(const LineInfo&loc,
 				map<perm_string,LocalVar>&context_map) const
 {
       NetExpr*sub_exp = expr_->evaluate_function(loc, context_map);
-      ivl_assert(loc, sub_exp);
+      if (sub_exp == 0) return 0;
 
       const NetEConst*sub_const = dynamic_cast<NetEConst*> (sub_exp);
       ivl_assert(loc, sub_exp);
@@ -1020,7 +1020,7 @@ NetExpr* NetESelect::evaluate_function(const LineInfo&loc,
       long base = 0;
       if (base_) {
 	    NetExpr*base_val = base_->evaluate_function(loc, context_map);
-	    ivl_assert(loc, base_val);
+	    if (base_val == 0) return 0;
 
 	    const NetEConst*base_const = dynamic_cast<NetEConst*>(base_val);
 	    ivl_assert(loc, base_const);

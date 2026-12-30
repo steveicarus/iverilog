@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "inc_dec_expr_operand.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+        "__comment" : "Classes, queues and the operators are not supported",
+        "type"      : "CE"
+    }
+}
