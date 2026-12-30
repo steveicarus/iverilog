@@ -91,6 +91,8 @@ extern vpiHandle vvp_lookup_handle(const char*label);
  *  Add a functor to the symbol table
  */
 extern void define_functor_symbol(const char*label, vvp_net_t*ipt);
+// How many times the function above was called.
+extern unsigned long count_functor_symbols;
 
 
 /*
@@ -249,6 +251,12 @@ extern void compile_enum2state_type(char*label, long width, bool signed_flag,
                                     std::list<struct enum_name_s>*names);
 extern void compile_enum4state_type(char*label, long width, bool signed_flag,
                                     std::list<struct enum_name_s>*names);
+
+/*
+ * The condition of a module path. The text lists its gates.
+ */
+extern void compile_path_cond(char*label, char*text,
+			      unsigned argc, struct symb_s*argv);
 
 struct __vpiModPath;
 extern __vpiModPath* compile_modpath(char*label,

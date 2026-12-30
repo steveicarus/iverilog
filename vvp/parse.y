@@ -106,6 +106,7 @@ static struct __vpiModPath*modpath_dst = 0;
 %token K_TCHK_RECOVERY K_TCHK_REMOVAL K_TCHK_RECREM
 %type <real> tchk_signed_real
 %token K_TCHK_DELAY
+%token K_PATH_COND
 %token K_TCHK_SETUPHOLD
 %token K_REFVAR K_THREAD K_TIMESCALE K_TRAN K_TRANIF0 K_TRANIF1 K_TRANVP
 %token K_UFUNC_REAL K_UFUNC_REAL_E K_UFUNC_VEC4 K_UFUNC_E K_UDP K_UDP_C K_UDP_S
@@ -207,6 +208,9 @@ statement
 
 	: T_LABEL K_FUNCTOR T_SYMBOL T_NUMBER ',' symbols ';'
 		{ compile_functor($1, $3, $4, 6, 6, $6.cnt, $6.vect); }
+
+	| T_LABEL K_PATH_COND T_STRING ',' symbols ';'
+                { compile_path_cond($1, $3, $5.cnt, $5.vect); }
 
 	| T_LABEL K_TCHK_DELAY symbol ';'
                 { compile_tchk_delay($1, $3); }
