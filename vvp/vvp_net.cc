@@ -2975,11 +2975,10 @@ static void div_mod (vvp_vector2_t dividend, vvp_vector2_t divisor,
 	    return;
       }
 
-      vvp_vector2_t mask (1, dividend.size());
-
-	// Make the dividend 1 bit larger to prevent overflow of
-	// divtmp in startup.
+	// Make the dividend and mask 1 bit larger to prevent overflow of
+	// divtmp and mask in startup.
       dividend = vvp_vector2_t(dividend, dividend.size()+1);
+      vvp_vector2_t mask (1, dividend.size());
       vvp_vector2_t divtmp (divisor, dividend.size());
 
       while (divtmp < dividend) {
@@ -2990,14 +2989,14 @@ static void div_mod (vvp_vector2_t dividend, vvp_vector2_t divisor,
       while (dividend >= divisor) {
 	    if (divtmp <= dividend) {
 		  dividend -= divtmp;
-		  quotient += mask;
+		  quotient += vvp_vector2_t(mask, quotient.size());
 	    }
 
 	    divtmp >>= 1;
 	    mask >>= 1;
       }
 
-      remainder = vvp_vector2_t(dividend, mask.size());
+      remainder = vvp_vector2_t(dividend, quotient.size());
 }
 
 vvp_vector2_t operator - (const vvp_vector2_t&that)
