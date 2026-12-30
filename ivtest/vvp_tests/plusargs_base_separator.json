@@ -1,0 +1,6 @@
+{
+    "type"              : "normal",
+    "source"            : "plusargs_base_separator.v",
+    "gold"              : "plusargs_base_separator",
+    "vvp-args-extended" : [ "+b=-", "+o=-", "+h=-" ]
+}

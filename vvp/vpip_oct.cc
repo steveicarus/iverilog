@@ -38,6 +38,13 @@ void vpip_oct_str_to_vec4(vvp_vector4_t&val, const char*str)
 	    tstr += 1;
       }
       vvp_vector4_t tval(3*(str_len-skip_chars));
+	/* Return "x" if the string has no digit to convert. */
+      if (tval.size() == 0) {
+	    for (unsigned jdx = 0 ;  jdx < val.size() ;  jdx += 1) {
+		  val.set_bit(jdx, BIT4_X);
+	    }
+	    return;
+      }
       skip_chars = 0;
       for (unsigned idx = 0 ;  idx < tval.size() ;  idx += 1) {
 	    unsigned tmp;

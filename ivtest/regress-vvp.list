@@ -563,6 +563,7 @@ period_hdl_units		vvp_tests/period_hdl_units.json
 period_hdl_vector_fail		vvp_tests/period_hdl_vector_fail.json
 period_sdf_cond_reject		vvp_tests/period_sdf_cond_reject.json
 period_sdf_cond_select		vvp_tests/period_sdf_cond_select.json
+plusargs_base_separator		vvp_tests/plusargs_base_separator.json
 plusargs_dec_underscore		vvp_tests/plusargs_dec_underscore.json
 port_concat_coercion		vvp_tests/port_concat_coercion.json
 port_concat_output_coercion	vvp_tests/port_concat_output_coercion.json

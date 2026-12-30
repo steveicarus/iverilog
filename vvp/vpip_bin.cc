@@ -37,13 +37,20 @@ void vpip_bin_str_to_vec4(vvp_vector4_t&vec4, const char*buf)
 	    tbuf += 1;
       }
       vvp_vector4_t tval(strlen(buf)-skip_chars);
+	/* Return "x" if the string has no digit to convert. */
+      if (tval.size() == 0) {
+	    for (unsigned jdx = 0 ;  jdx < vec4.size() ;  jdx += 1) {
+		  vec4.set_bit(jdx, BIT4_X);
+	    }
+	    return;
+      }
       while (ebuf > buf) {
 	    ebuf -= 1;
 	      /* Skip any "_" characters in the string. */
-	    while (*ebuf == '_') {
+	    while ((*ebuf == '_') && (ebuf > buf)) {
 		  ebuf -= 1;
-		  assert(ebuf > buf);
 	    }
+	    if (*ebuf == '_') break;
 
 	      /*  If we find a "-" it must be at the head of the string. */
 	    if (*ebuf == '-') {
