@@ -143,7 +143,7 @@ void vvp_fun_tchk_width::violation(vvp_time64_t now, vvp_time64_t width)
 {
       assert(vpi_tchk && vpi_tchk->file_idx_ < file_names.size());
       __vpiScope* scope = vpi_tchk->scope_;
-      vpi_printf("Timing violation: $width at %g (module units), "
+      vpi_printf("Timing violation: $width at %.15g (module units), "
                  "width=%g limit=%g threshold=%g, %s:%u, scope=%s\n",
                  vpip_time_to_scaled_real(now, scope),
                  vpip_time_to_scaled_real(width, scope),
@@ -189,7 +189,7 @@ void vvp_fun_tchk_period::violation(vvp_time64_t now, vvp_time64_t period)
 {
       assert(vpi_tchk && vpi_tchk->file_idx_ < file_names.size());
       __vpiScope* scope = vpi_tchk->scope_;
-      vpi_printf("Timing violation: $period at %g (module units), "
+      vpi_printf("Timing violation: $period at %.15g (module units), "
                  "period=%g limit=%g, %s:%u, scope=%s\n",
                  vpip_time_to_scaled_real(now, scope),
                  vpip_time_to_scaled_real(period, scope),
@@ -215,6 +215,31 @@ vvp_fun_tchk_two_event::vvp_fun_tchk_two_event(int kind, int reference_edge,
       assert(reference_edge >= -1 && reference_edge <= 1);
       assert(data_edge >= -1 && data_edge <= 1);
       assert(reference_condition_value <= 1 && data_condition_value <= 1);
+}
+
+/*
+ * For negative limits a check looks at delayed copies of its signals, and
+ * its message has the interval and limit that hold there. Add what they
+ * correspond to at the pins of the cell, with the limits as annotated, to
+ * compare with the SDF file, a waveform or another simulator. The times are
+ * those of the delayed events, and the limits are positive magnitudes.
+ */
+static void report_pin_times(__vpiScope*scope, const char*reference_name,
+			     vvp_time64_t reference_time, vvp_time64_t reference_shift,
+			     const char*data_name,
+			     vvp_time64_t data_time, vvp_time64_t data_shift,
+			     const char*first_name, vvp_time64_t first, bool first_negative,
+			     const char*second_name, vvp_time64_t second, bool second_negative)
+{
+      if (reference_shift == data_shift) return;
+      vpi_printf("    at the pins: %s at %.15g, %s at %.15g, limits %s=%s%g %s=%s%g\n",
+		 reference_name,
+		 vpip_time_to_scaled_real(reference_time - reference_shift, scope),
+		 data_name, vpip_time_to_scaled_real(data_time - data_shift, scope),
+		 first_name, first_negative ? "-" : "",
+		 vpip_time_to_scaled_real(first, scope),
+		 second_name, second_negative ? "-" : "",
+		 vpip_time_to_scaled_real(second, scope));
 }
 
 // Qualifiers do not have event inputs. Read the scalar at the physical event,
@@ -314,7 +339,7 @@ void vvp_fun_tchk_two_event::violation(vvp_time64_t now, vvp_time64_t interval)
 {
       assert(vpi_tchk && vpi_tchk->file_idx_ < file_names.size());
       __vpiScope* scope = vpi_tchk->scope_;
-      vpi_printf("Timing violation: $%s at %g (module units), "
+      vpi_printf("Timing violation: $%s at %.15g (module units), "
                  "interval=%g limit=%g, %s:%u, scope=%s\n",
                  name(),
                  vpip_time_to_scaled_real(now, scope),
@@ -625,7 +650,7 @@ void vvp_fun_tchk_recrem::violation(vvp_time64_t now, bool recovery,
 {
       assert(vpi_tchk && vpi_tchk->file_idx_ < file_names.size());
       __vpiScope* scope = vpi_tchk->scope_;
-      vpi_printf("Timing violation: $recrem %s at %g (module units), "
+      vpi_printf("Timing violation: $recrem %s at %.15g (module units), "
                  "interval=%g limit=%g, %s:%u, scope=%s\n",
                  recovery ? "recovery" : "removal",
                  vpip_time_to_scaled_real(now, scope),
@@ -633,6 +658,11 @@ void vvp_fun_tchk_recrem::violation(vvp_time64_t now, bool recovery,
                  vpip_time_to_scaled_real(recovery ? effective_recovery() : effective_removal(), scope),
                  file_names[vpi_tchk->file_idx_], vpi_tchk->lineno_,
                  vpi_get_str(vpiFullName, scope));
+	// The clock is the data event of a $recrem.
+      report_pin_times(scope, "control", recovery ? now - interval : now, control_shift_,
+		       "clock", recovery ? now : now - interval, clock_shift_,
+		       "recovery", recovery_limit_, negative_recovery,
+		       "removal", removal_limit_, negative_removal);
       notify_timing_violation(vpi_tchk, vpi_tchk->notifier_);
 }
 
@@ -1010,7 +1040,7 @@ void vvp_fun_tchk_setuphold::violation(vvp_time64_t now, bool setup,
 {
       assert(vpi_tchk && vpi_tchk->file_idx_ < file_names.size());
       __vpiScope* scope = vpi_tchk->scope_;
-      vpi_printf("Timing violation: $setuphold %s at %g (module units), "
+      vpi_printf("Timing violation: $setuphold %s at %.15g (module units), "
                  "interval=%g limit=%g, %s:%u, scope=%s\n",
                  setup ? "setup" : "hold",
                  vpip_time_to_scaled_real(now, scope),
@@ -1018,5 +1048,9 @@ void vvp_fun_tchk_setuphold::violation(vvp_time64_t now, bool setup,
                  vpip_time_to_scaled_real(limit, scope),
                  file_names[vpi_tchk->file_idx_], vpi_tchk->lineno_,
                  vpi_get_str(vpiFullName, scope));
+      report_pin_times(scope, "clock", setup ? now : now - interval, reference_shift,
+		       "data", setup ? now - interval : now, data_transport->shift,
+		       "setup", setup_limit_, negative_setup,
+		       "hold", hold_limit_, negative_hold);
       notify_timing_violation(vpi_tchk, vpi_tchk->notifier_);
 }
