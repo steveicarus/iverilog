@@ -408,17 +408,34 @@ static unsigned is_delayed_or_event_assign(ivl_scope_t scope,
 }
 
 /*
+ * Emit "<array word> = " for a blocking assignment, or "<array word> <= " and
+ * the delay for a nonblocking one. For an array the LSB/MSB order is not
+ * important. The words are always accessed from base counting up.
+ */
+static void emit_array_word_lval(ivl_scope_t scope, ivl_statement_t stmt,
+                                 ivl_lval_t lval, ivl_signal_t var,
+                                 unsigned word)
+{
+      fprintf(vlog_out, "%*c", get_indent(), ' ');
+      emit_stmt_lval_name(scope, lval, var);
+      fprintf(vlog_out, "[%d]", ivl_signal_array_base(var) + (int)word);
+      if (ivl_statement_type(stmt) == IVL_ST_ASSIGN_NB) {
+	    fprintf(vlog_out, " <= ");
+	    emit_stmt_inter_delay(scope, stmt);
+      } else {
+	    fprintf(vlog_out, " = ");
+      }
+}
+
+/*
  * Unroll an array pattern to the individual assignments.
  */
-static void emit_array_pattern(ivl_scope_t scope, ivl_lval_t lval,
-                               ivl_signal_t var, ivl_expr_t rval,
-                               unsigned array_idx)
+static void emit_array_pattern(ivl_scope_t scope, ivl_statement_t stmt,
+                               ivl_lval_t lval, ivl_signal_t var,
+                               ivl_expr_t rval)
 {
-      (void)array_idx;
       for (unsigned idx = 0; idx < ivl_expr_parms(rval); idx += 1) {
 	    ivl_expr_t expr = ivl_expr_parm(rval, idx);
-	    unsigned wid;
-	    int lsb;
 	    if (ivl_expr_type(expr) == IVL_EX_ARRAY_PATTERN) {
 		  fprintf(stderr, "%s:%u: vlog95 error: nested array patterns "
 		                  "are not currently supported!\n",
@@ -426,16 +443,106 @@ static void emit_array_pattern(ivl_scope_t scope, ivl_lval_t lval,
 		  vlog_errors += 1;
 		  return;
 	    }
-	    fprintf(vlog_out, "%*c", get_indent(), ' ');
-	    emit_stmt_lval_name(scope, lval, var);
-	      /* For an array the LSB/MSB order is not important.
-	       * They are always accessed from base counting up. */
-	    lsb = ivl_signal_array_base(var);
-	    fprintf(vlog_out, "[%u] = ", lsb+idx);
-	    wid = ivl_lval_width(lval);
-	    emit_expr(scope, expr, wid, 1, 0, 0);
+	    emit_array_word_lval(scope, stmt, lval, var, idx);
+	    emit_expr(scope, expr, ivl_signal_width(var), 1, 0, 0);
 	    fprintf(vlog_out, ";\n");
       }
+}
+
+/*
+ * Get the word of the source array that is copied to a word of the
+ * destination array. The left elements correspond, so if the ranges of a
+ * dimension have opposite directions, then the order is reversed.
+ */
+static unsigned array_copy_src_word(ivl_signal_t dst, ivl_signal_t src,
+                                    unsigned word)
+{
+      unsigned dim = ivl_signal_dimensions(dst);
+      unsigned src_word = 0, stride = 1;
+
+      if (ivl_signal_dimensions(src) != dim) return word;
+
+	/* The last dimension varies fastest. */
+      while (dim > 0) {
+	    dim -= 1;
+	    int dst_msb = ivl_signal_array_msb(dst, dim);
+	    int dst_lsb = ivl_signal_array_lsb(dst, dim);
+	    unsigned dst_up = dst_msb < dst_lsb;
+	    unsigned src_up = ivl_signal_array_msb(src, dim) <
+	                      ivl_signal_array_lsb(src, dim);
+	    unsigned count = (dst_up ? dst_lsb - dst_msb : dst_msb - dst_lsb) + 1;
+	    unsigned off = word % count;
+	    word /= count;
+	    if (dst_up != src_up) off = count - 1 - off;
+	    src_word += off * stride;
+	    stride *= count;
+      }
+      return src_word;
+}
+
+/*
+ * Unroll the copy of a whole array to the individual assignments.
+ */
+static void emit_array_copy(ivl_scope_t scope, ivl_statement_t stmt,
+                            ivl_lval_t lval, ivl_signal_t var,
+                            ivl_expr_t rval)
+{
+      ivl_signal_t src = ivl_expr_signal(rval);
+      unsigned count = ivl_signal_array_count(var);
+
+      if (src == 0 || ivl_signal_array_count(src) != count) {
+	    fprintf(stderr, "%s:%u: vlog95 error: this array expression is not "
+	                    "supported.\n",
+	                    ivl_expr_file(rval), ivl_expr_lineno(rval));
+	    vlog_errors += 1;
+	    return;
+      }
+
+      for (unsigned idx = 0; idx < count; idx += 1) {
+	    int word = array_copy_src_word(var, src, idx);
+	    emit_array_word_lval(scope, stmt, lval, var, idx);
+	    emit_scope_call_path(scope, ivl_signal_scope(src));
+	    emit_id(ivl_signal_basename(src));
+	    fprintf(vlog_out, "[%d];\n", ivl_signal_array_base(src) + word);
+      }
+}
+
+/*
+ * An assignment to a whole array is not available in vlog95, so assign the
+ * words in a begin/end block. Return zero if this is not such an assignment.
+ */
+static unsigned emit_whole_array_assign(ivl_scope_t scope, ivl_statement_t stmt)
+{
+      ivl_expr_t rval = ivl_stmt_rval(stmt);
+      ivl_expr_type_t type = ivl_expr_type(rval);
+      ivl_lval_t lval = ivl_stmt_lval(stmt, 0);
+      ivl_signal_t sig = ivl_lval_sig(lval);
+
+      if (type != IVL_EX_ARRAY && type != IVL_EX_ARRAY_PATTERN) return 0;
+      if (sig == 0 || ivl_signal_dimensions(sig) == 0) return 0;
+      assert(ivl_stmt_lvals(stmt) == 1);
+
+	/* The compiler makes a temporary array for a delay or an event inside
+	 * a blocking assignment. That is not declared in the output. */
+      if (ivl_signal_local(sig)) {
+	    fprintf(stderr, "%s:%u: vlog95 sorry: a delay or an event inside a "
+	                    "blocking assignment to a whole array is not "
+	                    "currently translated.\n",
+	                    ivl_stmt_file(stmt), ivl_stmt_lineno(stmt));
+	    vlog_errors += 1;
+      }
+
+      fprintf(vlog_out, "begin");
+      emit_stmt_file_line(stmt);
+      fprintf(vlog_out, "\n");
+      indent += indent_incr;
+      if (type == IVL_EX_ARRAY)
+	    emit_array_copy(scope, stmt, lval, sig, rval);
+      else
+	    emit_array_pattern(scope, stmt, lval, sig, rval);
+      indent -= indent_incr;
+      fprintf(vlog_out, "%*cend", get_indent(), ' ');
+      return 1;
 }
 
 /*
@@ -453,23 +560,9 @@ static unsigned emit_assign_and_opt_opcode(ivl_scope_t scope, ivl_statement_t st
       assert (ivl_statement_type(stmt) == IVL_ST_ASSIGN);
       rval = ivl_stmt_rval(stmt);
       opcode = ivl_stmt_opcode(stmt);
-       /* Check for an array assignment pattern and wrap it in a begin/end. */
-      if (ivl_expr_type(rval) == IVL_EX_ARRAY_PATTERN) {
-	    ivl_lval_t lval = ivl_stmt_lval(stmt, 0);
-	    ivl_signal_t sig = ivl_lval_sig(lval);
+	/* Check for an assignment to a whole array. */
+      if (emit_whole_array_assign(scope, stmt)) {
 	    assert(opcode == 0);
-	    assert(ivl_stmt_lvals(stmt) == 1);
-	    fprintf(vlog_out, "begin");
-	    if (emit_file_line) {
-		  fprintf(vlog_out, " /* %s:%u */",
-		                    ivl_stmt_file(stmt),
-		                    ivl_stmt_lineno(stmt));
-	    }
-	    fprintf(vlog_out, "\n");
-	    indent += indent_incr;
-	    emit_array_pattern(scope, lval, sig, rval, 0);
-	    indent -= indent_incr;
-	    fprintf(vlog_out, "%*cend", get_indent(), ' ');
 	    return 0;
       }
 // HERE: Do we need to calculate the width? The compiler should have already
@@ -950,6 +1043,10 @@ static void emit_stmt_assign_nb(ivl_scope_t scope, ivl_statement_t stmt)
 {
       unsigned wid;
       fprintf(vlog_out, "%*c", get_indent(), ' ');
+      if (emit_whole_array_assign(scope, stmt)) {
+	    fprintf(vlog_out, "\n");
+	    return;
+      }
 // HERE: Do we need to calculate the width? The compiler should have already
 //       done this for us.
       wid = emit_stmt_lval(scope, stmt);
