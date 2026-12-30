@@ -5668,7 +5668,9 @@ unsigned PECallFunction::elaborate_arguments_(Design*des, NetScope*scope,
 			     << "requires SystemVerilog." << endl;
 			des->errors += 1;
 		  }
-		  parms[pidx] = def->port_defe(pidx)->dup_expr();
+		  parms[pidx] = dup_default_argument(des, *this, def, pidx,
+						     parm_off ? parms[0] : 0);
+		  if (parms[pidx] == 0) parm_errors += 1;
 
 	    } else {
 		  missing_parms += 1;

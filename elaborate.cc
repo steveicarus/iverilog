@@ -4144,8 +4144,8 @@ NetProc* PChainConstructor::elaborate(Design*des, NetScope*scope) const
 			continue;
 		  }
 
-		  if (const NetExpr*tmp = def->port_defe(idx)) {
-			parms[idx] = tmp->dup_expr();
+		  if (def->port_defe(idx)) {
+			parms[idx] = dup_default_argument(des, *this, def, idx, eres);
 			continue;
 		  }
 
@@ -5737,7 +5737,8 @@ NetProc* PCallTask::elaborate_build_call_(Design*des, NetScope*scope,
 			        "requires SystemVerilog." << endl;
 			des->errors += 1;
 		  }
-		  rv = def->port_defe(idx)->dup_expr();
+		  rv = dup_default_argument(des, *this, def, idx, use_this);
+		  if (rv == 0) continue;
 		  if (lval_info.type == IVL_VT_BOOL ||
 		      lval_info.type == IVL_VT_LOGIC) {
 			rv = pad_to_width(rv, lval_info.width, *this);

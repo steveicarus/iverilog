@@ -224,9 +224,18 @@ NetENull* NetENull::dup_expr() const
 NetEProperty* NetEProperty::dup_expr() const
 {
       auto index = index_ ? index_->dup_expr() : nullptr;
-      auto result = base_
-	    ? new NetEProperty(base_->dup_expr(), pidx_, index)
-	    : new NetEProperty(net_.get(), pidx_, index);
+      NetEProperty*result;
+      NetExpr*obj = base_ ? base_->dup_expr()
+			  : dup_replace_this::replacement(net_.get());
+      const NetESignal*obj_sig = dynamic_cast<const NetESignal*>(obj);
+      if (obj_sig && !base_ && !obj_sig->word_index()) {
+	    result = new NetEProperty(const_cast<NetNet*>(obj_sig->sig()), pidx_, index);
+	    delete obj;
+      } else if (obj) {
+	    result = new NetEProperty(obj, pidx_, index);
+      } else {
+	    result = new NetEProperty(net_.get(), pidx_, index);
+      }
       result->set_line(*this);
       return result;
 }
@@ -271,10 +280,48 @@ NetEShallowCopy* NetEShallowCopy::dup_expr() const
       return 0;
 }
 
-NetESignal* NetESignal::dup_expr() const
+dup_replace_this* dup_replace_this::current_ = 0;
+
+dup_replace_this::dup_replace_this(const NetNet*from, const NetExpr*to)
+: from_(from), to_(to), used_(false), prev_(current_)
+{
+      current_ = this;
+}
+
+dup_replace_this::~dup_replace_this()
+{
+      current_ = prev_;
+}
+
+NetExpr* dup_replace_this::replacement(const NetNet*net)
+{
+      dup_replace_this*cur = current_;
+      if (cur == 0 || net != cur->from_)
+	    return 0;
+
+      cur->used_ = true;
+	// The replacement itself must not be changed.
+      current_ = 0;
+      NetExpr*res = cur->to_->dup_expr();
+      current_ = cur;
+      return res;
+}
+
+NetExpr* NetESignal::dup_expr() const
+{
+      if (NetExpr*res = dup_replace_this::replacement(net_.get()))
+	    return res;
+
+      return dup_signal();
+}
+
+NetESignal* NetESignal::dup_signal() const
 {
       NetESignal*tmp = new NetESignal(net_.get(), word_ ? word_->dup_expr() : nullptr);
       ivl_assert(*this, tmp);
+	// The constructor only knows the type of an array or an array word.
+      if (net_type())
+	    tmp->set_net_type(net_type());
       tmp->expr_width(expr_width());
       tmp->cast_signed(has_sign());
       tmp->set_line(*this);
@@ -310,7 +357,7 @@ NetEUFunc* NetEUFunc::dup_expr() const
 	    tmp_parms[idx] = parms_[idx]->dup_expr();
       }
 
-      tmp = new NetEUFunc(scope_, func_, result_sig_->dup_expr(), tmp_parms,
+      tmp = new NetEUFunc(scope_, func_, result_sig_->dup_signal(), tmp_parms,
                           need_const_);
       ivl_assert(*this, tmp);
 
