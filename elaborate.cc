@@ -3624,6 +3624,19 @@ NetProc* PAssignNB::elaborate(Design*des, NetScope*scope) const
 	    return 0;
       }
 
+	// A string can be scheduled into a variable, but not yet into an
+	// element of an array. A character can not be scheduled either.
+      if (lv->sig() && lv->sig()->data_type() == IVL_VT_STRING &&
+	  (lv->sig()->unpacked_dimensions() > 0 || lv->get_base())) {
+	    cerr << get_fileline() << ": sorry: Non-blocking assignment to "
+		 << (lv->get_base() ? "a character of a string"
+				    : "an array of strings")
+		 << " is not supported." << endl;
+	    des->errors += 1;
+	    delete lv;
+	    return 0;
+      }
+
 	// No other class property can be scheduled yet either.
       for (const NetAssign_*cur = lv ; cur ; cur = cur->more) {
 	    if (cur->get_property_idx() < 0)

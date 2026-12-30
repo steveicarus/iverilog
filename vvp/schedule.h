@@ -67,6 +67,10 @@ extern void schedule_assign_object(vvp_net_ptr_t ptr,
 				   const vvp_object_t&val,
 				   vvp_time64_t delay);
 
+extern void schedule_assign_string(vvp_net_ptr_t ptr,
+				   const std::string&val,
+				   vvp_time64_t delay);
+
 /*
  * Create an event to force the output of a net.
  */

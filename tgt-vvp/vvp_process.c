@@ -467,17 +467,17 @@ static int show_stmt_assign_nb_real(ivl_statement_t net)
 }
 
 /*
- * A non-blocking assignment to a class handle variable. The handle is
- * evaluated now and stored into the variable when the assignment
- * matures.
+ * A non-blocking assignment to a class handle or string variable. The
+ * value is evaluated now and stored into the variable when the
+ * assignment matures. The type is the suffix of the %assign opcode.
  */
-static int show_stmt_assign_nb_object(ivl_statement_t net)
+static int show_stmt_assign_nb_scalar(ivl_statement_t net, const char*type)
 {
       ivl_lval_t lval = ivl_stmt_lval(net, 0);
       ivl_signal_t sig = ivl_lval_sig(lval);
       ivl_expr_t del = ivl_stmt_delay_expr(net);
       uint64_t delay = 0;
-      int errors;
+      int errors = 0;
 
       assert(ivl_stmt_lvals(net) == 1);
       assert(sig && ivl_signal_dimensions(sig) == 0);
@@ -489,12 +489,15 @@ static int show_stmt_assign_nb_object(ivl_statement_t net)
 	    del = 0;
       }
 
-      errors = draw_eval_object(ivl_stmt_rval(net));
+      if (ivl_lval_data_type(lval) == IVL_VT_STRING)
+	    draw_eval_string(ivl_stmt_rval(net));
+      else
+	    errors = draw_eval_object(ivl_stmt_rval(net));
 
       if (ivl_stmt_nevent(net)) {
-	    fprintf(vvp_out, "    %%assign/obj/e v%p_0;\n", sig);
+	    fprintf(vvp_out, "    %%assign/%s/e v%p_0;\n", type, sig);
       } else if (del || delay > UINT64_C(0xffffffff)) {
-	      /* The %assign/obj can only take a 32 bit constant delay.
+	      /* The %assign can only take a 32 bit constant delay.
 	         Anything else goes through an index register. */
 	    int delay_index = allocate_word();
 	    if (del) {
@@ -504,10 +507,10 @@ static int show_stmt_assign_nb_object(ivl_statement_t net)
 		          (unsigned long)(delay % UINT64_C(0x100000000)),
 		          (unsigned long)(delay / UINT64_C(0x100000000)));
 	    }
-	    fprintf(vvp_out, "    %%assign/obj/d v%p_0, %d;\n", sig, delay_index);
+	    fprintf(vvp_out, "    %%assign/%s/d v%p_0, %d;\n", type, sig, delay_index);
 	    clr_word(delay_index);
       } else {
-	    fprintf(vvp_out, "    %%assign/obj v%p_0, %lu;\n", sig,
+	    fprintf(vvp_out, "    %%assign/%s v%p_0, %lu;\n", type, sig,
 	            (unsigned long)delay);
       }
 
@@ -723,12 +726,14 @@ static int show_stmt_assign_nb(ivl_statement_t net)
 	    return show_stmt_assign_nb_whole_array(net, delay, del, nevents);
 
       if (ivl_lval_data_type(lval) == IVL_VT_CLASS)
-	    return show_stmt_assign_nb_object(net);
+	    return show_stmt_assign_nb_scalar(net, "obj");
 
       if ((sig = ivl_lval_sig(lval))) {
 	    switch (ivl_signal_data_type(sig)) {
 		case IVL_VT_REAL:
 		  return show_stmt_assign_nb_real(net);
+		case IVL_VT_STRING:
+		  return show_stmt_assign_nb_scalar(net, "str");
 		default:
 		  break;
 	    }

@@ -1,0 +1,6 @@
+{
+    "type"          : "CE",
+    "source"        : "sv_string_nba_fail.v",
+    "iverilog-args" : [ "-g2012" ],
+    "gold"          : "sv_string_nba_fail"
+}

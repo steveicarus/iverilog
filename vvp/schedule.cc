@@ -339,6 +339,45 @@ void assign_object_event_s::operator delete(void*dptr)
       assigno_heap.free_slab(dptr);
 }
 
+/*
+ * A non-blocking assignment of a string to a string variable.
+ */
+struct assign_string_event_s  : public event_s {
+      vvp_net_ptr_t ptr;
+      string val;
+      void run_run(void) override;
+      void single_step_display(void) override;
+
+      static void* operator new(size_t);
+      static void operator delete(void*);
+};
+
+void assign_string_event_s::run_run(void)
+{
+      count_assign_events += 1;
+      vvp_send_string(ptr, val, 0);
+}
+
+void assign_string_event_s::single_step_display(void)
+{
+      cerr << "assign_string_event: Propagate val="
+	   << "\"" << val << "\"" << endl;
+}
+
+static const size_t ASSIGNS_CHUNK_COUNT = 8192 / sizeof(struct assign_string_event_s);
+static slab_t<sizeof(assign_string_event_s),ASSIGNS_CHUNK_COUNT> assigns_heap;
+
+inline void* assign_string_event_s::operator new (size_t size)
+{
+      assert(size == sizeof(assign_string_event_s));
+      return assigns_heap.alloc_slab();
+}
+
+void assign_string_event_s::operator delete(void*dptr)
+{
+      assigns_heap.free_slab(dptr);
+}
+
 struct assign_array_word_s  : public event_s {
       vvp_array_t mem;
       unsigned adr;
@@ -1035,6 +1074,16 @@ void schedule_assign_object(vvp_net_ptr_t ptr,
       schedule_event_(cur, delay, SEQ_NBASSIGN);
 }
 
+void schedule_assign_string(vvp_net_ptr_t ptr,
+			    const string&val,
+			    vvp_time64_t delay)
+{
+      struct assign_string_event_s*cur = new struct assign_string_event_s;
+      cur->ptr = ptr;
+      cur->val = val;
+      schedule_event_(cur, delay, SEQ_NBASSIGN);
+}
+
 void schedule_set_vector(vvp_net_ptr_t ptr, const vvp_vector4_t&bit)
 {
       struct assign_vector4_event_s*cur = new struct assign_vector4_event_s(bit);
@@ -1402,6 +1451,7 @@ void schedule_delete(void)
       assign8_heap.delete_pool();
       assignr_heap.delete_pool();
       assigno_heap.delete_pool();
+      assigns_heap.delete_pool();
       array_w_heap.delete_pool();
       array_r_w_heap.delete_pool();
       generic_event_heap.delete_pool();

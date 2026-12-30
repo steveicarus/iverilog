@@ -210,6 +210,14 @@ are cleared by this instruction. If the repetition count is zero, the
 assign is scheduled in the NBA region of the current time step with
 no delay and no wait for the event.
 
+* %assign/str <var-label>, <delay>
+* %assign/str/d <var-label>, <delayx>
+* %assign/str/e <var-label>
+
+This instruction provides a non-blocking assign of a string to the
+string variable addressed by the <var-label>. The string is popped from
+the string stack. The variations are the same as for %assign/obj.
+
 * %assign/vif "member", <file>, <line>
 
 This is the non-blocking form of %store/vif. Pop a virtual interface
