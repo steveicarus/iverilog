@@ -56,7 +56,7 @@ static void store_prop_darray_elem(ivl_lval_t lval, ivl_type_t prop_type,
  * Store the top vector to a dynamic array or queue element. The element
  * index and its undefined flag are already in word 3 and flag 4.
  */
-static void store_vec4_to_dynamic_array(ivl_signal_t sig, unsigned wid)
+void store_vec4_to_dynamic_array(ivl_signal_t sig, unsigned wid)
 {
       if (ivl_signal_data_type(sig) == IVL_VT_QUEUE) {
 	    int max_size = allocate_word();
@@ -943,7 +943,7 @@ static void get_real_from_lval(ivl_lval_t lval, struct real_lval_info*slice)
       }
 }
 
-static void store_to_dynamic_array(ivl_signal_t sig, const char*suffix)
+void store_to_dynamic_array(ivl_signal_t sig, const char*suffix)
 {
       if (ivl_signal_data_type(sig) == IVL_VT_QUEUE) {
 	    int max_size = allocate_word();

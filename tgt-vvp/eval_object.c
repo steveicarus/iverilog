@@ -157,6 +157,19 @@ static void store_assoc_iter_key(ivl_expr_t key, ivl_type_t ktype,
       }
 }
 
+bool is_dynamic_array_word(ivl_expr_t expr)
+{
+      if (ivl_expr_type(expr) != IVL_EX_SELECT || ivl_expr_oper2(expr) == 0)
+	    return false;
+
+      ivl_expr_t base = ivl_expr_oper1(expr);
+      if (ivl_expr_type(base) != IVL_EX_SIGNAL)
+	    return false;
+
+      return ivl_expr_value(base) == IVL_VT_DARRAY ||
+	     ivl_expr_value(base) == IVL_VT_QUEUE;
+}
+
 void draw_eval_darray_word(ivl_signal_t sig, ivl_expr_t word_ex,
 			   unsigned reg, enum darray_word_mode mode)
 {

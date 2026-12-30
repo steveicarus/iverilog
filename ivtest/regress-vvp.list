@@ -1317,6 +1317,7 @@ sv_darray_sum			vvp_tests/sv_darray_sum.json
 sv_darray_sum_with		vvp_tests/sv_darray_sum_with.json
 sv_darray_unique		vvp_tests/sv_darray_unique.json
 sv_darray_unique_with		vvp_tests/sv_darray_unique_with.json
+sv_darray_word_inc_dec		vvp_tests/sv_darray_word_inc_dec.json
 sv_declaration_after_null_statement_fail	vvp_tests/sv_declaration_after_null_statement_fail.json
 sv_default_argument_enum			vvp_tests/sv_default_argument_enum.json
 sv_default_argument_enum_function_fail	vvp_tests/sv_default_argument_enum_function_fail.json

@@ -922,8 +922,32 @@ static void draw_string_vec4(ivl_expr_t expr)
       free(fp);
 }
 
+/*
+ * Increment or decrement an element of a dynamic array, queue or
+ * associative array variable. The index is evaluated once.
+ */
+static void draw_dynamic_inc_dec(ivl_expr_t sub, bool incr, bool pre)
+{
+      ivl_signal_t sig = ivl_expr_signal(ivl_expr_oper1(sub));
+      unsigned wid = ivl_expr_width(sub);
+
+      draw_eval_darray_word(sig, ivl_expr_oper2(sub), 3, DARRAY_WORD_WRITE);
+      fprintf(vvp_out, "    %%load/dar/vec4 v%p_0;\n", sig);
+      if (!pre) fprintf(vvp_out, "    %%dup/vec4;\n");
+      fprintf(vvp_out, "    %%%s 1, 0, %u;\n", incr ? "addi" : "subi", wid);
+      if (ivl_expr_value(sub) == IVL_VT_BOOL)
+	    fprintf(vvp_out, "    %%cast2;\n");
+      if (pre) fprintf(vvp_out, "    %%dup/vec4;\n");
+      store_vec4_to_dynamic_array(sig, wid);
+}
+
 static void draw_unary_inc_dec(ivl_expr_t sub, bool incr, bool pre)
 {
+      if (is_dynamic_array_word(sub)) {
+	    draw_dynamic_inc_dec(sub, incr, pre);
+	    return;
+      }
+
       ivl_signal_t sig = 0;
       unsigned wid = 0;
       bool is_prop = false;
