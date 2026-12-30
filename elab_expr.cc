@@ -2809,16 +2809,15 @@ unsigned PECallFunction::test_width_sfunc_(Design*des, NetScope*scope,
  * may be still elaborating things. For example:
  *
  *    localparam foo = func(...)
+ *    function int f(int x = func(...));
  *
  * In this case, the function is not necessarily elaborated yet, and we need
  * to force enough elaboration that we can get a definition.
  */
-static NetFuncDef* find_function_definition(Design*des, NetScope*,
-					    NetScope*func)
+static NetFuncDef* find_function_definition(Design*des, NetScope*func)
 {
       if (func && (func->type() == NetScope::FUNC)) {
 	    if (func->elab_stage() < 2) {
-		  func->need_const_func(true);
 		  const PFunction*pfunc = func->func_pform();
 		  ivl_assert(*func, pfunc);
 		  pfunc->elaborate_sig(des, func);
@@ -2826,6 +2825,23 @@ static NetFuncDef* find_function_definition(Design*des, NetScope*,
 	    return func->func_def();
       }
       return 0;
+}
+
+/*
+ * As above, for a call. There is still no definition if the default arguments
+ * of the function need the function itself, so report that.
+ */
+static NetFuncDef* find_called_definition(Design*des, const LineInfo&loc,
+					  NetScope*func)
+{
+      NetFuncDef*def = find_function_definition(des, func);
+      if (def == 0) {
+	    cerr << loc.get_fileline() << ": sorry: The default arguments of "
+		 << "function " << scope_path(func) << " depend on a call of "
+		 << "the function itself." << endl;
+	    des->errors += 1;
+      }
+      return def;
 }
 
 /* A one-dimensional fixed-size unpacked array variable. */
@@ -3500,7 +3516,7 @@ unsigned PECallFunction::test_width(Design*des, NetScope*scope,
       }
 
 
-      NetFuncDef*def = find_function_definition(des, scope, search_results.scope);
+      NetFuncDef*def = find_function_definition(des, search_results.scope);
       if (def == 0) {
 	    // If this is an access function, then the width and
 	    // type are known by definition.
@@ -5364,9 +5380,10 @@ NetExpr* PECallFunction::elaborate_expr_(Design*des, NetScope*scope,
 	    des->errors += 1;
 	    return 0;
       }
-      NetFuncDef*def = search_results.scope->func_def();
+      NetFuncDef*def = find_called_definition(des, *this, search_results.scope);
+      if (def == 0)
+	    return 0;
 
-      ivl_assert(*this, def);
       ivl_assert(*this, def->scope() == search_results.scope);
       NetScope*dscope = search_results.scope;
 
@@ -5729,8 +5746,9 @@ NetExpr* PECallFunction::elaborate_class_method_net_this_(Design*des, NetScope*s
 	    return 0;
       }
 
-      const NetFuncDef*def = method->func_def();
-      ivl_assert(*this, def);
+      const NetFuncDef*def = find_called_definition(des, *this, method);
+      if (def == 0)
+	    return 0;
 
       NetNet*res = method->find_signal(method->basename());
       ivl_assert(*this, res);
@@ -12142,14 +12160,9 @@ NetExpr* PENewClass::elaborate_expr_constructor_(Design*des, NetScope*scope,
       }
 
 
-      const NetFuncDef*def = new_scope->func_def();
-      if (def == 0) {
-	    cerr << get_fileline() << ": internal error: "
-		 << "Scope " << scope_path(new_scope)
-		 << " is missing constructor definition." << endl;
-	    des->errors += 1;
-      }
-      ivl_assert(*this, def);
+      const NetFuncDef*def = find_called_definition(des, *this, new_scope);
+      if (def == 0)
+	    return obj;
 
 	// Are there too many arguments passed to the function. If so,
 	// generate an error message. The case of too few arguments
