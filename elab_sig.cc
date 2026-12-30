@@ -298,6 +298,17 @@ static void elaborate_sig_tasks(Design*des, NetScope*scope,
       }
 }
 
+static void elaborate_sig_class_properties(Design*des, NetScope*scope,
+				  const map<perm_string,PClass*>&classes)
+{
+      for (const auto&cur : classes) {
+	    netclass_t*use_class = scope->find_class(des, cur.second->pscope_name());
+	    if (use_class->is_template())
+		  continue;
+	    use_class->elaborate_sig_properties(des, cur.second);
+      }
+}
+
 static void elaborate_sig_classes(Design*des, NetScope*scope,
 				  const map<perm_string,PClass*>&classes)
 {
@@ -325,6 +336,7 @@ bool PPackage::elaborate_sig(Design*des, NetScope*scope) const
 	// elaborate the ports of the tasks defined within this
 	// module. Run through them now.
 
+      elaborate_sig_class_properties(des, scope, classes);
       elaborate_sig_funcs(des, scope, funcs);
       elaborate_sig_tasks(des, scope, tasks);
       elaborate_sig_classes(des, scope, classes);
@@ -421,6 +433,7 @@ bool Module::elaborate_sig(Design*des, NetScope*scope) const
 	// elaborate the ports of the tasks defined within this
 	// module. Run through them now.
 
+      elaborate_sig_class_properties(des, scope, classes);
       elaborate_sig_funcs(des, scope, funcs);
       elaborate_sig_tasks(des, scope, tasks);
       elaborate_sig_classes(des, scope, classes);
@@ -440,8 +453,12 @@ bool Module::elaborate_sig(Design*des, NetScope*scope) const
       return flag;
 }
 
-void netclass_t::elaborate_sig(Design*des, PClass*p_class)
+void netclass_t::elaborate_sig_properties(Design*des, PClass*p_class)
 {
+      if (properties_elaborated_)
+	    return;
+      properties_elaborated_ = true;
+
 	// Collect the properties, elaborate them, and add them to the
 	// elaborated class definition.
       for (map<perm_string,struct class_type_t::prop_info_t>::iterator cur = p_class->type->properties.begin()
@@ -515,6 +532,12 @@ void netclass_t::elaborate_sig(Design*des, PClass*p_class)
 		  set_prop_initialized(pidx);
 	    }
       }
+
+}
+
+void netclass_t::elaborate_sig(Design*des, PClass*p_class)
+{
+      elaborate_sig_properties(des, p_class);
 
       generic()->methods_in_sig_ += 1;
       for (map<perm_string,PFunction*>::iterator cur = p_class->funcs.begin()
@@ -697,6 +720,7 @@ bool PGenerate::elaborate_sig_(Design*des, NetScope*scope) const
 	    flag &= (res != nullptr);
       }
 
+      elaborate_sig_class_properties(des, scope, classes);
       elaborate_sig_funcs(des, scope, funcs);
       elaborate_sig_tasks(des, scope, tasks);
       elaborate_sig_classes(des, scope, classes);

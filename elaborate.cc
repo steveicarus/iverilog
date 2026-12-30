@@ -7841,6 +7841,13 @@ void PFunction::elaborate(Design*des, NetScope*scope) const
       }
       ivl_assert(*this, def);
 
+	// A function can be elaborated before the signals of the class
+	// specializations are. The body can use their properties, so
+	// elaborate those now. This can make more specializations, which
+	// are added to the end of the list.
+      for (netclass_t*use_class : des->class_specializations_sig)
+	    use_class->elaborate_sig_properties(des, use_class->pclass());
+
       NetProc*st;
       if (statement_ == 0) {
 	    st = new NetBlock(NetBlock::SEQU, 0);
