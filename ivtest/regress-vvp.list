@@ -1271,6 +1271,8 @@ sv_class_static_local_access_fail	vvp_tests/sv_class_static_local_access_fail.js
 sv_class_static_queue_darray	vvp_tests/sv_class_static_queue_darray.json
 sv_class_super7                    vvp_tests/sv_class_super7.json
 sv_class_task_expr_fail		vvp_tests/sv_class_task_expr_fail.json
+sv_class_wait_property		vvp_tests/sv_class_wait_property.json
+sv_class_wait_property_method	vvp_tests/sv_class_wait_property_method.json
 sv_class_whole_prop_scalar_fail		vvp_tests/sv_class_whole_prop_scalar_fail.json
 sv_const1			vvp_tests/sv_const1.json
 sv_const2			vvp_tests/sv_const2.json
