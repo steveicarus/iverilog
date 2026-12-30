@@ -5281,6 +5281,10 @@ class NetESFunc  : public NetExpr {
 
       ID built_in_id_() const;
 
+	/* Evaluate a method of a string in a constant function. */
+      NetExpr* evaluate_string_method_(const LineInfo&loc,
+			std::map<perm_string,LocalVar>&context_map) const;
+
       NetExpr* evaluate_one_arg_(ID id, const NetExpr*arg) const;
       NetExpr* evaluate_two_arg_(ID id, const NetExpr*arg0,
 					const NetExpr*arg1) const;
