@@ -185,6 +185,25 @@ void schedule_evctl(vvp_net_ptr_t ptr, const vvp_object_t&value,
       event->last = &((*(event->last))->next);
 }
 
+evctl_string::evctl_string(vvp_net_ptr_t ptr, const std::string&value,
+                           uint64_t ecount)
+:evctl(ecount), ptr_(ptr), value_(value)
+{
+}
+
+void evctl_string::run_run()
+{
+      vvp_send_string(ptr_, value_, 0);
+}
+
+void schedule_evctl(vvp_net_ptr_t ptr, const std::string&value,
+                    waitable_hooks_s*event, uint64_t ecount)
+{
+	// Now add this call to the end of the event list.
+      *(event->last) = new evctl_string(ptr, value, ecount);
+      event->last = &((*(event->last))->next);
+}
+
 inline vvp_fun_edge::edge_t VVP_EDGE(vvp_bit4_t from, vvp_bit4_t to)
 {
       return 1 << ((from << 2) | to);

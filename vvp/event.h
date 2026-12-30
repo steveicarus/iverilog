@@ -109,6 +109,19 @@ class evctl_object : public evctl {
       vvp_object_t value_;
 };
 
+class evctl_string : public evctl {
+
+    public:
+      explicit evctl_string(vvp_net_ptr_t ptr, const std::string&value,
+                            uint64_t ecount);
+      virtual ~evctl_string() override {}
+      void run_run() override;
+
+    private:
+      vvp_net_ptr_t ptr_;
+      std::string value_;
+};
+
 struct waitable_hooks_s;
 
 extern void schedule_evctl(class __vpiHandle*handle, double value,
@@ -127,6 +140,9 @@ extern void schedule_evctl(vvp_array_t memory, unsigned index,
                            waitable_hooks_s*event, uint64_t ecount);
 
 extern void schedule_evctl(vvp_net_ptr_t ptr, const vvp_object_t&value,
+                           waitable_hooks_s*event, uint64_t ecount);
+
+extern void schedule_evctl(vvp_net_ptr_t ptr, const std::string&value,
                            waitable_hooks_s*event, uint64_t ecount);
 
 /*

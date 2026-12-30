@@ -1419,6 +1419,56 @@ bool of_ASSIGN_OBJE(vthread_t thr, vvp_code_t cp)
 }
 
 /*
+ * %assign/str <var-label>, <delay>
+ * %assign/str/d <var-label>, <delayx>
+ * %assign/str/e <var-label>
+ *
+ * Pop a string from the string stack and schedule a non-blocking
+ * assignment of it to the variable.
+ */
+bool of_ASSIGN_STR(vthread_t thr, vvp_code_t cp)
+{
+      vvp_net_ptr_t ptr (cp->net, 0);
+      unsigned delay = cp->bit_idx[0];
+
+      string val = thr->pop_str();
+
+      schedule_assign_string(ptr, val, delay);
+      return true;
+}
+
+bool of_ASSIGN_STRD(vthread_t thr, vvp_code_t cp)
+{
+      vvp_net_ptr_t ptr (cp->net, 0);
+      vvp_time64_t delay = thr->words[cp->bit_idx[0]].w_uint;
+
+      string val = thr->pop_str();
+
+      schedule_assign_string(ptr, val, delay);
+      return true;
+}
+
+bool of_ASSIGN_STRE(vthread_t thr, vvp_code_t cp)
+{
+      vvp_net_ptr_t ptr (cp->net, 0);
+
+      string val = thr->pop_str();
+
+      assert(thr->event != 0);
+	// If the count is zero then there is no event to wait for.
+      if (thr->ecount == 0) {
+	    schedule_assign_string(ptr, val, 0);
+      } else {
+	    schedule_evctl(ptr, val, thr->event, thr->ecount);
+      }
+
+      thr->event = 0;
+      thr->ecount = 0;
+
+      return true;
+}
+
+/*
  * %assign/vec4 <var>, <delay>
  */
 bool of_ASSIGN_VEC4(vthread_t thr, vvp_code_t cp)
