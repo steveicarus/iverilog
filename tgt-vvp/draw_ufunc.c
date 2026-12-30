@@ -82,9 +82,9 @@ int draw_eval_ref(ivl_expr_t expr)
       }
 }
 
-/* Copy a bounded queue while the value is still on the stack. The
+/* Copy a queue while the value is still on the stack. The
    destination of an automatic call may be in a different context. */
-int draw_bounded_queue_copy(ivl_type_t type)
+int draw_queue_copy(ivl_type_t type)
 {
       ivl_type_t elem;
       unsigned max_size;
@@ -94,8 +94,6 @@ int draw_bounded_queue_copy(ivl_type_t type)
       if (ivl_type_base(type) != IVL_VT_QUEUE)
 	    return 0;
       max_size = ivl_type_queue_max(type);
-      if (!max_size)
-	    return 0;
 
       elem = ivl_type_element(type);
       switch (ivl_type_base(elem)) {
@@ -106,6 +104,15 @@ int draw_bounded_queue_copy(ivl_type_t type)
       }
       fprintf(vvp_out, "    %%queue/copy %u, %u, \"%s\";\n", wid, max_size, kind);
       return 1;
+}
+
+int draw_bounded_queue_copy(ivl_type_t type)
+{
+      if (ivl_type_base(type) != IVL_VT_QUEUE)
+	    return 0;
+      if (!ivl_type_queue_max(type))
+	    return 0;
+      return draw_queue_copy(type);
 }
 
 static void draw_eval_function_argument(ivl_signal_t port, ivl_expr_t expr)

@@ -271,6 +271,7 @@ extern void draw_eval_string(ivl_expr_t ex);
  */
 extern int draw_eval_object(ivl_expr_t ex);
 extern int draw_bounded_queue_copy(ivl_type_t type);
+extern int draw_queue_copy(ivl_type_t type);
 
 /*
  * Push the object that holds a class property onto the object stack,

@@ -1507,20 +1507,11 @@ static int show_stmt_assign_queue(ivl_statement_t net)
 
 	      /* There is no l-value mux, so this must be an
 		 assignment to the array as a whole. Evaluate the
-		 "object", and store the evaluated result. */
+		 "object", copy it to the destination queue type, and
+		 store it in the destination context. */
 	    errors += draw_eval_object(rval);
-	    if (ivl_type_base(element_type) == IVL_VT_REAL)
-		  fprintf(vvp_out, "    %%store/qobj/r v%p_0, %d;\n", var, idx);
-	    else if (ivl_type_base(element_type) == IVL_VT_STRING)
-		  fprintf(vvp_out, "    %%store/qobj/str v%p_0, %d;\n", var, idx);
-	    else if (ivl_type_base(element_type) == IVL_VT_CLASS)
-		  fprintf(vvp_out, "    %%store/qobj/obj v%p_0, %d;\n", var, idx);
-	    else {
-		  assert(ivl_type_base(element_type) == IVL_VT_BOOL ||
-		         ivl_type_base(element_type) == IVL_VT_LOGIC);
-		  fprintf(vvp_out, "    %%store/qobj/v v%p_0, %d, %u;\n",
-		                   var, idx, ivl_type_packed_width(element_type));
-	    }
+	    draw_queue_copy(var_type);
+	    fprintf(vvp_out, "    %%store/obj v%p_0;\n", var);
       }
       clr_word(idx);
 
