@@ -5502,7 +5502,9 @@ class NetESignal  : public NetExpr {
 
       perm_string name() const;
 
-      virtual NetESignal* dup_expr() const override;
+	// This is a NetESignal, unless there is a dup_replace_this.
+      virtual NetExpr* dup_expr() const override;
+      NetESignal* dup_signal() const;
       NetNet* synthesize(Design*des, NetScope*scope, NetExpr*root) override;
       NexusSet* nex_input(bool rem_out = true, bool always_sens = false,
                           bool nested_func = false) const override;
@@ -5825,6 +5827,35 @@ inline unsigned Link::get_pin() const
       else
 	    return pin_;
 }
+
+/*
+ * While an object of this class exists, dup_expr() replaces references to
+ * the class handle variable "from" with copies of the expression "to".
+ */
+class dup_replace_this {
+
+    public:
+      dup_replace_this(const NetNet*from, const NetExpr*to);
+      ~dup_replace_this();
+
+	// True if there was a reference to the variable.
+      bool used() const { return used_; }
+
+	// Return a copy of the replacement expression if the variable is
+	// to be replaced. Otherwise, return nil.
+      static NetExpr* replacement(const NetNet*net);
+
+    private:
+      const NetNet*from_;
+      const NetExpr*to_;
+      bool used_;
+      dup_replace_this*prev_;
+      static dup_replace_this*current_;
+
+    private: // not implemented
+      dup_replace_this(const dup_replace_this&);
+      dup_replace_this& operator= (const dup_replace_this&);
+};
 
 #undef ENUM_UNSIGNED_INT
 #endif /* IVL_netlist_H */

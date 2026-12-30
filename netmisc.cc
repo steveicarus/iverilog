@@ -2403,3 +2403,27 @@ bool is_vif_member_path(const symbol_search_results&search_results)
       }
       return dynamic_cast<const netvirtual_interface_t*>(type) != nullptr;
 }
+
+NetExpr* dup_default_argument(Design*des, const LineInfo&loc,
+			      const NetBaseDef*def, unsigned idx,
+			      const NetExpr*use_this)
+{
+      const NetExpr*defe = def->port_defe(idx);
+      if (use_this == 0)
+	    return defe->dup_expr();
+
+      dup_replace_this replace (def->port(0), use_this);
+      NetExpr*res = defe->dup_expr();
+	// The object expression is evaluated again for the default value, so
+	// it must not have side effects.
+      if (replace.used() && dynamic_cast<const NetEUFunc*>(use_this)) {
+	    cerr << loc.get_fileline() << ": sorry: The default value of"
+		 << " argument " << idx << " uses a member of the object, and"
+		 << " that is not supported if the object is the result of a"
+		 << " function call." << endl;
+	    des->errors += 1;
+	    delete res;
+	    return 0;
+      }
+      return res;
+}

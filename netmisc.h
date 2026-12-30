@@ -687,4 +687,17 @@ extern void check_for_inconsistent_delays(const NetScope*scope);
 extern bool check_class_cast_args(Design*des, const LineInfo*li,
 				  const NetExpr*dest, const NetExpr*src);
 
+/*
+ * Make a copy of the default value of an argument of a task or function
+ * for a call. If the call is a method call then use_this is the expression
+ * for the object. The default value may refer to members of the object, but
+ * it is evaluated before the "this" argument of the method is set, so the
+ * copy gets the object from use_this instead. Returns nil and counts an
+ * error if that is not possible.
+ */
+class NetBaseDef;
+extern NetExpr* dup_default_argument(Design*des, const LineInfo&loc,
+				     const NetBaseDef*def, unsigned idx,
+				     const NetExpr*use_this);
+
 #endif /* IVL_netmisc_H */
