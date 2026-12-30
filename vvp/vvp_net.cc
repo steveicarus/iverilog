@@ -29,6 +29,7 @@
 # include  <cstring>
 # include  <cstdlib>
 # include  <iostream>
+# include  <unordered_map>
 # include  <typeinfo>
 # include  <climits>
 # include  <cmath>
@@ -196,52 +197,49 @@ vvp_net_t::vvp_net_t()
       fil = 0;
 }
 
-void vvp_net_t::link(vvp_net_ptr_t port_to_link)
+/*
+ * The vvp_fun_modpath_src receivers of a net come first in its fan-out, so
+ * that they are always evaluated before their respective vvp_fun_modpath. A
+ * clock can have a path to each flip-flop, so remember the last of them. A
+ * net that has none, or where it is not known, is not in this table.
+ */
+static unordered_map<const vvp_net_t*, vvp_net_ptr_t> last_modpath_src;
+
+static inline bool is_modpath_src(vvp_net_ptr_t port)
 {
-      vvp_net_t*net = port_to_link.ptr();
-
-	// Connect nodes with vvp_fun_modpath_src to the head of the
-	// linked list, so that vvp_fun_modpath_src are always evaluated
-	// before their respective vvp_fun_modpath
-      if (dynamic_cast<vvp_fun_modpath_src*>(net->fun)) {
-	    net->port[port_to_link.port()] = out_;
-	    out_ = port_to_link;
-	// All other nodes connect after the last vvp_fun_modpath_src
-      } else {
-	      // List is empty or first node has no vvp_fun_modpath_src
-	      // then just insert the node into the head of linked list
-	    if (out_.ptr() == nullptr || ! dynamic_cast<vvp_fun_modpath_src*>(out_.ptr()->fun)) {
-		  net->port[port_to_link.port()] = out_;
-		  out_ = port_to_link;
-		  return;
-	    }
-
-	    vvp_net_ptr_t cur = out_;
-	    vvp_net_ptr_t prev = vvp_net_ptr_t(nullptr,0);
-
-	      // Traverse through linked list
-	    while (dynamic_cast<vvp_fun_modpath_src*>(cur.ptr()->fun)) {
-		  prev = cur;
-		  cur = cur.ptr()->port[cur.port()];
-		  if (! cur.ptr()) break; // End of list
-	    }
-
-	    assert(prev.ptr());
-
-	      // Insert after last vvp_fun_modpath_src (or end of list)
-	    net->port[port_to_link.port()] = cur;
-	    prev.ptr()->port[prev.port()] = port_to_link;
-      }
+      return dynamic_cast<vvp_fun_modpath_src*>(port.ptr()->fun) != 0;
 }
 
-/*
- * Unlink a ptr object from the driver. The input is the driver in the
- * form of a vvp_net_t pointer. The .out member of that object is the
- * driver. The dst_ptr argument is the receiver pin to be located and
- * removed from the fan-out list.
- */
+void vvp_net_t::link(vvp_net_ptr_t port_to_link)
+{
+      vvp_net_ptr_t&next = port_to_link.ptr()->port[port_to_link.port()];
+
+	// A path source goes to the head, and so does any other receiver if
+	// there are no path sources.
+      if (out_.nil() || is_modpath_src(port_to_link) || !is_modpath_src(out_)) {
+	    next = out_;
+	    out_ = port_to_link;
+	    return;
+      }
+
+      vvp_net_ptr_t&last = last_modpath_src[this];
+      if (last.nil()) {
+	    last = out_;
+	    for (;;) {
+		  vvp_net_ptr_t cur = last.ptr()->port[last.port()];
+		  if (cur.nil() || !is_modpath_src(cur)) break;
+		  last = cur;
+	    }
+      }
+
+      next = last.ptr()->port[last.port()];
+      last.ptr()->port[last.port()] = port_to_link;
+}
+
 void vvp_net_t::unlink(vvp_net_ptr_t dst_ptr)
 {
+      if (!last_modpath_src.empty())
+	    last_modpath_src.erase(this);
       vvp_net_t*net = dst_ptr.ptr();
       unsigned net_port = dst_ptr.port();
 
