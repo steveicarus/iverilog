@@ -35,6 +35,7 @@
  * what symbol table to look in.
  */
 
+# include  <vector>
 # include  "config.h"
 # include  "vvp_net.h"
 
@@ -53,6 +54,13 @@ typedef struct symbol_value_s {
 } symbol_value_t;
 
 
+// An entry of the table. One without a key is free.
+struct symbol_entry_s {
+      const char*key;
+      size_t hash;
+      symbol_value_t val;
+};
+
 class symbol_table_s {
     public:
       explicit symbol_table_s();
@@ -70,13 +78,13 @@ class symbol_table_s {
       symbol_value_t sym_get_value(const char*key);
 
     private:
-      struct tree_node_*root;
+      std::vector<symbol_entry_s> table_;
+      size_t count_;
       struct key_strings*str_chunk;
       unsigned str_used;
 
-      symbol_value_t find_value_(struct tree_node_*cur,
-				 const char*key, symbol_value_t val,
-				 bool force_flag);
+      symbol_entry_s& find_entry_(const char*key);
+      void grow_();
       char*key_strdup_(const char*str);
 };
 
