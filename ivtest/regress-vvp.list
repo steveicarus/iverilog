@@ -1102,6 +1102,9 @@ sv_assign_pattern_typed_unpacked_expr_fail	vvp_tests/sv_assign_pattern_typed_unp
 sv_assign_pattern_unbound_fail	vvp_tests/sv_assign_pattern_unbound_fail.json
 sv_assoc_basic			vvp_tests/sv_assoc_basic.json
 sv_assoc_class			vvp_tests/sv_assoc_class.json
+sv_assoc_enum_inline_fail	vvp_tests/sv_assoc_enum_inline_fail.json
+sv_assoc_enum_key		vvp_tests/sv_assoc_enum_key.json
+sv_assoc_enum_key_fail		vvp_tests/sv_assoc_enum_key_fail.json
 sv_assoc_iter_width		vvp_tests/sv_assoc_iter_width.json
 sv_assoc_key_expr		vvp_tests/sv_assoc_key_expr.json
 sv_assoc_key_property		vvp_tests/sv_assoc_key_property.json
@@ -1110,6 +1113,11 @@ sv_assoc_method_fail		vvp_tests/sv_assoc_method_fail.json
 sv_assoc_method_void		vvp_tests/sv_assoc_method_void.json
 sv_assoc_methods		vvp_tests/sv_assoc_methods.json
 sv_assoc_order_fail		vvp_tests/sv_assoc_order_fail.json
+sv_assoc_param_key		vvp_tests/sv_assoc_param_key.json
+sv_assoc_param_key_fail		vvp_tests/sv_assoc_param_key_fail.json
+sv_assoc_param_key_order	vvp_tests/sv_assoc_param_key_order.json
+sv_assoc_param_key_order_nowarn	vvp_tests/sv_assoc_param_key_order_nowarn.json
+sv_assoc_param_key_real_fail	vvp_tests/sv_assoc_param_key_real_fail.json
 sv_assoc_pattern_empty		vvp_tests/sv_assoc_pattern_empty.json
 sv_assoc_pattern_fail		vvp_tests/sv_assoc_pattern_fail.json
 sv_assoc_prop_fail		vvp_tests/sv_assoc_prop_fail.json
@@ -1238,6 +1246,7 @@ sv_class_prop_nest_vec1		vvp_tests/sv_class_prop_nest_vec1.json
 sv_class_prop_packed_dims	vvp_tests/sv_class_prop_packed_dims.json
 sv_class_prop_param_dup_fail	vvp_tests/sv_class_prop_param_dup_fail.json
 sv_class_prop_queue_pattern		vvp_tests/sv_class_prop_queue_pattern.json
+sv_class_prop_ret_type		vvp_tests/sv_class_prop_ret_type.json
 sv_class_prop_scalar_elem		vvp_tests/sv_class_prop_scalar_elem.json
 sv_class_prop_task_dup_fail	vvp_tests/sv_class_prop_task_dup_fail.json
 sv_class_prop_type_dup_fail	vvp_tests/sv_class_prop_type_dup_fail.json
@@ -1523,6 +1532,7 @@ sv_package_member_package_name	vvp_tests/sv_package_member_package_name.json
 sv_package_method_call		vvp_tests/sv_package_method_call.json
 sv_package_task_call		vvp_tests/sv_package_task_call.json
 sv_package_void_function_call	vvp_tests/sv_package_void_function_call.json
+sv_param_type_fail		vvp_tests/sv_param_type_fail.json
 sv_parameter_named_type_fail	vvp_tests/sv_parameter_named_type_fail.json
 sv_parameter_named_type_omitted_keyword_fail	vvp_tests/sv_parameter_named_type_omitted_keyword_fail.json
 sv_parameter_type		vvp_tests/sv_parameter_type.json

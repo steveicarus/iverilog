@@ -1,0 +1,11 @@
+{
+    "type"          : "normal",
+    "source"        : "sv_assoc_param_key_order.v",
+    "iverilog-args" : [ "-g2012", "-gno-strict-net-var-declaration",
+                        "-Wno-declaration-after-use" ],
+    "vlog95" : {
+        "__comment"     : "Associative arrays are not supported by vlog95.",
+        "type"          : "CE",
+        "iverilog-args" : [ "-pallowsigned=1" ]
+    }
+}

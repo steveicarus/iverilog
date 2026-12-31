@@ -1,0 +1,2 @@
+ivltests/sv_assoc_param_key_real_fail.v:6: error: Associative array index type `real` is illegal (IEEE1800-2017 7.8.5).
+1 error(s) during elaboration.

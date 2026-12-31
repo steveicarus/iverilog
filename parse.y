@@ -456,7 +456,8 @@ make_dimensions(std::list<index_component_t> *components)
 							 nullptr));
 			break;
 		  }
-		  if (dynamic_cast<PETypename*>(component.msb)) {
+		  if (dynamic_cast<PETypename*>(component.msb) &&
+		      !component.msb->not_a_type()) {
 			index_component_requires_sv(component,
 					"Associative array declaration");
 			PEAssocDimension*tmp = new PEAssocDimension(component.msb);
@@ -4912,7 +4913,9 @@ expression
   | inside_expression
       { $$ = $1; }
   | '+' attribute_list_opt expr_primary %prec UNARY_PREC
-      { $$ = $3; }
+      { if ($3) $3->set_not_a_type();
+	$$ = $3;
+      }
   | '-' attribute_list_opt expr_primary %prec UNARY_PREC
       { PEUnary*tmp = new PEUnary('-', $3);
 	FILE_NAME(tmp, @3);
@@ -5706,7 +5709,9 @@ expr_primary
   /* Parenthesized expressions are primaries. */
 
   | '(' expr_mintypmax ')'
-      { $$ = $2; }
+      { if ($2) $2->set_not_a_type();
+	$$ = $2;
+      }
 
   /* Various kinds of concatenation expressions. */
 

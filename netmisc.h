@@ -144,7 +144,14 @@ enum symbol_search_flag_t {
       SYMBOL_SEARCH_STRICT_DECLARATION_ORDER = 1U << 2,
         // Do not report errors. This is for a search that is repeated
         // by the caller when it does not find what it is looking for.
-      SYMBOL_SEARCH_QUIET = 1U << 3
+      SYMBOL_SEARCH_QUIET = 1U << 3,
+        // Find out if the name in an array dimension is a type. Unlike in
+        // other searches, a class property hides a type in an outer scope
+        // outside of a method too, an inherited method also hides a type with
+        // packed dimensions, and a net, variable, event or property that is
+        // declared later is always ignored. A scope, such as a generate block,
+        // hides the type wherever it is declared.
+      SYMBOL_SEARCH_DIMENSION = 1U << 4
 };
 
 /*

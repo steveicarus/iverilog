@@ -1,0 +1,10 @@
+ivltests/sv_param_type_fail.v:7: sorry: The type of parameter `a' is not supported yet.
+ivltests/sv_param_type_fail.v:10: sorry: The type of parameter `a' is not supported yet.
+ivltests/sv_param_type_fail.v:15: sorry: The type of parameter `a' is not supported yet.
+ivltests/sv_param_type_fail.v:16: sorry: The type of parameter `b' is not supported yet.
+ivltests/sv_param_type_fail.v:17: sorry: The type of parameter `c' is not supported yet.
+ivltests/sv_param_type_fail.v:18: sorry: The type of parameter `d' is not supported yet.
+ivltests/sv_param_type_fail.v:19: sorry: The type of parameter `e' is not supported yet.
+ivltests/sv_param_type_fail.v:20: sorry: The type of parameter `f' is not supported yet.
+ivltests/sv_param_type_fail.v:21: sorry: The type of parameter `g' is not supported yet.
+9 error(s) during elaboration.

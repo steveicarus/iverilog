@@ -745,6 +745,11 @@ class NetNet  : public NetObj, public PortType {
         // when we find a continuous assignment to a variable.
       bool coerced_to_uwire() const { return coerced_to_uwire_; }
 
+	// The position of a use before the declaration that already got a
+	// warning. NetEvent has the same.
+      unsigned int warned_use_pos() const { return warned_use_pos_; }
+      void warned_use_pos(unsigned int pos) { warned_use_pos_ = pos; }
+
       PortType port_type() const;
       void port_type(PortType t);
 
@@ -890,6 +895,7 @@ class NetNet  : public NetObj, public PortType {
 
         // Whether the net is variable declared with the const keyword.
       bool is_const_ = false;
+      unsigned int warned_use_pos_ = UINT_MAX;
 
       netranges_t unpacked_dims_;
 
@@ -3908,6 +3914,9 @@ class NetEvent : public LineInfo {
       bool local_flag() const { return local_flag_; }
       void local_flag(bool f) { local_flag_ = f; }
 
+      unsigned int warned_use_pos() const { return warned_use_pos_; }
+      void warned_use_pos(unsigned int pos) { warned_use_pos_ = pos; }
+
 	// Get information about probes connected to me.
       unsigned nprobe() const;
       NetEvProbe* probe(unsigned);
@@ -3940,6 +3949,7 @@ class NetEvent : public LineInfo {
     private:
       perm_string name_;
       bool local_flag_;
+      unsigned int warned_use_pos_ = UINT_MAX;
 
 	// The NetScope class uses these to list the events.
       NetScope*scope_;

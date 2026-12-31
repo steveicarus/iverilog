@@ -1033,17 +1033,12 @@ void NetScope::evaluate_parameter_(Design*des, param_ref_t cur)
 		  break;
 
                 default:
-                  cerr << cur->second.get_fileline() << ": internal error: "
-                       << "Unexpected parameter type " << use_type
-                       << "." << endl;
-                  cerr << cur->second.get_fileline() << ":               : "
-                       << "Parameter name: " << cur->first << endl;
-		  if (param_type)
-			cerr << cur->second.get_fileline() << ":               : "
-			     << "Parameter ivl_type: " << *param_type << endl;
-                  cerr << cur->second.get_fileline() << ":               : "
-                       << "Expression is: " << *cur->second.val_expr << endl;
-                  ivl_assert(cur->second, 0);
+		    // For example an associative array or a class.
+		  cerr << cur->second.get_fileline() << ": sorry: The type of "
+		       << "parameter `" << cur->first
+		       << "' is not supported yet." << endl;
+		  des->errors += 1;
+		  cur->second.ivl_type = nullptr;
                   break;
             }
             cur->second.solving = false;

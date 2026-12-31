@@ -1,0 +1,4 @@
+ivltests/sv_assoc_param_key_order.v:17: warning: net/variable `T` used before declaration.
+ivltests/sv_assoc_param_key_order.v:19:        : the net/variable is declared here.
+ivltests/sv_assoc_param_key_order.v:21: warning: event `E` used before declaration.
+ivltests/sv_assoc_param_key_order.v:25:        : the event is declared here.

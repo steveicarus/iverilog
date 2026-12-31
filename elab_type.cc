@@ -332,7 +332,7 @@ static ivl_type_t elaborate_darray_check_type(Design *des, const LineInfo &li,
  */
 static ivl_type_t elaborate_assoc_type(Design *des, NetScope *scope,
 				       const LineInfo &li, ivl_type_t base_type,
-				       const PEAssocDimension *dim)
+				       const PExpr *key)
 {
       if (!(dynamic_cast<const netclass_t*>(base_type) ||
 	    dynamic_cast<const netvirtual_interface_t*>(base_type)))
@@ -340,7 +340,7 @@ static ivl_type_t elaborate_assoc_type(Design *des, NetScope *scope,
 						    "Associative array");
 
       ivl_type_t key_type = nullptr;
-      if (const PExpr *key = dim->key_type()) {
+      if (key) {
 	    key_type = key->elaborate_type(des, scope);
 	    if (!key_type)
 		  key_type = &netstring_t::type_string;
@@ -473,8 +473,29 @@ ivl_type_t elaborate_array_type(Design *des, NetScope *scope,
 		  continue;
 	    } else if (auto adim = dynamic_cast<PEAssocDimension*>(lidx)) {
 		  type = elaborate_static_array_type(des, li, type, dimensions);
-		  type = elaborate_assoc_type(des, scope, li, type, adim);
+		  type = elaborate_assoc_type(des, scope, li, type,
+					      adim->key_type());
 		  continue;
+	    }
+
+	    auto name = dynamic_cast<PEIdent*>(lidx);
+	    if (name && ridx == 0 && !name->not_a_type()) {
+		  bool hidden;
+		  if (name->test_dimension_type(des, scope, hidden)) {
+			  // An index type that is a type name the parser could
+			  // not tell from an expression, such as a type parameter
+			  // of a class (uvm_pool#(KEY,T) has "T pool[KEY]").
+			type = elaborate_static_array_type(des, li, type, dimensions);
+			type = elaborate_assoc_type(des, scope, li, type, lidx);
+			continue;
+		  }
+		  if (hidden) {
+			cerr << name->get_fileline() << ": error: Array dimension `"
+			     << *name << "' is not a constant or a type." << endl;
+			des->errors += 1;
+			dimensions.push_back(netrange_t(0, 0));
+			continue;
+		  }
 	    }
 
 	    long index_l, index_r;
