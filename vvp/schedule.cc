@@ -76,7 +76,7 @@ void event_s::single_step_display(void)
 struct event_time_s {
       event_time_s() {
 	    count_time_events += 1;
-	    delay = 0;
+	    time = 0;
 	    start = 0;
 	    active = 0;
 	    inactive = 0;
@@ -87,7 +87,10 @@ struct event_time_s {
 	    del_thr = 0;
 	    next = NULL;
       }
-      vvp_time64_t delay;
+	// The absolute time, see time_ahead().
+      vvp_time64_t time;
+	// Next to the time, as finding a time follows just these two.
+      struct event_time_s*next;
 
       struct event_s*start;
       struct event_s*active;
@@ -97,8 +100,6 @@ struct event_time_s {
       struct event_s*observed;
       struct event_s*rosync;
       struct event_s*del_thr;
-
-      struct event_time_s*next;
 
       static void* operator new (size_t);
       static void operator delete(void*obj, size_t s);
@@ -608,16 +609,95 @@ unsigned long count_time_pool(void) { return event_time_heap.pool; }
 static struct event_time_s* sched_list = 0;
 
 /*
- * This is the last event_time in sched_list and its absolute time. An
- * event at or after that time is appended here without walking the
+ * This is the last event_time in sched_list. An event at or after that time
+ * is appended here without walking the
  * list. That keeps scheduling cheap when many distinct future times
  * are pending, for example timeouts that are each scheduled further
  * out than the last and rarely fire.
  */
 static struct event_time_s* sched_tail = 0;
-static vvp_time64_t sched_tail_time = 0;
 
 static vvp_time64_t schedule_time;
+
+/*
+ * Times are compared by their distance from the current time. This also works
+ * if the sum of the time and a very long delay does not fit in 64 bits.
+ */
+static inline vvp_time64_t time_ahead(const struct event_time_s*ctim)
+{
+      return ctim->time - schedule_time;
+}
+
+/*
+ * An index of the pending times that are near. Gate level simulation has many
+ * short delays that are all different, so there are many of these times. Each
+ * slot holds the time with these low bits. This is unique, as the times are
+ * less than the size of the index apart. Times that were far away when they
+ * were added are only in sched_list, so follow that from the time found here.
+ */
+class near_times_s {
+    public:
+      static const unsigned SIZE = 4096;
+
+      static bool is_near(vvp_time64_t delay) { return delay < SIZE; }
+
+      void add(struct event_time_s*ctim)
+      {
+	    if (!is_near(time_ahead(ctim))) return;
+	    const unsigned slot = ctim->time % SIZE;
+	    slots_[slot] = ctim;
+	    used_[slot/BITS] |= uint64_t(1) << slot%BITS;
+      }
+
+      void remove(const struct event_time_s*ctim)
+      {
+	    const unsigned slot = ctim->time % SIZE;
+	    if (slots_[slot] != ctim) return;
+	    slots_[slot] = 0;
+	    used_[slot/BITS] &= ~(uint64_t(1) << slot%BITS);
+      }
+
+	// Get the latest indexed time that is not after the given near time.
+      struct event_time_s* find(vvp_time64_t delay) const
+      {
+	    const unsigned slot = (schedule_time + delay) % SIZE;
+	    if (slots_[slot]) return slots_[slot];
+
+	      // Look at the lower slots in the same word, then go down word
+	      // by word. No slot below the current time is in use.
+	    unsigned word = slot/BITS;
+	    uint64_t bits = used_[word] & ((uint64_t(1) << slot%BITS) - 1);
+	    unsigned left = delay/BITS + 2;
+	    while (bits == 0) {
+		  if (--left == 0) return 0;
+		  word = (word + WORDS - 1) % WORDS;
+		  bits = used_[word];
+	    }
+	    struct event_time_s*res = slots_[word*BITS + top_bit_(bits)];
+	      // With a delay of nearly the whole size this can go around.
+	    return time_ahead(res) <= delay ? res : 0;
+      }
+
+    private:
+      static const unsigned BITS = 64;
+      static const unsigned WORDS = SIZE/BITS;
+
+      static unsigned top_bit_(uint64_t bits)
+      {
+#if defined(__GNUC__)
+	    return BITS - 1 - __builtin_clzll(bits);
+#else
+	    unsigned res = 0;
+	    while (bits >>= 1) res += 1;
+	    return res;
+#endif
+      }
+
+      struct event_time_s*slots_[SIZE];
+      uint64_t used_[WORDS];
+};
+
+static near_times_s near_times;
 
 /*
  * This is a list of initialization events. The setup puts
@@ -750,80 +830,64 @@ static void schedule_final_event(struct event_s*cur)
 typedef enum event_queue_e { SEQ_START, SEQ_ACTIVE, SEQ_INACTIVE, SEQ_NBASSIGN,
 			     SEQ_RWSYNC, SEQ_OBSERVED, SEQ_ROSYNC, DEL_THREAD } event_queue_t;
 
+/*
+ * Make a new event_time, and put it in the list after the given one, or at the
+ * start if that is 0.
+ */
+static struct event_time_s* insert_time(struct event_time_s*prev, vvp_time64_t delay)
+{
+      struct event_time_s*ctim = new struct event_time_s;
+      ctim->time = schedule_time + delay;
+      if (prev) {
+	    ctim->next = prev->next;
+	    prev->next = ctim;
+      } else {
+	    ctim->next = sched_list;
+	    sched_list = ctim;
+      }
+      if (ctim->next == 0)
+	    sched_tail = ctim;
+      near_times.add(ctim);
+      return ctim;
+}
+
+/*
+ * Get the event_time for an event with the given delay.
+ */
+static inline struct event_time_s* get_time(vvp_time64_t delay)
+{
+      if (sched_list == 0)
+	    return insert_time(0, delay);
+
+      const vvp_time64_t first = time_ahead(sched_list);
+      if (first == delay)
+	    return sched_list;
+      if (first > delay)
+	    return insert_time(0, delay);
+
+      struct event_time_s*ctim = 0;
+      if (time_ahead(sched_tail) <= delay)
+	    ctim = sched_tail;
+	// With only a few pending times this is often right behind the head.
+	// Do not search the index for that.
+      else if (sched_list->next && time_ahead(sched_list->next) >= delay)
+	    ctim = sched_list;
+      else if (near_times_s::is_near(delay))
+	    ctim = near_times.find(delay);
+      if (ctim == 0)
+	    ctim = sched_list;
+
+      while (ctim->next && time_ahead(ctim->next) <= delay)
+	    ctim = ctim->next;
+
+      return time_ahead(ctim) == delay ? ctim : insert_time(ctim, delay);
+}
+
 static void schedule_event_(struct event_s*cur, vvp_time64_t delay,
 			    event_queue_t select_queue)
 {
       cur->next = cur;
-      struct event_time_s*ctim = sched_list;
-
-      if (sched_tail && delay >= sched_tail_time - schedule_time) {
-	      /* Is the event at or after the last event_time? If so,
-		 use the last one or append a new one after it. */
-	    vvp_time64_t past_tail = delay - (sched_tail_time - schedule_time);
-	    if (past_tail > 0) {
-		  struct event_time_s*tmp = new struct event_time_s;
-		  tmp->delay = past_tail;
-		  tmp->next  = 0;
-		  sched_tail->next = tmp;
-		  sched_tail = tmp;
-		  sched_tail_time += past_tail;
-	    }
-	    ctim = sched_tail;
-
-      } else if (sched_list == 0) {
-	      /* Is the event_time list completely empty? Create the
-		 first event_time object. */
-	    ctim = new struct event_time_s;
-	    ctim->delay = delay;
-	    ctim->next  = 0;
-	    sched_list = ctim;
-	    sched_tail = ctim;
-	    sched_tail_time = schedule_time + delay;
-
-      } else if (sched_list->delay > delay) {
-
-	      /* Am I looking for an event before the first event_time?
-		 If so, create a new event_time to go in front. */
-	    struct event_time_s*tmp = new struct event_time_s;
-	    tmp->delay = delay;
-	    tmp->next = ctim;
-	    ctim->delay -= delay;
-	    ctim = tmp;
-	    sched_list = ctim;
-
-      } else {
-	    struct event_time_s*prev = 0;
-
-	    while (ctim->next && (ctim->delay < delay)) {
-		  delay -= ctim->delay;
-		  prev = ctim;
-		  ctim = ctim->next;
-	    }
-
-	    if (ctim->delay > delay) {
-		  struct event_time_s*tmp = new struct event_time_s;
-		  tmp->delay = delay;
-		  tmp->next  = prev->next;
-		  prev->next = tmp;
-
-		  tmp->next->delay -= delay;
-		  ctim = tmp;
-
-	    } else if (ctim->delay == delay) {
-
-	    } else {
-		  assert(ctim->next == 0);
-		  assert(ctim == sched_tail);
-		  struct event_time_s*tmp = new struct event_time_s;
-		  tmp->delay = delay - ctim->delay;
-		  tmp->next = 0;
-		  ctim->next = tmp;
-		  sched_tail = tmp;
-		  sched_tail_time += tmp->delay;
-
-		  ctim = tmp;
-	    }
-      }
+      struct event_time_s*ctim = get_time(delay);
 
 	/* By this point, ctim is the event_time structure that is to
 	   receive the event at hand. Put the event in to the
@@ -878,7 +942,7 @@ static void schedule_event_(struct event_s*cur, vvp_time64_t delay,
 
 static void schedule_event_push_(struct event_s*cur)
 {
-      if ((sched_list == 0) || (sched_list->delay > 0)) {
+      if ((sched_list == 0) || (time_ahead(sched_list) > 0)) {
 	    schedule_event_(cur, 0, SEQ_ACTIVE);
 	    return;
       }
@@ -1285,17 +1349,16 @@ void schedule_simulate(void)
 
 	      /* If the time is advancing, then first run the
 		 postponed sync events. Run them all. */
-	    if (ctim->delay > 0) {
+	    if (time_ahead(ctim) > 0) {
 
 		  if (!schedule_runnable) break;
-		  schedule_time += ctim->delay;
+		  schedule_time = ctim->time;
 		    /* When the design is being traced (we are emitting
 		     * file/line information) also print any time changes. */
 		  if (show_file_line) {
 			cerr << "Advancing to simulation time: "
 			     << schedule_time << endl;
 		  }
-		  ctim->delay = 0;
 
 		  vpiNextSimTime();
 		    // Process the cbAtStartOfSimTime callbacks.
@@ -1340,6 +1403,7 @@ void schedule_simulate(void)
 				    sched_list = ctim->next;
 				    if (ctim == sched_tail)
 					  sched_tail = 0;
+				    near_times.remove(ctim);
 				    delete ctim;
 				    continue;
 			      }
