@@ -29,6 +29,7 @@
  */
 
 # include  "netlist.h"
+# include  "netdarray.h"
 # include  "netscalar.h"
 # include  "netvector.h"
 # include  "util.h"
@@ -1032,18 +1033,32 @@ void NetScope::evaluate_parameter_(Design*des, param_ref_t cur)
 		  evaluate_parameter_string_(des, cur);
 		  break;
 
+		case IVL_VT_DARRAY:
+		case IVL_VT_QUEUE:
+		case IVL_VT_CLASS: {
+		  const char*kind = "class";
+		  if (dynamic_cast<const netassoc_t*>(param_type))
+			kind = "associative array";
+		  else if (use_type == IVL_VT_DARRAY)
+			kind = "dynamic array";
+		  else if (use_type == IVL_VT_QUEUE)
+			kind = "queue";
+		  else if (dynamic_cast<const netvirtual_interface_t*>(param_type))
+			kind = "virtual interface";
+		  cerr << cur->second.get_fileline() << ": sorry: The " << kind
+		       << " type of parameter `" << cur->first
+		       << "' is not supported yet." << endl;
+		  des->errors += 1;
+		  cur->second.ivl_type = nullptr;
+		  break;
+		}
+
                 default:
-                  cerr << cur->second.get_fileline() << ": internal error: "
-                       << "Unexpected parameter type " << use_type
-                       << "." << endl;
-                  cerr << cur->second.get_fileline() << ":               : "
-                       << "Parameter name: " << cur->first << endl;
-		  if (param_type)
-			cerr << cur->second.get_fileline() << ":               : "
-			     << "Parameter ivl_type: " << *param_type << endl;
-                  cerr << cur->second.get_fileline() << ":               : "
-                       << "Expression is: " << *cur->second.val_expr << endl;
-                  ivl_assert(cur->second, 0);
+		  cerr << cur->second.get_fileline() << ": error: Parameter `"
+		       << cur->first << "' has the unsupported type `"
+		       << *param_type << "'." << endl;
+		  des->errors += 1;
+		  cur->second.ivl_type = nullptr;
                   break;
             }
             cur->second.solving = false;

@@ -52,6 +52,29 @@ using namespace std;
 
 static netqueue_t ivl_queue_unique_index_ret(&netvector_t::atom2s32, -1);
 
+/*
+ * Print a type for an error message. The debug_dump() text does not show the
+ * index type of an associative array, and it is part of class names.
+ */
+static void print_type(ostream&out, ivl_type_t type)
+{
+      auto assoc = dynamic_cast<const netassoc_t*>(type);
+      if (!assoc) {
+	    out << *type;
+	    return;
+      }
+
+      out << "associative array of ";
+      print_type(out, assoc->element_type());
+      out << " with index type ";
+      if (assoc->wildcard())
+	    out << "*";
+      else if (auto key_enum = dynamic_cast<const netenum_t*>(assoc->key_type()))
+	    out << "enum declared at " << key_enum->get_fileline();
+      else
+	    out << *assoc->key_type();
+}
+
 static bool method_supports_integral(ivl_type_t mt)
 {
       ivl_variable_type_t bt = mt->base_type();
@@ -895,10 +918,15 @@ NetExpr* elaborate_output_argument(Design*des, NetScope*scope,
 	  ((ftype == IVL_VT_CLASS || ftype == IVL_VT_DARRAY ||
 	    ftype == IVL_VT_QUEUE) &&
 	   !formal->net_type()->type_equivalent(res->net_type()))) {
-	    cerr << expr->get_fileline() << ": sorry: The actual argument "
-		 << *expr << " does not have the same type as the " << dir
-		 << " argument `" << formal->name() << "`. Converting "
-		 << "between them is not supported yet." << endl;
+	      // An associative array can not be converted (IEEE1800-2017 7.9.10).
+	    bool assoc = dynamic_cast<const netassoc_t*>(formal->net_type())
+		      || dynamic_cast<const netassoc_t*>(res->net_type());
+	    cerr << expr->get_fileline() << (assoc ? ": error" : ": sorry")
+		 << ": The actual argument " << *expr << " does not have the "
+		 << "same type as the " << dir << " argument `"
+		 << formal->name() << "`."
+		 << (assoc ? "" : " Converting between them is not supported yet.")
+		 << endl;
 	    des->errors += 1;
 	    delete res;
 	    return 0;
@@ -6024,6 +6052,8 @@ NetExpr* PECallFunction::elaborate_assoc_method_(Design*des, NetScope*scope,
       if (key_var) {
 	      // The key argument is a ref argument: a variable of the
 	      // index type that the method reads and writes.
+	    width_mode_t mode = SIZED;
+	    arg->test_width(des, scope, mode);
 	    key = arg->elaborate_expr(des, scope, (unsigned)0, NO_FLAGS);
 	    const NetESignal*sig = dynamic_cast<NetESignal*>(key);
 	    bool ok = sig && sig->word_index() == nullptr
@@ -8583,6 +8613,34 @@ bool PEIdent::test_type(Design *des, NetScope *scope)
       return type_lookup_.type_def != nullptr;
 }
 
+bool PEIdent::test_dimension_type(Design *des, NetScope *scope, bool &hidden)
+{
+      hidden = false;
+
+	// A type can not be referenced through a hierarchical path.
+      if (path_.name.size() != 1)
+	    return false;
+
+      symbol_search_results search_results;
+      symbol_search(this, des, scope, path_, lexical_pos(), &search_results,
+		    SYMBOL_SEARCH_NO_SIGNAL_ELABORATION | SYMBOL_SEARCH_QUIET |
+		    SYMBOL_SEARCH_DIMENSION);
+
+	// Keep the type for elaborate_type(), which does not search this way.
+      type_lookup_.lookup_scope = scope;
+      type_lookup_.declaration_scope = search_results.scope;
+      type_lookup_.type_def = search_results.type_def;
+      type_lookup_.valid = true;
+
+      if (search_results.is_scope()) {
+	    symbol_search_results expr_results;
+	    find_type_(des, scope, expr_results, false);
+	    hidden = expr_results.type_def != nullptr;
+      }
+
+      return type_lookup_.type_def != nullptr;
+}
+
 static bool elaborate_type_dimensions(Design *des, NetScope *scope,
 		const std::list<index_component_t> &indices,
 		netranges_t &dimensions)
@@ -9324,14 +9382,14 @@ NetExpr* PEIdent::elaborate_expr(Design*des, NetScope*scope,
 
 	    cerr << get_fileline() << ":      : " << "variable type=";
 	    if (net_ctype)
-		  net_ctype->debug_dump(cerr);
+		  print_type(cerr, net_ctype);
 	    else
 		  cerr << "<nil>";
 	    cerr << endl;
 
 	    cerr << get_fileline() << ":      : " << "context type=";
 	    ivl_assert(*this, ntype);
-	    ntype->debug_dump(cerr);
+	    print_type(cerr, ntype);
 	    cerr << endl;
 	    des->errors += 1;
 	    return 0;
@@ -12926,6 +12984,11 @@ ivl_type_t PETypename::elaborate_type(
 		Design *des, NetScope *scope, type_elaboration_context_t) const
 {
       return data_type_->elaborate_type(des, scope);
+}
+
+NetExpr*PETypename::elaborate_expr(Design*, NetScope*, unsigned, unsigned) const
+{
+      return nullptr; // The test_width() method reported the error.
 }
 
 bool PETypename::test_type(Design *, NetScope *)

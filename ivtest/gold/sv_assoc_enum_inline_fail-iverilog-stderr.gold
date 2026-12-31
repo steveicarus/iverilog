@@ -1,0 +1,4 @@
+ivltests/sv_assoc_enum_inline_fail.v:8: error: the type of the variable 'ai' doesn't match the context type.
+ivltests/sv_assoc_enum_inline_fail.v:8:      : variable type=associative array of netvector_t:bool signed[31:0] with index type netvector_t:bool signed[31:0]
+ivltests/sv_assoc_enum_inline_fail.v:8:      : context type=associative array of netvector_t:bool signed[31:0] with index type enum declared at ivltests/sv_assoc_enum_inline_fail.v:6
+Elaboration failed

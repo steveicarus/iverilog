@@ -25,8 +25,10 @@
 # include  "compiler.h"
 # include  "PPackage.h"
 # include  "PWire.h"
+# include  "PClass.h"
 # include  "PModport.h"
 # include  "ivl_assert.h"
+# include  <algorithm>
 # include  <set>
 
 using namespace std;
@@ -52,6 +54,18 @@ enum class scope_object_search_result_t {
       failed
 };
 
+/*
+ * After a warning for a use before the declaration, a net or event is visible
+ * from that use on. The name in a dimension must not depend on a warning.
+ */
+template <class T> static unsigned int declared_pos(const T *obj,
+						    unsigned int flags)
+{
+      if (flags & SYMBOL_SEARCH_DIMENSION)
+	    return obj->lexical_pos();
+      return std::min(obj->lexical_pos(), obj->warned_use_pos());
+}
+
 static scope_object_search_result_t symbol_search_scope_objects(
       const LineInfo *li, Design *des, NetScope *scope,
       NetScope *start_scope, const pform_name_t &path,
@@ -61,7 +75,8 @@ static scope_object_search_result_t symbol_search_scope_objects(
       const bool strict_declaration_order =
 	    flags & SYMBOL_SEARCH_STRICT_DECLARATION_ORDER;
       const bool enforce_net_var_declaration_order =
-	    gn_strict_net_var_declaration || strict_declaration_order;
+	    gn_strict_net_var_declaration || strict_declaration_order ||
+	    (flags & SYMBOL_SEARCH_DIMENSION);
       const bool enforce_parameter_declaration_order =
 	    gn_strict_parameter_declaration || strict_declaration_order;
 
@@ -105,7 +120,7 @@ static scope_object_search_result_t symbol_search_scope_objects(
       }
 
       if (NetNet *net = scope->find_signal(path_tail.name)) {
-	    bool decl_after_use = !(net->lexical_pos() <= visibility_pos);
+	    bool decl_after_use = !(declared_pos(net, flags) <= visibility_pos);
 	    if (!enforce_net_var_declaration_order || !decl_after_use) {
 		  pform_name_t path_head = path;
 		  path_head.push_back(path_tail);
@@ -121,7 +136,7 @@ static scope_object_search_result_t symbol_search_scope_objects(
 			     << ":        : the net/variable is declared here."
 			     << endl;
 			// suppress further warnings for this net
-			net->lexical_pos(visibility_pos);
+			net->warned_use_pos(visibility_pos);
 		  }
 		  return scope_object_search_result_t::found;
 	    } else if (!res->decl_after_use) {
@@ -130,7 +145,7 @@ static scope_object_search_result_t symbol_search_scope_objects(
       }
 
       if (NetEvent *eve = scope->find_event(path_tail.name)) {
-	    bool decl_after_use = !(eve->lexical_pos() <= visibility_pos);
+	    bool decl_after_use = !(declared_pos(eve, flags) <= visibility_pos);
 	    if (!enforce_net_var_declaration_order || !decl_after_use) {
 		  pform_name_t path_head = path;
 		  path_head.push_back(path_tail);
@@ -144,7 +159,7 @@ static scope_object_search_result_t symbol_search_scope_objects(
 			cerr << eve->get_fileline()
 			     << ":        : the event is declared here." << endl;
 			// suppress further warnings for this event
-			eve->lexical_pos(visibility_pos);
+			eve->warned_use_pos(visibility_pos);
 		  }
 		  return scope_object_search_result_t::found;
 	    } else if (!res->decl_after_use) {
@@ -209,7 +224,20 @@ static scope_object_search_result_t symbol_search_scope_objects(
       // Static items are just normal signals and are found above.
       if (scope->type() == NetScope::CLASS) {
 	    const netclass_t *clsnet = scope->class_def();
-	    int pidx = clsnet->property_idx_from_name(path_tail.name);
+	    int pidx = -1;
+	    if (flags & SYMBOL_SEARCH_DIMENSION) {
+		    // The property may not be elaborated yet. The base classes
+		    // are searched after this one.
+		  const auto &props = clsnet->pclass()->type->properties;
+		  auto prop = props.find(path_tail.name);
+		  if (prop != props.end() &&
+		      prop->second.lexical_pos() <= visibility_pos) {
+			res->scope = scope;
+			return scope_object_search_result_t::found;
+		  }
+	    } else {
+		  pidx = clsnet->property_idx_from_name(path_tail.name);
+	    }
 	    if (pidx >= 0) {
 		  // This is a class property being accessed in a
 		  // class method. Return `this` for the net and the
@@ -543,6 +571,14 @@ static bool symbol_search_(const LineInfo *li, Design *des, NetScope *scope,
 			return false;
 	    }
 
+	      // A scope hides a type too. Do not evaluate the index: the caller
+	      // searches again and reports the errors in it.
+	    if ((flags & SYMBOL_SEARCH_DIMENSION) &&
+		scope->child_byname(path_tail.name)) {
+		  res->scope = scope;
+		  return true;
+	    }
+
 	    if (symbol_search_child_scope(
 		      li, des, scope, start_scope, path, path_tail, res))
 		  return true;
@@ -555,7 +591,7 @@ static bool symbol_search_(const LineInfo *li, Design *des, NetScope *scope,
 	    // The methods inherited from the base classes are also members of
 	    // the class, so they hide the names in the enclosing scopes.
 	    if (!scope_is_bound && scope->type() == NetScope::CLASS &&
-		path_tail.index.empty()) {
+		path_tail.index.empty() && !(flags & SYMBOL_SEARCH_DIMENSION)) {
 		  const netclass_t *super = scope->class_def()->get_super();
 		  NetScope *method = super
 			? super->method_from_name(path_tail.name) : nullptr;
@@ -583,6 +619,13 @@ static bool symbol_search_(const LineInfo *li, Design *des, NetScope *scope,
 			if (object_result == scope_object_search_result_t::found) {
 			      check_static_property_access(
 				    li, li, des, super, start_scope, res, flags);
+			      return true;
+			}
+			// The methods for the name in a dimension, also if the
+			// name has an index.
+			if ((flags & SYMBOL_SEARCH_DIMENSION) &&
+			    super_scope->child_byname(path_tail.name)) {
+			      res->scope = super_scope;
 			      return true;
 			}
 		  }

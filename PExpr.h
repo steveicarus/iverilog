@@ -160,6 +160,11 @@ class PExpr : public LineInfo {
         // to be propagated down to any context-dependant operands.
       void cast_signed(bool flag) { signed_flag_ = flag; }
 
+	// The parser drops the operator of (T) and +T, but these can not be
+	// a data type.
+      void set_not_a_type() { not_a_type_ = true; }
+      bool not_a_type() const { return not_a_type_; }
+
 	// This is the more generic form of the elaborate_expr method
 	// below. The plan is to replace the simpler elaborate_expr
 	// method with this version, which can handle more advanced
@@ -214,6 +219,9 @@ class PExpr : public LineInfo {
       unsigned expr_width_;
       unsigned min_width_;
       bool signed_flag_;
+
+    private:
+      bool not_a_type_ = false;
 
     private: // not implemented
       PExpr(const PExpr&);
@@ -527,6 +535,9 @@ class PEIdent : public PExpr {
       virtual NetExpr*elaborate_expr(Design*des, NetScope*scope,
 				     ivl_type_t type, unsigned flags) const override;
       bool test_type(Design *des, NetScope *scope) override;
+	// The same for the name in an array dimension. If the type is hidden
+	// there, but visible in an expression, then set the hidden flag.
+      bool test_dimension_type(Design *des, NetScope *scope, bool &hidden);
       ivl_type_t elaborate_type(
 		Design *des, NetScope *scope,
 		type_elaboration_context_t context =
@@ -977,6 +988,8 @@ class PETypename : public PExpr {
       virtual void dump(std::ostream&) const override;
       virtual unsigned test_width(Design*des, NetScope*scope,
 				  width_mode_t&mode) override;
+      virtual NetExpr*elaborate_expr(Design*des, NetScope*scope,
+				     unsigned expr_wid, unsigned flags) const override;
       virtual NetExpr*elaborate_expr(Design*des, NetScope*scope,
 				     ivl_type_t type, unsigned flags) const override;
       bool test_type(Design *des, NetScope *scope) override;

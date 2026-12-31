@@ -145,6 +145,7 @@ void pform_class_events(const struct vlltype&loc,
       for (const pform_ident_t&name : *names) {
 	    decl_assignment_t decl;
 	    decl.name = name;
+	    decl.lexical_pos(name.second);
 	    FILE_NAME(&decl, loc);
 	    list<decl_assignment_t*> decls (1, &decl);
 

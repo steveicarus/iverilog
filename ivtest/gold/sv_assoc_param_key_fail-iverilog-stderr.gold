@@ -1,0 +1,34 @@
+ivltests/sv_assoc_param_key_fail.v:21: error: Array dimension `T' is not a constant or a type.
+ivltests/sv_assoc_param_key_fail.v:32: error: Array dimension `T' is not a constant or a type.
+ivltests/sv_assoc_param_key_fail.v:33: error: A reference to a net or variable (`S') is not allowed in a constant expression.
+ivltests/sv_assoc_param_key_fail.v:33: error: Dimensions must be a constant with no unknown or high-Z bits.
+ivltests/sv_assoc_param_key_fail.v:33       : This size expression violates the rule: S
+ivltests/sv_assoc_param_key_fail.v:34: error: Array dimension `Q['sd3:'sd0]' is not a constant or a type.
+ivltests/sv_assoc_param_key_fail.v:35: error: Array dimension `F['sd1:'sd0]' is not a constant or a type.
+ivltests/sv_assoc_param_key_fail.v:36: error: Local property L is not accessible in this context. (scope=$unit.D)
+ivltests/sv_assoc_param_key_fail.v:36: error: A reference to a net or variable (`L') is not allowed in a constant expression.
+ivltests/sv_assoc_param_key_fail.v:36: error: Dimensions must be a constant with no unknown or high-Z bits.
+ivltests/sv_assoc_param_key_fail.v:36       : This size expression violates the rule: L
+ivltests/sv_assoc_param_key_fail.v:43: error: Type name `T' cannot be used in an expression.
+ivltests/sv_assoc_param_key_fail.v:6:      : The type was declared here.
+ivltests/sv_assoc_param_key_fail.v:43: error: Dimensions must be a constant with no unknown or high-Z bits.
+ivltests/sv_assoc_param_key_fail.v:43       : This size expression violates the rule: T
+ivltests/sv_assoc_param_key_fail.v:44: error: Type name `T' cannot be used in an expression.
+ivltests/sv_assoc_param_key_fail.v:6:      : The type was declared here.
+ivltests/sv_assoc_param_key_fail.v:44: error: Dimensions must be a constant with no unknown or high-Z bits.
+ivltests/sv_assoc_param_key_fail.v:44       : This size expression violates the rule: T
+ivltests/sv_assoc_param_key_fail.v:45: sorry: Associative array index type `class some_class{}` is not yet supported.
+ivltests/sv_assoc_param_key_fail.v:46: error: Type names are not valid expressions here.
+ivltests/sv_assoc_param_key_fail.v:46: error: Dimensions must be a constant with no unknown or high-Z bits.
+ivltests/sv_assoc_param_key_fail.v:46       : This size expression violates the rule: signed int
+ivltests/sv_assoc_param_key_fail.v:47: error: Unable to bind parameter `D::T' in `test'
+ivltests/sv_assoc_param_key_fail.v:47: error: Dimensions must be a constant with no unknown or high-Z bits.
+ivltests/sv_assoc_param_key_fail.v:47       : This size expression violates the rule: D::T
+ivltests/sv_assoc_param_key_fail.v:50: error: Array dimension `Q' is not a constant or a type.
+ivltests/sv_assoc_param_key_fail.v:54: error: Hierarchical reference to automatically allocated item `x' in path `t'
+ivltests/sv_assoc_param_key_fail.v:54: error: Hierarchical reference to automatically allocated item `x' in path `t'
+ivltests/sv_assoc_param_key_fail.v:54: error: A hierarchical reference (`t.x') is not allowed in a constant expression.
+ivltests/sv_assoc_param_key_fail.v:54: error: Dimensions must be a constant with no unknown or high-Z bits.
+ivltests/sv_assoc_param_key_fail.v:54       : This size expression violates the rule: t.x
+ivltests/sv_assoc_param_key_fail.v:39: error: Port 'm' of extern function 'C::f' has a different type than in the prototype at ivltests/sv_assoc_param_key_fail.v:22.
+24 error(s) during elaboration.

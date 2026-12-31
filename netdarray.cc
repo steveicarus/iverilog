@@ -19,6 +19,7 @@
 
 # include  "netdarray.h"
 # include  "netqueue.h"
+# include  "netenum.h"
 # include  <iostream>
 
 using namespace std;
@@ -88,8 +89,10 @@ bool netassoc_t::test_equivalence(ivl_type_t that) const
 
 /*
  * Two associative arrays match when their element types are equivalent
- * and their index types are the same kind: both wildcard, both string, or
- * both integral of the same width and signedness (IEEE1800-2017 7.9.9).
+ * and their index types are the same kind: both wildcard, both string, the
+ * same enum, or both integral of the same width and signedness. The last is
+ * looser than IEEE1800-2017 7.9.9, which wants the same index type: int and
+ * integer match here.
  */
 bool netassoc_t::test_compatibility(ivl_type_t that) const
 {
@@ -105,6 +108,11 @@ bool netassoc_t::test_compatibility(ivl_type_t that) const
 
       if (string_key() || that_aa->string_key())
 	    return string_key() == that_aa->string_key();
+
+      const netenum_t *key_enum = dynamic_cast<const netenum_t*>(key_type_);
+      const netenum_t *that_enum = dynamic_cast<const netenum_t*>(that_aa->key_type_);
+      if (key_enum || that_enum)
+	    return key_enum && key_enum->matches(that_enum);
 
       return key_type_->packed_width() == that_aa->key_type_->packed_width()
 	  && key_type_->get_signed() == that_aa->key_type_->get_signed();

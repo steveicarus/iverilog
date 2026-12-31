@@ -1,0 +1,16 @@
+ivltests/sv_param_type_fail.v:14: sorry: The associative array type of parameter `a' is not supported yet.
+ivltests/sv_param_type_fail.v:17: sorry: The associative array type of parameter `a' is not supported yet.
+ivltests/sv_param_type_fail.v:22: sorry: The associative array type of parameter `a' is not supported yet.
+ivltests/sv_param_type_fail.v:23: sorry: The associative array type of parameter `b' is not supported yet.
+ivltests/sv_param_type_fail.v:24: sorry: The associative array type of parameter `c' is not supported yet.
+ivltests/sv_param_type_fail.v:25: sorry: The associative array type of parameter `d' is not supported yet.
+ivltests/sv_param_type_fail.v:26: sorry: The dynamic array type of parameter `e' is not supported yet.
+ivltests/sv_param_type_fail.v:27: sorry: The queue type of parameter `f' is not supported yet.
+ivltests/sv_param_type_fail.v:28: sorry: The class type of parameter `g' is not supported yet.
+ivltests/sv_param_type_fail.v:29: sorry: The associative array type of parameter `h' is not supported yet.
+ivltests/sv_param_type_fail.v:30: sorry: The dynamic array type of parameter `i' is not supported yet.
+ivltests/sv_param_type_fail.v:31: sorry: The queue type of parameter `j' is not supported yet.
+ivltests/sv_param_type_fail.v:32: sorry: The virtual interface type of parameter `k' is not supported yet.
+ivltests/sv_param_type_fail.v:33 sorry: The chandle data type is not currently supported.
+ivltests/sv_param_type_fail.v:33: error: Parameter `l' has the unsupported type `chandle'.
+15 error(s) during elaboration.
