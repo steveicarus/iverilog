@@ -25,6 +25,16 @@ class pool #(type KEY = int, type T = int, type ARG = KEY);
     tmp[b] = 2;
     return tmp.num();
   endfunction
+
+  // The loop variable has the index type of the specialization.
+  static function int same_keys(ARG first, ARG last);
+    int n = 0;
+    foreach (m[i]) begin
+      if (i != (n == 0 ? first : last)) return -1;
+      n++;
+    end
+    return n;
+  endfunction
 endclass
 
 class fixed #(int N = 3);
@@ -114,6 +124,11 @@ module test;
     `check(pool#(string, int)::m["b"], 5);
     `check(pool#(string, int)::m.first(s), 1);
     `check(s == "a", 1'b1);
+    `check(pool#(string, int)::same_keys("a", "b"), 2);
+
+    pool#(byte, int)::m[257] = 1;
+    pool#(byte, int)::m[-1] = 2;
+    `check(pool#(byte, int)::same_keys(-1, 1), 2);
 
     pool#(byte, string)::m[-1] = "x";
     `check(pool#(byte, string)::m.num(), 1);

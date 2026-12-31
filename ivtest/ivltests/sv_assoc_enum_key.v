@@ -39,6 +39,7 @@ module test;
   int a2[pkg::e1b_t];
   int a3[e1_t];
   e1_t k;
+  string names;
   typedef int map1_t[e1_t];
   typedef int map2_t[enum {B0, B1, B2}];
   typedef int map3_t[int];
@@ -67,6 +68,11 @@ module test;
     `check(a1.exists(A0), 0);
     `check(a1.first(k), 1);
     `check(k, A1);
+    foreach (a1[i]) names = {names, i.name()};
+    if (names != "A1A2") begin
+      $display("FAILED(%0d). foreach visited '%s'", `__LINE__, names);
+      failed = 1'b1;
+    end
 
     pool#(e1_t)::m = a2;
     `check(pool#(pkg::e1_t)::m[A2], 4);
