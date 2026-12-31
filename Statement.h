@@ -200,6 +200,11 @@ class PBlock  : public PScope, public Statement, public PNamedItem {
 
       std::set<perm_string> automatic_variables;
 
+	// True if this is the implicit block of a for or foreach loop. The
+	// only variables of this block are the loop variables, and those
+	// are automatic by default.
+      bool is_loop_scope = false;
+
 	// This is only used if this block is the statement list for a
 	// constructor. We look for a PChainConstructor as the first
 	// statement, and if it is there, extract it.

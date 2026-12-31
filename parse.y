@@ -2812,6 +2812,7 @@ for_statement /* IEEE1800-2005: A.6.8 */
 	tmp_assign->name = { lex_strings.make($4), @4.lexical_pos };
 	assign_list.push_back(tmp_assign);
 	pform_make_var(@4, &assign_list, $3);
+	current_block_stack.top()->is_loop_scope = true;
       }
     '=' expression ';' expression_opt ';' for_step_opt ')'
     statement_or_null
@@ -2915,6 +2916,7 @@ foreach_statement
 	}
 
 	pform_make_foreach_declarations(@1, $5);
+	current_block_stack.top()->is_loop_scope = true;
       }
     statement_or_null
       { PForeach*tmp_for = pform_make_foreach(@1, $3, $5, $9);

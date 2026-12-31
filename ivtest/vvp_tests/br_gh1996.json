@@ -1,0 +1,8 @@
+{
+    "type"          : "normal",
+    "source"        : "br_gh1996.v",
+    "iverilog-args" : [ "-g2012" ],
+    "vlog95" : {
+	"type" : "CE"
+    }
+}

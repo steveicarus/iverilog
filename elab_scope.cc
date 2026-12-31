@@ -2121,7 +2121,9 @@ void PBlock::elaborate_scope(Design*des, NetScope*scope) const
 	    my_scope->set_line(get_file(), get_lineno());
             my_scope->is_auto(scope->is_auto() || !automatic_variables.empty());
 	      // shortcut: scope-wide storage, split it before accepting mixed lifetimes.
-	    if (my_scope->is_auto() && default_lifetime != AUTOMATIC) {
+	      // The variables of an implicit loop scope are automatic by default.
+	    if (my_scope->is_auto() && default_lifetime != AUTOMATIC &&
+		!is_loop_scope) {
 		  for (const auto&wire : wires) {
 			if (automatic_variables.count(wire.first)) continue;
 			cerr << wire.second->get_fileline()
