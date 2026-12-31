@@ -868,6 +868,10 @@ static inline struct event_time_s* get_time(vvp_time64_t delay)
       struct event_time_s*ctim = 0;
       if (time_ahead(sched_tail) <= delay)
 	    ctim = sched_tail;
+	// With only a few pending times this is often right behind the head.
+	// Do not search the index for that.
+      else if (sched_list->next && time_ahead(sched_list->next) >= delay)
+	    ctim = sched_list;
       else if (near_times_s::is_near(delay))
 	    ctim = near_times.find(delay);
       if (ctim == 0)
