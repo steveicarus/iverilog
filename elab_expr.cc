@@ -192,10 +192,11 @@ static NetExpr* elab_queue_locator_with_predicate(
     PExpr* with_expr, NetExpr* queue_arg, ivl_type_t element_type,
     ivl_type_t result_type, perm_string method_suffix,
     NetNet*item_net = nullptr, NetNet*index_net = nullptr,
-    bool implicit_with = false)
+    bool implicit_with = false, NetExpr* index_base = nullptr)
 {
       unsigned ew = ivl_type_packed_width(element_type);
       bool is_real = ivl_type_base(element_type) == IVL_VT_REAL;
+      bool fixed_property = index_base != nullptr;
       bool sized = item_net && item_net->scope()->parent() == scope;
       if (!sized)
 	    item_net = make_queue_iterator(scope, loc, element_type, index_net);
@@ -220,7 +221,10 @@ static NetExpr* elab_queue_locator_with_predicate(
       } else if (method_suffix == "sum" || method_suffix == "product" ||
 	  method_suffix == "and" || method_suffix == "or" ||
 	  method_suffix == "xor") {
-	    if (is_real) {
+	    if (fixed_property) {
+		  /* Fixed arrays use the type of the with expression. */
+		  pred = elab_and_eval(des, ws, with_expr, -1);
+	    } else if (is_real) {
 		  pred = elab_and_eval(des, ws, with_expr, 1, false, false,
 				       IVL_VT_REAL);
 	    } else {
@@ -240,6 +244,20 @@ static NetExpr* elab_queue_locator_with_predicate(
 				 IVL_VT_BOOL);
       }
       if (!pred) return 0;
+
+      if (fixed_property) {
+	    ivl_variable_type_t pt = pred->expr_type();
+	    if (!type_is_vectorable(pt) &&
+		!(pt == IVL_VT_REAL &&
+		  (method_suffix == "sum" || method_suffix == "product"))) {
+		  cerr << loc.get_fileline() << ": error: " << method_suffix
+		       << "() reduction is not defined for " << pt << "." << endl;
+		  des->errors += 1;
+		  delete pred;
+		  return 0;
+	    }
+	    use_with_type = true;
+      }
 
       perm_string sfunc_name;
       if (method_suffix == "find") {
@@ -287,12 +305,17 @@ static NetExpr* elab_queue_locator_with_predicate(
 					  pred->has_sign());
       }
 
-      NetESFunc* out = new NetESFunc(sfunc_name, result_type, 4);
+      NetESFunc* out = new NetESFunc(sfunc_name, result_type,
+				     index_base ? 5 : 4);
       out->set_line(loc);
       out->parm(0, queue_arg);
       out->parm(1, pred);
       out->parm(2, new NetESignal(item_net));
       out->parm(3, new NetESignal(index_net));
+      if (index_base) {
+	    index_base->set_line(loc);
+	    out->parm(4, index_base);
+      }
       return out;
 }
 
@@ -426,7 +449,8 @@ static NetExpr* elab_array_reduction_method_real(Design* des, NetScope* scope,
                                                  NetExpr* array_arg,
                                                  ivl_type_t element_type,
                                                  const vector<named_pexpr_t>& parms,
-                                                 PExpr* with_expr)
+                                                 PExpr* with_expr,
+                                                 NetExpr* index_base = nullptr)
 {
       if (method_name != "product" && method_name != "sum") {
 	    cerr << loc.get_fileline() << ": error: " << method_name
@@ -449,7 +473,9 @@ static NetExpr* elab_array_reduction_method_real(Design* des, NetScope* scope,
 	    }
 	    return elab_queue_locator_with_predicate(des, scope, loc, with_expr,
 						     array_arg, element_type,
-						     element_type, method_name);
+						     element_type, method_name,
+						     nullptr, nullptr, false,
+						     index_base);
       }
 
       if (parms.size() != 0) {
@@ -471,7 +497,8 @@ static NetExpr* elab_array_reduction_method(Design* des, NetScope* scope,
 					    ivl_type_t element_type,
 					    const vector<named_pexpr_t>& parms,
 					    PExpr* with_expr, const char* kind,
-					    NetNet*item, NetNet*index)
+					    NetNet*item, NetNet*index,
+					    NetExpr* index_base = nullptr)
 {
       if (element_type->base_type() == IVL_VT_STRING) {
 	    cerr << loc.get_fileline() << ": error: "  << method_name
@@ -485,7 +512,7 @@ static NetExpr* elab_array_reduction_method(Design* des, NetScope* scope,
 	    return elab_array_reduction_method_real(des, scope, loc,
 	                                            method_name, array_arg,
 	                                            element_type, parms,
-	                                            with_expr);
+	                                            with_expr, index_base);
       }
 
       if (!method_supports_integral(element_type)) {
@@ -509,7 +536,8 @@ static NetExpr* elab_array_reduction_method(Design* des, NetScope* scope,
 	    }
 	    return elab_queue_locator_with_predicate(des, scope, loc, with_expr,
 						     array_arg, element_type,
-						     element_type, method_name, item, index);
+						     element_type, method_name, item, index,
+						     false, index_base);
       }
 
       if (parms.size() != 0) {
@@ -3066,6 +3094,30 @@ unsigned PECallFunction::test_width_method_(Design*des, NetScope*scope,
 			    is_array_reduction_method(search_results.path_tail.back().name) &&
 			    method_supports_integral(array->element_type()))
 			      return test_width_reduction_(des, scope, array->element_type());
+
+			const auto* uarray = dynamic_cast<const netuarray_t*>(prop);
+			if (uarray && uarray->static_dimensions().size() == 1 &&
+			    !owner->get_prop_qual(pidx).test_static() &&
+			    is_array_reduction_method(search_results.path_tail.back().name)) {
+			      ivl_type_t element = uarray->element_type();
+			      if (method_supports_integral(element) ||
+				  method_supports_real(element)) {
+				    if (with_expr_) {
+					  prepare_fixed_iterator_(scope, element);
+					  width_mode_t mode = SIZED;
+					  with_expr_->test_width(des, fixed_item_->scope(), mode);
+					  expr_type_ = with_expr_->expr_type();
+					  expr_width_ = with_expr_->expr_width();
+					  signed_flag_ = with_expr_->has_sign();
+				    } else {
+					  expr_type_ = element->base_type();
+					  expr_width_ = ivl_type_packed_width(element);
+					  signed_flag_ = element->get_signed();
+				    }
+				    min_width_ = expr_width_;
+				    return expr_width_;
+			      }
+			}
 
 			if (prop && prop->base_type() == IVL_VT_STRING) {
 			      if (unsigned wid = test_width_string_method_(
@@ -6204,6 +6256,33 @@ NetExpr* PECallFunction::elaborate_expr_method_(Design*des, NetScope*scope,
 						method_name, prop, element_type,
 						parms_, with_expr_, kind,
 						queue_item_, queue_index_);
+			      }
+			}
+
+			const netuarray_t* uarray =
+			      dynamic_cast<const netuarray_t*>(ptype);
+			if (uarray && !qual.test_static() &&
+			    uarray->static_dimensions().size() == 1) {
+			      perm_string method_name = search_results.path_tail.back().name;
+			      if (is_array_reduction_method(method_name)) {
+				    NetEProperty*eprop = new NetEProperty(search_results.net, pidx, nullptr);
+				    eprop->set_line(*this);
+				    ivl_type_t element = uarray->element_type();
+				    if (with_expr_ && (method_supports_integral(element) ||
+						       method_supports_real(element)))
+					  prepare_fixed_iterator_(scope, element);
+				    NetExpr*base = nullptr;
+				    if (with_expr_) {
+					  NetEConst*base_const =
+						make_const_val_s(fixed_array_lower_bound(uarray));
+					  base_const->set_line(*this);
+					  base = base_const;
+				    }
+				    return elab_array_reduction_method(des, scope, *this,
+									  method_name, eprop,
+									  element, parms_,
+									  with_expr_, "fixed-size array",
+									  fixed_item_, fixed_index_, base);
 			      }
 			}
 

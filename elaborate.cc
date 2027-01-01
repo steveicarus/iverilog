@@ -4330,6 +4330,34 @@ NetProc* PCallTask::elaborate_sort_with_(Design*des, NetScope*scope) const
 	    if (sr.net && sr.net->type() == NetNet::REG
 		&& dynamic_cast<const netuarray_t*>(sr.net->array_type()))
 		  array.reset(new NetESignal(sr.net, nullptr));
+	    else if (sr.net && sr.path_tail.size() == 1) {
+		  const netclass_t*cls = dynamic_cast<const netclass_t*>(sr.type);
+		  if (!cls && sr.net->net_type())
+			cls = dynamic_cast<const netclass_t*>(sr.net->net_type());
+		  if (cls) {
+			perm_string pname = sr.path_tail.front().name;
+			int pidx = cls->property_idx_from_name(pname);
+			if (pidx >= 0 && !cls->get_prop_qual(pidx).test_static()) {
+			      ivl_type_t ptype = cls->get_prop_type(pidx);
+			      const netuarray_t*ut =
+				    dynamic_cast<const netuarray_t*>(ptype);
+			      if (ut && ut->static_dimensions().size() == 1) {
+				    if (const char*access =
+					cls->property_access_error(scope, pidx)) {
+					  cerr << get_fileline() << ": error: "
+					       << access << " property "
+					       << cls->get_prop_name(pidx)
+					       << " is not accessible in this context."
+					       << " (scope=" << scope_path(scope) << ")"
+					       << endl;
+					  des->errors += 1;
+					  return nullptr;
+				    }
+				    array.reset(new NetEProperty(sr.net, pidx, nullptr));
+			      }
+			}
+		  }
+	    }
       }
       if (!array) {
 	    PEIdent object(object_path);
@@ -4341,6 +4369,7 @@ NetProc* PCallTask::elaborate_sort_with_(Design*des, NetScope*scope) const
       const auto*type = dynamic_cast<const netdarray_t*>(array->net_type());
       const auto*utype = dynamic_cast<const netuarray_t*>(array->net_type());
       const auto*prop = dynamic_cast<NetEProperty*>(array.get());
+      const bool fixed_prop = utype && prop;
       if (dynamic_cast<const netassoc_t*>(type)) {
 	    cerr << get_fileline() << ": error: The " << method
 		 << "() method is not allowed for an associative array "
@@ -4348,7 +4377,8 @@ NetProc* PCallTask::elaborate_sort_with_(Design*des, NetScope*scope) const
 	    des->errors += 1;
 	    return nullptr;
       }
-      if ((!type && !utype) || (utype && !dynamic_cast<NetESignal*>(array.get())) ||
+      if ((!type && !utype) ||
+	  (utype && !(dynamic_cast<NetESignal*>(array.get()) || fixed_prop)) ||
 	  (type && !(dynamic_cast<NetESignal*>(array.get()) || prop))) {
 	    cerr << get_fileline() << ": error: " << method
 		 << " with requires a queue or dynamic array variable." << endl;
@@ -4393,13 +4423,16 @@ NetProc* PCallTask::elaborate_sort_with_(Design*des, NetScope*scope) const
 	    return nullptr;
       }
 
+      bool descending = method == "rsort";
+      if (fixed_prop && fixed_array_addr_swapped(utype))
+	    descending = !descending;
       const char*name;
-      if (type)
-	    name = method == "sort" ? "$ivl_darray_method$sort"
-				    : "$ivl_darray_method$rsort";
+      if (type || fixed_prop)
+	    name = descending ? "$ivl_darray_method$rsort"
+			      : "$ivl_darray_method$sort";
       else
-	    name = method == "sort" ? "$ivl_array_method$sort"
-				    : "$ivl_array_method$rsort";
+	    name = descending ? "$ivl_array_method$rsort"
+			      : "$ivl_array_method$sort";
       NetSTask*sys = new NetSTask(name, IVL_SFUNC_AS_TASK_IGNORE,
 				  {array.release(), key.release(), new NetESignal(item)});
       sys->set_line(*this);
@@ -5229,6 +5262,35 @@ NetProc* PCallTask::elaborate_method_(Design*des, NetScope*scope,
 									       method_name,
 									       "$ivl_darray_method$shuffle",
 									       parm_names);
+			      }
+			}
+
+			const netuarray_t* uarray =
+			      dynamic_cast<const netuarray_t*>(ptype);
+			if (uarray && !cls->get_prop_qual(pidx).test_static() &&
+			    uarray->static_dimensions().size() == 1 &&
+			    is_array_ordering_method(method_name)) {
+			      ivl_type_t element = uarray->element_type();
+			      ivl_variable_type_t ebase = element->base_type();
+			      if (ebase == IVL_VT_BOOL || ebase == IVL_VT_LOGIC ||
+				  ebase == IVL_VT_REAL || ebase == IVL_VT_STRING) {
+				    const char*task_name = nullptr;
+				    if (method_name == "reverse")
+					  task_name = "$ivl_darray_method$reverse";
+				    else if (method_name == "shuffle")
+					  task_name = "$ivl_darray_method$shuffle";
+				    else {
+					  bool descending = method_name == "rsort";
+					  if (fixed_array_addr_swapped(uarray))
+						descending = !descending;
+					  task_name = descending
+						? "$ivl_darray_method$rsort"
+						: "$ivl_darray_method$sort";
+				    }
+				    static const std::vector<perm_string> parm_names;
+				    return elaborate_sys_task_property_method_(des, scope, net, pidx,
+									       method_name,
+									       task_name, parm_names);
 			      }
 			}
 
