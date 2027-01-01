@@ -1,0 +1,4 @@
+{
+    "type"   : "CE",
+    "source" : "concat_unary_unsized_fail.v"
+}

@@ -279,6 +279,8 @@ class_property_array_invalid_write	vvp_tests/class_property_array_invalid_write.
 cmos_control_strength		vvp_tests/cmos_control_strength.json
 comment1			vvp_tests/comment1.json
 concat8_feedback		vvp_tests/concat8_feedback.json
+concat_reduction_unsized	vvp_tests/concat_reduction_unsized.json
+concat_unary_unsized_fail	vvp_tests/concat_unary_unsized_fail.json
 constfunc_2state_oob		vvp_tests/constfunc_2state_oob.json
 constfunc_assign_shift1		vvp_tests/constfunc_assign_shift1.json
 constfunc_call_signedness	vvp_tests/constfunc_call_signedness.json
