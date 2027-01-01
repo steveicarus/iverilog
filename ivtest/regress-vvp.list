@@ -1341,6 +1341,7 @@ sv_enum_escaped_name		vvp_tests/sv_enum_escaped_name.json
 sv_enum_method_case_width	vvp_tests/sv_enum_method_case_width.json
 sv_enum_reference_order		vvp_tests/sv_enum_reference_order.json
 sv_enum_reference_order_relaxed	vvp_tests/sv_enum_reference_order_relaxed.json
+sv_enum_signed_param		vvp_tests/sv_enum_signed_param.json
 sv_event_iff			vvp_tests/sv_event_iff.json
 sv_event_iff_intra		vvp_tests/sv_event_iff_intra.json
 sv_event_iff_list_fail		vvp_tests/sv_event_iff_list_fail.json
