@@ -2071,7 +2071,9 @@ static int show_reverse_method(ivl_statement_t net)
 	    ivl_type_t sig_type = property_object_type(parm);
 	    ivl_type_t arr_type = ivl_type_prop_type(sig_type, pidx);
 	    ivl_variable_type_t bt = ivl_type_base(arr_type);
-	    if (bt != IVL_VT_QUEUE && bt != IVL_VT_DARRAY) return 1;
+	    if (bt != IVL_VT_QUEUE && bt != IVL_VT_DARRAY &&
+		ivl_type_array_words(arr_type) == 0)
+		  return 1;
 
 	    draw_property_object_base(parm);
 	    fprintf(vvp_out, "    %%reverse/prop/obj %u;\n", pidx);
@@ -2089,7 +2091,9 @@ static int show_reverse_method(ivl_statement_t net)
 static int queue_element_is_signed(ivl_type_t arr_type)
 {
       ivl_variable_type_t bt = ivl_type_base(arr_type);
-      if (bt != IVL_VT_QUEUE && bt != IVL_VT_DARRAY) return 0;
+      if (bt != IVL_VT_QUEUE && bt != IVL_VT_DARRAY &&
+	  ivl_type_array_words(arr_type) == 0)
+	    return 0;
 
       ivl_type_t elem = ivl_type_element(arr_type);
       if (elem == 0) return 0;
@@ -2124,7 +2128,9 @@ static int show_array_order_method(ivl_statement_t net, const char*descr,
 	    ivl_type_t sig_type = property_object_type(parm);
 	    ivl_type_t arr_type = ivl_type_prop_type(sig_type, pidx);
 	    ivl_variable_type_t bt = ivl_type_base(arr_type);
-	    if (bt != IVL_VT_QUEUE && bt != IVL_VT_DARRAY) return 1;
+	    if (bt != IVL_VT_QUEUE && bt != IVL_VT_DARRAY &&
+		ivl_type_array_words(arr_type) == 0)
+		  return 1;
 
 	    int is_signed = sorted && queue_element_is_signed(arr_type);
 	    draw_property_object_base(parm);

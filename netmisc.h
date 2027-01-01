@@ -365,6 +365,13 @@ extern NetExpr*make_property_index(Design*des, NetScope*scope,
 				   const netsarray_t*stype);
 
 /*
+ * Return the lowest index and the reversed declaration direction of a
+ * fixed-size unpacked array type.
+ */
+extern long fixed_array_lower_bound(const netuarray_t*utype);
+extern bool fixed_array_addr_swapped(const netuarray_t*utype);
+
+/*
  * This function takes as input a NetNet signal and adds a constant
  * value to it. If the val is 0, then simply return sig. Otherwise,
  * return a new NetNet value that is the output of an addition.

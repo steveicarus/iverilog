@@ -761,6 +761,22 @@ NetExpr* make_property_index(Design*des, NetScope*scope, const LineInfo*loc,
       return index;
 }
 
+long fixed_array_lower_bound(const netuarray_t*utype)
+{
+      const netranges_t&dims = utype->static_dimensions();
+      if (dims.empty()) return 0;
+      long msb = dims[0].get_msb();
+      long lsb = dims[0].get_lsb();
+      return msb < lsb ? msb : lsb;
+}
+
+bool fixed_array_addr_swapped(const netuarray_t*utype)
+{
+      const netranges_t&dims = utype->static_dimensions();
+      if (dims.empty()) return false;
+      return dims[0].get_msb() >= dims[0].get_lsb();
+}
+
 NetEConst* make_const_x(unsigned long wid)
 {
       verinum xxx (verinum::Vx, wid);

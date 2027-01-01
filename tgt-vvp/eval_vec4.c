@@ -787,8 +787,8 @@ static void draw_sfunc_vec4(ivl_expr_t expr)
       if (draw_vif_load(expr))
 	    return;
 
-	/* find*_with has four parameters and is lowered in eval_object.c */
-      if (parm_count == 4 &&
+	/* find*_with is lowered in eval_object.c with 4 or 5 parameters. */
+      if ((parm_count == 4 || parm_count == 5) &&
 	  strncmp(ivl_expr_name(expr), "$ivl_queue_method$",
 		  sizeof("$ivl_queue_method$") - 1) == 0 &&
 	  strstr(ivl_expr_name(expr), "_with") != 0) {

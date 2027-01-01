@@ -756,8 +756,11 @@ static unsigned queue_unique_src_elem_wid(ivl_expr_t arg)
 	    return 0;
       }
       if (ivl_type_base(src_q) == IVL_VT_QUEUE ||
-	  ivl_type_base(src_q) == IVL_VT_DARRAY) {
-	    return ivl_type_packed_width(ivl_type_element(src_q));
+	  ivl_type_base(src_q) == IVL_VT_DARRAY ||
+	  ivl_type_array_words(src_q) > 0) {
+	    ivl_type_t elem = ivl_type_element(src_q);
+	    if (elem == 0) return 0;
+	    return ivl_type_packed_width(elem);
       }
       return 0;
 }
@@ -775,7 +778,8 @@ static int queue_arg_element_signed(ivl_expr_t arg)
 	    return 0;
       }
       if (ivl_type_base(src_q) != IVL_VT_QUEUE &&
-	  ivl_type_base(src_q) != IVL_VT_DARRAY)
+	  ivl_type_base(src_q) != IVL_VT_DARRAY &&
+	  ivl_type_array_words(src_q) == 0)
 	    return 0;
 
       ivl_type_t elem = ivl_type_element(src_q);
@@ -1109,7 +1113,8 @@ static void emit_queue_with_finish(enum queue_locator_with_mode_e mode,
 
 static int eval_queue_with(enum queue_locator_with_mode_e mode,
 			   ivl_expr_t qarg, ivl_expr_t pred,
-			   ivl_expr_t item, ivl_expr_t idx_arg)
+			   ivl_expr_t item, ivl_expr_t idx_arg,
+			   ivl_expr_t base_arg)
 {
       ivl_signal_t item_sig = ivl_expr_signal(item);
       unsigned elem_wid = queue_unique_src_elem_wid(qarg);
@@ -1125,9 +1130,16 @@ static int eval_queue_with(enum queue_locator_with_mode_e mode,
       if (is_string && (mode == UPARR_WITH_SUM || mode == UPARR_WITH_PRODUCT))
 	    return 1;
       /* The iterator keeps the element type even for a real reduction. */
-      int is_real = item_is_real ||
-	    ((mode == UPARR_WITH_SUM || mode == UPARR_WITH_PRODUCT) &&
-	     ivl_expr_value(pred) == IVL_VT_REAL);
+      int fixed_reduction = base_arg &&
+	    (mode == UPARR_WITH_SUM || mode == UPARR_WITH_PRODUCT ||
+	     mode == UPARR_WITH_AND || mode == UPARR_WITH_OR ||
+	     mode == UPARR_WITH_XOR);
+      int is_real = fixed_reduction
+	    ? ((mode == UPARR_WITH_SUM || mode == UPARR_WITH_PRODUCT) &&
+	       ivl_expr_value(pred) == IVL_VT_REAL)
+	    : (item_is_real ||
+	       ((mode == UPARR_WITH_SUM || mode == UPARR_WITH_PRODUCT) &&
+		ivl_expr_value(pred) == IVL_VT_REAL));
       /* Both unique and sort collect keys with their own width and type. */
       int has_key = (mode == QUEUE_WITH_UNIQUE ||
 		     mode == QUEUE_WITH_UNIQUE_INDEX ||
@@ -1208,6 +1220,10 @@ static int eval_queue_with(enum queue_locator_with_mode_e mode,
       }
       if (idx_arg) {
 	    fprintf(vvp_out, "    %%push/ix/vec4 %d, 32, 1;\n", i_reg);
+	    if (base_arg) {
+		  draw_eval_vec4(base_arg);
+		  fprintf(vvp_out, "    %%add;\n");
+	    }
 	    fprintf(vvp_out, "    %%store/vec4 v%p_0, 0, 32;\n",
 		    ivl_expr_signal(idx_arg));
       }
@@ -1261,7 +1277,8 @@ static int eval_queue_with(enum queue_locator_with_mode_e mode,
 static int eval_queue_method_find_with(ivl_expr_t expr)
 {
       const char* name = ivl_expr_name(expr);
-      if (ivl_expr_parms(expr) != 4) return 1;
+      unsigned nparms = ivl_expr_parms(expr);
+      if (nparms != 4 && nparms != 5) return 1;
       if (strncmp(name, "$ivl_queue_method$",
 		  sizeof("$ivl_queue_method$") - 1) != 0) return 1;
       if (strstr(name, "_with") == 0) return 1;
@@ -1269,15 +1286,17 @@ static int eval_queue_method_find_with(ivl_expr_t expr)
       enum queue_locator_with_mode_e mode =
 	    queue_locator_with_mode_from_name(name);
       if ((int) mode < 0) return 1;
+      ivl_expr_t base_arg = (nparms == 5) ? ivl_expr_parm(expr, 4) : 0;
       return eval_queue_with(mode, ivl_expr_parm(expr, 0), ivl_expr_parm(expr, 1),
-			     ivl_expr_parm(expr, 2), ivl_expr_parm(expr, 3));
+			     ivl_expr_parm(expr, 2), ivl_expr_parm(expr, 3),
+			     base_arg);
 }
 
 int draw_queue_sort_keys(ivl_statement_t net)
 {
       return eval_queue_with(QUEUE_WITH_SORT_KEYS,
 			     ivl_stmt_parm(net, 0), ivl_stmt_parm(net, 1),
-			     ivl_stmt_parm(net, 2), 0);
+			     ivl_stmt_parm(net, 2), 0, 0);
 }
 
 /*
@@ -1505,7 +1524,7 @@ static int eval_queue_method_find(ivl_expr_t expr)
       };
 
       const char* name = ivl_expr_name(expr);
-      if (ivl_expr_parms(expr) == 4 &&
+      if ((ivl_expr_parms(expr) == 4 || ivl_expr_parms(expr) == 5) &&
 	  strstr(ivl_expr_name(expr), "_with") != 0) {
 	    return eval_queue_method_find_with(expr);
       }
@@ -1669,7 +1688,7 @@ int draw_eval_object(ivl_expr_t ex)
 
 	  case IVL_EX_SFUNC:
 	    /* Queue locator `with` may report IVL_VT_DARRAY in ivl; handle by name. */
-	    if (ivl_expr_parms(ex) == 4 &&
+	    if ((ivl_expr_parms(ex) == 4 || ivl_expr_parms(ex) == 5) &&
 		strncmp(ivl_expr_name(ex), "$ivl_queue_method$",
 		       sizeof("$ivl_queue_method$") - 1) == 0 &&
 		strstr(ivl_expr_name(ex), "_with") != 0) {
