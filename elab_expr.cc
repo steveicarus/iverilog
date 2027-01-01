@@ -12956,6 +12956,8 @@ NetExpr*PETypename::elaborate_expr(Design*des, NetScope*,
 
 unsigned PEUnary::test_width(Design*des, NetScope*scope, width_mode_t&mode)
 {
+      const width_mode_t saved_mode = mode;
+
 	// Evaluate the expression width to get the correct type information
       expr_width_  = expr_->test_width(des, scope, mode);
 
@@ -12982,6 +12984,10 @@ unsigned PEUnary::test_width(Design*des, NetScope*scope, width_mode_t&mode)
 	          expr_width_  = 1;
 	          min_width_   = 1;
                   signed_flag_ = false;
+
+		    // The operand is self-determined, so an unsized operand
+		    // does not make the result unsized.
+		  mode = saved_mode;
 
                   if ((op_ == '!') && (expr_type_ != IVL_VT_BOOL))
                         expr_type_ = IVL_VT_LOGIC;
