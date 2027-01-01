@@ -378,7 +378,7 @@ NexusSet* NetBlock::nex_input(bool rem_out, bool always_sens, bool nested_func) 
 {
       if (last_ == 0) return new NexusSet;
 
-      if (! always_sens && (type_ != SEQU)) {
+      if (rem_out && ! always_sens && (type_ != SEQU)) {
 	    cerr << get_fileline() << ": internal error: Sorry, "
 		 << "I don't know how to synthesize fork/join blocks."
 		 << endl;

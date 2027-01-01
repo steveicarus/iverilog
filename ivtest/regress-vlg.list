@@ -133,6 +133,7 @@ always3.1.9D		normal			ivltests # always #1 disable blockid
 always3.1.10A		CE			ivltests
 always3.1.11A		normal			ivltests
 always3.1.11B		normal			ivltests
+always_star_fork	normal			ivltests
 always3.1.12A		normal			ivltests # always fork join
 always3.1.12B		normal			ivltests # always fork: block_id join
 always3.1.12C		normal			ivltests
