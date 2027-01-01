@@ -659,9 +659,19 @@ void NetScope::evaluate_parameter_logic_(Design*des, param_ref_t cur)
 	    }
       }
 
-      // Make sure to carry the signed-ness from a vector type.
-      if (param_vect)
+      // Make sure to carry the signed-ness from a vector type. An enumeration
+      // constant can not have a signed-ness that differs from its type, so
+      // in that case only keep the value.
+      if (param_vect) {
+	    const NetEConstEnum*ecn = dynamic_cast<const NetEConstEnum*>(expr);
+	    if (ecn && ecn->has_sign() != param_vect->get_signed()) {
+		  NetEConst*tmp = new NetEConst(ecn->value());
+		  tmp->set_line(*expr);
+		  delete expr;
+		  expr = tmp;
+	    }
 	    expr->cast_signed(param_vect->get_signed());
+      }
 
       if (debug_elaborate) {
 	    cerr << val_expr->get_fileline() << ": " << __func__ << ": "

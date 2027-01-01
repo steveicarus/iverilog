@@ -11190,10 +11190,12 @@ NetExpr* PEIdent::elaborate_expr_param_member_(Design*des, NetScope*scope,
 	    const netenum_t*enum_type = dynamic_cast<const netenum_t*>(member_type);
 	    NetEConst*tmp;
 	    if (enum_type
-		&& use_width == (unsigned long)enum_type->packed_width())
+		&& use_width == (unsigned long)enum_type->packed_width()) {
+		  val.has_sign(enum_type->get_signed());
 		  tmp = new NetEConstEnum(perm_string(), enum_type, val);
-	    else
+	    } else {
 		  tmp = new NetEConst(val);
+	    }
 	    tmp->set_line(*this);
 	    delete elem;
 	    return tmp;
