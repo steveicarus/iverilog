@@ -1429,7 +1429,8 @@ NetAssign_* PEIdent::elaborate_lval_net_class_member_(Design*des, NetScope*scope
 			}
 		  }
 
-		  if (dims.size() != member_cur.index.size()) {
+		  if (dims.size() != member_cur.index.size()
+		      && !(member_cur.index.empty() && member_path.empty())) {
 			cerr << get_fileline() << ": error: "
 			     << "Got " << member_cur.index.size() << " indices, "
 			     << "expecting " << dims.size()

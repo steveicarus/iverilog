@@ -2712,6 +2712,13 @@ extern unsigned ivl_switch_lineno(ivl_switch_t net);
  *    array, all dimensions together, or 0 for any other type. The type
  *    of a word is the ivl_type_element.
  *
+ * ivl_type_array_dimensions
+ * ivl_type_array_msb
+ * ivl_type_array_lsb
+ *    Return the number of unpacked dimensions of a fixed size unpacked
+ *    array, and the declared bounds of a dimension, counting from 0 for
+ *    the leftmost dimension.
+ *
  * ivl_type_packed_width
  *    Returns the total width of all packed dimensions.
  *
@@ -2726,6 +2733,9 @@ extern unsigned ivl_switch_lineno(ivl_switch_t net);
 extern ivl_variable_type_t ivl_type_base(ivl_type_t net);
 extern ivl_type_t ivl_type_element(ivl_type_t net);
 extern unsigned ivl_type_array_words(ivl_type_t net);
+extern unsigned ivl_type_array_dimensions(ivl_type_t net);
+extern int ivl_type_array_msb(ivl_type_t net, unsigned dim);
+extern int ivl_type_array_lsb(ivl_type_t net, unsigned dim);
 /* Return the enum type, or NULL for a non-enum type. */
 extern ivl_enumtype_t ivl_type_enumtype(ivl_type_t net);
 extern unsigned ivl_type_packed_dimensions(ivl_type_t net);

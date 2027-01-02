@@ -119,6 +119,9 @@ static void draw_eval_function_argument(ivl_signal_t port, ivl_expr_t expr)
 	/* An output port gets nothing from the actual argument. */
       if (ivl_signal_port(port) == IVL_SIP_OUTPUT)
 	    return;
+	/* Unpacked array ports are copied in the send pass. */
+      if (ivl_signal_dimensions(port) > 0)
+	    return;
 	/* The actual argument of an inout port is a variable, which
 	   is not resized to the port like an input argument. */
       if (ivl_signal_port(port) == IVL_SIP_INOUT &&
