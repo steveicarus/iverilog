@@ -2300,7 +2300,8 @@ static bool get_array_info(const NetExpr*arg, long dim,
 	    right = range.get_lsb();
 	    return false;
       }
-      if (arg->expr_type() == IVL_VT_STRING) {
+      if (arg->expr_type() == IVL_VT_STRING
+	  && !dynamic_cast<const netuarray_t*>(array_query_type(arg))) {
 	    defer = true;
 	    return true;
       }

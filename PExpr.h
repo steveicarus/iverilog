@@ -66,6 +66,7 @@ class PExpr : public LineInfo {
       static const unsigned SYS_TASK_ARG = 0x2;
       static const unsigned ANNOTATABLE  = 0x4;
       static const unsigned WHOLE_VARIABLE = 0x8;
+      static const unsigned ARRAY_QUERY_ARG = 0x10;
 
 	// Convert width mode to human-readable form.
       static const char*width_mode_name(width_mode_t mode);
@@ -757,6 +758,7 @@ class PEIdent : public PExpr {
 
       NetExpr *elaborate_expr_class_field_(Design*des, NetScope*scope,
 					   const symbol_search_results &sr,
+					   ivl_type_t ntype,
 					   unsigned expr_wid,
 					   unsigned flags) const;
       NetExpr *elaborate_vif_handle_path_(Design*des, NetScope*scope,

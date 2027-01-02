@@ -3256,6 +3256,14 @@ NetProc* PAssign::elaborate_compressed_(Design*des, NetScope*scope) const
       unique_ptr<NetAssign>cur(new NetAssign(lv, op, nullptr));
       cur->set_line(*this);
 
+      if (lv->get_property_idx() >= 0 &&
+          dynamic_cast<const netuarray_t*>(lv->net_type())) {
+            cerr << get_fileline() << ": sorry: Compound assignment to a "
+                 << "whole unpacked array property is not supported." << endl;
+            des->errors += 1;
+            return nullptr;
+      }
+
       bool is_shift = op_ == 'l' || op_ == 'r' || op_ == 'R';
       auto expr = rval();
       PExpr::width_mode_t mode = PExpr::SIZED;
@@ -3347,6 +3355,16 @@ NetProc* PAssign::elaborate(Design*des, NetScope*scope) const
 
       NetExpr*rv;
       const ivl_type_s*lv_net_type = lv->net_type();
+
+      if ((delay_ != 0 || event_ != 0) && lv->get_property_idx() >= 0 &&
+          dynamic_cast<const netuarray_t*>(lv_net_type)) {
+            cerr << get_fileline() << ": sorry: Intra-assignment timing "
+                 << "control on a whole unpacked array property is not "
+                 << "supported." << endl;
+            des->errors += 1;
+            delete_lval_list_(lv);
+            return nullptr;
+      }
 
       if (debug_elaborate) {
 	    cerr << get_fileline() << ": PAssign::elaborate: ";
@@ -5817,6 +5835,23 @@ NetProc* PCallTask::elaborate_build_call_(Design*des, NetScope*scope,
 		  continue;
 
 	    NetExpr*rv = new NetESignal(port);
+
+	      /* An unpacked array actual must match the formal element type
+		 and dimensions (IEEE 1800-2023 7.7); do not cast it. */
+	    if (const netuarray_t*lv_array =
+		dynamic_cast<const netuarray_t*>(lv->net_type())) {
+		  const netarray_t*port_array = port->array_type();
+		  if (!port_array || !lv_array->type_compatible(port_array)) {
+			cerr << get_fileline() << ": error: "
+			     << "The expression '" << *args[parms_idx]
+			     << "' cannot be implicitly cast to the target type."
+			     << endl;
+			des->errors += 1;
+			delete lv;
+			delete rv;
+			continue;
+		  }
+	    }
 
 	      /* Handle any implicit cast. */
 	    const auto lval_info = get_lval_info(lv);

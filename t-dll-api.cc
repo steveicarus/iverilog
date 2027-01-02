@@ -3794,6 +3794,28 @@ extern "C" unsigned ivl_type_array_words(ivl_type_t net)
       return 0;
 }
 
+extern "C" unsigned ivl_type_array_dimensions(ivl_type_t net)
+{
+      if (const netuarray_t*array = dynamic_cast<const netuarray_t*> (net))
+	    return array->static_dimensions().size();
+
+      return 0;
+}
+
+extern "C" int ivl_type_array_msb(ivl_type_t net, unsigned dim)
+{
+      const netuarray_t*array = dynamic_cast<const netuarray_t*> (net);
+      assert(array && dim < array->static_dimensions().size());
+      return array->static_dimensions()[dim].get_msb();
+}
+
+extern "C" int ivl_type_array_lsb(ivl_type_t net, unsigned dim)
+{
+      const netuarray_t*array = dynamic_cast<const netuarray_t*> (net);
+      assert(array && dim < array->static_dimensions().size());
+      return array->static_dimensions()[dim].get_lsb();
+}
+
 extern "C" unsigned ivl_type_packed_width(ivl_type_t net)
 {
       return net->packed_width();

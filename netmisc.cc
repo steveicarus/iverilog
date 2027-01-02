@@ -1242,7 +1242,8 @@ NetExpr* elab_and_eval(Design*des, NetScope*scope, PExpr*pe,
 		  break;
 		case IVL_VT_CLASS:
 		    // This is null, or a constant ternary that selects it.
-		  if (dynamic_cast<NetENull*>(tmp))
+		  if (dynamic_cast<NetENull*>(tmp)
+		      && !dynamic_cast<const netuarray_t*>(lv_net_type))
 			return tmp;
 		  break;
 		default:
@@ -1286,6 +1287,12 @@ NetExpr* elab_sys_task_arg(Design*des, NetScope*scope, perm_string name,
       }
 
       unsigned flags = PExpr::SYS_TASK_ARG;
+      if (arg_idx == 0
+	  && (name == "$dimensions" || name == "$high"
+	      || name == "$increment" || name == "$left"
+	      || name == "$low" || name == "$right"
+	      || name == "$size" || name == "$unpacked_dimensions"))
+	    flags |= PExpr::ARRAY_QUERY_ARG;
       if (need_const)
             flags |= PExpr::NEED_CONST;
 

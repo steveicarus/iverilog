@@ -3818,7 +3818,8 @@ NetExpr* PECallFunction::elaborate_sfunc_(Design*des, NetScope*scope,
 	   $size of a string is its length, so use the string length. */
       if (name=="$size" && nparms==1 && !is_overridden_
 	  && dynamic_cast<const NetEProperty*>(fun->parm(0))
-	  && fun->parm(0)->expr_type()==IVL_VT_STRING) {
+	  && fun->parm(0)->expr_type()==IVL_VT_STRING
+	  && !dynamic_cast<const netuarray_t*>(fun->parm(0)->net_type())) {
 	    NetESFunc*len = new NetESFunc("$ivl_string_method$len",
 					  &netvector_t::atom2s32, 1);
 	    len->set_line(*this);
@@ -4677,6 +4678,7 @@ static bool is_packed_struct_or_array(ivl_type_t type)
 
 NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 					      const symbol_search_results &sr,
+					      ivl_type_t ntype,
 					      unsigned expr_wid,
 					      unsigned flags) const
 {
@@ -4779,14 +4781,17 @@ NetExpr* PEIdent::elaborate_expr_class_field_(Design*des, NetScope*scope,
 
 	    if (!comp.index.empty() || !(WHOLE_VARIABLE & flags)
 		|| struct_member) {
-		  if (dims.size() != comp.index.size()) {
+		  bool whole_array = comp.index.empty() && !struct_member
+			&& ((ARRAY_QUERY_ARG & flags)
+			    || dynamic_cast<const netuarray_t*>(ntype));
+		  if (!whole_array && dims.size() != comp.index.size()) {
 			cerr << get_fileline() << ": error: "
 			     << "Got " << comp.index.size() << " indices, "
 			     << "expecting " << dims.size()
 			     << " to index the property "
 			     << class_type->get_prop_name(pidx) << "." << endl;
 			des->errors++;
-		  } else {
+		  } else if (!whole_array) {
 			canon_index = make_property_index(des, scope, this,
 							  comp.index, tmp_ua);
 		  }
@@ -9167,7 +9172,8 @@ NetExpr* PEIdent::elaborate_expr(Design*des, NetScope*scope,
 						  sr.path_head.back().index,
 						  sr.path_tail);
 	    } else if (dynamic_cast<const netclass_t*>(sr.type)) {
-		  return elaborate_expr_class_field_(des, scope, sr, 0, flags);
+		  return elaborate_expr_class_field_(des, scope, sr, ntype,
+						     0, flags);
 	    }
       }
 
@@ -9721,7 +9727,7 @@ NetExpr* PEIdent::elaborate_expr_(Design*des, NetScope*scope,
 	    }
 
 	    if (dynamic_cast<const netclass_t*>(sr.type) && !sr.path_tail.empty()) {
-		  return elaborate_expr_class_field_(des, scope, sr,
+		  return elaborate_expr_class_field_(des, scope, sr, nullptr,
 						     expr_wid, flags);
 	    }
 

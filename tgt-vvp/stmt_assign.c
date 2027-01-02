@@ -362,6 +362,53 @@ static ivl_type_t draw_lval_expr(ivl_lval_t lval)
       return ivl_type_prop_type(sub_type, prop_idx);
 }
 
+static ivl_type_t lval_property_type(ivl_lval_t lval)
+{
+      int pidx = ivl_lval_property_idx(lval);
+      if (pidx < 0) return 0;
+
+      ivl_type_t owner_type = 0;
+      ivl_signal_t sig = ivl_lval_sig(lval);
+      if (sig) {
+	    owner_type = ivl_signal_net_type(sig);
+      } else if (ivl_lval_nest(lval)) {
+	    owner_type = lval_property_type(ivl_lval_nest(lval));
+      }
+      if (!owner_type || ivl_type_base(owner_type) != IVL_VT_CLASS)
+	    return 0;
+      return ivl_type_prop_type(owner_type, pidx);
+}
+
+static int is_whole_fixed_array_lval(ivl_lval_t lval)
+{
+      if (ivl_lval_property_idx(lval) < 0) return 0;
+      if (ivl_lval_idx(lval) || ivl_lval_part_off(lval)) return 0;
+      ivl_type_t type = lval_property_type(lval);
+      return type && ivl_type_array_words(type) > 0;
+}
+
+static ivl_type_t expr_property_type(ivl_expr_t expr)
+{
+      ivl_type_t owner_type = property_object_type(expr);
+      if (!owner_type || ivl_type_base(owner_type) != IVL_VT_CLASS)
+	    return 0;
+      return ivl_type_prop_type(owner_type, ivl_expr_property_idx(expr));
+}
+
+static int is_whole_fixed_array_expr(ivl_expr_t expr)
+{
+      if (ivl_expr_type(expr) != IVL_EX_PROPERTY) return 0;
+      if (ivl_expr_oper1(expr) != 0) return 0;
+      ivl_type_t type = expr_property_type(expr);
+      return type && ivl_type_array_words(type) > 0;
+}
+
+static int is_whole_array_rval(ivl_expr_t expr)
+{
+      if (ivl_expr_type(expr) == IVL_EX_ARRAY) return 1;
+      return is_whole_fixed_array_expr(expr);
+}
+
 /*
  * If the l-value is an element of an array property (a queue, dynamic or
  * fixed size array) of a class object, store the value on the top of the
@@ -474,13 +521,13 @@ static void store_vec4_to_lval(ivl_lval_t lval, struct vec_slice_info*slice)
 /* Evaluate every element against the old destination. Flatten nested
    patterns in source order, then consume the values in reverse order. */
 static int draw_pattern_values(ivl_variable_type_t type, ivl_expr_t pattern,
-                               unsigned*count)
+                               unsigned*count, unsigned vec_wid)
 {
       int errors = 0;
       for (unsigned idx = 0; idx < ivl_expr_parms(pattern); idx += 1) {
 	    ivl_expr_t expr = ivl_expr_parm(pattern, idx);
 	    if (ivl_expr_type(expr) == IVL_EX_ARRAY_PATTERN) {
-		  errors += draw_pattern_values(type, expr, count);
+		  errors += draw_pattern_values(type, expr, count, vec_wid);
 		  continue;
 	    }
 
@@ -488,6 +535,7 @@ static int draw_pattern_values(ivl_variable_type_t type, ivl_expr_t pattern,
 		case IVL_VT_BOOL:
 		case IVL_VT_LOGIC:
 		  draw_eval_vec4(expr);
+		  if (vec_wid) resize_vec4_wid(expr, vec_wid);
 		  break;
 		case IVL_VT_REAL:
 		  draw_eval_real(expr);
@@ -508,11 +556,88 @@ static int draw_pattern_values(ivl_variable_type_t type, ivl_expr_t pattern,
       return errors;
 }
 
-static int draw_array_pattern(ivl_signal_t var, ivl_expr_t rval)
+/* Class handles share the object stack with the destination object. Keep
+   a destination handle directly below each value so each store can see it. */
+static int draw_property_object_pattern_values(ivl_lval_t lval,
+                                               ivl_expr_t pattern,
+                                               unsigned*count)
 {
+      int errors = 0;
+      for (unsigned idx = 0; idx < ivl_expr_parms(pattern); idx += 1) {
+	    ivl_expr_t expr = ivl_expr_parm(pattern, idx);
+	    if (ivl_expr_type(expr) == IVL_EX_ARRAY_PATTERN) {
+		  errors += draw_property_object_pattern_values(lval, expr,
+								count);
+		  continue;
+	    }
+	    draw_lval_expr(lval);
+	    errors += draw_eval_object(expr);
+	    *count += 1;
+      }
+      return errors;
+}
+
+static int draw_array_pattern(ivl_lval_t lval, ivl_expr_t rval)
+{
+      if (is_whole_fixed_array_lval(lval)) {
+	    ivl_type_t prop_type = lval_property_type(lval);
+	    ivl_type_t elem_type = ivl_type_element(prop_type);
+	    ivl_variable_type_t type = ivl_type_base(elem_type);
+	    int prop_idx = ivl_lval_property_idx(lval);
+	    unsigned vec_wid = 0;
+	    unsigned count = 0;
+	    int errors;
+
+	    if (type == IVL_VT_BOOL || type == IVL_VT_LOGIC)
+		  vec_wid = ivl_type_packed_width(elem_type);
+
+	    if (type == IVL_VT_CLASS) {
+		  errors = draw_property_object_pattern_values(lval, rval,
+							       &count);
+		  if (errors) return errors;
+		  while (count > 0) {
+			fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", --count);
+			fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
+			fprintf(vvp_out, "    %%store/prop/obj %d, 3;\n",
+				prop_idx);
+			fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
+		  }
+		  return 0;
+	    }
+
+	    draw_lval_expr(lval);
+	    errors = draw_pattern_values(type, rval, &count, vec_wid);
+	    if (errors) return errors;
+
+	    while (count > 0) {
+		  fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", --count);
+		  fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
+		  switch (type) {
+		      case IVL_VT_BOOL:
+		      case IVL_VT_LOGIC:
+			fprintf(vvp_out, "    %%store/prop/dar/vec4 %d;\n",
+				prop_idx);
+			break;
+		      case IVL_VT_REAL:
+			fprintf(vvp_out, "    %%store/prop/dar/r %d;\n",
+				prop_idx);
+			break;
+		      case IVL_VT_STRING:
+			fprintf(vvp_out, "    %%store/prop/dar/str %d;\n",
+				prop_idx);
+			break;
+		      default:
+			assert(0);
+		  }
+	    }
+	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
+	    return 0;
+      }
+
+      ivl_signal_t var = ivl_lval_sig(lval);
       ivl_variable_type_t type = ivl_type_base(ivl_signal_net_type(var));
       unsigned count = 0;
-      int errors = draw_pattern_values(type, rval, &count);
+      int errors = draw_pattern_values(type, rval, &count, 0);
       if (errors) return errors;
 
       while (count > 0) {
@@ -655,22 +780,56 @@ static void draw_stmt_assign_vector_op(ivl_statement_t net)
  * Given the canonical address of a word in the destination array, return
  * the canonical address of the corresponding word in the source array.
  */
-unsigned array_copy_src_word(ivl_signal_t dst, ivl_signal_t src,
-			     unsigned dst_word)
+struct array_shape_s {
+      ivl_signal_t sig;
+      ivl_type_t type;
+};
+
+static unsigned array_shape_words(const struct array_shape_s*shape)
 {
-      unsigned dims = ivl_signal_dimensions(dst);
+      if (shape->sig)
+	    return ivl_signal_array_count(shape->sig);
+      return ivl_type_array_words(shape->type);
+}
+
+static unsigned array_shape_dims(const struct array_shape_s*shape)
+{
+      if (shape->sig)
+	    return ivl_signal_dimensions(shape->sig);
+      return ivl_type_array_dimensions(shape->type);
+}
+
+static int array_shape_msb(const struct array_shape_s*shape, unsigned dim)
+{
+      if (shape->sig)
+	    return ivl_signal_array_msb(shape->sig, dim);
+      return ivl_type_array_msb(shape->type, dim);
+}
+
+static int array_shape_lsb(const struct array_shape_s*shape, unsigned dim)
+{
+      if (shape->sig)
+	    return ivl_signal_array_lsb(shape->sig, dim);
+      return ivl_type_array_lsb(shape->type, dim);
+}
+
+static unsigned array_copy_src_word_shape(const struct array_shape_s*dst,
+					  const struct array_shape_s*src,
+					  unsigned dst_word)
+{
+      unsigned dims = array_shape_dims(dst);
       unsigned src_word = 0;
       unsigned stride = 1;
 
-      if (ivl_signal_dimensions(src) != dims)
+      if (array_shape_dims(src) != dims)
 	    return dst_word;
 
 	/* The last dimension varies fastest in the canonical address. */
       for (unsigned dim = dims ; dim > 0 ; dim -= 1) {
-	    int dst_msb = ivl_signal_array_msb(dst, dim-1);
-	    int dst_lsb = ivl_signal_array_lsb(dst, dim-1);
-	    int src_msb = ivl_signal_array_msb(src, dim-1);
-	    int src_lsb = ivl_signal_array_lsb(src, dim-1);
+	    int dst_msb = array_shape_msb(dst, dim-1);
+	    int dst_lsb = array_shape_lsb(dst, dim-1);
+	    int src_msb = array_shape_msb(src, dim-1);
+	    int src_lsb = array_shape_lsb(src, dim-1);
 	    unsigned width = (dst_msb < dst_lsb) ? dst_lsb - dst_msb + 1
 						 : dst_msb - dst_lsb + 1;
 	    unsigned off = dst_word % width;
@@ -686,67 +845,247 @@ unsigned array_copy_src_word(ivl_signal_t dst, ivl_signal_t src,
       return src_word;
 }
 
-/*
- * Copy a whole unpacked array into another, element by element.
- *
- * The run-time has no bulk array-copy opcode, but it does have indexed word
- * access, so emit the same %ix/load + %store/vec4a idiom draw_array_pattern
- * uses, reading each word with %load/vec4a instead of evaluating a pattern
- * element. Both arrays are known to have the same shape and element type:
- * the elaborator checks that (IEEE 1800-2023 7.6) before we get here.
- *
- * Emitted straight-line rather than as a loop. That keeps this independent of
- * the label allocator, and matches draw_array_pattern, which unrolls too.
- */
-int draw_array_copy(ivl_signal_t dst, ivl_expr_t rval)
+unsigned array_copy_src_word(ivl_signal_t dst, ivl_signal_t src,
+			     unsigned dst_word)
 {
-      ivl_signal_t src = ivl_expr_signal(rval);
-      unsigned count = ivl_signal_array_count(dst);
+      struct array_shape_s dst_shape = { dst, 0 };
+      struct array_shape_s src_shape = { src, 0 };
+      return array_copy_src_word_shape(&dst_shape, &src_shape, dst_word);
+}
 
-      if (src == 0) {
+struct array_copy_src_s {
+      struct array_shape_s shape;
+      ivl_expr_t prop;
+      ivl_variable_type_t base;
+      unsigned vec_width;
+};
+
+struct array_copy_dst_s {
+      struct array_shape_s shape;
+      ivl_lval_t lval;
+      ivl_variable_type_t base;
+      unsigned vec_width;
+};
+
+static void get_array_copy_src(ivl_expr_t rval, struct array_copy_src_s*src)
+{
+      memset(src, 0, sizeof *src);
+      if (ivl_expr_type(rval) == IVL_EX_ARRAY) {
+	    src->shape.sig = ivl_expr_signal(rval);
+	    src->base = ivl_signal_data_type(src->shape.sig);
+	    src->vec_width = ivl_signal_width(src->shape.sig);
+      } else {
+	    src->prop = rval;
+	    src->shape.type = expr_property_type(rval);
+	    src->base = ivl_type_base(src->shape.type);
+	    if (src->base == IVL_VT_BOOL || src->base == IVL_VT_LOGIC)
+		  src->vec_width = ivl_type_packed_width(
+			ivl_type_element(src->shape.type));
+      }
+}
+
+static void get_array_copy_dst_lval(ivl_lval_t lval, struct array_copy_dst_s*dst)
+{
+      memset(dst, 0, sizeof *dst);
+      if (is_whole_fixed_array_lval(lval)) {
+	    dst->lval = lval;
+	    dst->shape.type = lval_property_type(lval);
+	    dst->base = ivl_type_base(dst->shape.type);
+	    if (dst->base == IVL_VT_BOOL || dst->base == IVL_VT_LOGIC)
+		  dst->vec_width = ivl_type_packed_width(
+			ivl_type_element(dst->shape.type));
+      } else if (ivl_lval_property_idx(lval) < 0) {
+	    ivl_signal_t sig = ivl_lval_sig(lval);
+	    if (sig && ivl_signal_dimensions(sig) > 0) {
+		  dst->shape.sig = sig;
+		  dst->base = ivl_signal_data_type(sig);
+		  dst->vec_width = ivl_signal_width(sig);
+	    }
+      }
+}
+
+static int draw_array_copy_load(const struct array_copy_src_s*src,
+				unsigned word)
+{
+      if (src->shape.sig) {
+	    fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", word);
+	    fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
+	    switch (src->base) {
+		case IVL_VT_BOOL:
+		case IVL_VT_LOGIC:
+		  fprintf(vvp_out, "    %%load/vec4a v%p, 3;\n", src->shape.sig);
+		  return 0;
+		case IVL_VT_REAL:
+		  fprintf(vvp_out, "    %%load/ar v%p, 3;\n", src->shape.sig);
+		  return 0;
+		case IVL_VT_STRING:
+		  fprintf(vvp_out, "    %%load/stra v%p, 3;\n", src->shape.sig);
+		  return 0;
+		case IVL_VT_CLASS:
+		  fprintf(vvp_out, "    %%load/obja v%p, 3;\n", src->shape.sig);
+		  return 0;
+		default:
+		  return 1;
+	    }
+      }
+
+      unsigned pidx = ivl_expr_property_idx(src->prop);
+      draw_property_object_base(src->prop);
+      fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", word);
+      fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
+      switch (src->base) {
+	  case IVL_VT_BOOL:
+	  case IVL_VT_LOGIC:
+	    fprintf(vvp_out, "    %%load/prop/dar/vec4 %u, %u;\n",
+		    pidx, src->vec_width);
+	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
+	    return 0;
+	  case IVL_VT_REAL:
+	    fprintf(vvp_out, "    %%load/prop/dar/r %u;\n", pidx);
+	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
+	    return 0;
+	  case IVL_VT_STRING:
+	    fprintf(vvp_out, "    %%load/prop/dar/str %u;\n", pidx);
+	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
+	    return 0;
+	  case IVL_VT_CLASS:
+	    fprintf(vvp_out, "    %%prop/obj %u, 3;\n", pidx);
+	    fprintf(vvp_out, "    %%pop/obj 1, 1;\n");
+	    return 0;
+	  default:
+	    return 1;
+      }
+}
+
+static int draw_array_copy_store(const struct array_copy_dst_s*dst,
+				 const struct array_copy_src_s*src,
+				 unsigned word)
+{
+      if (dst->shape.sig) {
+	    fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", word);
+	    fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
+	    switch (dst->base) {
+		case IVL_VT_BOOL:
+		case IVL_VT_LOGIC:
+		  fprintf(vvp_out, "    %%store/vec4a v%p, 3, 0;\n", dst->shape.sig);
+		  return 0;
+		case IVL_VT_REAL:
+		  fprintf(vvp_out, "    %%store/reala v%p, 3;\n", dst->shape.sig);
+		  return 0;
+		case IVL_VT_STRING:
+		  fprintf(vvp_out, "    %%store/stra v%p, 3;\n", dst->shape.sig);
+		  return 0;
+		case IVL_VT_CLASS:
+		  fprintf(vvp_out, "    %%store/obja v%p, 3;\n", dst->shape.sig);
+		  return 0;
+		default:
+		  return 1;
+	    }
+      }
+
+      if (dst->base == IVL_VT_BOOL && src->base != IVL_VT_BOOL)
+	    fprintf(vvp_out, "    %%cast2;\n");
+      if ((dst->base == IVL_VT_BOOL || dst->base == IVL_VT_LOGIC)
+	  && src->vec_width != dst->vec_width)
+	    fprintf(vvp_out, "    %%pad/u %u;\n", dst->vec_width);
+      fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", word);
+      fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
+      unsigned pidx = ivl_lval_property_idx(dst->lval);
+      switch (dst->base) {
+	  case IVL_VT_BOOL:
+	  case IVL_VT_LOGIC:
+	    fprintf(vvp_out, "    %%store/prop/dar/vec4 %u;\n", pidx);
+	    return 0;
+	  case IVL_VT_REAL:
+	    fprintf(vvp_out, "    %%store/prop/dar/r %u;\n", pidx);
+	    return 0;
+	  case IVL_VT_STRING:
+	    fprintf(vvp_out, "    %%store/prop/dar/str %u;\n", pidx);
+	    return 0;
+	  case IVL_VT_CLASS:
+	    fprintf(vvp_out, "    %%store/prop/obj %u, 3;\n", pidx);
+	    return 0;
+	  default:
+	    return 1;
+      }
+}
+
+/* Copy a whole unpacked array into another, element by element. */
+static int draw_array_copy_impl(ivl_lval_t dst_lval, ivl_signal_t dst_sig,
+				ivl_expr_t rval, bool across_contexts)
+{
+      struct array_copy_dst_s dst;
+      struct array_copy_src_s src;
+      unsigned count;
+
+      memset(&dst, 0, sizeof dst);
+      memset(&src, 0, sizeof src);
+
+      if (dst_lval) {
+	    get_array_copy_dst_lval(dst_lval, &dst);
+      } else {
+	    dst.shape.sig = dst_sig;
+	    dst.base = ivl_signal_data_type(dst_sig);
+	    dst.vec_width = ivl_signal_width(dst_sig);
+      }
+      get_array_copy_src(rval, &src);
+
+      if (src.shape.sig == 0 && src.prop == 0) {
 	    fprintf(stderr, "%s:%u: sorry: only a whole array variable can be "
 		    "copied to an unpacked array.\n",
 		    ivl_expr_file(rval), ivl_expr_lineno(rval));
 	    return 1;
       }
-      if (ivl_signal_array_count(src) != count) {
+      if (dst.shape.sig == 0 && dst.shape.type == 0) {
+	    fprintf(stderr, "%s:%u: sorry: the destination is not a whole "
+		    "unpacked array.\n", ivl_expr_file(rval),
+		    ivl_expr_lineno(rval));
+	    return 1;
+      }
+      count = array_shape_words(&dst.shape);
+      if (array_shape_words(&src.shape) != count) {
 	    fprintf(stderr, "%s:%u: error: unpacked array copy needs matching "
 		    "sizes (%u versus %u).\n",
 		    ivl_expr_file(rval), ivl_expr_lineno(rval),
-		    ivl_signal_array_count(src), count);
+		    array_shape_words(&src.shape), count);
 	    return 1;
       }
 
-      switch (ivl_signal_data_type(dst)) {
-	  case IVL_VT_BOOL:
-	  case IVL_VT_LOGIC:
-	    for (unsigned idx = 0 ; idx < count ; idx += 1) {
-		  fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n",
-			  array_copy_src_word(dst, src, idx));
-		  fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
-		  fprintf(vvp_out, "    %%load/vec4a v%p, 3;\n", src);
-		  fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", idx);
-		  fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
-		  fprintf(vvp_out, "    %%store/vec4a v%p, 3, 0;\n", dst);
-	    }
-	    return 0;
-	  case IVL_VT_REAL:
-	    for (unsigned idx = 0 ; idx < count ; idx += 1) {
-		  fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n",
-			  array_copy_src_word(dst, src, idx));
-		  fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
-		  fprintf(vvp_out, "    %%load/ar v%p, 3;\n", src);
-		  fprintf(vvp_out, "    %%ix/load 3, %u, 0;\n", idx);
-		  fprintf(vvp_out, "    %%flag_set/imm 4, 0;\n");
-		  fprintf(vvp_out, "    %%store/reala v%p, 3;\n", dst);
-	    }
-	    return 0;
-	  default:
-	    fprintf(stderr, "%s:%u: sorry: copying an unpacked array of this "
-		    "element type is not supported.\n",
-		    ivl_expr_file(rval), ivl_expr_lineno(rval));
-	    return 1;
+      if (dst.lval) {
+	    if (across_contexts)
+		  fprintf(vvp_out, "    %%swctx/rd;\n");
+	    draw_lval_expr(dst.lval);
+	    if (across_contexts)
+		  fprintf(vvp_out, "    %%swctx/rd;\n");
       }
+
+      for (unsigned idx = 0 ; idx < count ; idx += 1) {
+	    unsigned src_word = array_copy_src_word_shape(&dst.shape, &src.shape,
+							  idx);
+	    if (draw_array_copy_load(&src, src_word)
+		|| draw_array_copy_store(&dst, &src, idx)) {
+		  fprintf(stderr, "%s:%u: sorry: copying an unpacked array of "
+			  "this element type is not supported.\n",
+			  ivl_expr_file(rval), ivl_expr_lineno(rval));
+		  return 1;
+	    }
+      }
+
+      if (dst.lval)
+	    fprintf(vvp_out, "    %%pop/obj 1, 0;\n");
+
+      return 0;
+}
+
+static int draw_array_copy_lval(ivl_lval_t lval, ivl_expr_t rval,
+				bool across_contexts)
+{
+      return draw_array_copy_impl(lval, 0, rval, across_contexts);
+}
+
+int draw_array_copy(ivl_signal_t dst, ivl_expr_t rval)
+{
+      return draw_array_copy_impl(0, dst, rval, false);
 }
 
 static int show_stmt_assign_vector(ivl_statement_t net)
@@ -755,16 +1094,15 @@ static int show_stmt_assign_vector(ivl_statement_t net)
 
       if (ivl_expr_type(rval) == IVL_EX_ARRAY_PATTERN) {
 	    ivl_lval_t lval = ivl_stmt_lval(net, 0);
-	    ivl_signal_t sig = ivl_lval_sig(lval);
-	    return draw_array_pattern(sig, rval);
+	    return draw_array_pattern(lval, rval);
       }
 
-	/* A whole unpacked array as the r-value (IVL_EX_ARRAY with no index)
-	   is an array-to-array copy. There is no bulk opcode for it, so copy
-	   word by word. */
-      if (ivl_expr_type(rval) == IVL_EX_ARRAY) {
+	/* A whole unpacked array as the r-value is an array-to-array copy.
+	   There is no bulk opcode for it, so copy word by word. */
+      if (is_whole_array_rval(rval)) {
 	    ivl_lval_t lval = ivl_stmt_lval(net, 0);
-	    return draw_array_copy(ivl_lval_sig(lval), rval);
+	    return draw_array_copy_lval(lval, rval,
+					 ivl_stmt_across_contexts(net));
       }
 
       struct vec_slice_info*slices = NULL;
@@ -1123,15 +1461,13 @@ static int show_stmt_assign_real(ivl_statement_t net)
       lval = ivl_stmt_lval(net, 0);
 
       ivl_expr_t rval = ivl_stmt_rval(net);
-      if (ivl_expr_type(rval) == IVL_EX_ARRAY_PATTERN) {
-	    ivl_signal_t sig = ivl_lval_sig(lval);
-	    return draw_array_pattern(sig, rval);
-      }
+      if (ivl_expr_type(rval) == IVL_EX_ARRAY_PATTERN)
+	    return draw_array_pattern(lval, rval);
 
 	/* A whole real array as the r-value is an array-to-array copy. */
-      if (ivl_expr_type(rval) == IVL_EX_ARRAY) {
-	    return draw_array_copy(ivl_lval_sig(lval), rval);
-      }
+      if (is_whole_array_rval(rval))
+	    return draw_array_copy_lval(lval, rval,
+					 ivl_stmt_across_contexts(net));
 
 	/* If this is a compressed assignment, then get the contents
 	   of the l-value. We need this value as part of the r-value
@@ -1164,15 +1500,16 @@ static int show_stmt_assign_string(ivl_statement_t net)
 {
       ivl_lval_t lval = ivl_stmt_lval(net, 0);
       ivl_expr_t rval = ivl_stmt_rval(net);
-      ivl_signal_t var = ivl_lval_sig(lval);
 
       assert(ivl_stmt_lvals(net) == 1);
       assert(ivl_stmt_opcode(net) == 0);
       assert(!ivl_lval_part_off(lval));
 
-      if (ivl_expr_type(rval) == IVL_EX_ARRAY_PATTERN) {
-	    return draw_array_pattern(var, rval);
-      }
+      if (ivl_expr_type(rval) == IVL_EX_ARRAY_PATTERN)
+	    return draw_array_pattern(lval, rval);
+      if (is_whole_array_rval(rval))
+	    return draw_array_copy_lval(lval, rval,
+					 ivl_stmt_across_contexts(net));
 
       draw_eval_string(rval);
 
@@ -1219,6 +1556,14 @@ static int show_stmt_assign_object(ivl_statement_t net)
       assert(ivl_stmt_lvals(net) == 1);
       assert(ivl_stmt_opcode(net) == 0);
 
+      if (is_whole_fixed_array_lval(lval)) {
+	    if (ivl_expr_type(rval) == IVL_EX_ARRAY_PATTERN)
+		  return draw_array_pattern(lval, rval);
+	    if (is_whole_array_rval(rval))
+		  return draw_array_copy_lval(lval, rval,
+					       ivl_stmt_across_contexts(net));
+      }
+
       if (prop_idx >= 0) {
 	      // See comment in show_stmt_assign_vector(). The object that owns
 	      // the property belongs to the destination scope.
@@ -1260,8 +1605,11 @@ static int show_stmt_assign_object(ivl_statement_t net)
       }
 
       if (ivl_expr_type(rval) == IVL_EX_ARRAY_PATTERN) {
-	    return draw_array_pattern(sig, rval);
+	    return draw_array_pattern(lval, rval);
       }
+      if (is_whole_array_rval(rval))
+	    return draw_array_copy_lval(lval, rval,
+					 ivl_stmt_across_contexts(net));
 
       int errors = draw_eval_object(rval);
 
@@ -1308,7 +1656,7 @@ static int show_stmt_assign_darray_pattern(ivl_statement_t net)
       ivl_type_t element = ivl_type_element(ivl_signal_net_type(var));
       ivl_variable_type_t type = ivl_type_base(element);
       unsigned count = 0;
-      int errors = draw_pattern_values(type, ivl_stmt_rval(net), &count);
+      int errors = draw_pattern_values(type, ivl_stmt_rval(net), &count, 0);
       if (errors) return errors;
 
       unsigned size_reg = allocate_word();
@@ -1415,7 +1763,7 @@ static int show_stmt_assign_queue_pattern(ivl_signal_t var, ivl_expr_t rval,
       ivl_variable_type_t type = ivl_type_base(element_type);
       unsigned max_size = ivl_signal_array_count(var);
       unsigned count = 0;
-      int errors = draw_pattern_values(type, rval, &count);
+      int errors = draw_pattern_values(type, rval, &count, 0);
       if (errors) return errors;
 
       if (max_size && count > max_size) {
