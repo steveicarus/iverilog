@@ -947,7 +947,7 @@ void vvp_fun_modpath::run_run()
 }
 
 vvp_fun_modpath_src::vvp_fun_modpath_src(vvp_time64_t const del[12], bool wait_for_edge)
-: waiting_for_edge_(wait_for_edge)
+: delay_real_(nullptr), waiting_for_edge_(wait_for_edge)
 {
       for (unsigned idx = 0 ;  idx < 12 ;  idx += 1)
 	    delay_[idx] = del[idx];
@@ -959,6 +959,7 @@ vvp_fun_modpath_src::vvp_fun_modpath_src(vvp_time64_t const del[12], bool wait_f
 
 vvp_fun_modpath_src::~vvp_fun_modpath_src()
 {
+      delete[] delay_real_;
 }
 
 void vvp_fun_modpath_src::get_delay12(vvp_time64_t val[12]) const
@@ -967,10 +968,35 @@ void vvp_fun_modpath_src::get_delay12(vvp_time64_t val[12]) const
 	    val[idx] = delay_[idx];
 }
 
+void vvp_fun_modpath_src::get_delay12(double val[12], const __vpiScope*scope) const
+{
+      for (unsigned idx = 0 ;  idx < 12 ;  idx += 1)
+	    val[idx] = delay_real_ ? delay_real_[idx]
+	                           : vpip_time_to_scaled_real(delay_[idx], scope);
+}
+
 void vvp_fun_modpath_src::put_delay12(const vvp_time64_t val[12])
 {
       for (unsigned idx = 0 ;  idx < 12 ;  idx += 1)
 	    delay_[idx] = val[idx];
+      delete[] delay_real_;
+      delay_real_ = nullptr;
+}
+
+void vvp_fun_modpath_src::put_delay12(const vvp_time64_t val[12],
+                                      const double real[12],
+                                      const __vpiScope*scope)
+{
+      put_delay12(val);
+
+      bool exact = true;
+      for (unsigned idx = 0 ;  exact && idx < 12 ;  idx += 1)
+	    exact = vpip_time_to_scaled_real(val[idx], scope) == real[idx];
+      if (exact) return;
+
+      delay_real_ = new double[12];
+      for (unsigned idx = 0 ;  idx < 12 ;  idx += 1)
+	    delay_real_[idx] = real[idx];
 }
 
 void vvp_fun_modpath_src::recv_vec4(vvp_net_ptr_t port, const vvp_vector4_t&bit,
@@ -1114,6 +1140,8 @@ static vpiHandle modpath_src_index ( vpiHandle ref, int)
 static void modpath_src_put_delays (vpiHandle ref, p_vpi_delay delays)
 {
       vvp_time64_t tmp[12];
+      double real[12];
+      const bool annotated = delays->time_type == _vpiAnnotatedRealTime;
       int idx;
       struct __vpiModPathSrc * src = dynamic_cast<__vpiModPathSrc*>(ref) ;
       assert(src) ;
@@ -1156,14 +1184,23 @@ static void modpath_src_put_delays (vpiHandle ref, p_vpi_delay delays)
 		  tmp[idx] = vpip_timestruct_to_time(delays->da+use_map[0][idx]);
 	    }
       } else {
-	      // You cannot create a modpath with a negative delay so set it
-	      // to zero per 1364-2005 section 14.3.1.
+	      // Start with the delays in effect, for the suppressed entries.
+	    vvp_time64_t ticks[12];
+	    double value[12];
+	    fun->get_delay12(ticks);
+	    fun->get_delay12(value, src->dest->scope);
 	    for (idx = 0 ; idx < delays->no_of_delays ; idx += 1) {
-		  if (delays->da[idx].real < 0.0) delays->da[idx].real = 0.0;
+		  if (annotated && delays->da[idx].type == vpiSuppressTime)
+			continue;
+		  value[idx] = delays->da[idx].real;
+		    // You cannot create a modpath with a negative delay so set
+		    // it to zero per 1364-2005 section 14.3.1.
+		  ticks[idx] = vpip_scaled_real_to_time64(value[idx] < 0.0 ? 0.0 : value[idx],
+		                                          src->dest->scope);
 	    }
 	    for (idx = 0 ; idx < 12 ; idx += 1) {
-		  tmp[idx] = vpip_scaled_real_to_time64(delays->da[use_map[0][idx]].real,
-							src->dest->scope);
+		  tmp[idx] = ticks[use_map[0][idx]];
+		  real[idx] = value[use_map[0][idx]];
 	    }
       }
 
@@ -1187,9 +1224,18 @@ static void modpath_src_put_delays (vpiHandle ref, p_vpi_delay delays)
 	      /* z->x is the minimum of z->1 and z->0. */
 	    tmp[DELAY_EDGE_zx] = tmp[DELAY_EDGE_z1] < tmp[DELAY_EDGE_z0] ?
 	                           tmp[DELAY_EDGE_z1] : tmp[DELAY_EDGE_z0];
+	    if (annotated) {
+		  real[DELAY_EDGE_0x] = fmin(real[DELAY_EDGE_0z], real[DELAY_EDGE_01]);
+		  real[DELAY_EDGE_x1] = fmax(real[DELAY_EDGE_z1], real[DELAY_EDGE_01]);
+		  real[DELAY_EDGE_1x] = fmin(real[DELAY_EDGE_1z], real[DELAY_EDGE_10]);
+		  real[DELAY_EDGE_x0] = fmax(real[DELAY_EDGE_z0], real[DELAY_EDGE_10]);
+		  real[DELAY_EDGE_xz] = fmax(real[DELAY_EDGE_1z], real[DELAY_EDGE_0z]);
+		  real[DELAY_EDGE_zx] = fmin(real[DELAY_EDGE_z1], real[DELAY_EDGE_z0]);
+	    }
       }
 
-      fun->put_delay12(tmp);
+      if (annotated) fun->put_delay12(tmp, real, src->dest->scope);
+      else fun->put_delay12(tmp);
 }
 
 /*
@@ -1228,6 +1274,12 @@ static void modpath_src_get_delays ( vpiHandle ref, p_vpi_delay delays )
       if (delays->time_type == vpiSimTime) {
 	    for (idx = 0; idx < delays->no_of_delays; idx += 1) {
 		  vpip_time_to_timestruct(delays->da+idx, tmp[idx]);
+	    }
+      } else if (delays->time_type == _vpiAnnotatedRealTime) {
+	    double real[12];
+	    fun->get_delay12(real, src->dest->scope);
+	    for (idx = 0; idx < delays->no_of_delays; idx += 1) {
+		  delays->da[idx].real = real[idx];
 	    }
       } else {
 	    for (idx = 0; idx < delays->no_of_delays; idx += 1) {

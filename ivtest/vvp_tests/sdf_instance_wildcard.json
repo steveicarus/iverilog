@@ -9,6 +9,5 @@
     ],
     "vpi-sources": [
         "vpi/sdf_instance_wildcard.c"
-    ],
-    "gold": "sdf_instance_wildcard"
+    ]
 }
