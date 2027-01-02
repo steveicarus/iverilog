@@ -1,0 +1,4 @@
+ivltests/br_gh2245_fail.v:14: error: Got 0 indices, expecting 1 to select a member of v.
+ivltests/br_gh2245_fail.v:15: error: Got 1 indices, expecting 2 to select a member of w.
+ivltests/br_gh2245_fail.v:16: error: Got 3 indices, expecting 2 to select a member of w.
+3 error(s) during elaboration.

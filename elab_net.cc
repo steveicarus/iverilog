@@ -942,11 +942,28 @@ bool PEIdent::elaborate_lnet_packed_member_(Design*des, NetScope*scope,
       unsigned long member_off = 0;
       unsigned long member_width = sig->vector_width();
 
+	// The leading indices select the word of an unpacked array, and
+	// are already handled by the caller. The rest are packed indices.
+      list<index_component_t>packed_index = base_path.back().index;
+      for (size_t idx = 0 ; idx < sig->unpacked_dimensions() ; idx += 1)
+	    packed_index.pop_front();
+
 	// Might be an array of structs, like a.b[N].x.y. (A packed
 	// array.) Handle that here by taking a part select that
 	// reflects the array index.
       if (sig->packed_dimensions() > 1) {
-	    list<index_component_t>tmp_index = base_path.back().index;
+	      // One of the packed dimensions is the struct itself.
+	    if (packed_index.size()+1 != sig->packed_dimensions()) {
+		  cerr << get_fileline() << ": error: "
+		       << "Got " << base_path.back().index.size() << " indices, "
+		       << "expecting "
+		       << sig->unpacked_dimensions() + sig->packed_dimensions() - 1
+		       << " to select a member of " << sig->name() << "." << endl;
+		  des->errors += 1;
+		  return false;
+	    }
+
+	    list<index_component_t>tmp_index = packed_index;
 	    index_component_t member_select;
 	    member_select.sel = index_component_t::SEL_BIT;
 	    member_select.msb = new PENumber(new verinum(member_off));
@@ -1048,7 +1065,7 @@ bool PEIdent::elaborate_lnet_packed_member_(Design*des, NetScope*scope,
 	// the member offset (into the structure) to get a
 	// canonical expression into the packed signal vector.
       if (sig->packed_dimensions() > 1) {
-	    list<index_component_t>tmp_index = base_path.back().index;
+	    list<index_component_t>tmp_index = packed_index;
 	    index_component_t member_select;
 	    member_select.sel = index_component_t::SEL_BIT;
 	    member_select.msb = new PENumber(new verinum(member_off));
