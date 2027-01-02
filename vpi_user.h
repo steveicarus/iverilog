@@ -444,6 +444,12 @@ typedef struct t_vpi_delay  {
    Bare local scalar names are unescaped; expression keys start with a space.
    Returns NULL for an unconditional path or an unsupported expression. */
 #define _vpiModPathCondition 0x1000005
+/* time_type of vpi_get_delays and vpi_put_delays on vpiModPath, for SDF
+   annotation: vpiScaledRealTime values as they were annotated, including
+   negative values and fractions of a tick. The type of every array entry
+   must be set for vpi_put_delays; an entry with vpiSuppressTime keeps the
+   delay that it has. */
+#define _vpiAnnotatedRealTime 0x1000006
 
 /* DELAY MODES */
 #define vpiNoDelay            1

@@ -620,19 +620,22 @@ static void sdf_cond_iopath_delays_cell(const char*key, bool ifnone, struct sdf_
 	      /* Ah, this must be a match! */
 	    delays.da = delay_vals;
 	    delays.no_of_delays = delval_list->count;
-	    delays.time_type = vpiScaledRealTime;
+	    delays.time_type = _vpiAnnotatedRealTime;
 	    delays.mtm_flag = 0;
 	    delays.append_flag = 0;
 	    delays.pulsere_flag = 0;
 	    vpi_get_delays(path, &delays);
 
 	    /* The path keeps negative values and fractions of a tick for
-	       later increments. Omitted fields go back as they were read,
-	       which leaves their simulation ticks alone. */
+	       later increments. An omitted field and an increment of zero
+	       leave the delay alone, which may be finer than the precision
+	       of the cell. */
 	    for (idx = 0 ; idx < delval_list->count ; idx += 1) {
-		  delay_vals[idx].type = vpiScaledRealTime;
-		  if (!delval_list->val[idx].defined) continue;
-		  double value = sdf_delay_value(delval_list->val[idx].value, sdf_cur_cell);
+		  const struct sdf_delay_s*field = &delval_list->val[idx];
+		  delay_vals[idx].type = vpiSuppressTime;
+		  if (!field->defined) continue;
+		  if (sdf_increment && field->value == 0.0) continue;
+		  double value = sdf_delay_value(field->value, sdf_cur_cell);
 		  if (sdf_increment) value += delay_vals[idx].real;
 		  if (!sdf_delay_fits(value, sdf_cur_cell)) {
 			char src_suffix[32], dst_suffix[32];
@@ -643,6 +646,7 @@ static void sdf_cond_iopath_delays_cell(const char*key, bool ifnone, struct sdf_
 			           vpi_get_str(vpiFullName, sdf_cur_cell));
 			break;
 		  }
+		  delay_vals[idx].type = vpiScaledRealTime;
 		  delay_vals[idx].real = value;
 		  has_value = true;
 	    }

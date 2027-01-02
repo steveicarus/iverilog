@@ -218,7 +218,7 @@ class vvp_fun_modpath_src  : public vvp_net_fun_t {
       virtual bool test_vec4(const vvp_vector4_t&bit);
 
       void get_delay12(vvp_time64_t out[12]) const;
-	// The delays in the time units of the scope, as they were written.
+	// The delays in the time units of the scope, as they were annotated.
       void get_delay12(double out[12], const __vpiScope*scope) const;
       void put_delay12(const vvp_time64_t in[12]);
       void put_delay12(const vvp_time64_t in[12], const double real[12],
@@ -227,7 +227,7 @@ class vvp_fun_modpath_src  : public vvp_net_fun_t {
     private:
 	// FIXME: Needs to be a 12-value array
       vvp_time64_t delay_[12];
-	// The written values, kept only when the ticks above do not
+	// The annotated values, kept only when the ticks above do not
 	// represent all of them: negative values and fractions of a tick
 	// still count when an SDF INCREMENT adds to them.
       double*delay_real_;
