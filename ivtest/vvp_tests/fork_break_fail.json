@@ -1,0 +1,6 @@
+{
+    "type"          : "CE",
+    "source"        : "fork_break_fail.v",
+    "iverilog-args" : [ "-g2005-sv" ],
+    "gold"          : "fork_break_fail"
+}

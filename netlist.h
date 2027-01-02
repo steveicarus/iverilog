@@ -5684,7 +5684,14 @@ class Design {
       void fork_exit() { in_fork--; };
       bool is_in_fork() { return in_fork != 0; }
 
+	// The body of a loop remembers the fork depth of the loop. A
+	// break or continue at a different depth would leave a fork.
+      unsigned int loop_enter() { unsigned int outer = loop_fork; loop_fork = in_fork; return outer; }
+      void loop_exit(unsigned int outer) { loop_fork = outer; }
+      bool jump_leaves_fork() const { return in_fork != loop_fork; }
+
       unsigned int in_fork = 0;
+      unsigned int loop_fork = 0;
 
     private:
       NetScope* find_scope_(NetScope*, const hname_t&name,
