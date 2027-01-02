@@ -1,0 +1,9 @@
+{
+    "type"          : "normal",
+    "source"        : "fork_loop_break_continue.v",
+    "iverilog-args" : [ "-g2005-sv" ],
+    "vlog95" : {
+        "__comment" : "Break and continue statements are not currently translated",
+        "type"      : "CE"
+    }
+}

@@ -1,0 +1,12 @@
+ivltests/fork_break_fail.v:14: error: 'break' jump statement cannot leave a fork-join block.
+ivltests/fork_break_fail.v:19: error: 'break' jump statement cannot leave a fork-join block.
+ivltests/fork_break_fail.v:26: error: 'break' jump statement cannot leave a fork-join block.
+ivltests/fork_break_fail.v:31: error: 'break' jump statement cannot leave a fork-join block.
+ivltests/fork_break_fail.v:35: error: 'break' jump statement cannot leave a fork-join block.
+ivltests/fork_break_fail.v:40: error: 'break' jump statement cannot leave a fork-join block.
+ivltests/fork_break_fail.v:45: error: 'break' jump statement cannot leave a fork-join block.
+ivltests/fork_break_fail.v:49: error: 'break' jump statement cannot leave a fork-join block.
+ivltests/fork_break_fail.v:54: error: 'break' jump statement cannot leave a fork-join block.
+ivltests/fork_break_fail.v:59: error: 'break' jump statement cannot leave a fork-join block.
+ivltests/fork_break_fail.v:66: error: 'break' jump statement cannot leave a fork-join block.
+11 error(s) during elaboration.

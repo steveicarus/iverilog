@@ -3862,6 +3862,22 @@ NetProc* PBlock::elaborate(Design*des, NetScope*scope) const
       return cur;
 }
 
+/*
+ * Elaborate the body of a loop. Remember the fork depth of the loop, so
+ * that a break or continue in the body can tell if it is in the same
+ * process as the loop.
+ */
+static NetProc* elaborate_loop_body(Design*des, NetScope*scope, Statement*body)
+{
+      if (body == 0)
+	    return new NetBlock(NetBlock::SEQU, 0);
+
+      unsigned int outer = des->loop_enter();
+      NetProc*res = body->elaborate(des, scope);
+      des->loop_exit(outer);
+      return res;
+}
+
 NetProc* PBreak::elaborate(Design*des, NetScope*) const
 {
       if (!gn_system_verilog()) {
@@ -3871,6 +3887,12 @@ NetProc* PBreak::elaborate(Design*des, NetScope*) const
 	    return nullptr;
       }
 
+      if (des->jump_leaves_fork()) {
+	    cerr << get_fileline() << ": error: "
+		 << "'break' jump statement cannot leave a fork-join block." << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
 
       NetBreak*res = new NetBreak;
       res->set_line(*this);
@@ -4271,6 +4293,13 @@ NetProc* PContinue::elaborate(Design*des, NetScope*) const
       if (!gn_system_verilog()) {
 	    cerr << get_fileline() << ": error: "
 		<< "'continue' jump statement requires SystemVerilog." << endl;
+	    des->errors += 1;
+	    return nullptr;
+      }
+
+      if (des->jump_leaves_fork()) {
+	    cerr << get_fileline() << ": error: "
+		 << "'continue' jump statement cannot leave a fork-join block." << endl;
 	    des->errors += 1;
 	    return nullptr;
       }
@@ -6278,11 +6307,7 @@ NetProc* PDisable::elaborate(Design*des, NetScope*scope) const
 NetProc* PDoWhile::elaborate(Design*des, NetScope*scope) const
 {
       NetExpr*ce = elab_and_eval(des, scope, cond_, -1);
-      NetProc*sub;
-      if (statement_)
-	    sub = statement_->elaborate(des, scope);
-      else
-	    sub = new NetBlock(NetBlock::SEQU, 0);
+      NetProc*sub = elaborate_loop_body(des, scope, statement_);
       if (ce == 0 || sub == 0) {
 	    delete ce;
 	    delete sub;
@@ -7334,11 +7359,7 @@ NetProc* PEventStatement::elaborate_(Design*des, NetScope*scope,
  */
 NetProc* PForever::elaborate(Design*des, NetScope*scope) const
 {
-      NetProc*stat;
-      if (statement_)
-	    stat = statement_->elaborate(des, scope);
-      else
-	    stat = new NetBlock(NetBlock::SEQU, 0);
+      NetProc*stat = elaborate_loop_body(des, scope, statement_);
       if (stat == 0) return 0;
 
       NetForever*proc = new NetForever(stat);
@@ -7517,11 +7538,7 @@ NetProc* PForeach::elaborate(Design*des, NetScope*scope) const
 
 	/* Elaborate the statement that is contained in the foreach
 	   loop. */
-      NetProc*sub;
-      if (statement_)
-	    sub = statement_->elaborate(des, scope);
-      else
-	    sub = new NetBlock(NetBlock::SEQU, 0);
+      NetProc*sub = elaborate_loop_body(des, scope, statement_);
 
 	/* Make a step statement: idx += 1 */
       NetAssign_*idx_lv = new NetAssign_(idx_sig);
@@ -7587,11 +7604,7 @@ NetProc* PForeach::elaborate_assoc_(Design*des, NetScope*scope,
 	    return fun;
       };
 
-      NetProc*sub;
-      if (statement_)
-	    sub = statement_->elaborate(des, scope);
-      else
-	    sub = new NetBlock(NetBlock::SEQU, 0);
+      NetProc*sub = elaborate_loop_body(des, scope, statement_);
 
       NetDoWhile*loop = new NetDoWhile(make_step("$ivl_assoc_method$next"), sub);
       loop->set_line(*this);
@@ -7615,11 +7628,7 @@ NetProc* PForeach::elaborate_static_array_(Design*des, NetScope*scope,
 		 << "Handle as array with static dimensions." << endl;
       }
 
-      NetProc*sub;
-      if (statement_)
-	    sub = statement_->elaborate(des, scope);
-      else
-	    sub = new NetBlock(NetBlock::SEQU, 0);
+      NetProc*sub = elaborate_loop_body(des, scope, statement_);
       NetForLoop*stmt = 0;
 
       if (index_vars_.size() > dims.size()) {
@@ -7748,14 +7757,9 @@ NetProc* PForStatement::elaborate(Design*des, NetScope*scope) const
       // loop. If there is an error, this will return 0 and I should
       // skip the append. No need to worry, the error has been
       // reported so it's OK that the netlist is bogus.
-      NetProc*sub;
-      if (statement_) {
-	    sub = statement_->elaborate(des, scope);
-	    if (sub == 0)
-		  error_flag = true;
-      } else {
-	    sub = new NetBlock(NetBlock::SEQU, 0);
-      }
+      NetProc*sub = elaborate_loop_body(des, scope, statement_);
+      if (sub == 0)
+	    error_flag = true;
 
       // Now elaborate the for_step statement. I really should do
       // some error checking here to make sure the step statement
@@ -7929,11 +7933,7 @@ NetProc* PRepeat::elaborate(Design*des, NetScope*scope) const
       if (expr->expr_type() == IVL_VT_REAL)
 	    expr = cast_to_int4(expr, 64);
 
-      NetProc*stat;
-      if (statement_)
-	    stat = statement_->elaborate(des, scope);
-      else
-	    stat = new NetBlock(NetBlock::SEQU, 0);
+      NetProc*stat = elaborate_loop_body(des, scope, statement_);
       if (stat == 0) return 0;
 
 	// Elide loops that have no iterations. Keep single iterations to
@@ -8233,11 +8233,7 @@ NetProc* PNBTrigger::elaborate(Design*des, NetScope*scope) const
 NetProc* PWhile::elaborate(Design*des, NetScope*scope) const
 {
       NetExpr*ce = elab_and_eval(des, scope, cond_, -1);
-      NetProc*sub;
-      if (statement_)
-	    sub = statement_->elaborate(des, scope);
-      else
-	    sub = new NetBlock(NetBlock::SEQU, 0);
+      NetProc*sub = elaborate_loop_body(des, scope, statement_);
       if (ce == 0 || sub == 0) {
 	    delete ce;
 	    delete sub;
